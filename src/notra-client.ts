@@ -191,6 +191,10 @@ import type {
 } from "./types/geo-web-analytics.js";
 import type {
   GeoContentCitationsResponse,
+  GeoPickReasonEvidenceParams,
+  GeoPickReasonEvidenceResponse,
+  GeoPickReasonsParams,
+  GeoPickReasonsResponse,
   GeoPromptResultDetailResponse,
   GeoPromptResultSummariesResponse,
   GeoPromptResultSummaryParams,
@@ -1426,6 +1430,23 @@ export class NotraClient {
 
   async listGeoWhatsNext(projectId: string): Promise<GeoWhatsNextResponse> {
     return this.request<GeoWhatsNextResponse>("GET", this.geoPath(projectId, "/whats-next"));
+  }
+
+  async getGeoPickReasons(projectId: string, params?: GeoPickReasonsParams): Promise<GeoPickReasonsResponse> {
+    return this.request<GeoPickReasonsResponse>("GET", this.geoPath(projectId, "/visibility/pick-reasons"), {
+      params,
+    });
+  }
+
+  async listGeoPickReasonEvidence(
+    projectId: string,
+    params: GeoPickReasonEvidenceParams,
+  ): Promise<GeoPickReasonEvidenceResponse> {
+    return this.request<GeoPickReasonEvidenceResponse>(
+      "GET",
+      this.geoPath(projectId, "/visibility/pick-reasons/evidence"),
+      { params },
+    );
   }
 
   async listGeoContentGaps(projectId: string, options?: RequestTimeoutOptions): Promise<GeoContentGapsResponse> {
