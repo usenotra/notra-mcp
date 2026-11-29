@@ -8802,7 +8802,13 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
           logo: { type: ["string", "null"], description: "Workspace logo image URL. Null when none is set." },
         },
         required: ["id", "slug", "name", "logo"],
-        description: "Workspace the request ran in.",
+        description:
+          "Workspace the request ran in. While selectionRequired is true this is only the account's oldest membership, which discovery falls back to; workspace endpoints won't act in it.",
+      },
+      selectionRequired: {
+        type: "boolean",
+        description:
+          "True when an account API key reaches several workspaces and the request selected none. Workspace endpoints then fail until X-Notra-Organization-Id names one of the workspaces listed here. Always false for organization keys and OAuth tokens.",
       },
       workspaces: {
         type: "array",
@@ -8826,7 +8832,11 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
               enum: ["active", "pending"],
               description: "active for accepted memberships, pending for invitations not yet accepted.",
             },
-            isCurrent: { type: "boolean", description: "The workspace this request acts on." },
+            isCurrent: {
+              type: "boolean",
+              description:
+                "The workspace this request acts on. False for every workspace while selectionRequired is true.",
+            },
           },
           required: ["id", "slug", "name", "logo", "role", "status", "isCurrent"],
           description: "Workspace the request ran in.",
@@ -8860,7 +8870,7 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
         description: "How the request was authenticated.",
       },
     },
-    required: ["currentWorkspace", "workspaces", "authentication"],
+    required: ["currentWorkspace", "selectionRequired", "workspaces", "authentication"],
     description: "The workspaces the caller can act on and how the request was authenticated.",
   },
   holdAutopilotFinding: {
@@ -11289,14 +11299,22 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
             source: {
               type: "string",
               enum: ["search_console"],
-              description: "Where the suggestion came from, which is always Google Search Console.",
+              description: "Where the suggestion came from: search queries from a connected search engine.",
+            },
+            engine: {
+              type: "string",
+              enum: ["google", "bing"],
+              description: "Search engine the queries came from: Google Search Console or Bing Webmaster Tools.",
             },
             keywords: {
               type: "array",
               items: {
                 type: "object",
                 properties: {
-                  query: { type: "string", description: "Google search query from Search Console." },
+                  query: {
+                    type: "string",
+                    description: "Search query from Google Search Console or Bing Webmaster Tools.",
+                  },
                   clicks: {
                     type: "number",
                     description:
@@ -11319,7 +11337,7 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
             },
             createdAt: { type: "string", description: "When the suggestion was created, as an ISO 8601 timestamp." },
           },
-          required: ["id", "prompt", "title", "source", "keywords", "createdAt"],
+          required: ["id", "prompt", "title", "source", "engine", "keywords", "createdAt"],
           description: "A prompt suggested from Search Console queries, pending review.",
         },
         description: "Pending suggestions, newest first.",
