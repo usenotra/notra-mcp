@@ -191,7 +191,9 @@ export const requestAutopilotChangesSchema = autopilotFindingSchema.extend({
     .trim()
     .min(2)
     .max(2000)
-    .describe("What to change. Posted as a public comment on the pull request under the user's name."),
+    .describe(
+      "What to change. Stays in Notra: the pull request only gets a public comment naming the user as the requester.",
+    ),
 });
 
 export const addAutopilotRuleSchema = z.strictObject({

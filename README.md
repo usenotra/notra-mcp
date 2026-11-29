@@ -412,7 +412,7 @@ GEO features are scoped to a project. Most GEO tools take a `projectId`; call `l
 | `update_geo_prompt`             | Enable or disable a tracked prompt                               |
 | `delete_geo_prompt`             | Stop tracking a prompt                                           |
 | `import_geo_prompts`            | Bulk import prompts from rows or CSV                             |
-| `list_geo_prompt_suggestions`   | List prompts suggested from Search Console queries               |
+| `list_geo_prompt_suggestions`   | List prompts suggested from Search Console or Bing queries       |
 | `accept_geo_prompt_suggestion`  | Track a suggested prompt                                         |
 | `dismiss_geo_prompt_suggestion` | Dismiss a suggested prompt                                       |
 | `list_geo_sequences`            | List multi-turn prompt sequences                                 |

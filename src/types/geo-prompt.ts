@@ -41,6 +41,7 @@ export interface GeoPromptSuggestion {
   prompt: string;
   title: string | null;
   source: "search_console";
+  engine: "google" | "bing";
   keywords: { query: string; clicks: number; impressions: number; position: number }[];
   createdAt: string;
 }
