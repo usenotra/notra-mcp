@@ -111,7 +111,7 @@ export function registerGeoPromptTools(server: ToolRegistry, client: NotraClient
     {
       name: "list_geo_prompt_suggestions",
       description:
-        "List prompts Notra suggests tracking, derived from the project's Google Search Console queries. Returns the suggestions (id, prompt text, title, source, createdAt and the Search Console keywords behind it with their clicks, impressions and position) and the organization. Empty until Search Console is connected in the dashboard. Accept or dismiss each with accept_geo_prompt_suggestion or dismiss_geo_prompt_suggestion.",
+        "List prompts Notra suggests tracking, derived from the project's search queries in Google Search Console or Bing Webmaster Tools. Returns the suggestions (id, prompt text, title, source, engine (google or bing), createdAt and the search keywords behind it with their clicks, impressions and position) and the organization. Empty until Search Console or Bing Webmaster Tools is connected in the dashboard. Accept or dismiss each with accept_geo_prompt_suggestion or dismiss_geo_prompt_suggestion.",
       annotations: {
         title: "List GEO Prompt Suggestions",
         readOnlyHint: true,
