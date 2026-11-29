@@ -217,7 +217,7 @@ export function registerAutopilotTools(server: ToolRegistry, client: NotraClient
   server.tool(
     {
       name: "request_autopilot_changes",
-      description: `Ask Autopilot to change an open pull request. The instruction is posted as a public comment on the pull request under the user's name, then Autopilot changes the branch. Uses AI credits. Get explicit user confirmation first. ${WRITE}`,
+      description: `Ask Autopilot to change an open pull request. The pull request gets a public comment naming the user as the requester (the instruction itself stays in Notra), then Autopilot changes the branch. Uses AI credits. Get explicit user confirmation first. ${WRITE}`,
       annotations: {
         title: "Request Autopilot Changes",
         readOnlyHint: false,
