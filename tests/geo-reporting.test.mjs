@@ -92,6 +92,38 @@ before(
           points: active ? points : [],
           previousConversions: null,
         };
+      } else if (path.endsWith("/shelf-sources/scores")) {
+        const citation = {
+          score: 82.4,
+          citations: 41,
+          previousCitations: null,
+          trend: null,
+          promptCount: 12,
+          engines: ["google/ai-overview", "openai/chatgpt"],
+          firstCitedAt: "2026-10-05T10:00:00.000Z",
+          lastCitedAt: "2026-10-31T10:00:00.000Z",
+          brandState: "absent",
+          competitorsPresent: ["Rally"],
+          opportunity: "outreach_target",
+          opportunityScore: 82.4,
+        };
+        data = {
+          from: "2026-10-03",
+          to: day,
+          trackedEngines: ["google/ai-overview", "openai/chatgpt"],
+          sources: [
+            {
+              domain: "example-reviews.com",
+              sourceClass: "blog_review",
+              ...citation,
+              urlCount: 1,
+              angle: "Get added to the listicle https://example-reviews.com/best that lists Rally",
+              topUrls: [{ url: "https://example-reviews.com/best", title: null, ...citation, fetchedAt: null }],
+            },
+          ],
+          hints: [{ code: "no_competitors_tracked", message: "Add competitors." }],
+          organization,
+        };
       } else if (path.endsWith("/visibility/content-citations")) {
         data = {
           configured,
@@ -323,5 +355,34 @@ test("content citations pass the window through and keep the API's posts and imp
       ["post-uncited", null],
       ["post-cited", 45],
     ],
+  );
+});
+
+test("cited source scores send the filters and keep nullable trend fields and hints", async () => {
+  apiRequests.length = 0;
+  const { content, structuredContent } = await rpc("tools/call", {
+    name: "list_cited_source_scores",
+    arguments: {
+      projectId: "active",
+      class: ["blog_review", "news"],
+      opportunity: "outreach_target",
+      sort: "opportunity_score",
+      urlLimit: 5,
+    },
+  });
+  assert.deepEqual(JSON.parse(content[0].text), structuredContent);
+  const request = apiRequests.find((url) => url.pathname.endsWith("/shelf-sources/scores"));
+  assert.ok(request, "cited source scores route was not called");
+  assert.match(request.pathname, /\/projects\/active\/geo\/shelf-sources\/scores$/);
+  assert.equal(request.searchParams.get("class"), "blog_review,news");
+  assert.equal(request.searchParams.get("opportunity"), "outreach_target");
+  assert.equal(request.searchParams.get("sort"), "opportunity_score");
+  assert.equal(request.searchParams.get("urlLimit"), "5");
+  const [source] = structuredContent.sources;
+  assert.equal(source.trend, null);
+  assert.equal(source.topUrls[0].fetchedAt, null);
+  assert.deepEqual(
+    structuredContent.hints.map((hint) => hint.code),
+    ["no_competitors_tracked"],
   );
 });
