@@ -43,6 +43,48 @@ export const listGeoShelfSourcesSchema = z.object({
   limit: z.number().int().min(1).max(100).default(20).describe("Number of sources per page"),
 });
 
+const citedSourceClassSchema = z.enum([
+  "owned",
+  "competitor",
+  "ugc",
+  "reference",
+  "regulator",
+  "marketplace",
+  "news",
+  "blog_review",
+]);
+
+export const listCitedSourceScoresSchema = z.object({
+  projectId: projectIdSchema,
+  ...geoWindowShape,
+  class: z
+    .array(citedSourceClassSchema)
+    .min(1)
+    .optional()
+    .describe(
+      'Only return domains of these source classes. For pages you can pitch, pass ["blog_review", "news"]. Omit for every class.',
+    ),
+  opportunity: z
+    .enum(["outreach_target", "community", "owned", "ignore"])
+    .optional()
+    .describe("Only return domains with this opportunity, for example outreach_target."),
+  minScore: z.number().min(0).max(100).optional().describe("Only return domains scoring at least this much (0-100)."),
+  sort: z
+    .enum(["opportunity_score", "score", "citations", "engines", "prompts", "last_cited"])
+    .optional()
+    .describe(
+      "Sort order, highest first. opportunity_score ranks what to work on first; score (the default) ranks how consistently answers cite a domain.",
+    ),
+  limit: z.number().int().min(1).max(200).optional().describe("Domains to return, up to 200. Defaults to 50."),
+  urlLimit: z
+    .number()
+    .int()
+    .min(1)
+    .max(50)
+    .optional()
+    .describe("Scored URLs per domain in topUrls, most cited first, up to 50. Defaults to 3."),
+});
+
 const readinessReportStatusSchema = apiResponsePropertySchema("getGeoAgentReadiness", "report", "status");
 
 export const geoSnapshotOutputSchema = z.object({

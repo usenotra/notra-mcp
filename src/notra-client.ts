@@ -200,7 +200,7 @@ import type {
   GeoVisibilityOverviewResponse,
   GeoVisibilityTimeseriesResponse,
 } from "./types/geo-visibility.js";
-import type { GeoShelfListResponse } from "./types/geo-shelf.js";
+import type { GeoCitedSourceScoresResponse, GeoShelfListResponse } from "./types/geo-shelf.js";
 import type {
   CreateProjectRequest,
   ProjectDeleteResponse,
@@ -1362,6 +1362,27 @@ export class NotraClient {
     options?: RequestTimeoutOptions,
   ): Promise<GeoShelfListResponse> {
     return this.request<GeoShelfListResponse>("GET", this.geoPath(projectId, "/shelf-sources"), {
+      params,
+      ...options,
+    });
+  }
+
+  async listCitedSourceScores(
+    projectId: string,
+    params?: {
+      days?: number;
+      from?: string;
+      to?: string;
+      class?: string[];
+      opportunity?: string;
+      minScore?: number;
+      sort?: string;
+      limit?: number;
+      urlLimit?: number;
+    },
+    options?: RequestTimeoutOptions,
+  ): Promise<GeoCitedSourceScoresResponse> {
+    return this.request<GeoCitedSourceScoresResponse>("GET", this.geoPath(projectId, "/shelf-sources/scores"), {
       params,
       ...options,
     });

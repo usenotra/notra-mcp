@@ -1,1 +1,275 @@
-{}
+{
+  "listCitedSourceScores": {
+    "type": "object",
+    "properties": {
+      "from": {
+        "type": "string",
+        "format": "date"
+      },
+      "to": {
+        "type": "string",
+        "format": "date"
+      },
+      "trackedEngines": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "sources": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "domain": {
+              "type": "string",
+              "description": "Registrable domain."
+            },
+            "sourceClass": {
+              "type": "string",
+              "enum": ["owned", "competitor", "ugc", "reference", "regulator", "marketplace", "news", "blog_review"],
+              "description": "owned, competitor, ugc (communities and social video), reference, regulator, marketplace, news or blog_review."
+            },
+            "score": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 100,
+              "description": "Consistency score from 0 to 100: engine coverage (Google AI Overview, AI Mode and Gemini count as 1.5 engines together), distinct prompts, citations (log scaled) and recency. Recency is 70% the age of the last citation and 30% the trend, which only lowers it when citations fall against the window before."
+            },
+            "citations": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Answers in the window that cited it."
+            },
+            "previousCitations": {
+              "type": ["integer", "null"],
+              "minimum": 0,
+              "description": "Answers that cited it in the window of the same length just before. For a domain this includes pages cited only then. `null` when there is no earlier window."
+            },
+            "trend": {
+              "type": ["string", "null"],
+              "enum": ["rising", "steady", "falling", "new", null],
+              "description": "citations against previousCitations. rising: at least 25% more. falling: at least 20% fewer. new: none before. `null` without an earlier window. Only sources cited in the window are listed."
+            },
+            "promptCount": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Distinct prompts whose answers cited it."
+            },
+            "engines": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "Engines that cited it, sorted alphabetically."
+            },
+            "firstCitedAt": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "lastCitedAt": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "brandState": {
+              "type": "string",
+              "enum": ["present", "absent", "unknown", "blocked"],
+              "description": "present or absent: Notra read the page and found your brand or not. blocked: the page refused automated reads (403, captcha or challenge page). unknown: not read yet."
+            },
+            "competitorsPresent": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "Tracked competitors Notra found on the page."
+            },
+            "urlCount": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Cited URLs on the domain."
+            },
+            "opportunity": {
+              "type": "string",
+              "enum": ["outreach_target", "community", "owned", "ignore"],
+              "description": "Set automatically from the page checks. outreach_target: a third-party page that lists a tracked competitor but not your brand, or a page cited often enough (score 60+) that blocks automated reads and needs checking by hand. community: a community scoring 60+. owned: your own site. ignore: everything else. A domain is an outreach target when any of its pages is one, even if another page already lists your brand."
+            },
+            "opportunityScore": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 100,
+              "description": "All six signals in one number from 0 to 100: the consistency `score` (engines, prompts, citations, recency and trend), times 0.4 when your brand is on the page, 0.8 when it is not and 0.7 when unknown or blocked, plus 0.2 when a tracked competitor is on it. 0 for your own, competitor and regulator sites. A domain takes the domain score with its best page's brand and competitor state. Sort by `opportunity_score` to rank what to work on first."
+            },
+            "angle": {
+              "type": ["string", "null"],
+              "description": "Suggested next step for the opportunity."
+            },
+            "topUrls": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "url": {
+                    "type": "string"
+                  },
+                  "title": {
+                    "type": ["string", "null"]
+                  },
+                  "score": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 100,
+                    "description": "Consistency score from 0 to 100: engine coverage (Google AI Overview, AI Mode and Gemini count as 1.5 engines together), distinct prompts, citations (log scaled) and recency. Recency is 70% the age of the last citation and 30% the trend, which only lowers it when citations fall against the window before."
+                  },
+                  "citations": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "description": "Answers in the window that cited it."
+                  },
+                  "previousCitations": {
+                    "type": ["integer", "null"],
+                    "minimum": 0,
+                    "description": "Answers that cited it in the window of the same length just before. For a domain this includes pages cited only then. `null` when there is no earlier window."
+                  },
+                  "trend": {
+                    "type": ["string", "null"],
+                    "enum": ["rising", "steady", "falling", "new", null],
+                    "description": "citations against previousCitations. rising: at least 25% more. falling: at least 20% fewer. new: none before. `null` without an earlier window. Only sources cited in the window are listed."
+                  },
+                  "promptCount": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "description": "Distinct prompts whose answers cited it."
+                  },
+                  "engines": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "Engines that cited it, sorted alphabetically."
+                  },
+                  "firstCitedAt": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "lastCitedAt": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "brandState": {
+                    "type": "string",
+                    "enum": ["present", "absent", "unknown", "blocked"],
+                    "description": "present or absent: Notra read the page and found your brand or not. blocked: the page refused automated reads (403, captcha or challenge page). unknown: not read yet."
+                  },
+                  "competitorsPresent": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "Tracked competitors Notra found on the page."
+                  },
+                  "fetchedAt": {
+                    "type": ["string", "null"],
+                    "format": "date-time",
+                    "description": "When Notra last read the page. `null` if it never has."
+                  },
+                  "opportunity": {
+                    "type": "string",
+                    "enum": ["outreach_target", "community", "owned", "ignore"],
+                    "description": "Set automatically from the page checks. outreach_target: a third-party page that lists a tracked competitor but not your brand, or a page cited often enough (score 60+) that blocks automated reads and needs checking by hand. community: a community scoring 60+. owned: your own site. ignore: everything else. A domain is an outreach target when any of its pages is one, even if another page already lists your brand."
+                  },
+                  "opportunityScore": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 100,
+                    "description": "All six signals in one number from 0 to 100: the consistency `score` (engines, prompts, citations, recency and trend), times 0.4 when your brand is on the page, 0.8 when it is not and 0.7 when unknown or blocked, plus 0.2 when a tracked competitor is on it. 0 for your own, competitor and regulator sites. A domain takes the domain score with its best page's brand and competitor state. Sort by `opportunity_score` to rank what to work on first."
+                  }
+                },
+                "required": [
+                  "url",
+                  "title",
+                  "score",
+                  "citations",
+                  "previousCitations",
+                  "trend",
+                  "promptCount",
+                  "engines",
+                  "firstCitedAt",
+                  "lastCitedAt",
+                  "brandState",
+                  "competitorsPresent",
+                  "fetchedAt",
+                  "opportunity",
+                  "opportunityScore"
+                ]
+              },
+              "description": "The domain's most cited URLs."
+            }
+          },
+          "required": [
+            "domain",
+            "sourceClass",
+            "score",
+            "citations",
+            "previousCitations",
+            "trend",
+            "promptCount",
+            "engines",
+            "firstCitedAt",
+            "lastCitedAt",
+            "brandState",
+            "competitorsPresent",
+            "urlCount",
+            "opportunity",
+            "opportunityScore",
+            "angle",
+            "topUrls"
+          ]
+        }
+      },
+      "hints": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "code": {
+              "type": "string",
+              "enum": ["no_competitors_tracked"],
+              "description": "no_competitors_tracked: no competitors are tracked, so pages can't be checked for them and few sources become outreach targets."
+            },
+            "message": {
+              "type": "string",
+              "description": "What to do about it."
+            }
+          },
+          "required": ["code", "message"]
+        },
+        "description": "Gaps in the project setup that make the scores less useful, with the fix. Empty when there are none."
+      },
+      "organization": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Workspace ID. Account API keys can send it, or the slug, as X-Notra-Organization-Id."
+          },
+          "slug": {
+            "type": "string",
+            "description": "URL-safe workspace handle, unique across Notra."
+          },
+          "name": {
+            "type": "string",
+            "description": "Workspace display name."
+          },
+          "logo": {
+            "type": ["string", "null"],
+            "description": "Workspace logo image URL. Null when none is set."
+          }
+        },
+        "required": ["id", "slug", "name", "logo"],
+        "description": "Workspace the request ran in."
+      }
+    },
+    "required": ["from", "to", "trackedEngines", "sources", "hints", "organization"],
+    "description": "Cited domains ranked by how consistently answer engines cite them, with their class and outreach opportunity."
+  }
+}
