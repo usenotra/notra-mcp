@@ -49,6 +49,10 @@ const EXCLUDED_SPEC_ROUTES = {
     "unbounded full answers; list_geo_prompt_result_summaries and get_geo_prompt_result_detail cover it",
   "GET /v2/eve/v1/session/{sessionId}/stream":
     "NDJSON event stream, cannot be surfaced through a request/response tool",
+  "GET /v1/projects/{projectId}/geo/shopping/products": "shopping tools are not on the MCP surface yet",
+  "GET /v1/projects/{projectId}/geo/shopping/brands": "shopping tools are not on the MCP surface yet",
+  "GET /v1/projects/{projectId}/geo/shopping/merchants": "shopping tools are not on the MCP surface yet",
+  "GET /v1/projects/{projectId}/geo/shopping/issues": "shopping tools are not on the MCP surface yet",
 };
 
 /** Routes covered by code that does not go through NotraClient. */
@@ -57,10 +61,7 @@ const MANUAL_COVERAGE = {
 };
 
 /** Client routes the production API has not shipped yet. Remove entries once they appear in the spec. */
-const PENDING_API_ROUTES = {
-  "GET /v1/projects/{projectId}/geo/shelf-sources/scores":
-    "merged in usenotra/notra#3330, not deployed yet; remove once it is in the production spec",
-};
+const PENDING_API_ROUTES = {};
 
 function normalizeSpecPath(specPath) {
   return specPath.replace(/\{[^}]+\}/g, PLACEHOLDER);
