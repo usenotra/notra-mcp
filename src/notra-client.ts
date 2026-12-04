@@ -201,6 +201,7 @@ import type {
   GeoVisibilityTimeseriesResponse,
 } from "./types/geo-visibility.js";
 import type { GeoCitedSourceScoresResponse, GeoShelfListResponse } from "./types/geo-shelf.js";
+import type { GeoWhatsNextResponse } from "./types/geo-whats-next.js";
 import type {
   CreateProjectRequest,
   ProjectDeleteResponse,
@@ -1421,6 +1422,10 @@ export class NotraClient {
       this.geoPath(projectId, `/visibility/competitors/${encodeURIComponent(brand)}`),
       { params },
     );
+  }
+
+  async listGeoWhatsNext(projectId: string): Promise<GeoWhatsNextResponse> {
+    return this.request<GeoWhatsNextResponse>("GET", this.geoPath(projectId, "/whats-next"));
   }
 
   async listGeoContentGaps(projectId: string, options?: RequestTimeoutOptions): Promise<GeoContentGapsResponse> {
