@@ -14,6 +14,7 @@ export interface GeoSettings {
   enforceZdr: boolean;
   nonZdrApprovedEngines: string[];
   trackWithoutSearch: boolean;
+  shoppingTracking: boolean;
   pausedAutoPromptIds: string[];
   removedAutoPromptIds: string[];
   enabled: boolean;

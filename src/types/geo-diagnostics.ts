@@ -33,6 +33,7 @@ export interface GeoSentimentResponse {
     current: { from: string; to: string };
     previous: { from: string; to: string };
     summary: GeoSentimentBucket;
+    engines: Array<GeoSentimentBucket & { engine: string }>;
     points: Array<GeoSentimentBucket & { day: string }>;
     delta: number | null;
   };

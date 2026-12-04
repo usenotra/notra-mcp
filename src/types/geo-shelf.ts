@@ -64,9 +64,20 @@ export interface GeoCitedSourceScoresResponse {
       sourceClass: "owned" | "competitor" | "ugc" | "reference" | "regulator" | "marketplace" | "news" | "blog_review";
       urlCount: number;
       angle: string | null;
-      topUrls: Array<GeoCitedSourceCitationFields & { url: string; title: string | null; fetchedAt: string | null }>;
+      topUrls: Array<
+        GeoCitedSourceCitationFields & {
+          url: string;
+          title: string | null;
+          fetchedAt: string | null;
+          evaluatedAt: string | null;
+        }
+      >;
     }
   >;
-  hints: Array<{ code: "no_competitors_tracked"; message: string }>;
+  hints: Array<{ code: GeoCitedSourceHintCode; message: string }>;
   organization: Organization;
 }
+
+export const GEO_CITED_SOURCE_HINT_CODES = ["no_competitors_tracked", "presence_recheck_pending"] as const;
+
+export type GeoCitedSourceHintCode = (typeof GEO_CITED_SOURCE_HINT_CODES)[number];

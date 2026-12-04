@@ -74,6 +74,10 @@ export type ApiOperationId =
   | "getGeoSentiment"
   | "getGeoSentimentAnalysis"
   | "getGeoSettings"
+  | "getGeoShoppingBrands"
+  | "getGeoShoppingIssues"
+  | "getGeoShoppingMerchants"
+  | "getGeoShoppingProducts"
   | "getGeoTrafficJourney"
   | "getGeoTrafficJourneyStats"
   | "getGeoTrafficLog"
@@ -2777,7 +2781,7 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
         type: "object",
         properties: {
           id: { type: "string" },
-          trigger: { type: "string", enum: ["manual", "cron", "onboarding", "github", "suggestion"] },
+          trigger: { type: "string", enum: ["manual", "cron", "onboarding", "github", "suggestion", "slack"] },
           status: { type: "string", enum: ["running", "completed", "failed", "stopped", "skipped"] },
           workflowKey: { type: ["string", "null"] },
           headline: { type: ["string", "null"], description: "What a single-item run was about" },
@@ -2904,7 +2908,7 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
               properties: {
                 runId: { type: "string" },
                 type: { type: "string", enum: ["autopilot"] },
-                trigger: { type: "string", enum: ["manual", "cron", "onboarding", "github", "suggestion"] },
+                trigger: { type: "string", enum: ["manual", "cron", "onboarding", "github", "suggestion", "slack"] },
                 workflowKey: { type: ["string", "null"] },
                 startedAt: { type: "string", format: "date-time" },
               },
@@ -2930,21 +2934,10 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
           properties: {
             id: { type: "string" },
             name: { type: "string" },
-            enabled: { type: "boolean" },
-            schedule: {
-              type: ["object", "null"],
-              properties: {
-                frequency: { type: "string", enum: ["daily", "weekly", "monthly"] },
-                hour: { type: "integer" },
-                minute: { type: "integer" },
-                dayOfWeek: { type: "integer" },
-                dayOfMonth: { type: "integer" },
-              },
-              required: ["frequency", "hour", "minute"],
-            },
+            enabled: { type: "boolean", description: "On means it runs every day with the daily Autopilot run" },
             lastRunAt: { type: ["string", "null"], format: "date-time" },
           },
-          required: ["id", "name", "enabled", "schedule", "lastRunAt"],
+          required: ["id", "name", "enabled", "lastRunAt"],
         },
       },
       openFindings: {
@@ -4050,9 +4043,9 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
           },
           status: {
             type: "string",
-            enum: ["draft", "approved", "writing", "completed", "failed"],
+            enum: ["planning", "draft", "approved", "writing", "completed", "failed"],
             description:
-              "`draft` until approved, `approved` or `writing` while the writer drafts the post, `completed` once the draft post is written, `failed` when the last writer run failed.",
+              "`planning` while the planner researches the outline, `draft` until approved, `approved` or `writing` while the writer drafts the post, `completed` once the draft post is written, `failed` when planning or the last writer run failed.",
           },
           autoApproved: {
             type: "boolean",
@@ -5531,6 +5524,76 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
             ],
             description: "Totals for the previous period.",
           },
+          engines: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: {
+                totalChecks: {
+                  type: "integer",
+                  description:
+                    "Answers in the window across every tracked language, including sequences and personas. A multi-turn conversation counts once, with the sentiment of its first turn that mentions the brand.",
+                },
+                mentions: { type: "integer", description: "Answers that mentioned the tracked brand." },
+                positive: { type: "integer", description: "Mentions classified as positive." },
+                neutral: { type: "integer", description: "Mentions classified as neutral." },
+                negative: { type: "integer", description: "Mentions classified as negative." },
+                lastCheckedAt: {
+                  type: ["string", "null"],
+                  description: "Latest answer captured, or `null` when there are none.",
+                },
+                score: {
+                  type: ["number", "null"],
+                  description:
+                    "Sentiment score from 0 to 100: positive counts 100, neutral 50, negative 0, averaged over classified mentions. `null` without classified mentions.",
+                },
+                classifiedMentions: {
+                  type: "integer",
+                  description: "Mentions with a sentiment: positive + neutral + negative.",
+                },
+                unknownMentions: { type: "integer", description: "Mentions without a sentiment classification." },
+                notMentioned: { type: "integer", description: "Answers that did not mention the brand." },
+                positiveShare: {
+                  type: ["number", "null"],
+                  description:
+                    "Share of classified mentions that are positive, from 0 to 1. `null` without classified mentions.",
+                },
+                neutralShare: {
+                  type: ["number", "null"],
+                  description:
+                    "Share of classified mentions that are neutral, from 0 to 1. `null` without classified mentions.",
+                },
+                negativeShare: {
+                  type: ["number", "null"],
+                  description:
+                    "Share of classified mentions that are negative, from 0 to 1. `null` without classified mentions.",
+                },
+                classificationCoverage: {
+                  type: ["number", "null"],
+                  description: "Share of mentions that have a sentiment, from 0 to 1. `null` without mentions.",
+                },
+                engine: { type: "string", description: "Answer engine id, as listed by listGeoEngines." },
+              },
+              required: [
+                "totalChecks",
+                "mentions",
+                "positive",
+                "neutral",
+                "negative",
+                "lastCheckedAt",
+                "score",
+                "classifiedMentions",
+                "unknownMentions",
+                "notMentioned",
+                "positiveShare",
+                "neutralShare",
+                "negativeShare",
+                "classificationCoverage",
+                "engine",
+              ],
+            },
+            description: "Totals per engine that answered in the previous period.",
+          },
           points: {
             type: "array",
             items: {
@@ -5607,7 +5670,7 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
               "Current `score` minus previous `score`, in points. `null` when either period has no classified mentions.",
           },
         },
-        required: ["current", "previous", "summary", "points", "delta"],
+        required: ["current", "previous", "summary", "engines", "points", "delta"],
         description: "The selected period compared with the one before it. Always returned by this endpoint.",
       },
       organization: {
@@ -5806,6 +5869,11 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
                 type: "boolean",
                 description: "Also scan search-capable models without web search.",
               },
+              shoppingTracking: {
+                type: "boolean",
+                description:
+                  "Sample ChatGPT shopping results for every tracked prompt on each scan: each prompt is asked 3 times in total, and the 2 extra answers count as AI answers.",
+              },
               pausedAutoPromptIds: {
                 type: "array",
                 items: { type: "string" },
@@ -5860,6 +5928,7 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
               "enforceZdr",
               "nonZdrApprovedEngines",
               "trackWithoutSearch",
+              "shoppingTracking",
               "pausedAutoPromptIds",
               "removedAutoPromptIds",
               "enabled",
@@ -5895,6 +5964,292 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
     },
     required: ["configured", "settings", "organization"],
     description: "The project's GEO settings and the workspace they belong to.",
+  },
+  getGeoShoppingBrands: {
+    type: "object",
+    properties: {
+      runs: {
+        type: "integer",
+        description:
+          "Sampled ChatGPT answers in the window, including answers without products. Every rate uses this as its denominator.",
+      },
+      runsWithProducts: { type: "integer", description: "Sampled answers that showed at least one product." },
+      prompts: { type: "integer", description: "Tracked prompts the sampled answers cover." },
+      organization: {
+        type: "object",
+        properties: {
+          id: {
+            type: "string",
+            description: "Workspace ID. Account API keys can send it, or the slug, as X-Notra-Organization-Id.",
+          },
+          slug: { type: "string", description: "URL-safe workspace handle, unique across Notra." },
+          name: { type: "string", description: "Workspace display name." },
+          logo: { type: ["string", "null"], description: "Workspace logo image URL. Null when none is set." },
+        },
+        required: ["id", "slug", "name", "logo"],
+        description: "Workspace the request ran in.",
+      },
+      brands: {
+        type: "array",
+        items: {
+          type: "object",
+          properties: {
+            brand: { type: "string" },
+            own: { type: "boolean", description: "Whether it is the project's own brand." },
+            runs: { type: "integer" },
+            visibilityRate: {
+              type: "number",
+              description:
+                "Share of sampled answers that showed it, from 0 to 1. ChatGPT varies from run to run, so each prompt is sampled several times per scan.",
+            },
+            avgPosition: {
+              type: "number",
+              description: "Average of the brand's best slot in each answer that showed it.",
+            },
+            products: { type: "integer" },
+            carded: { type: "integer", description: "Times it was shown as a product card." },
+            mentioned: { type: "integer", description: "Times the answer only named it in the text, without a card." },
+          },
+          required: ["brand", "own", "runs", "visibilityRate", "avgPosition", "products", "carded", "mentioned"],
+        },
+        description: "Brands of the products shown, most often shown first.",
+      },
+    },
+    required: ["runs", "runsWithProducts", "prompts", "organization", "brands"],
+  },
+  getGeoShoppingIssues: {
+    type: "object",
+    properties: {
+      runs: {
+        type: "integer",
+        description:
+          "Sampled ChatGPT answers in the window, including answers without products. Every rate uses this as its denominator.",
+      },
+      runsWithProducts: { type: "integer", description: "Sampled answers that showed at least one product." },
+      prompts: { type: "integer", description: "Tracked prompts the sampled answers cover." },
+      organization: {
+        type: "object",
+        properties: {
+          id: {
+            type: "string",
+            description: "Workspace ID. Account API keys can send it, or the slug, as X-Notra-Organization-Id.",
+          },
+          slug: { type: "string", description: "URL-safe workspace handle, unique across Notra." },
+          name: { type: "string", description: "Workspace display name." },
+          logo: { type: ["string", "null"], description: "Workspace logo image URL. Null when none is set." },
+        },
+        required: ["id", "slug", "name", "logo"],
+        description: "Workspace the request ran in.",
+      },
+      checkedOffers: { type: "integer", description: "Merchant links whose product page could be read." },
+      issues: {
+        type: "array",
+        items: {
+          type: "object",
+          properties: {
+            scanId: { type: "string" },
+            link: { type: "string" },
+            title: { type: "string" },
+            merchant: { type: ["string", "null"] },
+            issues: {
+              type: "array",
+              items: { type: "string", enum: ["price", "stock"] },
+              description:
+                "`price`: the merchant page's price differs from the card by more than 1%. `stock`: the page reports the item out of stock or discontinued.",
+            },
+            shownPrice: { type: ["number", "null"], description: "Price ChatGPT showed on the card." },
+            shownCurrency: { type: ["string", "null"] },
+            merchantPrice: { type: ["number", "null"] },
+            regularPrice: {
+              type: ["number", "null"],
+              description: "List price before any discount, when the page states one.",
+            },
+            merchantCurrency: { type: ["string", "null"] },
+            availability: { type: ["string", "null"] },
+            checkedAt: { type: "string" },
+          },
+          required: [
+            "scanId",
+            "link",
+            "title",
+            "merchant",
+            "issues",
+            "shownPrice",
+            "shownCurrency",
+            "merchantPrice",
+            "regularPrice",
+            "merchantCurrency",
+            "availability",
+            "checkedAt",
+          ],
+        },
+        description: "Cards whose merchant page disagrees, newest check first.",
+      },
+    },
+    required: ["runs", "runsWithProducts", "prompts", "organization", "checkedOffers", "issues"],
+  },
+  getGeoShoppingMerchants: {
+    type: "object",
+    properties: {
+      runs: {
+        type: "integer",
+        description:
+          "Sampled ChatGPT answers in the window, including answers without products. Every rate uses this as its denominator.",
+      },
+      runsWithProducts: { type: "integer", description: "Sampled answers that showed at least one product." },
+      prompts: { type: "integer", description: "Tracked prompts the sampled answers cover." },
+      organization: {
+        type: "object",
+        properties: {
+          id: {
+            type: "string",
+            description: "Workspace ID. Account API keys can send it, or the slug, as X-Notra-Organization-Id.",
+          },
+          slug: { type: "string", description: "URL-safe workspace handle, unique across Notra." },
+          name: { type: "string", description: "Workspace display name." },
+          logo: { type: ["string", "null"], description: "Workspace logo image URL. Null when none is set." },
+        },
+        required: ["id", "slug", "name", "logo"],
+        description: "Workspace the request ran in.",
+      },
+      merchants: {
+        type: "array",
+        items: {
+          type: "object",
+          properties: {
+            merchant: { type: "string", description: "Merchant domain." },
+            offers: { type: "integer", description: "Product cards that linked to this merchant." },
+            share: { type: "number", description: "Share of every product card in the window, from 0 to 1." },
+            runs: { type: "integer" },
+            products: { type: "integer" },
+            avgPosition: { type: "number", description: "Average 1-based slot in the answer, counting from the top." },
+            issues: { type: "integer", description: "Checked links of this merchant with a price or stock issue." },
+          },
+          required: ["merchant", "offers", "share", "runs", "products", "avgPosition", "issues"],
+        },
+        description: "Merchants behind the product cards, most cards first.",
+      },
+    },
+    required: ["runs", "runsWithProducts", "prompts", "organization", "merchants"],
+  },
+  getGeoShoppingProducts: {
+    type: "object",
+    properties: {
+      runs: {
+        type: "integer",
+        description:
+          "Sampled ChatGPT answers in the window, including answers without products. Every rate uses this as its denominator.",
+      },
+      runsWithProducts: { type: "integer", description: "Sampled answers that showed at least one product." },
+      prompts: { type: "integer", description: "Tracked prompts the sampled answers cover." },
+      organization: {
+        type: "object",
+        properties: {
+          id: {
+            type: "string",
+            description: "Workspace ID. Account API keys can send it, or the slug, as X-Notra-Organization-Id.",
+          },
+          slug: { type: "string", description: "URL-safe workspace handle, unique across Notra." },
+          name: { type: "string", description: "Workspace display name." },
+          logo: { type: ["string", "null"], description: "Workspace logo image URL. Null when none is set." },
+        },
+        required: ["id", "slug", "name", "logo"],
+        description: "Workspace the request ran in.",
+      },
+      products: {
+        type: "array",
+        items: {
+          type: "object",
+          properties: {
+            title: { type: "string" },
+            brand: { type: ["string", "null"] },
+            own: { type: "boolean", description: "Whether it is the project's own brand." },
+            runs: { type: "integer", description: "Answers that showed it." },
+            visibilityRate: {
+              type: "number",
+              description:
+                "Share of sampled answers that showed it, from 0 to 1. ChatGPT varies from run to run, so each prompt is sampled several times per scan.",
+            },
+            prompts: { type: "integer" },
+            avgPosition: { type: "number", description: "Average 1-based slot in the answer, counting from the top." },
+            carded: { type: "integer", description: "Times it was shown as a product card." },
+            mentioned: { type: "integer", description: "Times the answer only named it in the text, without a card." },
+            merchants: {
+              type: "array",
+              items: {
+                type: "object",
+                properties: {
+                  merchant: { type: "string", description: "Merchant domain." },
+                  label: { type: ["string", "null"], description: 'Store name ChatGPT showed, like "Best Buy".' },
+                  offers: { type: "integer" },
+                  price: { type: ["number", "null"], description: "Price on the merchant's newest card." },
+                  currency: { type: ["string", "null"] },
+                  link: { type: ["string", "null"], description: "Link on the merchant's newest card." },
+                  issues: {
+                    type: "array",
+                    items: { type: "string", enum: ["price", "stock"] },
+                    description: "What the newest check of that link found.",
+                  },
+                  pagePrice: {
+                    type: ["number", "null"],
+                    description: "The merchant page's price, when it differs from the card.",
+                  },
+                },
+                required: ["merchant", "label", "offers", "price", "currency", "link", "issues", "pagePrice"],
+              },
+              description: "Merchants its cards linked to, most first.",
+            },
+            topPrompts: {
+              type: "array",
+              items: {
+                type: "object",
+                properties: {
+                  prompt: { type: "string" },
+                  runs: { type: "integer", description: "Answers to the prompt that showed it." },
+                },
+                required: ["prompt", "runs"],
+              },
+              description: "Prompts whose answers showed it, most first.",
+            },
+            minPrice: { type: ["number", "null"] },
+            maxPrice: { type: ["number", "null"] },
+            currency: { type: ["string", "null"] },
+            rating: {
+              type: ["number", "null"],
+              description: "Rating on the newest card. Often missing for US answers.",
+            },
+            reviews: { type: ["integer", "null"] },
+            link: {
+              type: ["string", "null"],
+              description: "Merchant link on the newest card, without tracking parameters.",
+            },
+            lastSeenAt: { type: "string" },
+          },
+          required: [
+            "title",
+            "brand",
+            "own",
+            "runs",
+            "visibilityRate",
+            "prompts",
+            "avgPosition",
+            "carded",
+            "mentioned",
+            "merchants",
+            "topPrompts",
+            "minPrice",
+            "maxPrice",
+            "currency",
+            "rating",
+            "reviews",
+            "link",
+            "lastSeenAt",
+          ],
+        },
+        description: "Products ChatGPT showed, most often shown first.",
+      },
+    },
+    required: ["runs", "runsWithProducts", "prompts", "organization", "products"],
   },
   getGeoTrafficJourney: {
     type: "object",
@@ -9467,7 +9822,7 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
           type: "object",
           properties: {
             id: { type: "string" },
-            trigger: { type: "string", enum: ["manual", "cron", "onboarding", "github", "suggestion"] },
+            trigger: { type: "string", enum: ["manual", "cron", "onboarding", "github", "suggestion", "slack"] },
             status: { type: "string", enum: ["running", "completed", "failed", "stopped", "skipped"] },
             workflowKey: { type: ["string", "null"] },
             headline: { type: ["string", "null"], description: "What a single-item run was about" },
@@ -9814,6 +10169,12 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
                     format: "date-time",
                     description: "When Notra last read the page. `null` if it never has.",
                   },
+                  evaluatedAt: {
+                    type: ["string", "null"],
+                    format: "date-time",
+                    description:
+                      "When Notra last checked the stored page for your brand and tracked competitors. Every change to your brand name, aliases, website, domains or competitors starts a recheck in the background, without reading the page again. `null` if it never has.",
+                  },
                   opportunity: {
                     type: "string",
                     enum: ["outreach_target", "community", "owned", "ignore"],
@@ -9842,6 +10203,7 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
                   "brandState",
                   "competitorsPresent",
                   "fetchedAt",
+                  "evaluatedAt",
                   "opportunity",
                   "opportunityScore",
                 ],
@@ -9877,16 +10239,16 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
           properties: {
             code: {
               type: "string",
-              enum: ["no_competitors_tracked"],
+              enum: ["no_competitors_tracked", "presence_recheck_pending"],
               description:
-                "no_competitors_tracked: no competitors are tracked, so pages can't be checked for them and few sources become outreach targets.",
+                "no_competitors_tracked: no competitors are tracked, so pages can't be checked for them and few sources become outreach targets. presence_recheck_pending: the page checks are catching up, after a recent change to the brand, its domains or the competitors or for pages read before Notra kept their text, so brandState and competitorsPresent may be stale until they finish.",
             },
             message: { type: "string", description: "What to do about it." },
           },
           required: ["code", "message"],
         },
         description:
-          "Gaps in the project setup that make the scores less useful, with the fix. Empty when there are none.",
+          "Gaps in the project setup that make the scores less useful, with the fix, and checks still catching up with a recent change. Empty when there are none.",
       },
       organization: {
         type: "object",
@@ -10577,9 +10939,9 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
             workingTitle: { type: "string", description: "Planned article title." },
             status: {
               type: "string",
-              enum: ["draft", "approved", "writing", "completed", "failed"],
+              enum: ["planning", "draft", "approved", "writing", "completed", "failed"],
               description:
-                "`draft` until approved, `approved` or `writing` while the writer drafts the post, `completed` once the draft post is written, `failed` when the last writer run failed.",
+                "`planning` while the planner researches the outline, `draft` until approved, `approved` or `writing` while the writer drafts the post, `completed` once the draft post is written, `failed` when planning or the last writer run failed.",
             },
             postId: {
               type: ["string", "null"],
@@ -10687,9 +11049,9 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
                 briefId: { type: "string", description: "Use with getGeoContentBrief and approveGeoContentBrief." },
                 status: {
                   type: "string",
-                  enum: ["draft", "approved", "writing", "completed", "failed"],
+                  enum: ["planning", "draft", "approved", "writing", "completed", "failed"],
                   description:
-                    "`draft` until approved, `approved` or `writing` while the writer drafts the post, `completed` once the draft post is written, `failed` when the last writer run failed.",
+                    "`planning` while the planner researches the outline, `draft` until approved, `approved` or `writing` while the writer drafts the post, `completed` once the draft post is written, `failed` when planning or the last writer run failed.",
                 },
                 postId: {
                   type: ["string", "null"],
@@ -10855,9 +11217,9 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
                 briefId: { type: "string", description: "Use with getGeoContentBrief and approveGeoContentBrief." },
                 status: {
                   type: "string",
-                  enum: ["draft", "approved", "writing", "completed", "failed"],
+                  enum: ["planning", "draft", "approved", "writing", "completed", "failed"],
                   description:
-                    "`draft` until approved, `approved` or `writing` while the writer drafts the post, `completed` once the draft post is written, `failed` when the last writer run failed.",
+                    "`planning` while the planner researches the outline, `draft` until approved, `approved` or `writing` while the writer drafts the post, `completed` once the draft post is written, `failed` when planning or the last writer run failed.",
                 },
                 postId: {
                   type: ["string", "null"],
@@ -11018,9 +11380,9 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
                 briefId: { type: "string", description: "Use with getGeoContentBrief and approveGeoContentBrief." },
                 status: {
                   type: "string",
-                  enum: ["draft", "approved", "writing", "completed", "failed"],
+                  enum: ["planning", "draft", "approved", "writing", "completed", "failed"],
                   description:
-                    "`draft` until approved, `approved` or `writing` while the writer drafts the post, `completed` once the draft post is written, `failed` when the last writer run failed.",
+                    "`planning` while the planner researches the outline, `draft` until approved, `approved` or `writing` while the writer drafts the post, `completed` once the draft post is written, `failed` when planning or the last writer run failed.",
                 },
                 postId: {
                   type: ["string", "null"],
@@ -14340,9 +14702,9 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
       },
       status: {
         type: "string",
-        enum: ["draft", "approved", "writing", "completed", "failed"],
+        enum: ["planning", "draft", "approved", "writing", "completed", "failed"],
         description:
-          "`draft` until approved, `approved` or `writing` while the writer drafts the post, `completed` once the draft post is written, `failed` when the last writer run failed.",
+          "`planning` while the planner researches the outline, `draft` until approved, `approved` or `writing` while the writer drafts the post, `completed` once the draft post is written, `failed` when planning or the last writer run failed.",
       },
       runId: {
         type: ["string", "null"],
@@ -15301,11 +15663,7 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
     },
     required: ["pitch", "scheduledAt"],
   },
-  setAutopilotWorkflowEnabled: {
-    type: "object",
-    properties: { enabled: { type: "boolean" }, warning: { type: ["string", "null"] } },
-    required: ["enabled"],
-  },
+  setAutopilotWorkflowEnabled: { type: "object", properties: { enabled: { type: "boolean" } }, required: ["enabled"] },
   startAutopilotRun: {
     type: "object",
     properties: { runId: { type: "string" }, alreadyRunning: { type: "boolean" } },
@@ -16444,9 +16802,9 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
           },
           status: {
             type: "string",
-            enum: ["draft", "approved", "writing", "completed", "failed"],
+            enum: ["planning", "draft", "approved", "writing", "completed", "failed"],
             description:
-              "`draft` until approved, `approved` or `writing` while the writer drafts the post, `completed` once the draft post is written, `failed` when the last writer run failed.",
+              "`planning` while the planner researches the outline, `draft` until approved, `approved` or `writing` while the writer drafts the post, `completed` once the draft post is written, `failed` when planning or the last writer run failed.",
           },
           autoApproved: {
             type: "boolean",
@@ -16794,6 +17152,11 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
                 type: "boolean",
                 description: "Also scan search-capable models without web search.",
               },
+              shoppingTracking: {
+                type: "boolean",
+                description:
+                  "Sample ChatGPT shopping results for every tracked prompt on each scan: each prompt is asked 3 times in total, and the 2 extra answers count as AI answers.",
+              },
               pausedAutoPromptIds: {
                 type: "array",
                 items: { type: "string" },
@@ -16848,6 +17211,7 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
               "enforceZdr",
               "nonZdrApprovedEngines",
               "trackWithoutSearch",
+              "shoppingTracking",
               "pausedAutoPromptIds",
               "removedAutoPromptIds",
               "enabled",
