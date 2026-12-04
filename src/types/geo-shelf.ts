@@ -38,3 +38,35 @@ export interface GeoShelfListResponse {
   nextOffset: number | null;
   organization: Organization;
 }
+
+interface GeoCitedSourceCitationFields {
+  score: number;
+  citations: number;
+  previousCitations: number | null;
+  trend: "rising" | "steady" | "falling" | "new" | null;
+  promptCount: number;
+  engines: string[];
+  firstCitedAt: string;
+  lastCitedAt: string;
+  brandState: "present" | "absent" | "blocked" | "unknown";
+  competitorsPresent: string[];
+  opportunity: "outreach_target" | "community" | "owned" | "ignore";
+  opportunityScore: number;
+}
+
+export interface GeoCitedSourceScoresResponse {
+  from: string;
+  to: string;
+  trackedEngines: string[];
+  sources: Array<
+    GeoCitedSourceCitationFields & {
+      domain: string;
+      sourceClass: "owned" | "competitor" | "ugc" | "reference" | "regulator" | "marketplace" | "news" | "blog_review";
+      urlCount: number;
+      angle: string | null;
+      topUrls: Array<GeoCitedSourceCitationFields & { url: string; title: string | null; fetchedAt: string | null }>;
+    }
+  >;
+  hints: Array<{ code: "no_competitors_tracked"; message: string }>;
+  organization: Organization;
+}

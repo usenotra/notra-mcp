@@ -9,6 +9,7 @@ import {
   getGeoSentimentSchema,
   getGeoSnapshotSchema,
   geoSnapshotOutputSchema,
+  listCitedSourceScoresSchema,
   listGeoSentimentEvidenceSchema,
   listGeoShelfSourcesSchema,
 } from "../schemas/geo-diagnostics.js";
@@ -148,5 +149,23 @@ export function registerGeoDiagnosticTools(server: ToolRegistry, client: NotraCl
       outputSchema: shareJsonSchema(apiOutputSchema("listGeoShelfSources")),
     },
     ({ projectId, ...params }) => handleError(() => client.listGeoShelfSources(projectId, params)),
+  );
+
+  server.tool(
+    {
+      name: "list_cited_source_scores",
+      description:
+        'Rank the domains AI answers cite for a project, to find outreach targets. Without days or from, covers the last 30 days. Each domain gets a consistency score (0-100) from engine coverage, distinct prompts, citations and recency with trend, a sourceClass (owned, competitor, ugc, reference, regulator, marketplace, news or blog_review), brandState (present, absent, blocked or unknown), the tracked competitorsPresent, previousCitations and trend against the window before, an opportunity (outreach_target, community, owned or ignore) with a suggested angle, an opportunityScore that combines all of these to rank what to work on first, and its topUrls scored the same way. outreach_target means a third-party page lists a tracked competitor but not the brand, or a page cited often enough blocks automated reads. Returns from, to, trackedEngines, sources, hints (for example no_competitors_tracked, with the fix) and the organization. For pitchable pages pass class ["blog_review", "news"], opportunity outreach_target and sort opportunity_score.',
+      annotations: {
+        title: "List Cited Source Scores",
+        readOnlyHint: true,
+        openWorldHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+      },
+      inputSchema: shareJsonSchema(listCitedSourceScoresSchema),
+      outputSchema: shareJsonSchema(apiOutputSchema("listCitedSourceScores")),
+    },
+    ({ projectId, ...params }) => handleError(() => client.listCitedSourceScores(projectId, params)),
   );
 }
