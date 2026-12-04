@@ -463,6 +463,7 @@ GEO features are scoped to a project. Most GEO tools take a `projectId`; call `l
 | `list_geo_scans`                   | List scans with pagination                                  |
 | `get_geo_scan`                     | Get a scan and its status                                   |
 | `get_geo_snapshot`                 | Compact cross-signal diagnosis and recommended next actions |
+| `list_geo_whats_next`              | Everything waiting on a person, ranked by what to do first  |
 | `get_geo_changes`                  | Changes between the two latest scans                        |
 | `get_geo_visibility_overview`      | Mention rates per answer engine                             |
 | `get_geo_visibility_timeseries`    | Daily mention counts per engine                             |

@@ -10,6 +10,8 @@ export const getGeoSnapshotSchema = z.object({
 
 export const getGeoChangesSchema = z.object({ projectId: projectIdSchema });
 
+export const listGeoWhatsNextSchema = z.object({ projectId: projectIdSchema });
+
 export const getGeoPromptHistorySchema = z.object({
   projectId: projectIdSchema,
   promptId: geoResourceIdSchema.describe("Tracked prompt ID from list_geo_prompts or a prompt result summary"),

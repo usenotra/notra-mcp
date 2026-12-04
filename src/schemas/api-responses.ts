@@ -136,6 +136,7 @@ export type ApiOperationId =
   | "listGeoShelfSources"
   | "listGeoTrafficJourneys"
   | "listGeoTrafficPages"
+  | "listGeoWhatsNext"
   | "listIntegrations"
   | "listOutreachPitches"
   | "listPostAuthors"
@@ -12228,6 +12229,193 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
     },
     required: ["configured", "pages", "organization"],
     description: "AI crawler and AI referral requests per page, source and visitor type.",
+  },
+  listGeoWhatsNext: {
+    type: "object",
+    properties: {
+      items: {
+        type: "array",
+        items: {
+          type: "object",
+          properties: {
+            key: {
+              type: "string",
+              description:
+                "Stable item key, such as `todo:<id>`, `finding:<id>`, `readiness:<checkId>` or `gap:prompt:<id>`.",
+            },
+            rank: { type: "integer", description: "Position in the list, 1 first." },
+            featured: {
+              type: "boolean",
+              description: "Whether the dashboard's What's next card shows it: the few items worth doing first.",
+            },
+            source: {
+              type: "string",
+              enum: ["todo", "draft", "readiness", "gap"],
+              description:
+                "`todo`: a problem only a person can fix. `draft`: an Autopilot draft waiting for review. `readiness`: a failing agent readiness check. `gap`: a content gap nobody is writing.",
+            },
+            category: {
+              type: "string",
+              enum: [
+                "blocker",
+                "setting",
+                "site_fix_draft",
+                "draft",
+                "essential_fix",
+                "todo",
+                "recommended_fix",
+                "content_gap",
+                "api_agent_fix",
+              ],
+              description:
+                "Ranking group, by return on the time it takes: blockers, settings that clear a queue, site fixes and then posts Autopilot drafted, essential readiness fixes, other to-dos, recommended fixes, content gaps, and checks that only matter to agents using an API.",
+            },
+            score: {
+              type: "number",
+              description: "Order within the category, higher first. Only comparable inside one category.",
+            },
+            title: { type: "string", description: "What to do, in a few words." },
+            detail: {
+              type: ["string", "null"],
+              description: "What is wrong and why it matters. Null when there is none.",
+            },
+            url: {
+              type: ["string", "null"],
+              description: "Where to act on it: the Notra dashboard page, or the page the to-do is about.",
+            },
+            codingPrompt: {
+              type: ["string", "null"],
+              description: "A paste-ready prompt for a coding agent when the fix is in the site's code.",
+            },
+            todo: {
+              type: ["object", "null"],
+              properties: {
+                id: { type: "string", description: "Autopilot to-do ID." },
+                kind: {
+                  type: "string",
+                  description: "To-do kind, such as `crawlers_blocked`, `page_not_indexed` or `auto_publish_offer`.",
+                },
+                fixable: {
+                  type: "boolean",
+                  description: "Whether Autopilot can fix it itself in the site's repository.",
+                },
+              },
+              required: ["id", "kind", "fixable"],
+              description: "The Autopilot to-do. Null unless `source` is `todo`.",
+            },
+            draft: {
+              type: ["object", "null"],
+              properties: {
+                findingId: { type: "string", description: "Autopilot finding ID." },
+                type: {
+                  type: "string",
+                  enum: ["pull_request", "notra"],
+                  description: "`pull_request`: an open pull request on GitHub. `notra`: a draft saved in Notra.",
+                },
+                pullRequestUrl: {
+                  type: ["string", "null"],
+                  description: "The pull request on GitHub. Null for a draft saved in Notra.",
+                },
+                waitingSince: { type: "string", description: "When it started waiting for a review (ISO 8601)." },
+              },
+              required: ["findingId", "type", "pullRequestUrl", "waitingSince"],
+              description: "The Autopilot draft. Null unless `source` is `draft`.",
+            },
+            readiness: {
+              type: ["object", "null"],
+              properties: {
+                checkId: { type: "string", description: "Agent readiness check ID, as in the readiness report." },
+                result: {
+                  type: "string",
+                  enum: ["failed", "partial"],
+                  description: "Whether the check failed or only partly passed.",
+                },
+                tier: {
+                  type: "string",
+                  enum: ["essential", "recommended", "bonus"],
+                  description: "Score tier of the check.",
+                },
+              },
+              required: ["checkId", "result", "tier"],
+              description: "The readiness check. Null unless `source` is `readiness`.",
+            },
+            gap: {
+              type: ["object", "null"],
+              properties: {
+                signal: {
+                  oneOf: [
+                    {
+                      type: "object",
+                      properties: {
+                        kind: { type: "string", enum: ["answers"] },
+                        engines: {
+                          type: "array",
+                          items: { type: "string" },
+                          description: "Engine families whose answers don't mention you yet.",
+                        },
+                      },
+                      required: ["kind", "engines"],
+                    },
+                    {
+                      type: "object",
+                      properties: {
+                        kind: { type: "string", enum: ["search"] },
+                        impressions: { type: "number", description: "Search impressions for queries no page answers." },
+                      },
+                      required: ["kind", "impressions"],
+                    },
+                  ],
+                  description: "What makes it a gap.",
+                },
+                sourceKind: {
+                  type: "string",
+                  enum: ["prompt", "ai_search", "search_console"],
+                  description: "Where the gap comes from.",
+                },
+                sourceId: {
+                  type: ["string", "null"],
+                  description: "ID of the prompt, AI search group or Search Console gap it comes from.",
+                },
+                topic: { type: "string", description: "The question or query to write about." },
+              },
+              required: ["signal", "sourceKind", "sourceId", "topic"],
+              description: "The content gap. Null unless `source` is `gap`.",
+            },
+          },
+          required: [
+            "key",
+            "rank",
+            "featured",
+            "source",
+            "category",
+            "score",
+            "title",
+            "detail",
+            "url",
+            "codingPrompt",
+            "todo",
+            "draft",
+            "readiness",
+            "gap",
+          ],
+        },
+      },
+      organization: {
+        type: "object",
+        properties: {
+          id: {
+            type: "string",
+            description: "Workspace ID. Account API keys can send it, or the slug, as X-Notra-Organization-Id.",
+          },
+          slug: { type: "string", description: "URL-safe workspace handle, unique across Notra." },
+          name: { type: "string", description: "Workspace display name." },
+          logo: { type: ["string", "null"], description: "Workspace logo image URL. Null when none is set." },
+        },
+        required: ["id", "slug", "name", "logo"],
+        description: "Workspace the request ran in.",
+      },
+    },
+    required: ["items", "organization"],
   },
   listIntegrations: {
     type: "object",

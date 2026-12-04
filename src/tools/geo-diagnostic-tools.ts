@@ -12,6 +12,7 @@ import {
   listCitedSourceScoresSchema,
   listGeoSentimentEvidenceSchema,
   listGeoShelfSourcesSchema,
+  listGeoWhatsNextSchema,
 } from "../schemas/geo-diagnostics.js";
 import { loadGeoSnapshot } from "../utils/geo-snapshot.js";
 import { handleError } from "../utils/mcp.js";
@@ -35,6 +36,24 @@ export function registerGeoDiagnosticTools(server: ToolRegistry, client: NotraCl
       outputSchema: shareJsonSchema(geoSnapshotOutputSchema),
     },
     ({ projectId, ...window }) => handleError(() => loadGeoSnapshot(client, projectId, window)),
+  );
+
+  server.tool(
+    {
+      name: "list_geo_whats_next",
+      description:
+        "List everything in a GEO project waiting on a person, ranked by what it returns for the time it takes, so the first items are the ones to do first: blockers, settings that clear a queue, Autopilot site fixes and drafts to review, failing readiness checks, other to-dos, content gaps and checks that only matter to API agents. Leaves out items dismissed in the dashboard. Returns items (per item: key, rank, featured, source, category, title, detail, url to act on it, codingPrompt for fixes in the site's code, and the matching todo, draft, readiness or gap details) and the organization. featured marks the few items the dashboard's What's next card shows.",
+      annotations: {
+        title: "List GEO What's Next",
+        readOnlyHint: true,
+        openWorldHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+      },
+      inputSchema: shareJsonSchema(listGeoWhatsNextSchema),
+      outputSchema: shareJsonSchema(apiOutputSchema("listGeoWhatsNext")),
+    },
+    ({ projectId }) => handleError(() => client.listGeoWhatsNext(projectId)),
   );
 
   server.tool(

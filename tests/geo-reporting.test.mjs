@@ -124,6 +124,78 @@ before(
           hints: [{ code: "no_competitors_tracked", message: "Add competitors." }],
           organization,
         };
+      } else if (path.endsWith("/whats-next")) {
+        const item = {
+          score: 1,
+          detail: null,
+          codingPrompt: null,
+          todo: null,
+          draft: null,
+          readiness: null,
+          gap: null,
+        };
+        data = {
+          items: [
+            {
+              ...item,
+              key: "todo:todo-1",
+              rank: 1,
+              featured: true,
+              source: "todo",
+              category: "blocker",
+              score: 90,
+              title: "Let AI crawlers in",
+              detail: "robots.txt blocks GPTBot.",
+              url: "https://example.com/robots.txt",
+              codingPrompt: "Allow GPTBot in robots.txt.",
+              todo: { id: "todo-1", kind: "crawlers_blocked", fixable: true },
+            },
+            {
+              ...item,
+              key: "finding:finding-1",
+              rank: 2,
+              featured: true,
+              source: "draft",
+              category: "site_fix_draft",
+              title: "Review the FAQ schema fix",
+              url: "https://github.com/example/site/pull/7",
+              draft: {
+                findingId: "finding-1",
+                type: "pull_request",
+                pullRequestUrl: "https://github.com/example/site/pull/7",
+                waitingSince: "2026-10-30T09:00:00.000Z",
+              },
+            },
+            {
+              ...item,
+              key: "readiness:llms-txt",
+              rank: 3,
+              featured: false,
+              source: "readiness",
+              category: "recommended_fix",
+              title: "Add llms.txt",
+              url: null,
+              readiness: { checkId: "llms-txt", result: "partial", tier: "recommended" },
+            },
+            {
+              ...item,
+              key: "gap:prompt:prompt-1",
+              rank: 4,
+              featured: false,
+              source: "gap",
+              category: "content_gap",
+              title: "Write about pricing",
+              url: "https://app.usenotra.com/example/geo/gaps",
+              gap: {
+                signal: { kind: "answers", engines: ["openai"] },
+                sourceKind: "prompt",
+                sourceId: "prompt-1",
+                topic: "Best GEO tools for startups",
+              },
+            },
+          ],
+          organization,
+        };
       } else if (path.endsWith("/visibility/content-citations")) {
         data = {
           configured,
@@ -385,4 +457,28 @@ test("cited source scores send the filters and keep nullable trend fields and hi
     structuredContent.hints.map((hint) => hint.code),
     ["no_competitors_tracked"],
   );
+});
+
+test("what's next keeps the API's ranked items, featured flags and per-source details", async () => {
+  apiRequests.length = 0;
+  const { content, structuredContent } = await rpc("tools/call", {
+    name: "list_geo_whats_next",
+    arguments: { projectId: "active" },
+  });
+  assert.deepEqual(JSON.parse(content[0].text), structuredContent);
+  const request = apiRequests.find((url) => url.pathname.endsWith("/whats-next"));
+  assert.ok(request, "what's next route was not called");
+  assert.match(request.pathname, /\/projects\/active\/geo\/whats-next$/);
+  assert.deepEqual(
+    structuredContent.items.map(({ rank, featured, source }) => [rank, featured, source]),
+    [
+      [1, true, "todo"],
+      [2, true, "draft"],
+      [3, false, "readiness"],
+      [4, false, "gap"],
+    ],
+  );
+  assert.equal(structuredContent.items[0].codingPrompt, "Allow GPTBot in robots.txt.");
+  assert.equal(structuredContent.items[2].url, null);
+  assert.deepEqual(structuredContent.items[3].gap.signal, { kind: "answers", engines: ["openai"] });
 });
