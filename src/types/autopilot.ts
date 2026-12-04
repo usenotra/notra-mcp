@@ -37,7 +37,7 @@ export interface AutopilotStatusResponse {
     | {
         runId: string;
         type: "autopilot";
-        trigger: "manual" | "cron" | "onboarding" | "github" | "suggestion";
+        trigger: "manual" | "cron" | "onboarding" | "github" | "suggestion" | "slack";
         workflowKey: string | null;
         startedAt: string;
       }
@@ -47,13 +47,6 @@ export interface AutopilotStatusResponse {
     id: string;
     name: string;
     enabled: boolean;
-    schedule: {
-      frequency: "daily" | "weekly" | "monthly";
-      hour: number;
-      minute: number;
-      dayOfWeek?: number;
-      dayOfMonth?: number;
-    } | null;
     lastRunAt: string | null;
   }[];
   openFindings: {
