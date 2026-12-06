@@ -83,6 +83,7 @@ Only collected when \`shoppingTracking\` is on in the project settings, which ne
 - \`days\` is a rolling window ending today; \`from\`/\`to\` is a fixed window of UTC days and replaces \`days\`.
 - Without either, these tools cover all stored history: \`get_geo_visibility_overview\`, \`get_geo_visibility_timeseries\`, \`list_geo_prompt_result_summaries\`, \`get_geo_competitor_share\`, \`get_geo_language_share\`, and the visibility and competitor sections of \`get_geo_snapshot\`.
 - Without either, these cover the last 30 days: \`get_geo_competitor_detail\`, sentiment, \`get_geo_persona_activity\`, \`get_geo_content_citations\`, \`list_cited_source_scores\`, shopping, AI traffic and website analytics. MCP server analytics cover the last 14 days. \`get_geo_traffic_log\` returns the latest events from the last 90 days.
+- Content gaps use the latest answers from the last 30 days and take no window. \`get_geo_changes\` compares the two latest scans. In \`get_geo_snapshot\`, \`days\` or \`from\` applies to the visibility, competitor, sentiment and traffic sections only.
 - Pass the same \`days\` or \`from\`/\`to\` to every tool when comparing numbers across tools.
 `;
 
