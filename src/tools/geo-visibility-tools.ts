@@ -24,7 +24,7 @@ export function registerGeoVisibilityTools(server: ToolRegistry, client: NotraCl
     {
       name: "get_geo_visibility_overview",
       description:
-        "Get GEO mention and visibility rates per answer engine for every engine the project tracks. Without days or from, covers all stored history; pass scanId to read one scan on its own. Returns configured (false when the analytics backend is not set up), engines (per engine: engine ID, checks, mentions, mentionRate, citations, visibility, visibilityRate, avgPosition and lastCheckedAt) and the organization. Metric definitions: notra://geo/glossary.",
+        "Get GEO mention and visibility rates per answer engine for every engine the project tracks. Without days or from, covers all stored history; pass scanId to read one scan on its own. Returns configured, engines (per engine: engine ID, checks, mentions, mentionRate, citations, visibility, visibilityRate, avgPosition and lastCheckedAt) and the organization. Metric definitions: notra://geo/glossary.",
       annotations: {
         title: "Get GEO Visibility Overview",
         readOnlyHint: true,

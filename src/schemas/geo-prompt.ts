@@ -52,14 +52,17 @@ export const bulkUpdateGeoPromptsSchema = z.object({
 export const bulkUpdateGeoPromptsOutputSchema = z.object({
   action: z.enum(GEO_BULK_PROMPT_ACTION_VALUES),
   succeeded: z.number().int().describe("Prompts the action was applied to"),
-  failed: z.number().int().describe("Prompts the API rejected; see each result's error"),
+  failed: z.number().int().describe("Prompts the action failed for; see each result's error"),
   results: z
     .array(
       z.object({
         promptId: z.string(),
         ok: z.boolean(),
         enabled: z.boolean().optional().describe("The prompt's enabled state after enable or disable"),
-        error: z.string().optional().describe("Why the API rejected this prompt, such as an unknown ID"),
+        error: z
+          .string()
+          .optional()
+          .describe("Why the action failed for this prompt, such as an unknown ID, a timeout or a network error"),
       }),
     )
     .describe("One entry per distinct prompt ID, in the order given"),

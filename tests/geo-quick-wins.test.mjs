@@ -213,6 +213,16 @@ test("bulk prompt updates report each prompt and keep going after a failure", as
   assert.deepEqual(deleted.results, [{ promptId: "prompt-3", ok: true }]);
   assert.equal(requests.at(-1).method, "DELETE");
 
+  const allFailed = await rpc("tools/call", {
+    name: "bulk_update_geo_prompts",
+    arguments: { projectId: "project-1", promptIds: ["missing"], action: "enable" },
+  });
+  assert.equal(allFailed.result.isError, true);
+  assert.deepEqual(
+    allFailed.result.structuredContent.results.map(({ ok }) => ok),
+    [false],
+  );
+
   const { result } = await rpc("tools/list");
   const tool = result.tools.find((candidate) => candidate.name === "bulk_update_geo_prompts");
   assert.equal(tool.annotations.destructiveHint, true);

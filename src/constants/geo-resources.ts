@@ -136,7 +136,7 @@ Needs \`shoppingTracking\` on (\`get_geo_settings\`). Read \`triggerRate\` first
 
 ## What should we write next, and did it work?
 
-1. \`list_geo_content_gaps\`, then \`plan_geo_content_brief\` with \`sourceKind: "gap"\` (uses credits; confirm first).
+1. \`list_geo_content_gaps\`, then \`plan_geo_content_brief\` with \`sourceKind: "gap"\`, the gap row's \`id\` as \`sourceId\` and its prompt as \`topic\` (uses credits; confirm first).
 2. After publishing: \`get_geo_content_citations\` for first citations and lift, and \`rescan_geo_prompt\` to re-check the targeted prompt.
 
 ## Do AI crawlers and assistants visit the site?
@@ -153,6 +153,6 @@ Needs \`shoppingTracking\` on (\`get_geo_settings\`). Read \`triggerRate\` first
 ## Rules of thumb
 
 - Use the same window on every tool you compare; defaults differ (see the glossary).
-- Report the denominator with every rate: checks for visibility, runs for shopping, classified mentions for sentiment.
+- Report the denominator with every rate: checks for visibility, runs for shopping, classified mentions for the sentiment score and shares, all mentions for classificationCoverage.
 - Scans, sequence and persona runs, persona generation and content briefs use billed AI credits; confirm with the user first.
 `;
