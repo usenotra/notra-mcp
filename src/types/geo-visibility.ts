@@ -1,6 +1,6 @@
 import type { Organization } from "./api.js";
 
-export interface GeoSparklinePoint {
+interface GeoSparklinePoint {
   day: string;
   value: number;
 }
@@ -35,7 +35,7 @@ export interface GeoVisibilityTimeseriesResponse {
   organization: Organization;
 }
 
-export interface GeoContentImpact {
+interface GeoContentImpact {
   status: "ok" | "not_enough_data";
   windowDays: number;
   answersBefore: number;
@@ -68,7 +68,7 @@ export interface GeoContentCitationsResponse {
   organization: Organization;
 }
 
-export interface GeoVisibilityPromptResultsResponse {
+interface GeoVisibilityPromptResultsResponse {
   configured: boolean;
   results: Array<{
     promptId: string;

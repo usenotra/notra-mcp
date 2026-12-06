@@ -1,6 +1,6 @@
 import type { Organization } from "./api.js";
 
-export interface GeoWhatsNextItem {
+interface GeoWhatsNextItem {
   key: string;
   rank: number;
   featured: boolean;

@@ -1,6 +1,6 @@
 import type { Organization } from "./api.js";
 
-export interface CommentedPost {
+interface CommentedPost {
   postId: string;
   title: string;
   openThreads: number;
@@ -17,14 +17,14 @@ export interface CommentedPostsResponse {
   organization: Organization;
 }
 
-export interface PostCommentReply {
+interface PostCommentReply {
   id: string;
   author: string;
   body: string;
   createdAt: string;
 }
 
-export interface PostCommentThread {
+interface PostCommentThread {
   id: string;
   quote: string | null;
   author: string;

@@ -1,6 +1,6 @@
 import type { Organization } from "./api.js";
 
-export interface GeoProject {
+interface GeoProject {
   id: string;
   name: string;
   brandSettingsId: string;

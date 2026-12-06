@@ -4,7 +4,6 @@ import {
   ORGANIZATION_ID_HEADER,
   ORGANIZATION_ID_REQUEST_HEADERS,
   ORGANIZATION_KEY_MISMATCH_ERROR,
-  ORGANIZATION_SCOPE_PATTERN,
   ORGANIZATION_SELECTION_REQUIRED_ERROR,
   WORKSPACE_ACCESS_REVOKED_ERROR,
   WORKSPACE_CHOICES_LISTED_MAX,
@@ -37,7 +36,7 @@ function normalizeOrganizationId(value: string | null | undefined): string | und
 }
 
 /** The workspace an MCP client selected via `X-Notra-Organization-Id` (or its `X-Organization-Id` alias). */
-export function readOrganizationIdHeader(headers: Headers): string | undefined {
+function readOrganizationIdHeader(headers: Headers): string | undefined {
   for (const name of ORGANIZATION_ID_REQUEST_HEADERS) {
     const organizationId = normalizeOrganizationId(headers.get(name));
     if (organizationId) {
@@ -45,18 +44,6 @@ export function readOrganizationIdHeader(headers: Headers): string | undefined {
     }
   }
   return undefined;
-}
-
-/**
- * The workspace a connection URL is scoped to (`/mcp/{organization}`, id or
- * slug). Returns null for a malformed segment so callers can reject it.
- */
-export function readOrganizationScope(params: Record<string, unknown> | undefined): string | null | undefined {
-  const value = params?.organization;
-  if (value === undefined) {
-    return undefined;
-  }
-  return typeof value === "string" && ORGANIZATION_SCOPE_PATTERN.test(value) ? value : null;
 }
 
 /**

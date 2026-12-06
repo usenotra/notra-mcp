@@ -4,7 +4,7 @@ import type { SITE_AUTHOR_LINK_FIELDS, SITE_AUTHOR_PAGE_LAYOUT_VALUES } from "..
 type SiteAuthorLinkField = (typeof SITE_AUTHOR_LINK_FIELDS)[number];
 type SiteAuthorPageLayout = (typeof SITE_AUTHOR_PAGE_LAYOUT_VALUES)[number];
 
-export interface SiteSummary {
+interface SiteSummary {
   id: string;
   name: string;
   url: string;
@@ -17,7 +17,7 @@ export interface SiteListResponse {
   sites: SiteSummary[];
 }
 
-export type SiteAuthor = {
+type SiteAuthor = {
   id: string;
   ref: string;
   name: string;
@@ -81,7 +81,7 @@ export interface PublishSiteDesignResponse {
   deploymentQueued: boolean;
 }
 
-export interface SiteDetail {
+interface SiteDetail {
   id: string;
   projectId: string;
   name: string;
@@ -105,7 +105,7 @@ export interface SiteDetail {
   createdAt: string;
 }
 
-export interface SiteDeployment {
+interface SiteDeployment {
   id: string;
   kind: "production" | "preview";
   previewKey: string | null;

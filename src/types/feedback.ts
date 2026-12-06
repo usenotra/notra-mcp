@@ -1,10 +1,10 @@
 import type { FEEDBACK_KIND_VALUES, FEEDBACK_STATUS_VALUES } from "../constants/feedback.js";
 import type { Pagination } from "./api.js";
 
-export type FeedbackStatus = (typeof FEEDBACK_STATUS_VALUES)[number];
-export type FeedbackKind = (typeof FEEDBACK_KIND_VALUES)[number];
+type FeedbackStatus = (typeof FEEDBACK_STATUS_VALUES)[number];
+type FeedbackKind = (typeof FEEDBACK_KIND_VALUES)[number];
 
-export interface FeedbackEntry {
+interface FeedbackEntry {
   id: string;
   projectId: string | null;
   source: "mcp" | "api" | "sdk";

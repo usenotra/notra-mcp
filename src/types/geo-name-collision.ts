@@ -1,6 +1,6 @@
 import type { Organization } from "./api.js";
 
-export interface GeoNameCollision {
+interface GeoNameCollision {
   id: string;
   name: string;
   domain: string;

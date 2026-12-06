@@ -40,7 +40,7 @@ export interface GeoWebAnalyticsResponse {
   organization: Organization;
 }
 
-export type GeoWebUtmDimension = "source" | "medium" | "campaign" | "term" | "content";
+type GeoWebUtmDimension = "source" | "medium" | "campaign" | "term" | "content";
 
 export interface GeoWebAnalyticsUtmParams extends GeoTrafficFilterParams {
   dimension: GeoWebUtmDimension;

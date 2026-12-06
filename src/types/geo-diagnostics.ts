@@ -7,7 +7,7 @@ import type { GeoShelfListResponse } from "./geo-shelf.js";
 import type { GeoTrafficOverviewResponse } from "./geo-traffic.js";
 import type { GeoVisibilityCompetitorShareResponse, GeoVisibilityOverviewResponse } from "./geo-visibility.js";
 
-export interface GeoSentimentBucket {
+interface GeoSentimentBucket {
   totalChecks: number;
   mentions: number;
   positive: number;

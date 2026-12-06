@@ -2,7 +2,7 @@ import { POST_PREVIEW_POLL_MS, POST_PREVIEW_STOPPED_STATUSES } from "../constant
 import type { SitePostPreview, SitePostPreviewResponse } from "../types/site.js";
 
 /** The latest build is serving, or it stopped: nothing left to wait for. */
-export function postPreviewSettled(preview: SitePostPreview | null): boolean {
+function postPreviewSettled(preview: SitePostPreview | null): boolean {
   return !preview || preview.latestLive || preview.deleting || POST_PREVIEW_STOPPED_STATUSES.has(preview.status);
 }
 

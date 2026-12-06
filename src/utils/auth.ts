@@ -10,7 +10,7 @@ import type { AuthContext, OAuthConfig } from "../types/auth.js";
 
 const remoteJwksByUrl = new Map<string, ReturnType<typeof createRemoteJWKSet>>();
 
-export class AuthError extends Error {
+class AuthError extends Error {
   readonly code = "invalid_token";
 
   constructor(message = "Invalid bearer token") {

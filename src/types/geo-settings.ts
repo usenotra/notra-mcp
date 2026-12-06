@@ -33,7 +33,7 @@ export interface GeoSettingsResponse {
   organization: Organization;
 }
 
-export interface GeoEngine {
+interface GeoEngine {
   id: string;
   label: string;
   provider: string;

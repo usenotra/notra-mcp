@@ -2,8 +2,8 @@ import type { GEO_TRAFFIC_CATEGORY_VALUES, GEO_TRAFFIC_VISITOR_TYPE_VALUES } fro
 import type { Organization } from "./api.js";
 import type { GeoWindowParams } from "./geo-common.js";
 
-export type GeoTrafficVisitorTypeFilter = (typeof GEO_TRAFFIC_VISITOR_TYPE_VALUES)[number];
-export type GeoTrafficCategory = (typeof GEO_TRAFFIC_CATEGORY_VALUES)[number];
+type GeoTrafficVisitorTypeFilter = (typeof GEO_TRAFFIC_VISITOR_TYPE_VALUES)[number];
+type GeoTrafficCategory = (typeof GEO_TRAFFIC_CATEGORY_VALUES)[number];
 export type GeoVisitorType = "crawler" | "ai_referral" | "human" | "unknown";
 
 export interface GeoTrafficOverviewResponse {
@@ -113,9 +113,9 @@ export interface GeoTrafficPagesResponse {
   organization: Organization;
 }
 
-export type GeoMcpEventStatus = "ok" | "tool_error" | "rpc_error";
+type GeoMcpEventStatus = "ok" | "tool_error" | "rpc_error";
 
-export interface GeoMcpIntent {
+interface GeoMcpIntent {
   intent: string;
   tool: string;
   calls: number;
@@ -187,7 +187,7 @@ export interface GeoMcpAnalyticsResponse {
   organization: Organization;
 }
 
-export interface GeoMcpToolNeighbor {
+interface GeoMcpToolNeighbor {
   tool: string;
   calls: number;
   afterFailure: number;

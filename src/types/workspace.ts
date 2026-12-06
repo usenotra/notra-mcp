@@ -1,6 +1,6 @@
 import type { Organization } from "./api.js";
 
-export type AuthenticationIdentity =
+type AuthenticationIdentity =
   | {
       type: "apiKey";
     }
@@ -10,7 +10,7 @@ export type AuthenticationIdentity =
       scopes: string[];
     };
 
-export interface WorkspaceMembership extends Organization {
+interface WorkspaceMembership extends Organization {
   role: string | null;
   status: "active" | "pending";
   isCurrent: boolean;

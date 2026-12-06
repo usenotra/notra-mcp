@@ -42,7 +42,7 @@ function projectWorkspaceContext(context: WorkspaceContextResponse, selected: bo
   };
 }
 
-export async function getWhoAmI(client: NotraClient): Promise<WhoAmIResponse> {
+async function getWhoAmI(client: NotraClient): Promise<WhoAmIResponse> {
   const context = await client.getWorkspaceContext();
   const selected = !isWorkspaceSelectionRequired(context, getRequestAuth());
   return {

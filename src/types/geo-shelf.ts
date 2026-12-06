@@ -78,6 +78,6 @@ export interface GeoCitedSourceScoresResponse {
   organization: Organization;
 }
 
-export const GEO_CITED_SOURCE_HINT_CODES = ["no_competitors_tracked", "presence_recheck_pending"] as const;
+const GEO_CITED_SOURCE_HINT_CODES = ["no_competitors_tracked", "presence_recheck_pending"] as const;
 
-export type GeoCitedSourceHintCode = (typeof GEO_CITED_SOURCE_HINT_CODES)[number];
+type GeoCitedSourceHintCode = (typeof GEO_CITED_SOURCE_HINT_CODES)[number];
