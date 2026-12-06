@@ -2,7 +2,7 @@ import type { Organization } from "./api.js";
 import type { GeoImportIssue } from "./geo-common.js";
 import type { ImportSource } from "./import.js";
 
-export interface GeoPrompt {
+interface GeoPrompt {
   id: string;
   prompt: string;
   enabled: boolean;
@@ -36,7 +36,7 @@ export interface ImportGeoPromptsResponse {
   organization: Organization;
 }
 
-export interface GeoPromptSuggestion {
+interface GeoPromptSuggestion {
   id: string;
   prompt: string;
   title: string | null;

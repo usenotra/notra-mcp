@@ -86,14 +86,14 @@ export interface CreatePostRequest {
   status?: PostStatus;
 }
 
-export type PostStatus = (typeof POST_STATUS_VALUES)[number];
-export type ContentType = (typeof CONTENT_TYPE_VALUES)[number];
-export type GeneratableContentType = (typeof GENERATABLE_CONTENT_TYPE_VALUES)[number];
-export type CreatableContentType = (typeof CREATABLE_CONTENT_TYPE_VALUES)[number];
-export type LookbackWindow = "current_day" | "yesterday" | "last_7_days" | "last_14_days" | "last_30_days";
-export type ToneProfile = "Conversational" | "Professional" | "Casual" | "Formal";
+type PostStatus = (typeof POST_STATUS_VALUES)[number];
+type ContentType = (typeof CONTENT_TYPE_VALUES)[number];
+type GeneratableContentType = (typeof GENERATABLE_CONTENT_TYPE_VALUES)[number];
+type CreatableContentType = (typeof CREATABLE_CONTENT_TYPE_VALUES)[number];
+type LookbackWindow = "current_day" | "yesterday" | "last_7_days" | "last_14_days" | "last_30_days";
+type ToneProfile = "Conversational" | "Professional" | "Casual" | "Formal";
 
-export type Language = (typeof LANGUAGE_VALUES)[number];
+type Language = (typeof LANGUAGE_VALUES)[number];
 
 export interface GeneratePostRequest {
   contentType: GeneratableContentType;
@@ -143,7 +143,7 @@ export interface CreatePostPullRequestResponse {
 
 type JobStatus = "queued" | "running" | "completed" | "failed" | "skipped";
 
-export interface PostGenerationJob {
+interface PostGenerationJob {
   id: string;
   organizationId: string;
   status: JobStatus;
@@ -171,7 +171,7 @@ type PostGenerationEventType =
   | "failed"
   | "skipped";
 
-export interface PostGenerationEvent {
+interface PostGenerationEvent {
   id: string;
   jobId: string;
   type: PostGenerationEventType;
@@ -190,7 +190,7 @@ export interface PostGenerationStatusResponse {
   events: PostGenerationEvent[];
 }
 
-export interface BrandIdentity {
+interface BrandIdentity {
   id: string;
   name: string;
   isDefault: boolean;
@@ -223,9 +223,9 @@ export interface BrandIdentityDeleteResponse {
   disabledEvents: Array<{ id: string; name: string }>;
 }
 
-export type BrandColorRole = "primary" | "secondary" | "accent" | "background" | "foreground" | "neutral" | "custom";
+type BrandColorRole = "primary" | "secondary" | "accent" | "background" | "foreground" | "neutral" | "custom";
 
-export interface BrandColor {
+interface BrandColor {
   id: string;
   role: BrandColorRole;
   name: string | null;
@@ -279,7 +279,7 @@ export interface GenerateBrandIdentityRequest {
 
 type BrandIdentityGenerationStep = "scraping" | "extracting" | "saving";
 
-export interface BrandIdentityGenerationJob {
+interface BrandIdentityGenerationJob {
   id: string;
   organizationId: string;
   brandIdentityId: string | null;
@@ -304,7 +304,7 @@ export interface BrandIdentityGenerationStatusResponse {
   job: BrandIdentityGenerationJob;
 }
 
-export interface GithubIntegration {
+interface GithubIntegration {
   id: string;
   displayName: string;
   owner: string | null;
@@ -312,7 +312,7 @@ export interface GithubIntegration {
   defaultBranch: string | null;
 }
 
-export interface LinearIntegration {
+interface LinearIntegration {
   id: string;
   displayName: string;
   linearOrganizationId: string;
@@ -339,7 +339,7 @@ export interface CreateGithubIntegrationResponse {
   organization: Organization;
 }
 
-export type GithubActivityType = "pull_requests" | "commits" | "releases";
+type GithubActivityType = "pull_requests" | "commits" | "releases";
 
 export interface ListGithubActivityParams {
   type?: GithubActivityType;
@@ -348,7 +348,7 @@ export interface ListGithubActivityParams {
   page?: number;
 }
 
-export interface GithubActivityItem {
+interface GithubActivityItem {
   ref: string;
   title: string;
   body: string | null;
@@ -384,7 +384,7 @@ export interface ListPostsParams {
   brandIdentityId?: string[];
 }
 
-export interface DisabledAutomationRef {
+interface DisabledAutomationRef {
   id: string;
   name: string;
 }
@@ -397,10 +397,10 @@ export interface IntegrationDeleteResponse {
 }
 
 type ScheduleFrequency = "daily" | "weekly" | "monthly";
-export type ScheduleSourceType = "cron";
-export type PublishDestination = "webflow" | "framer" | "custom";
+type ScheduleSourceType = "cron";
+type PublishDestination = "webflow" | "framer" | "custom";
 
-export interface ScheduleCronConfig {
+interface ScheduleCronConfig {
   frequency: ScheduleFrequency;
   hour: number;
   minute: number;
@@ -408,7 +408,7 @@ export interface ScheduleCronConfig {
   dayOfMonth?: number;
 }
 
-export interface Schedule {
+interface Schedule {
   id: string;
   organizationId: string;
   name: string;
@@ -497,7 +497,7 @@ export interface RunScheduleResponse {
   organization: Organization;
 }
 
-export interface ScheduleRun {
+interface ScheduleRun {
   id: string;
   status: "running" | "success" | "failed" | "skipped";
   title: string | null;
@@ -517,7 +517,7 @@ export interface ListScheduleRunsParams {
   limit?: number;
 }
 
-export interface SkillSummary {
+interface SkillSummary {
   id: string;
   name: string;
   description: string;
@@ -525,7 +525,7 @@ export interface SkillSummary {
   updatedAt: string;
 }
 
-export interface Skill extends SkillSummary {
+interface Skill extends SkillSummary {
   content: string;
   createdAt: string;
 }

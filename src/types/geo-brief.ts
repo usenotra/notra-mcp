@@ -5,19 +5,19 @@ import type {
 } from "../constants/geo.js";
 import type { Organization } from "./api.js";
 
-export type GeoContentSubtype = (typeof GEO_CONTENT_SUBTYPE_VALUES)[number];
-export type GeoBriefSourceKind = (typeof GEO_BRIEF_SOURCE_KIND_VALUES)[number];
-export type GeoClaimSourceKind = (typeof GEO_CLAIM_SOURCE_KIND_VALUES)[number];
-export type GeoBriefStatus = "planning" | "draft" | "approved" | "writing" | "completed" | "failed";
+type GeoContentSubtype = (typeof GEO_CONTENT_SUBTYPE_VALUES)[number];
+type GeoBriefSourceKind = (typeof GEO_BRIEF_SOURCE_KIND_VALUES)[number];
+type GeoClaimSourceKind = (typeof GEO_CLAIM_SOURCE_KIND_VALUES)[number];
+type GeoBriefStatus = "planning" | "draft" | "approved" | "writing" | "completed" | "failed";
 
-export interface GeoBriefRef {
+interface GeoBriefRef {
   briefId: string;
   status: GeoBriefStatus;
   postId: string | null;
   workingTitle: string | null;
 }
 
-export interface GeoContentClaimRef {
+interface GeoContentClaimRef {
   agent: string;
   expiresAt: string;
 }
@@ -48,7 +48,7 @@ export interface GeoContentGapsResponse {
   organization: Organization;
 }
 
-export interface GeoBriefDocument {
+interface GeoBriefDocument {
   targetPrompt: string;
   intent: string;
   contentSubtype: GeoContentSubtype;

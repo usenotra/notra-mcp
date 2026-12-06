@@ -1,6 +1,6 @@
 import type { Organization } from "./api.js";
 
-export interface GeoPersonaProfile {
+interface GeoPersonaProfile {
   goals: string[];
   painPoints: string[];
   currentStack: string[];
@@ -8,13 +8,13 @@ export interface GeoPersonaProfile {
   objections: string[];
 }
 
-export interface GeoPersonaMemory {
+interface GeoPersonaMemory {
   id: string;
   kind: string;
   content: string;
 }
 
-export interface GeoPersona {
+interface GeoPersona {
   id: string;
   name: string;
   role: string;
@@ -56,13 +56,13 @@ export interface UpdateGeoPersonaRequest {
   profile?: Partial<GeoPersonaProfile>;
 }
 
-export interface GeoPersonaResultSource {
+interface GeoPersonaResultSource {
   title: string;
   url: string;
   domain: string;
 }
 
-export interface GeoPersonaResult {
+interface GeoPersonaResult {
   scanId: string;
   turn: number;
   engine: string;
@@ -85,7 +85,7 @@ export interface GeoPersonaResultsResponse {
   organization: Organization;
 }
 
-export interface GeoPersonaActivityPoint {
+interface GeoPersonaActivityPoint {
   personaId: string;
   snapshotVersion: string;
   day: string;
@@ -116,9 +116,9 @@ export interface GenerateGeoPersonasRequest {
   promptsOnly?: true;
 }
 
-export type GeoPersonaGenerationStatus = "queued" | "running" | "completed" | "failed";
+type GeoPersonaGenerationStatus = "queued" | "running" | "completed" | "failed";
 
-export interface GeoPersonaGenerationJob {
+interface GeoPersonaGenerationJob {
   id: string;
   status: GeoPersonaGenerationStatus;
   personaId: string | null;

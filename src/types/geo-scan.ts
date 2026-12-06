@@ -1,7 +1,7 @@
 import type { Organization, Pagination } from "./api.js";
 import type { GeoScanStatus } from "./geo-common.js";
 
-export interface GeoScan {
+interface GeoScan {
   id: string;
   projectId: string;
   status: GeoScanStatus;

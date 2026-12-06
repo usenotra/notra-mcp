@@ -6,27 +6,27 @@ import type {
 } from "../constants/event-trigger.js";
 import type { Organization } from "./api.js";
 
-export type EventTriggerSourceType = (typeof EVENT_TRIGGER_SOURCE_TYPE_VALUES)[number];
+type EventTriggerSourceType = (typeof EVENT_TRIGGER_SOURCE_TYPE_VALUES)[number];
 type EventTriggerEventType = (typeof EVENT_TRIGGER_EVENT_TYPE_VALUES)[number];
-export type EventTriggerOutputType = (typeof EVENT_TRIGGER_OUTPUT_TYPE_VALUES)[number];
+type EventTriggerOutputType = (typeof EVENT_TRIGGER_OUTPUT_TYPE_VALUES)[number];
 type EventTriggerPublishDestination = (typeof EVENT_TRIGGER_PUBLISH_DESTINATION_VALUES)[number];
 
-export interface EventTriggerSourceConfig {
+interface EventTriggerSourceConfig {
   eventTypes: EventTriggerEventType[];
   includePreReleases?: boolean;
   ignoreCommitPatterns?: string[];
 }
 
-export interface EventTriggerTargets {
+interface EventTriggerTargets {
   repositoryIds: string[];
 }
 
-export interface EventTriggerOutputConfig {
+interface EventTriggerOutputConfig {
   publishDestination?: EventTriggerPublishDestination;
   brandVoiceId?: string;
 }
 
-export interface EventTrigger {
+interface EventTrigger {
   id: string;
   organizationId: string;
   name: string;

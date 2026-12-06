@@ -10,7 +10,7 @@ export const projectIdSchema = geoResourceIdSchema.describe(
   "ID of the GEO project to work in. Get it from list_projects.",
 );
 
-export const geoDaySchema = z.iso.date("Expected a valid YYYY-MM-DD date");
+const geoDaySchema = z.iso.date("Expected a valid YYYY-MM-DD date");
 
 export const geoWindowShape = {
   days: z

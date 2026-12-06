@@ -20,7 +20,7 @@ export async function runInRequestScope<T>(values: RequestScope, fn: () => T | P
   }
 }
 
-export function getRequestSignal(): AbortSignal | undefined {
+function getRequestSignal(): AbortSignal | undefined {
   return requestScope.getStore()?.signal;
 }
 

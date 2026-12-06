@@ -3,9 +3,9 @@ import type { Organization } from "./api.js";
 import type { GeoImportIssue } from "./geo-common.js";
 import type { ImportSource } from "./import.js";
 
-export type GeoCompetitorKind = (typeof GEO_COMPETITOR_KIND_VALUES)[number];
+type GeoCompetitorKind = (typeof GEO_COMPETITOR_KIND_VALUES)[number];
 
-export interface GeoCompetitor {
+interface GeoCompetitor {
   id: string;
   name: string;
   domain: string | null;

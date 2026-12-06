@@ -1,0 +1,28 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "entry": [
+    // Docker starts the compiled HTTP server.
+    "src/http.ts",
+    // mcp-use loads this entry and discovers each view from its directory.
+    "src/views-entry.ts",
+    "views/*/view.tsx",
+  ],
+  "paths": {
+    // Node tests and coverage import the compiled files. Check their source before the build exists.
+    "../build/*.js": ["src/*"],
+  },
+  "ignoreIssues": {
+    // pnpm sync:ui copies these registry files with variants this app does not use.
+    "views/components/card/components/card-labels.tsx": ["exports"],
+    "views/components/card/components/instrument-grid.tsx": ["files"],
+    "views/components/card/components/instrument-reveal.tsx": ["files"],
+    "views/components/card/types/card.ts": ["types"],
+    "views/components/table/components/table.tsx": ["exports"],
+    "views/components/tooltip/components/tooltip.tsx": ["exports"],
+    "views/components/ui/card.tsx": ["exports"],
+    // These aliases are all used: they name the transport or operation at the call site.
+    "src/constants/http.ts": ["duplicates"],
+    "src/schemas/autopilot.ts": ["duplicates"],
+    "src/schemas/geo-diagnostics.ts": ["duplicates"],
+  },
+}

@@ -7,7 +7,7 @@ export const SECONDARY: Swatch = { light: "#18929F", dark: "#20ABBA" };
 export const REFERRAL: Swatch = { light: "#E89A1C", dark: "#FFB547" };
 export const MUTED: Swatch = { light: "#8A8A94", dark: "#9A9AA4" };
 
-export const SERIES: Swatch[] = [
+const SERIES: Swatch[] = [
   PRIMARY,
   SECONDARY,
   REFERRAL,

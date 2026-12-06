@@ -6,7 +6,7 @@ import type { AuthContext, OAuthConfig } from "../types/auth.js";
 import { authenticateBearerToken } from "./auth.js";
 import { getMcpResourceUrl } from "./oauth-config.js";
 
-export function getAuthorizationServerMetadata(config: OAuthConfig): OAuthMetadata {
+function getAuthorizationServerMetadata(config: OAuthConfig): OAuthMetadata {
   return {
     issuer: config.issuer,
     authorization_endpoint: new URL("/oauth2/authorize", config.issuer).toString(),

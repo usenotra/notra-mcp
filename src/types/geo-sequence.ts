@@ -1,6 +1,6 @@
 import type { Organization } from "./api.js";
 
-export interface GeoSequence {
+interface GeoSequence {
   id: string;
   name: string;
   steps: string[];

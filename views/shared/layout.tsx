@@ -71,7 +71,7 @@ export function State({ message, busy = false }: { message: string; busy?: boole
   );
 }
 
-export function Shell({ children, className }: { children: ReactNode; className?: string }) {
+function Shell({ children, className }: { children: ReactNode; className?: string }) {
   return (
     <div className="border-shell-border bg-shell rounded-2xl border p-0.5">
       <div
@@ -86,7 +86,7 @@ export function Shell({ children, className }: { children: ReactNode; className?
   );
 }
 
-export function Delta({
+function Delta({
   current,
   previous,
   lowerIsBetter = false,
