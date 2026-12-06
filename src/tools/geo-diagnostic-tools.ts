@@ -24,7 +24,7 @@ export function registerGeoDiagnosticTools(server: ToolRegistry, client: NotraCl
     {
       name: "get_geo_snapshot",
       description:
-        "Get a compact GEO diagnosis across visibility, sentiment, scan changes, competitors, content gaps, shelf sources, readiness and AI traffic. Without days or from, the visibility and competitor sections cover all stored history, while sentiment and traffic cover the last 30 days. Returns generatedAt, the window, visibility totals, sections for sentiment, changes, competitors, contentGaps, shelf, agentReadiness and traffic (each null when it could not be loaded, with a matching entry in warnings), recommendedNextActions and the organization. Each recommended next action has a priority, action, reason, and names the tool and arguments to call, or tool null when it needs the Notra dashboard; confirm with the user before actions with usesCredits.",
+        "Get a compact GEO diagnosis across visibility, sentiment, scan changes, competitors, content gaps, shelf sources, readiness and AI traffic. Without days or from, the visibility and competitor sections cover all stored history, while sentiment and traffic cover the last 30 days; days or from puts those four sections on the same window. Content gaps (last 30 days), scan changes (two latest scans), shelf sources and readiness keep their own scope. Returns generatedAt, the window, visibility totals, sections for sentiment, changes, competitors, contentGaps, shelf, agentReadiness and traffic (each null when it could not be loaded, with a matching entry in warnings), recommendedNextActions and the organization. Each recommended next action has a priority, action, reason, and names the tool and arguments to call, or tool null when it needs the Notra dashboard; confirm with the user before actions with usesCredits.",
       annotations: {
         title: "Get GEO Snapshot",
         readOnlyHint: true,
@@ -96,7 +96,7 @@ export function registerGeoDiagnosticTools(server: ToolRegistry, client: NotraCl
     {
       name: "get_geo_sentiment",
       description:
-        "Get aggregate GEO sentiment for the window, which defaults to the last 30 days. Returns positive, neutral and negative mention counts, shares and score, the same figures per engine and per day, and a comparison with the previous period of the same length, plus a configured flag and the organization.",
+        "Get aggregate GEO sentiment. Without days or from, covers the last 30 days. Returns positive, neutral and negative mention counts, shares and score (0-100), the same figures per engine and per day, and a comparison with the previous period of the same length, plus a configured flag and the organization. Metric definitions: notra://geo/glossary.",
       annotations: {
         title: "Get GEO Sentiment",
         readOnlyHint: true,
@@ -120,7 +120,7 @@ export function registerGeoDiagnosticTools(server: ToolRegistry, client: NotraCl
     {
       name: "get_geo_sentiment_analysis",
       description:
-        "Get the stored thematic GEO sentiment analysis without starting a billed analysis run. The window defaults to the last 30 days. Returns status, a message, the organization and, when an analysis exists, result with when it was generated, how many answers were sampled out of the eligible ones, and the themes found in AI answers with their polarity, claims and supporting evidence.",
+        "Get the stored thematic GEO sentiment analysis without starting a billed analysis run. Without days or from, covers the last 30 days. Returns status, a message, the organization and, when an analysis exists, result with when it was generated, how many answers were sampled out of the eligible ones, and the themes found in AI answers with their polarity, claims and supporting evidence.",
       annotations: {
         title: "Get GEO Sentiment Analysis",
         readOnlyHint: true,
@@ -138,7 +138,7 @@ export function registerGeoDiagnosticTools(server: ToolRegistry, client: NotraCl
     {
       name: "list_geo_sentiment_evidence",
       description:
-        "Page through the full AI answers to tracked prompts that mentioned the brand negatively, newest first, 25 per page. The window defaults to the last 30 days. Returns items (id, scanId, promptId, prompt, engine, language, capturedAt, full answer and excerpt), nextCursor (null on the last page) and the organization. Pass nextCursor back as cursor for the next page.",
+        "Page through the full AI answers to tracked prompts that mentioned the brand negatively, newest first, 25 per page. Without days or from, covers the last 30 days. Returns items (id, scanId, promptId, prompt, engine, language, capturedAt, full answer and excerpt), nextCursor (null on the last page) and the organization. Pass nextCursor back as cursor for the next page.",
       annotations: {
         title: "List GEO Sentiment Evidence",
         readOnlyHint: true,
@@ -156,7 +156,7 @@ export function registerGeoDiagnosticTools(server: ToolRegistry, client: NotraCl
     {
       name: "list_geo_shelf_sources",
       description:
-        "List cited and manually tracked GEO shelf sources: pages AI answers cite. Returns each source's URL, domain, title, kind, ownership, citation counts and engines, competitor placements on the page, and opportunity state, newest updates first, plus nextOffset (null on the last page) and the organization. Pass nextOffset as offset for the next page.",
+        "List cited and manually tracked GEO shelf sources: pages AI answers cite, and who is listed on them. Returns each source's URL, domain, title, kind, ownership, citation counts and engines, competitor placements on the page, and opportunity state, newest updates first, plus nextOffset (null on the last page) and the organization. Pass nextOffset as offset for the next page.",
       annotations: {
         title: "List GEO Shelf Sources",
         readOnlyHint: true,
@@ -174,7 +174,7 @@ export function registerGeoDiagnosticTools(server: ToolRegistry, client: NotraCl
     {
       name: "list_cited_source_scores",
       description:
-        'Rank the domains AI answers cite for a project, to find outreach targets. Without days or from, covers the last 30 days. Each domain gets a consistency score (0-100) from engine coverage, distinct prompts, citations and recency with trend, a sourceClass (owned, competitor, ugc, reference, regulator, marketplace, news or blog_review), brandState (present, absent, blocked or unknown), the tracked competitorsPresent, previousCitations and trend against the window before, an opportunity (outreach_target, community, owned or ignore) with a suggested angle, an opportunityScore that combines all of these to rank what to work on first, and its topUrls scored the same way. outreach_target means a third-party page lists a tracked competitor but not the brand, or a page cited often enough blocks automated reads. Returns from, to, trackedEngines, sources, hints (for example no_competitors_tracked, with the fix) and the organization. For pitchable pages pass class ["blog_review", "news"], opportunity outreach_target and sort opportunity_score.',
+        'Rank the domains AI answers cite for a project, to find outreach targets. Without days or from, covers the last 30 days. Each domain gets a consistency score (0-100), a sourceClass (owned, competitor, ugc, reference, regulator, marketplace, news or blog_review), brandState (present, absent, blocked or unknown), the tracked competitorsPresent, previousCitations and trend against the window before, an opportunity (outreach_target, community, owned or ignore) with a suggested angle, an opportunityScore (0-100) that ranks what to work on first, and its topUrls scored the same way. outreach_target means a third-party page lists a tracked competitor but not the brand, or a page cited often enough blocks automated reads. Returns from, to, trackedEngines, sources, hints (for example no_competitors_tracked, with the fix) and the organization. For pitchable pages pass class ["blog_review", "news"], opportunity outreach_target and sort opportunity_score. How the scores are computed: notra://geo/glossary.',
       annotations: {
         title: "List Cited Source Scores",
         readOnlyHint: true,

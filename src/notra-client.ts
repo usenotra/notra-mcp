@@ -153,6 +153,13 @@ import type {
   ImportGeoPromptsResponse,
 } from "./types/geo-prompt.js";
 import type {
+  GeoShoppingBrandsResponse,
+  GeoShoppingIssuesResponse,
+  GeoShoppingMerchantsResponse,
+  GeoShoppingParams,
+  GeoShoppingProductsResponse,
+} from "./types/geo-shopping.js";
+import type {
   CreateGeoScanResponse,
   GeoScanListResponse,
   GeoScanResponse,
@@ -605,7 +612,7 @@ export class NotraClient {
     );
   }
 
-  async listCommentedPosts(params: { link?: string; page?: number }): Promise<CommentedPostsResponse> {
+  async listCommentedPosts(params: { link?: string; page?: number; limit?: number }): Promise<CommentedPostsResponse> {
     return this.request<CommentedPostsResponse>("GET", "/v1/post-comments", { params });
   }
 
@@ -1262,11 +1269,15 @@ export class NotraClient {
     );
   }
 
-  async rescanGeoPrompt(projectId: string, promptId: string, engines?: string[]): Promise<CreateGeoScanResponse> {
-    return this.request<CreateGeoScanResponse, { engines: string[] }>(
+  async rescanGeoPrompt(
+    projectId: string,
+    promptId: string,
+    body: { engines?: string[]; oneShot?: boolean } = {},
+  ): Promise<CreateGeoScanResponse> {
+    return this.request<CreateGeoScanResponse, { engines?: string[]; oneShot?: boolean }>(
       "POST",
       this.geoPath(projectId, `/scans/prompts/${encodeURIComponent(promptId)}`),
-      engines ? { body: { engines } } : undefined,
+      body.engines || body.oneShot !== undefined ? { body } : undefined,
     );
   }
 
@@ -1280,7 +1291,10 @@ export class NotraClient {
     return this.request<GeoScanResponse>("GET", this.geoPath(projectId, `/scans/${encodeURIComponent(scanId)}`));
   }
 
-  async getGeoVisibilityOverview(projectId: string, params?: GeoWindowParams): Promise<GeoVisibilityOverviewResponse> {
+  async getGeoVisibilityOverview(
+    projectId: string,
+    params?: GeoWindowParams & { scanId?: string },
+  ): Promise<GeoVisibilityOverviewResponse> {
     return this.request<GeoVisibilityOverviewResponse>("GET", this.geoPath(projectId, "/visibility/overview"), {
       params,
     });
@@ -1422,6 +1436,30 @@ export class NotraClient {
       this.geoPath(projectId, `/visibility/competitors/${encodeURIComponent(brand)}`),
       { params },
     );
+  }
+
+  async getGeoShoppingProducts(projectId: string, params?: GeoShoppingParams): Promise<GeoShoppingProductsResponse> {
+    return this.request<GeoShoppingProductsResponse>("GET", this.geoPath(projectId, "/shopping/products"), {
+      params,
+    });
+  }
+
+  async getGeoShoppingBrands(projectId: string, params?: GeoShoppingParams): Promise<GeoShoppingBrandsResponse> {
+    return this.request<GeoShoppingBrandsResponse>("GET", this.geoPath(projectId, "/shopping/brands"), {
+      params,
+    });
+  }
+
+  async getGeoShoppingMerchants(projectId: string, params?: GeoShoppingParams): Promise<GeoShoppingMerchantsResponse> {
+    return this.request<GeoShoppingMerchantsResponse>("GET", this.geoPath(projectId, "/shopping/merchants"), {
+      params,
+    });
+  }
+
+  async getGeoShoppingIssues(projectId: string, params?: GeoShoppingParams): Promise<GeoShoppingIssuesResponse> {
+    return this.request<GeoShoppingIssuesResponse>("GET", this.geoPath(projectId, "/shopping/issues"), {
+      params,
+    });
   }
 
   async listGeoWhatsNext(projectId: string): Promise<GeoWhatsNextResponse> {

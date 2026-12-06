@@ -49,10 +49,6 @@ const EXCLUDED_SPEC_ROUTES = {
     "unbounded full answers; list_geo_prompt_result_summaries and get_geo_prompt_result_detail cover it",
   "GET /v2/eve/v1/session/{sessionId}/stream":
     "NDJSON event stream, cannot be surfaced through a request/response tool",
-  "GET /v1/projects/{projectId}/geo/shopping/products": "shopping tools are not on the MCP surface yet",
-  "GET /v1/projects/{projectId}/geo/shopping/brands": "shopping tools are not on the MCP surface yet",
-  "GET /v1/projects/{projectId}/geo/shopping/merchants": "shopping tools are not on the MCP surface yet",
-  "GET /v1/projects/{projectId}/geo/shopping/issues": "shopping tools are not on the MCP surface yet",
 };
 
 /** Routes covered by code that does not go through NotraClient. */

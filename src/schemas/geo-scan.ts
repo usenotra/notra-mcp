@@ -38,4 +38,10 @@ export const rescanGeoPromptSchema = z.object({
   projectId: projectIdSchema,
   promptId: geoResourceIdSchema.describe("ID of an enabled tracked prompt, from list_geo_prompts"),
   engines: scanEnginesSchema,
+  oneShot: z
+    .boolean()
+    .optional()
+    .describe(
+      "Run once even when brand tracking is paused, without turning on or moving the scan schedule and without automatic retries. Omit for a normal rescan.",
+    ),
 });

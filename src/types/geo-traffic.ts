@@ -41,6 +41,7 @@ export interface PostAgentReachResponse {
 
 export interface GeoTrafficLogParams {
   limit?: number;
+  host?: string;
   visitorTypes?: GeoTrafficVisitorTypeFilter[];
   categories?: GeoTrafficCategory[];
 }
@@ -97,6 +98,7 @@ export interface GeoTrafficJourneyResponse {
 
 export interface GeoTrafficPagesParams extends GeoWindowParams {
   limit?: number;
+  host?: string;
   visitorType?: GeoTrafficVisitorTypeFilter;
 }
 

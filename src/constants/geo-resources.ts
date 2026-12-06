@@ -1,0 +1,158 @@
+export const GEO_GLOSSARY_URI = "notra://geo/glossary";
+export const GEO_REPORTING_GUIDE_URI = "notra://geo/reporting-guide";
+
+/**
+ * Metric definitions as the Notra API computes them (usenotra/notra:
+ * packages/db/src/utils/geo-checks.ts, packages/geo-core). Tool descriptions
+ * point here instead of repeating them.
+ */
+export const GEO_GLOSSARY = `# Notra GEO glossary
+
+How Notra counts every GEO number the tools return. Rates are fractions from 0 to 1 unless stated otherwise.
+
+## Answers and checks
+
+- **Engine**: an AI assistant Notra asks, by ID from \`list_geo_engines\` (such as \`openai/chatgpt\`). Engines with web search record the searches they ran and the sources they cited; engines without web search answer from the model alone and never cite.
+- **Prompt**: a tracked buyer question. \`custom\` prompts are added by people, \`auto\` prompts are derived from the brand. Prompts are written in the project's prompt language and translated into every other tracked language.
+- **Scan**: one run that asks every enabled prompt on every enabled engine in every tracked language, plus sequences and personas, then has a judge model read each answer. Every visibility number comes from saved scan answers. Scans use billed AI credits.
+- **Check**: one prompt answered by one engine in one language in one scan. A multi-turn conversation (sequence or persona) is one check however many turns it has, and it counts as a mention or citation when any turn does. \`checks\` is the denominator of every rate below.
+- **Judge**: the model that reads each answer and records whether it mentions the brand, its position, its sentiment, the competitors named and an excerpt.
+
+## Visibility metrics
+
+- **Mention**: the judge found the company name or one of its aliases in the answer. Answers about a same-named product the project marked as a name collision do not count.
+- **Mention rate** = mentions / checks. Every check weighs the same and answers that leave the brand out count as zero, so adding prompts or engines where the brand is weak lowers it.
+- **Citation** (\`citations\`, \`ownedSourceCited\`): the answer cited a page on the brand's website or one of its tracked domains as a source. A citation is not a mention: an engine can cite the site without naming the brand, and the other way round.
+- **Visibility** = checks that mentioned the brand or cited its site. **Visibility rate** = visibility / checks, so it is always at least the mention rate. Visibility tools rank engines and languages by it.
+- **Position** / **avgPosition**: the brand's 1-based rank when an answer lists brands. Prose mentions and answers without the brand have no position, so avgPosition averages only ranked mentions (rounded to 1 decimal, null when there are none). Read it next to the mention rate, never alone; lower is better.
+- **What counts**: the overview, timeseries and sentiment count every answer in the window: all tracked languages, sequences and personas. \`get_geo_language_share\` counts tracked prompts only, and in a scan that ran several languages a prompt counts only where the same engine also answered it in another language. Per-prompt views (prompt-result summaries, gaps) show each prompt once, in the prompt language.
+
+## Competitors
+
+- **Share of voice** (\`get_geo_competitor_share\`): a brand's mentions / the mentions of every brand answers named, including the project's own brand and brands nobody tracks. A brand counts once per check that names it, the same rule as the project's mention. The API reports the 50 most mentioned brands; \`share\` and \`otherBrands\` are computed over those. Tracked competitors' synonyms are merged into one brand.
+- **Competitor detail**: one brand's daily mentions and the prompts behind them. \`checks\` per day is the denominator for that brand's rate.
+
+## Sentiment
+
+- Each mention is classified **positive**, **neutral** or **negative**. A conversation takes the sentiment of its first turn that mentions the brand.
+- **Score** = average over classified mentions with positive 100, neutral 50 and negative 0, from 0 to 100. Null without classified mentions.
+- **positiveShare**, **neutralShare**, **negativeShare**: shares of classified mentions. **classificationCoverage** = classified mentions / mentions.
+- The comparison is the previous period of the same length; its delta is in score points.
+
+## Sequences and personas
+
+- **Sequence** (called a conversation in the dashboard): up to 5 fixed messages sent in order as one conversation to each engine, up to 10 per project. Scans replay enabled sequences in the prompt language on the engines with web search. In rates a sequence is one check per engine and scan.
+- **Persona**: a simulated buyer (role, company, priorities, search style, memories) whose generated conversation prompts are played against every enabled engine that has web search. Up to 5 active per project. Each persona answer counts as two AI answers against the plan.
+- **Persona activity** (\`get_geo_persona_activity\`): \`checks\` there are persona answers across every turn and engine, so its mentions / checks is per answer, not per conversation, and differs from the overview's rate. \`snapshotVersion\` changes when a persona is edited, so compare versions separately.
+
+## Content and shelf
+
+- **Content gap** (\`list_geo_content_gaps\`): a tracked prompt where at least half of the engines whose latest first-turn answer from the last 30 days left the brand out. **ownMentionRate** = engines that mentioned the brand / engines with an answer (**engineCoverage**). **opportunity** = (1 − ownMentionRate) × engineCoverage × (1 + min(competitors named, 4)); gaps are sorted by it and a won gap scores 0.
+- **Search gap**: a Search Console query cluster with no tracked prompt, with clicks, impressions and position from Google. **AI search gap**: a web search an engine ran without then mentioning the brand or citing its site.
+- **Shelf source** (\`list_geo_shelf_sources\`): a page AI answers cited, or one a teammate added. **ownership** is \`own\`, \`competitor\` (a tracked competitor's domain) or \`third_party\`. **placements** say whether each brand is \`present\`, \`absent\` or \`unknown\` on the page, with its position and link. \`citations.windowCount\` covers the 30 days before the last citation sync.
+- **Consistency score** (\`list_cited_source_scores\`, 0 to 100): how reliably engines cite a domain or page, from engine coverage (Google AI Overview, AI Mode and Gemini count as 1.5 engines together), distinct prompts, citations (log scaled) and recency (70% age of the last citation, 30% trend).
+- **trend**: citations against the window of the same length before. \`rising\` = at least 25% more, \`falling\` = at least 20% fewer, \`new\` = none before.
+- **brandState**: \`present\` or \`absent\` when Notra read the page, \`blocked\` when the page refused automated reads, \`unknown\` when not read yet.
+- **opportunity**: \`outreach_target\` = a third-party page that lists a tracked competitor but not the brand, or a page scoring 60+ that blocks reads and needs a manual check; \`community\` = a community scoring 60+; \`owned\` = the brand's own site; \`ignore\` = the rest. A domain is an outreach target when any of its pages is.
+- **opportunityScore** (0 to 100): the consistency score × 0.4 when the brand is on the page, 0.8 when it is not, 0.7 when unknown or blocked, plus 0.2 when a tracked competitor is on it; 0 for owned, competitor and regulator sites. Sort by it to pick what to work on first.
+- **Content impact** (\`get_geo_content_citations\`): compares the visibility rate of the prompt a post's brief targeted with all other prompts in the 14 days before and after publishing. **liftPts** = the targeted prompt's change minus the others' change, in percentage points. \`not_enough_data\` means fewer than \`impactMinAnswers\` answers on a side.
+
+## ChatGPT Shopping
+
+Only collected when \`shoppingTracking\` is on in the project settings, which needs \`openai/chatgpt\`.
+
+- **Run** (\`runs\`): one sampled ChatGPT answer. Each scan asks every tracked prompt 3 times per language (the prompt's regular check plus 2 extra billed answers), because ChatGPT shows different products from run to run. Answers without products still count.
+- **runsWithProducts**: runs that showed at least one product. **Trigger rate** (\`triggerRate\`, added by this server) = runsWithProducts / runs. Every shopping rate divides by all runs, so a low trigger rate caps every visibility rate; check it before reading a product or brand as weak.
+- **visibilityRate** (product or brand) = runs that showed it / runs.
+- **avgPosition**: the 1-based slot in the answer, from the top. For a brand, the average of its best slot in each run that showed it.
+- **carded** vs **mentioned**: shown as a product card, or only named in the answer text.
+- **Merchant share** = product cards linking to the merchant / all product cards.
+- **Issue**: Notra opens every carded merchant link once per scan. \`price\` = the page's price differs from the card by more than 1% (and at least 0.01) in the same currency. \`stock\` = the page reports the item out of stock or discontinued. \`checkedOffers\` = links whose page could be read.
+
+## AI traffic
+
+- **crawler**: an AI bot fetched a page. Categories: \`training-crawler\` (model training data), \`search-index\` (an AI search index), \`assistant-browse\` (an assistant reading the page live while answering).
+- **cited** (traffic totals): crawler requests in the \`assistant-browse\` category. It is unrelated to the citation metric above.
+- **ai_referral**: a person who followed a link from an AI assistant. **conversions**: AI referral visits that reached a configured conversion path (null without conversion paths).
+- **confidence**: \`verified\` = a crawler user agent whose operator publishes a way to verify it; \`reported\` = a documented user agent, a known fingerprint, a machine-readable file fetch, or a referrer.
+- **classifiedShare** (added by this server) = requests classified as crawler, AI referral or human / all requests. A low share means many requests could not be classified.
+- **Agent readiness score** (0 to 100): from the Is Agentic scanner (is-agentic.com), in essential and recommended tiers plus bonus points. \`scoreLabel\` is its free-text label.
+
+## Reporting windows
+
+- \`days\` is a rolling window ending today; \`from\`/\`to\` is a fixed window of UTC days and replaces \`days\`.
+- Without either, these tools cover all stored history: \`get_geo_visibility_overview\`, \`get_geo_visibility_timeseries\`, \`list_geo_prompt_result_summaries\`, \`get_geo_competitor_share\`, \`get_geo_language_share\`, and the visibility and competitor sections of \`get_geo_snapshot\`.
+- Without either, these cover the last 30 days: \`get_geo_competitor_detail\`, sentiment, \`get_geo_persona_activity\`, \`get_geo_content_citations\`, \`list_cited_source_scores\`, shopping, AI traffic and website analytics. MCP server analytics cover the last 14 days. \`get_geo_traffic_log\` returns the latest events from the last 90 days.
+- Content gaps use the latest answers from the last 30 days and take no window. \`get_geo_changes\` compares the two latest scans. In \`get_geo_snapshot\`, \`days\` or \`from\` applies to the visibility, competitor, sentiment and traffic sections only.
+- Pass the same \`days\` or \`from\`/\`to\` to every tool when comparing numbers across tools.
+`;
+
+export const GEO_REPORTING_GUIDE = `# Notra GEO reporting guide
+
+Which tools answer common GEO questions. Start every project with \`list_projects\`. Definitions: ${GEO_GLOSSARY_URI}.
+
+## Where do we stand?
+
+1. \`get_geo_snapshot\`: one-call diagnosis with recommended next actions (each names the tool and arguments to call).
+2. \`list_geo_whats_next\`: everything waiting on a person, ranked.
+
+## How visible are we in AI answers?
+
+- Per engine: \`get_geo_visibility_overview\` (mention rate, visibility rate, avgPosition).
+- Over time: \`get_geo_visibility_timeseries\`.
+- Per language: \`get_geo_language_share\`.
+- Only the latest scan: \`list_geo_scans\` for its ID, then \`get_geo_visibility_overview\` and \`list_geo_prompt_result_summaries\` with \`scanId\`.
+- What changed since the last scan: \`get_geo_changes\`.
+
+## Why does a prompt win or lose?
+
+1. \`list_geo_prompt_result_summaries\` filtered by \`engine\`, \`mentioned: false\` or \`query\`.
+2. \`get_geo_prompt_result_detail\` with a row's \`checkId\` for the full answer, its searches and sources.
+3. \`get_geo_prompt_history\` for the same prompt across scans.
+
+## How do we compare with competitors?
+
+- Share of voice: \`get_geo_competitor_share\` (set \`includeTrends\` for daily lines).
+- One competitor: \`get_geo_competitor_detail\` with a brand name from the share result.
+- Prompts competitors win and we don't: \`list_geo_content_gaps\`.
+
+## How do AI answers talk about us?
+
+- \`get_geo_sentiment\` for the score and mix, \`list_geo_sentiment_evidence\` for the negative answers, \`get_geo_sentiment_analysis\` for stored themes.
+
+## Which pages do engines rely on, and where should we get listed?
+
+- \`list_cited_source_scores\` with \`class: ["blog_review", "news"]\`, \`opportunity: "outreach_target"\`, \`sort: "opportunity_score"\` for pitchable pages.
+- \`list_geo_shelf_sources\` for tracked pages, who is listed on them and open tickets.
+
+## Do we show up in ChatGPT Shopping?
+
+Needs \`shoppingTracking\` on (\`get_geo_settings\`). Read \`triggerRate\` first: it says how often ChatGPT showed products at all.
+
+- Our brand against others: \`get_geo_shopping_brands\`.
+- Which products appear and who sells them: \`get_geo_shopping_products\`.
+- Retailer share: \`get_geo_shopping_merchants\`.
+- Wrong prices or out-of-stock cards: \`get_geo_shopping_issues\`.
+
+## What should we write next, and did it work?
+
+1. \`list_geo_content_gaps\`, then \`plan_geo_content_brief\` with \`sourceKind: "gap"\`, the gap row's \`id\` as \`sourceId\` and its prompt as \`topic\` (uses credits; confirm first).
+2. After publishing: \`get_geo_content_citations\` for first citations and lift, and \`rescan_geo_prompt\` to re-check the targeted prompt.
+
+## Do AI crawlers and assistants visit the site?
+
+- Totals and trend: \`get_geo_traffic_overview\` (filter by \`host\` or \`path\`).
+- Top pages: \`list_geo_traffic_pages\`. Raw requests: \`get_geo_traffic_log\`. Journeys: \`list_geo_traffic_journeys\`.
+- One post: \`get_post_agent_reach\`. Can agents use the site: \`get_geo_agent_readiness\`.
+
+## Housekeeping
+
+- Pause, resume or delete many prompts: \`bulk_update_geo_prompts\`.
+- Buyer conversations: \`list_geo_personas\` and \`get_geo_persona_activity\`; multi-turn prompts: \`list_geo_sequences\`.
+
+## Rules of thumb
+
+- Use the same window on every tool you compare; defaults differ (see the glossary).
+- Report the denominator with every rate: checks for visibility, runs for shopping, classified mentions for the sentiment score and shares, all mentions for classificationCoverage.
+- Scans, sequence and persona runs, persona generation and content briefs use billed AI credits; confirm with the user first.
+`;

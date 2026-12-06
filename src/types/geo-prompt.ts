@@ -1,6 +1,16 @@
 import type { Organization } from "./api.js";
 import type { GeoImportIssue } from "./geo-common.js";
 import type { ImportSource } from "./import.js";
+import type { GEO_BULK_PROMPT_ACTION_VALUES } from "../constants/geo.js";
+
+export type GeoBulkPromptAction = (typeof GEO_BULK_PROMPT_ACTION_VALUES)[number];
+
+export interface GeoBulkPromptResult {
+  promptId: string;
+  ok: boolean;
+  enabled?: boolean;
+  error?: string;
+}
 
 interface GeoPrompt {
   id: string;

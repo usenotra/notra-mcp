@@ -70,6 +70,13 @@ export const planGeoContentBriefSchema = z.object({
     .describe(
       "Source row for sourceKind: a tracked prompt ID (a promptGaps row or list_geo_prompts) for gap or prompt, or a prompt suggestion ID (a searchGaps row or list_geo_prompt_suggestions) for search_console. An open brief for the same source is reused.",
     ),
+  existingPageUrl: z
+    .url()
+    .max(2048)
+    .optional()
+    .describe(
+      "An existing page the article should refresh instead of creating a competing page, such as a target from a gap's recommendation. Omit to plan a new page.",
+    ),
 });
 
 export const getGeoContentBriefSchema = z.object({

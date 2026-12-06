@@ -96,6 +96,7 @@ export interface GeoVisibilityCompetitorShareResponse {
 }
 
 export interface GeoPromptResultSummaryParams {
+  scanId?: string;
   days?: number;
   from?: string;
   to?: string;

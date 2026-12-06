@@ -7,9 +7,18 @@ import {
 import { apiResponsePropertySchema } from "../utils/output-schema.js";
 import { geoResourceIdSchema, geoShortTextSchema, geoWindowShape, projectIdSchema } from "./geo-fields.js";
 
+const geoScanFilter = {
+  scanId: geoResourceIdSchema
+    .optional()
+    .describe(
+      "Only count checks from this scan, from list_geo_scans or get_geo_scan, for example to read the latest scan on its own. Omit for every scan in the window.",
+    ),
+};
+
 export const getGeoVisibilityOverviewSchema = z.object({
   projectId: projectIdSchema,
   ...geoWindowShape,
+  ...geoScanFilter,
 });
 
 export const getGeoVisibilityTimeseriesSchema = z.object({
@@ -25,6 +34,7 @@ export const getGeoContentCitationsSchema = z.object({
 export const listGeoPromptResultSummariesSchema = z.object({
   projectId: projectIdSchema,
   ...geoWindowShape,
+  ...geoScanFilter,
   cursor: z
     .string()
     .regex(/^\d+$/)

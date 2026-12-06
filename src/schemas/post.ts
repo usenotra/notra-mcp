@@ -147,6 +147,15 @@ export const generatePostSchema = z
       .describe(
         "How far back Notra looks for GitHub and Linear activity to write about. Defaults to the last 7 days. Ignored when pullRequest is set.",
       ),
+    timezone: z
+      .string()
+      .trim()
+      .min(1)
+      .max(100)
+      .optional()
+      .describe(
+        "IANA timezone, such as America/New_York, that decides where current_day and yesterday start and end. Omit for the API default.",
+      ),
     brandVoiceId: z
       .string()
       .min(1)

@@ -1,9 +1,11 @@
 import { MCP_BASE_PATH } from "../constants/http.js";
 import {
+  SERVER_CAPABILITY_SUMMARY,
   SERVER_CARD_DESCRIPTION,
   SERVER_CARD_SCHEMA_URL,
   SERVER_DIRECTORY_LISTINGS,
   SERVER_ICONS,
+  SERVER_INSTRUCTIONS,
   SERVER_REGISTRY_NAME,
   SERVER_REPOSITORY_URL,
   SERVER_TITLE,
@@ -32,7 +34,11 @@ export function getServerCard(origin: string, version: string) {
         variables: { organization: { description: "Workspace ID or slug this connection acts on", isRequired: true } },
       },
     ],
-    _meta: { "com.usenotra/listings": SERVER_DIRECTORY_LISTINGS },
+    _meta: {
+      "com.usenotra/listings": SERVER_DIRECTORY_LISTINGS,
+      "com.usenotra/instructions": SERVER_INSTRUCTIONS,
+      "com.usenotra/capabilitySummary": SERVER_CAPABILITY_SUMMARY,
+    },
   };
 }
 
