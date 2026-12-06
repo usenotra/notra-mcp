@@ -29,6 +29,10 @@ export const GEO_MAX_DOMAINS = 20;
 export const GEO_MAX_CONVERSION_PATHS = 20;
 export const GEO_CONVERSION_PATH_MAX_LENGTH = 200;
 export const GEO_MAX_AUTO_PROMPT_IDS = 8;
+export const GEO_BULK_PROMPT_MAX_IDS = 200;
+/** Prompt updates bulk_update_geo_prompts sends at once. */
+export const GEO_BULK_PROMPT_CONCURRENCY = 5;
+export const GEO_BULK_PROMPT_ACTION_VALUES = ["enable", "disable", "delete"] as const;
 export const GEO_CSV_IMPORT_MAX_LENGTH = 1024 * 1024;
 export const GEO_LONG_RUNNING_TIMEOUT_MS = 300_000;
 export const GEO_SNAPSHOT_OPTIONAL_TIMEOUT_MS = 5_000;

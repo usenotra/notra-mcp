@@ -24,7 +24,7 @@ export function registerGeoVisibilityTools(server: ToolRegistry, client: NotraCl
     {
       name: "get_geo_visibility_overview",
       description:
-        "Get GEO mention rates per answer engine for every engine the project tracks. Without days or from, it covers all stored history. Returns configured (false when the analytics backend is not set up), engines (per engine: engine ID, checks, mentions, mentionRate, citations, visibility, visibilityRate, avgPosition and lastCheckedAt) and the organization.",
+        "Get GEO mention and visibility rates per answer engine for every engine the project tracks. Without days or from, covers all stored history; pass scanId to read one scan on its own. Returns configured (false when the analytics backend is not set up), engines (per engine: engine ID, checks, mentions, mentionRate, citations, visibility, visibilityRate, avgPosition and lastCheckedAt) and the organization. Metric definitions: notra://geo/glossary.",
       annotations: {
         title: "Get GEO Visibility Overview",
         readOnlyHint: true,
@@ -48,7 +48,7 @@ export function registerGeoVisibilityTools(server: ToolRegistry, client: NotraCl
     {
       name: "get_geo_visibility_timeseries",
       description:
-        "Get daily GEO visibility per answer engine. Without days or from, it covers all stored history. Returns configured, points (one per day and engine with day, engine, checks, mentions, citations, visibility and avgPosition) and the organization.",
+        "Get daily GEO visibility per answer engine. Without days or from, covers all stored history. Returns configured, points (one per day and engine with day, engine, checks, mentions, citations, visibility and avgPosition) and the organization.",
       annotations: {
         title: "Get GEO Visibility Timeseries",
         readOnlyHint: true,
@@ -72,7 +72,7 @@ export function registerGeoVisibilityTools(server: ToolRegistry, client: NotraCl
     {
       name: "get_geo_content_citations",
       description:
-        "Get the project's published posts and whether AI answers cite them: the first-cited dots on the dashboard's visibility chart. Covers posts published in the window or first cited in it; without days or from, the last 30 days. Returns configured, from, to, published (posts published in the window), cited (of those, the ones an AI answer has cited since), medianDaysToFirstCitation, impactMinAnswers, posts (newest first, per post: postId, title, url, publishedDay, firstCitedDay, daysToFirstCitation, firstCitedBy engine and impact) and the organization. impact compares the prompt the post's GEO brief targeted with all other prompts in the 14 days before and after publishing: liftPts is the targeted prompt's change minus the others' change in percentage points; status not_enough_data means the targeted prompt had fewer than impactMinAnswers answers on a side, or the other prompts had no answers on a side; then only the answer counts are set. impact is null when the brief targeted no tracked prompt or the post hasn't been cited.",
+        "Get the project's published posts and whether AI answers cite them: the first-cited dots on the dashboard's visibility chart. Covers posts published in the window or first cited in it; without days or from, the last 30 days. Returns configured, from, to, published (posts published in the window), cited (of those, the ones an AI answer has cited since), medianDaysToFirstCitation, impactMinAnswers, posts (newest first, per post: postId, title, url, publishedDay, firstCitedDay, daysToFirstCitation, firstCitedBy engine and impact) and the organization. impact compares the visibility of the prompt the post's GEO brief targeted with all other prompts, 14 days before and after publishing; liftPts is the difference in percentage points. impact is null when the brief targeted no tracked prompt or the post hasn't been cited, and its status is not_enough_data (only answer counts set) with too few answers on a side. Metric definitions: notra://geo/glossary.",
       annotations: {
         title: "Get GEO Content Citations",
         readOnlyHint: true,
@@ -90,7 +90,7 @@ export function registerGeoVisibilityTools(server: ToolRegistry, client: NotraCl
     {
       name: "list_geo_prompt_result_summaries",
       description:
-        "List the latest GEO answer per prompt and engine, filtered and paginated, without full answer text or sources. Without days or from, it covers all stored history. Returns configured, results (per row: promptId, engine, prompt, mentioned, ownedSourceCited, position, sentiment, competitors, lastCheckedAt and checkId), nextCursor (null on the last page) and the organization. Pass a row's checkId to get_geo_prompt_result_detail for the full answer.",
+        "List the latest GEO answer per prompt and engine, filtered and paginated, without full answer text or sources. Without days or from, covers all stored history; pass scanId to list one scan's answers. Returns configured, results (per row: promptId, engine, prompt, mentioned, ownedSourceCited, position, sentiment, competitors, lastCheckedAt and checkId), nextCursor (null on the last page) and the organization. Pass a row's checkId to get_geo_prompt_result_detail for the full answer.",
       annotations: {
         title: "List GEO Prompt Result Summaries",
         readOnlyHint: true,
@@ -126,7 +126,7 @@ export function registerGeoVisibilityTools(server: ToolRegistry, client: NotraCl
     {
       name: "get_geo_competitor_share",
       description:
-        "Get GEO share of voice: the top brands by mentions with their share of all mentions, plus a summary of the remaining brands. Filter with brands, cap with limit, and set includeTrends for daily trends of the returned brands. Without days or from, it covers all stored history. Returns configured, totalBrands, totalMentions, points (per brand: brand, mentions, share and, with includeTrends, trend), otherBrands (count, mentions and share of brands not in points), timeseries (only with includeTrends) and the organization.",
+        "Get GEO share of voice: the top brands by mentions with their share of all brand mentions, including the project's own brand, plus a summary of the remaining brands. Filter with brands, cap with limit, and set includeTrends for daily trends of the returned brands. Without days or from, covers all stored history. Returns configured, totalBrands, totalMentions, points (per brand: brand, mentions, share and, with includeTrends, trend), otherBrands (count, mentions and share of brands not in points), timeseries (only with includeTrends) and the organization. Metric definitions: notra://geo/glossary.",
       annotations: {
         title: "Get GEO Competitor Share",
         readOnlyHint: true,
@@ -157,7 +157,7 @@ export function registerGeoVisibilityTools(server: ToolRegistry, client: NotraCl
     {
       name: "get_geo_language_share",
       description:
-        "Get GEO visibility broken down by tracked language. Only tracked prompts count, not sequences or personas. Without days or from, it covers all stored history. Returns configured, points (per language: language, checks, mentions, mentionRate, citations, visibility, visibilityRate, avgPosition and a daily trend) and the organization.",
+        "Get GEO visibility broken down by tracked language. Only tracked prompts count, not sequences or personas. Without days or from, covers all stored history. Returns configured, points (per language: language, checks, mentions, mentionRate, citations, visibility, visibilityRate, avgPosition and a daily trend) and the organization.",
       annotations: {
         title: "Get GEO Language Share",
         readOnlyHint: true,
@@ -176,7 +176,7 @@ export function registerGeoVisibilityTools(server: ToolRegistry, client: NotraCl
     {
       name: "get_geo_competitor_detail",
       description:
-        "Get one competitor's GEO mention history. Use the brand names reported by get_geo_competitor_share. Without days or from, it covers the last 30 days, unlike the other visibility tools, which cover all stored history. Returns configured, points (daily mentions and checks), prompts (the prompts behind them with promptId, prompt, engine, capturedAt, mentioned and position) and the organization.",
+        "Get one competitor's GEO mention history. Use the brand names reported by get_geo_competitor_share. Without days or from, covers the last 30 days (the API's default, unlike the all-history default of the other visibility tools); pass days or from to match them. Returns configured, points (daily mentions and checks), prompts (the prompts behind them with promptId, prompt, engine, capturedAt, mentioned and position) and the organization.",
       annotations: {
         title: "Get GEO Competitor Detail",
         readOnlyHint: true,

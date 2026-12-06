@@ -28,6 +28,7 @@ import { registerGeoPromptTools } from "./tools/geo-prompt-tools.js";
 import { registerGeoScanTools } from "./tools/geo-scan-tools.js";
 import { registerGeoSequenceTools } from "./tools/geo-sequence-tools.js";
 import { registerGeoSettingsTools } from "./tools/geo-settings-tools.js";
+import { registerGeoShoppingTools } from "./tools/geo-shopping-tools.js";
 import { registerGeoTrafficTools } from "./tools/geo-traffic-tools.js";
 import { registerGeoVisibilityTools } from "./tools/geo-visibility-tools.js";
 import { registerGeoWebAnalyticsTools } from "./tools/geo-web-analytics-tools.js";
@@ -44,6 +45,7 @@ import { registerListWorkspacesTool, registerWhoAmITool } from "./tools/workspac
 import type { AuthContext } from "./types/auth.js";
 import type { CreateServerOptions, NotraMcpServer, ToolRegistry } from "./types/server.js";
 import type { Toolset } from "./types/toolset.js";
+import { registerGeoResources } from "./utils/geo-resources.js";
 import { parseToolsets } from "./utils/toolsets.js";
 import { instrumentMcpUsage } from "./utils/mcp-usage.js";
 import { getOAuthConfig } from "./utils/oauth-config.js";
@@ -83,6 +85,7 @@ const GEO_REGISTRARS: readonly Registrar[] = [
   registerGeoDiagnosticTools,
   registerGeoScanTools,
   registerGeoVisibilityTools,
+  registerGeoShoppingTools,
   registerGeoBriefTools,
   registerGeoAgentReadinessTools,
   registerGeoTrafficTools,
@@ -159,6 +162,8 @@ export function createServer(options: CreateServerOptions = {}): NotraMcpServer 
   register([(registry, client) => registerAutopilotTools(registry, client, outreachEnabled)], "autopilot");
   if (outreachEnabled) register([registerAutopilotOutreachTools], "autopilot");
   register(SHARED_REGISTRARS);
+
+  registerGeoResources(server);
 
   const views = options.withoutViews ? undefined : loadViewsManifest();
   if (views) server[registerViews](views);

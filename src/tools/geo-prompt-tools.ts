@@ -5,6 +5,8 @@ import {
   deleteGeoPromptSchema,
   listGeoPromptSuggestionsSchema,
   geoPromptSuggestionSchema,
+  bulkUpdateGeoPromptsSchema,
+  bulkUpdateGeoPromptsOutputSchema,
 } from "../schemas/geo-prompt.js";
 import type { ToolRegistry } from "../types/server.js";
 import { shareJsonSchema } from "../utils/json-schema-cache.js";
@@ -12,6 +14,7 @@ import { shareJsonSchema } from "../utils/json-schema-cache.js";
 import type { NotraClient } from "../notra-client.js";
 
 import { geoPromptImportSchema } from "../schemas/geo-import.js";
+import { bulkUpdateGeoPrompts } from "../utils/geo-prompt-bulk.js";
 import { toImportSource } from "../utils/import-source.js";
 import { handleError } from "../utils/mcp.js";
 import { apiOutputSchema } from "../utils/output-schema.js";
@@ -87,6 +90,24 @@ export function registerGeoPromptTools(server: ToolRegistry, client: NotraClient
       outputSchema: shareJsonSchema(apiOutputSchema("deleteGeoPrompt")),
     },
     ({ projectId, promptId }) => handleError(() => client.deleteGeoPrompt(projectId, promptId)),
+  );
+
+  server.tool(
+    {
+      name: "bulk_update_geo_prompts",
+      description:
+        "Enable, disable or delete many tracked GEO prompts in one call, for example to pause every prompt about a retired product. Each prompt is changed on its own, so one bad ID does not stop the rest. disable is the reversible way to stop scanning prompts; delete cannot be undone, so confirm the list with the user first. Get prompt IDs from list_geo_prompts. Prompt text cannot be edited; create a new prompt instead. Returns action, succeeded and failed counts, and results (per distinct ID in the order given: promptId, ok, enabled after enable or disable, and error when the API rejected it). Retry only the failed IDs.",
+      annotations: {
+        title: "Bulk Update GEO Prompts",
+        readOnlyHint: false,
+        openWorldHint: false,
+        destructiveHint: true,
+        idempotentHint: true,
+      },
+      inputSchema: shareJsonSchema(bulkUpdateGeoPromptsSchema),
+      outputSchema: shareJsonSchema(bulkUpdateGeoPromptsOutputSchema),
+    },
+    ({ projectId, promptIds, action }) => handleError(() => bulkUpdateGeoPrompts(client, projectId, promptIds, action)),
   );
 
   server.tool(

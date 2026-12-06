@@ -39,11 +39,15 @@ const geoMcpWindowShape = {
   ),
 };
 
-/** The host, page and Notra Sites filters the dashboard's Analytics tab offers. */
-const geoTrafficFilterShape = {
+const geoTrafficHostShape = {
   host: geoShortTextSchema
     .optional()
     .describe("Only count this hostname, such as www.example.com. Subdomains are included. Omit for every host."),
+};
+
+/** The host, page and Notra Sites filters the dashboard's Analytics tab offers. */
+const geoTrafficFilterShape = {
+  ...geoTrafficHostShape,
   path: z
     .string()
     .trim()
@@ -86,6 +90,7 @@ export const getGeoTrafficLogSchema = z.object({
     .describe(
       "Crawler categories to include: training-crawler collects model training data, search-index builds an AI search index, assistant-browse fetches pages live while answering. Omit for all.",
     ),
+  ...geoTrafficHostShape,
 });
 
 export const listGeoTrafficJourneysSchema = z.object({
@@ -125,6 +130,7 @@ export const listGeoTrafficPagesSchema = z.object({
     .describe(
       "Only count crawler (AI bots fetching pages) or ai_referral (people who clicked through from an AI answer) visits. Omit for both.",
     ),
+  ...geoTrafficHostShape,
   ...geoTrafficWindowShape,
 });
 

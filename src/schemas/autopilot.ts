@@ -105,6 +105,19 @@ export const updateAutopilotSettingsSchema = z
       .nullable()
       .optional()
       .describe("Repository folder new posts go into, e.g. content/blog; null lets Autopilot find it."),
+    slackBriefStyle: z
+      .enum(["daily", "single"])
+      .optional()
+      .describe(
+        "How the daily brief shows up in Slack. daily: a new message each day. single: one message edited each day, with a thread reply that also shows in the channel when something needs a decision.",
+      ),
+    slackBriefMentions: z
+      .array(z.string().regex(/^(?:here|channel|[UWS][A-Z0-9]{2,})$/))
+      .max(10)
+      .optional()
+      .describe(
+        "Who the brief mentions on a day something waits on a decision: here, channel, Slack member IDs (U…) or user group IDs (S…). The whole list, replacing the current one; [] mentions no one.",
+      ),
     draftEmails: z
       .enum(["without_slack", "always"])
       .optional()

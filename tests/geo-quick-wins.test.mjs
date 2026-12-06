@@ -1,0 +1,268 @@
+import assert from "node:assert/strict";
+import { once } from "node:events";
+import { createServer as createHttpServer } from "node:http";
+import { after, before, test } from "node:test";
+
+const organization = { id: "workspace-test", slug: "acme", name: "Acme", logo: null };
+const sample = { runs: 12, runsWithProducts: 3, prompts: 4, organization };
+const brands = [
+  { brand: "Acme", own: true, runs: 2, visibilityRate: 0.1667, avgPosition: 2, products: 1, carded: 2, mentioned: 0 },
+];
+const issue = {
+  scanId: "scan-1",
+  link: "https://shop.example/acme-kettle",
+  title: "Acme Kettle",
+  merchant: "shop.example",
+  issues: ["price"],
+  shownPrice: 49,
+  shownCurrency: "USD",
+  merchantPrice: 59,
+  regularPrice: null,
+  merchantCurrency: "USD",
+  availability: "in_stock",
+  checkedAt: "2026-12-01T10:00:00.000Z",
+};
+const prompt = (id, enabled) => ({ prompt: { id, prompt: "best kettle", enabled, source: "custom", createdAt: null } });
+const bearer = "Bearer test-account-key";
+const requests = [];
+let upstream;
+let server;
+let url;
+let nextId = 1;
+
+before(async () => {
+  upstream = createHttpServer(async (req, res) => {
+    let body = "";
+    for await (const chunk of req) body += chunk;
+    const { pathname, searchParams } = new URL(req.url, "http://localhost");
+    requests.push({
+      method: req.method,
+      pathname,
+      query: Object.fromEntries(searchParams),
+      body: body && JSON.parse(body),
+    });
+    const base = "/v1/projects/project-1/geo";
+    const route = `${req.method} ${pathname}`;
+    const reply = (code, data) => res.writeHead(code, { "Content-Type": "application/json" }).end(JSON.stringify(data));
+    if (route === `GET ${base}/shopping/products`) return reply(200, { ...sample, products: [] });
+    if (route === `GET ${base}/shopping/brands`) return reply(200, { ...sample, brands });
+    if (route === `GET ${base}/shopping/merchants`)
+      return reply(200, { ...sample, runs: 0, runsWithProducts: 0, merchants: [] });
+    if (route === `GET ${base}/shopping/issues`) return reply(200, { ...sample, checkedOffers: 5, issues: [issue] });
+    if (route === `GET ${base}/visibility/overview`) return reply(200, { configured: true, engines: [], organization });
+    if (route === `GET ${base}/visibility/prompt-results/summaries`)
+      return reply(200, { configured: true, results: [], nextCursor: null, organization });
+    if (route === `GET ${base}/traffic/log`) return reply(200, { configured: true, log: [], total: 0, organization });
+    if (route === `GET ${base}/traffic/pages`) return reply(200, { configured: true, pages: [], organization });
+    if (route === "GET /v1/post-comments") return reply(200, { posts: [], hasMore: false, total: 0, organization });
+    if (route === `POST ${base}/scans/prompts/prompt-1`)
+      return reply(202, { scanId: "scan-2", statusUrl: `${base}/scans/scan-2`, organization });
+    const promptMatch = pathname.match(/^\/v1\/projects\/project-1\/geo\/prompts\/([^/]+)$/);
+    if (promptMatch) {
+      const id = decodeURIComponent(promptMatch[1]);
+      if (id === "missing") return reply(404, { error: "Prompt not found" });
+      if (req.method === "DELETE") return reply(200, { id, organization });
+      return reply(200, { ...prompt(id, JSON.parse(body).enabled), organization });
+    }
+    reply(404, { error: "Not found" });
+  }).listen(0, "127.0.0.1");
+  await once(upstream, "listening");
+  process.env.NOTRA_API_BASE = `http://127.0.0.1:${upstream.address().port}`;
+  delete process.env.NOTRA_MCP_TOOLSETS;
+  process.env.WORKOS_AUTHKIT_DOMAIN = "quick-wins-test.authkit.example";
+  process.env.NOTRA_MCP_RESOURCE = "https://notra-mcp.example/mcp";
+
+  const { createServer } = await import("../build/server.js");
+  server = createServer();
+  ({ url } = await server.listen(0, { host: "127.0.0.1" }));
+});
+
+after(async () => {
+  try {
+    await server?.close();
+  } finally {
+    if (upstream) await new Promise((resolve) => upstream.close(resolve));
+  }
+});
+
+async function rpc(method, params) {
+  const id = nextId++;
+  const response = await fetch(url, {
+    method: "POST",
+    headers: {
+      Authorization: bearer,
+      "X-Notra-Organization-Id": organization.id,
+      "Content-Type": "application/json",
+      Accept: "application/json, text/event-stream",
+      "MCP-Protocol-Version": "2025-06-18",
+    },
+    body: JSON.stringify({ jsonrpc: "2.0", id, method, params }),
+    signal: AbortSignal.timeout(5_000),
+  });
+  const body = await response.text();
+  assert.equal(response.status, 200, body);
+  const messages = response.headers.get("content-type")?.includes("text/event-stream")
+    ? body
+        .split("\n")
+        .filter((line) => line.startsWith("data:"))
+        .map((line) => JSON.parse(line.slice(5)))
+    : [JSON.parse(body)];
+  const reply = messages.find((message) => message.id === id);
+  assert.ok(reply, body);
+  return reply;
+}
+
+async function callTool(name, args) {
+  const reply = await rpc("tools/call", { name, arguments: args });
+  assert.ok(reply.result && !reply.result.isError, JSON.stringify(reply));
+  assert.deepEqual(JSON.parse(reply.result.content[0].text), reply.result.structuredContent);
+  return reply.result.structuredContent;
+}
+
+test("shopping tools are read-only GEO tools that pass filters through and add the trigger rate", async () => {
+  const { result } = await rpc("tools/list");
+  const names = [
+    "get_geo_shopping_products",
+    "get_geo_shopping_brands",
+    "get_geo_shopping_merchants",
+    "get_geo_shopping_issues",
+  ];
+  for (const name of names) {
+    const tool = result.tools.find((candidate) => candidate.name === name);
+    assert.ok(tool, name);
+    assert.equal(tool.annotations.readOnlyHint, true, name);
+    assert.ok(tool.outputSchema.required.includes("triggerRate"), name);
+    assert.deepEqual(Object.keys(tool.inputSchema.properties).sort(), [
+      "days",
+      "from",
+      "projectId",
+      "promptId",
+      "scanId",
+      "to",
+    ]);
+    assert.match(tool.description, /notra:\/\/geo\/glossary/);
+  }
+
+  const brandsResult = await callTool("get_geo_shopping_brands", {
+    projectId: "project-1",
+    days: 7,
+    scanId: "scan-1",
+    promptId: "prompt-1",
+  });
+  assert.deepEqual(requests.at(-1).query, { days: "7", scanId: "scan-1", promptId: "prompt-1" });
+  assert.equal(brandsResult.triggerRate, 0.25);
+  assert.deepEqual(brandsResult.brands, brands);
+
+  assert.equal((await callTool("get_geo_shopping_merchants", { projectId: "project-1" })).triggerRate, null);
+  const issues = await callTool("get_geo_shopping_issues", { projectId: "project-1" });
+  assert.equal(issues.checkedOffers, 5);
+  assert.deepEqual(issues.issues, [issue]);
+  assert.equal((await callTool("get_geo_shopping_products", { projectId: "project-1" })).runs, 12);
+});
+
+test("passes through params the API accepts", async () => {
+  const cases = [
+    ["get_geo_visibility_overview", { projectId: "project-1", scanId: "scan-1" }, { scanId: "scan-1" }],
+    [
+      "list_geo_prompt_result_summaries",
+      { projectId: "project-1", scanId: "scan-1" },
+      { scanId: "scan-1", limit: "20" },
+    ],
+    ["get_geo_traffic_log", { projectId: "project-1", host: "docs.example.com" }, { host: "docs.example.com" }],
+    ["list_geo_traffic_pages", { projectId: "project-1", host: "docs.example.com" }, { host: "docs.example.com" }],
+    ["list_commented_posts", { limit: 50 }, { limit: "50" }],
+  ];
+  for (const [name, args, query] of cases) {
+    await callTool(name, args);
+    assert.deepEqual(requests.at(-1).query, query, name);
+  }
+
+  await callTool("rescan_geo_prompt", { projectId: "project-1", promptId: "prompt-1", oneShot: true });
+  assert.deepEqual(requests.at(-1).body, { oneShot: true });
+  await callTool("rescan_geo_prompt", { projectId: "project-1", promptId: "prompt-1" });
+  assert.equal(requests.at(-1).body, "");
+});
+
+test("bulk prompt updates report each prompt and keep going after a failure", async () => {
+  const before = requests.length;
+  const disabled = await callTool("bulk_update_geo_prompts", {
+    projectId: "project-1",
+    promptIds: ["prompt-1", "missing", "prompt-2", "prompt-1"],
+    action: "disable",
+  });
+  assert.equal(disabled.succeeded, 2);
+  assert.equal(disabled.failed, 1);
+  assert.deepEqual(
+    disabled.results.map(({ promptId, ok, enabled }) => [promptId, ok, enabled]),
+    [
+      ["prompt-1", true, false],
+      ["missing", false, undefined],
+      ["prompt-2", true, false],
+    ],
+  );
+  assert.match(disabled.results[1].error, /Prompt not found/);
+  const sent = requests.slice(before);
+  assert.equal(sent.length, 3);
+  assert.ok(sent.every((request) => request.method === "PATCH" && request.body.enabled === false));
+
+  const deleted = await callTool("bulk_update_geo_prompts", {
+    projectId: "project-1",
+    promptIds: ["prompt-3"],
+    action: "delete",
+  });
+  assert.deepEqual(deleted.results, [{ promptId: "prompt-3", ok: true }]);
+  assert.equal(requests.at(-1).method, "DELETE");
+
+  const { result } = await rpc("tools/list");
+  const tool = result.tools.find((candidate) => candidate.name === "bulk_update_geo_prompts");
+  assert.equal(tool.annotations.destructiveHint, true);
+  const invalid = await rpc("tools/call", {
+    name: "bulk_update_geo_prompts",
+    arguments: { projectId: "project-1", promptIds: [], action: "disable" },
+  });
+  assert.ok(invalid.error || invalid.result?.isError);
+});
+
+test("the glossary and reporting guide are readable Markdown resources", async () => {
+  const { result } = await rpc("resources/list");
+  const uris = result.resources.map((resource) => resource.uri);
+  assert.ok(uris.includes("notra://geo/glossary"));
+  assert.ok(uris.includes("notra://geo/reporting-guide"));
+
+  const glossary = (await rpc("resources/read", { uri: "notra://geo/glossary" })).result.contents[0];
+  assert.equal(glossary.mimeType, "text/markdown");
+  for (const term of [
+    "Mention rate",
+    "Visibility rate",
+    "Share of voice",
+    "Shelf source",
+    "Persona",
+    "Sequence",
+    "triggerRate",
+  ]) {
+    assert.ok(glossary.text.includes(term), term);
+  }
+
+  const guide = (await rpc("resources/read", { uri: "notra://geo/reporting-guide" })).result.contents[0];
+  const { result: tools } = await rpc("tools/list");
+  const names = new Set(tools.tools.map((tool) => tool.name));
+  for (const [, name] of guide.text.matchAll(/`([a-z]+(?:_[a-z]+)+)`/g)) {
+    if (name.startsWith("get_") || name.startsWith("list_") || name.includes("_geo_")) {
+      assert.ok(names.has(name), `reporting guide names unknown tool ${name}`);
+    }
+  }
+});
+
+test("the server card carries the instructions and a capability summary", async () => {
+  const { getServerCard } = await import("../build/utils/server-card.js");
+  const { SERVER_INSTRUCTIONS } = await import("../build/constants/server.js");
+  const card = getServerCard("https://mcp.example", "0.0.0");
+  assert.equal(card._meta["com.usenotra/instructions"], SERVER_INSTRUCTIONS);
+  assert.deepEqual(Object.keys(card._meta["com.usenotra/capabilitySummary"]), [
+    "content",
+    "geo",
+    "autopilot",
+    "resources",
+  ]);
+  assert.match(SERVER_INSTRUCTIONS, /notra:\/\/geo\/glossary/);
+});

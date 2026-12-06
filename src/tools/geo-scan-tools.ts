@@ -46,7 +46,8 @@ export function registerGeoScanTools(server: ToolRegistry, client: NotraClient) 
       inputSchema: shareJsonSchema(rescanGeoPromptSchema),
       outputSchema: shareJsonSchema(apiOutputSchema("createGeoPromptScan")),
     },
-    ({ projectId, promptId, engines }) => handleError(() => client.rescanGeoPrompt(projectId, promptId, engines)),
+    ({ projectId, promptId, engines, oneShot }) =>
+      handleError(() => client.rescanGeoPrompt(projectId, promptId, { engines, oneShot })),
   );
 
   server.tool(

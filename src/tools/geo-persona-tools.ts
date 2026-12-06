@@ -114,7 +114,7 @@ export function registerGeoPersonaTools(server: ToolRegistry, client: NotraClien
     {
       name: "get_geo_persona_activity",
       description:
-        "Get daily checks and brand mentions per GEO persona and persona version. Returns the window's from and to dates and one point per persona, version and day with checks, mentions and last check time, plus personas (id, name) to label each point's personaId and the organization. Defaults to the last 30 days.",
+        "Get daily checks and brand mentions per GEO persona and persona version. Returns the window's from and to dates and one point per persona, version and day with checks, mentions and last check time, plus personas (id, name) to label each point's personaId and the organization. Without days or from, covers the last 30 days. Checks here count every persona answer per turn and engine, so mentions / checks is not the overview's mention rate. Metric definitions: notra://geo/glossary.",
       annotations: {
         title: "Get GEO Persona Activity",
         readOnlyHint: true,

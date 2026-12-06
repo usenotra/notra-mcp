@@ -63,6 +63,12 @@ export const updateGeoSettingsSchema = z.object({
     .optional()
     .describe("Engines explicitly approved despite not being zero-data-retention"),
   trackWithoutSearch: z.boolean().optional().describe("Also scan search-capable models without web search"),
+  shoppingTracking: z
+    .boolean()
+    .optional()
+    .describe(
+      "Sample ChatGPT Shopping results for every tracked prompt on each scan, for the get_geo_shopping_* tools. Needs openai/chatgpt in engines. Each prompt is asked 3 times per scan and the 2 extra answers count as billed AI answers.",
+    ),
   pausedAutoPromptIds: z
     .array(geoResourceIdSchema)
     .max(GEO_MAX_AUTO_PROMPT_IDS)

@@ -57,6 +57,7 @@ export interface UpdateGeoSettingsRequest {
   enforceZdr: boolean;
   nonZdrApprovedEngines: string[];
   trackWithoutSearch?: boolean;
+  shoppingTracking?: boolean;
   pausedAutoPromptIds?: string[];
   removedAutoPromptIds?: string[];
   enabled: boolean;

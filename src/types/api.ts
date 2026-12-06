@@ -98,6 +98,7 @@ type Language = (typeof LANGUAGE_VALUES)[number];
 export interface GeneratePostRequest {
   contentType: GeneratableContentType;
   lookbackWindow?: LookbackWindow;
+  timezone?: string;
   brandVoiceId?: string;
   brandIdentityId?: string | null;
   repositoryIds?: string[];

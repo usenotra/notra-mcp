@@ -19,9 +19,8 @@ export const listCommentedPostsSchema = z.object({
     .int()
     .min(1)
     .optional()
-    .describe(
-      "Page of posts with open comments, 20 per page, starting at 1. Ask for the next one when hasMore is true.",
-    ),
+    .describe("Page of posts with open comments, starting at 1. Ask for the next one when hasMore is true."),
+  limit: z.number().int().min(1).max(100).optional().describe("Posts per page, 1 to 100. Defaults to 20."),
 });
 
 export const listPostCommentsSchema = z.object({

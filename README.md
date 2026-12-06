@@ -196,7 +196,7 @@ Without a token, tracking is disabled. OAuth calls are attributed to the WorkOS 
 
 ## Toolsets
 
-All toolsets are exposed by default. The [Autopilot outreach tools](#autopilot) require an opt-in. The `geo` and `content` toolsets use about 13k and 11k tokens of agent context, respectively. To load only what you need, pick toolsets with `NOTRA_MCP_TOOLSETS` (stdio and HTTP) or the `toolsets` query parameter on the remote endpoint:
+All toolsets are exposed by default. The [Autopilot outreach tools](#autopilot) require an opt-in. The `geo` and `content` toolsets use about 14k and 11k tokens of agent context, respectively. To load only what you need, pick toolsets with `NOTRA_MCP_TOOLSETS` (stdio and HTTP) or the `toolsets` query parameter on the remote endpoint:
 
 | Toolset     | Tools                                                                                                     |
 | ----------- | --------------------------------------------------------------------------------------------------------- |
@@ -412,6 +412,7 @@ GEO features are scoped to a project. Most GEO tools take a `projectId`; call `l
 | `update_geo_prompt`             | Enable or disable a tracked prompt                               |
 | `delete_geo_prompt`             | Stop tracking a prompt                                           |
 | `import_geo_prompts`            | Bulk import prompts from rows or CSV                             |
+| `bulk_update_geo_prompts`       | Enable, disable or delete many prompts, with a result per prompt |
 | `list_geo_prompt_suggestions`   | List prompts suggested from Search Console or Bing queries       |
 | `accept_geo_prompt_suggestion`  | Track a suggested prompt                                         |
 | `dismiss_geo_prompt_suggestion` | Dismiss a suggested prompt                                       |
@@ -480,6 +481,17 @@ GEO features are scoped to a project. Most GEO tools take a `projectId`; call `l
 | `get_geo_language_share`           | Mention rates per tracked language                          |
 | `get_geo_competitor_detail`        | One competitor's mention history and the prompts driving it |
 
+### ChatGPT Shopping
+
+Needs `shoppingTracking` on in the project's GEO settings. Every result includes `triggerRate` (`runsWithProducts / runs`), the share of sampled answers that showed any product.
+
+| Tool                         | Description                                                    |
+| ---------------------------- | -------------------------------------------------------------- |
+| `get_geo_shopping_products`  | Products ChatGPT shows, with merchants, prices and top prompts |
+| `get_geo_shopping_brands`    | Brand visibility and best position, own brand marked           |
+| `get_geo_shopping_merchants` | Merchants' share of product cards                              |
+| `get_geo_shopping_issues`    | Cards whose merchant page shows another price or no stock      |
+
 ### GEO content briefs
 
 | Tool                               | Description                                                   |
@@ -542,6 +554,15 @@ Usage of your own MCP server, reported by the `@usenotra/geo` SDK. Captured argu
 | `list_feedback`   | List feedback the organization received, by status, kind or project                 |
 | `get_feedback`    | Get one feedback entry with agent metadata                                          |
 | `update_feedback` | Set a feedback entry's triage status                                                |
+
+## Resources
+
+| URI                           | Contents                                                                        |
+| ----------------------------- | ------------------------------------------------------------------------------- |
+| `notra://geo/glossary`        | How each GEO metric is computed, and each tool's default reporting window       |
+| `notra://geo/reporting-guide` | Which tools to call for common questions (visibility, competitors, shopping, …) |
+
+The server card at `/.well-known/mcp/server-card.json` also carries the server instructions and a capability summary per toolset under `_meta`.
 
 ## Review and data boundaries
 

@@ -33,7 +33,7 @@ export function registerPostCommentTools(server: ToolRegistry, client: NotraClie
       outputSchema: shareJsonSchema(apiOutputSchema("listCommentedPosts")),
     },
     // An empty link means none, not a filter that matches nothing.
-    ({ link, page }) => handleError(() => client.listCommentedPosts({ link: link || undefined, page })),
+    ({ link, page, limit }) => handleError(() => client.listCommentedPosts({ link: link || undefined, page, limit })),
   );
 
   server.tool(

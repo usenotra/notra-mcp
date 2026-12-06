@@ -82,6 +82,7 @@ export interface PlanGeoContentBriefRequest {
   sitemapId?: string;
   sourceKind?: GeoBriefSourceKind;
   sourceId?: string;
+  existingPageUrl?: string;
 }
 
 export interface PlanGeoContentBriefResponse {
