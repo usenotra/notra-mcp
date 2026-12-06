@@ -6,7 +6,7 @@ export interface GeoShoppingParams extends GeoWindowParams {
   promptId?: string;
 }
 
-export type GeoShoppingIssueKind = "price" | "stock";
+type GeoShoppingIssueKind = "price" | "stock";
 
 /** Fields every shopping report shares: the sampled answers behind its rates. */
 export interface GeoShoppingSample {

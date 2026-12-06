@@ -14,7 +14,7 @@ export const getGeoShoppingSchema = z.object({
     .describe("Only count answers to this tracked prompt, from list_geo_prompts. Omit for every prompt."),
 });
 
-export const geoShoppingTriggerRateSchema = z
+const geoShoppingTriggerRateSchema = z
   .number()
   .min(0)
   .max(1)
