@@ -50,6 +50,11 @@ export const updateGeoSettingsSchema = z.object({
     .describe(
       "Languages to run prompts in, written as English language names such as English, German or Spanish. Replaces the whole list. The language the prompts are written in always stays tracked.",
     ),
+  promptLanguage: geoShortTextSchema
+    .optional()
+    .describe(
+      "English name of the language the project's prompts are written in, such as German. Added to languages when missing. Switching away from English is refused while auto-generated prompts are active, unless their IDs are sent in removedAutoPromptIds in the same update.",
+    ),
   engines: z
     .array(geoShortTextSchema)
     .min(1)

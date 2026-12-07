@@ -10,6 +10,7 @@ export interface GeoSettings {
   domains: string[];
   competitors: string[];
   languages: string[];
+  promptLanguage: string;
   engines: string[];
   enforceZdr: boolean;
   nonZdrApprovedEngines: string[];
@@ -53,6 +54,7 @@ export interface UpdateGeoSettingsRequest {
   domains?: string[];
   conversionPaths?: string[];
   languages: string[];
+  promptLanguage?: string;
   engines: string[];
   enforceZdr: boolean;
   nonZdrApprovedEngines: string[];
