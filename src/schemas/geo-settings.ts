@@ -53,7 +53,7 @@ export const updateGeoSettingsSchema = z.object({
   promptLanguage: geoShortTextSchema
     .optional()
     .describe(
-      "English name of the language the project's prompts are written in, such as German. Added to languages when missing.",
+      "English name of the language the project's prompts are written in, such as German. Added to languages when missing. Switching away from English is refused while auto-generated prompts are active, unless their IDs are sent in removedAutoPromptIds in the same update.",
     ),
   engines: z
     .array(geoShortTextSchema)
