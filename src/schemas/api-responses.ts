@@ -5850,6 +5850,11 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
                 items: { type: "string" },
                 description: "Supported languages scans run in. Unsupported or duplicate stored values are left out.",
               },
+              promptLanguage: {
+                type: "string",
+                description:
+                  "Language the project's prompts are written in. Scans translate them into the other tracked languages.",
+              },
               engines: {
                 type: "array",
                 items: { type: "string" },
@@ -5924,6 +5929,7 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
               "domains",
               "competitors",
               "languages",
+              "promptLanguage",
               "engines",
               "enforceZdr",
               "nonZdrApprovedEngines",
@@ -17133,6 +17139,11 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
                 items: { type: "string" },
                 description: "Supported languages scans run in. Unsupported or duplicate stored values are left out.",
               },
+              promptLanguage: {
+                type: "string",
+                description:
+                  "Language the project's prompts are written in. Scans translate them into the other tracked languages.",
+              },
               engines: {
                 type: "array",
                 items: { type: "string" },
@@ -17207,6 +17218,7 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
               "domains",
               "competitors",
               "languages",
+              "promptLanguage",
               "engines",
               "enforceZdr",
               "nonZdrApprovedEngines",

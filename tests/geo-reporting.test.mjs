@@ -43,6 +43,7 @@ before(
           domains: ["example.com"],
           competitors: ["Other", "Scrunch"],
           languages: ["English"],
+          promptLanguage: "English",
           engines: ["google/ai-overview"],
           enforceZdr: false,
           nonZdrApprovedEngines: [],
