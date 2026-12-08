@@ -33,7 +33,7 @@ export function registerAutopilotTools(server: ToolRegistry, client: NotraClient
   server.tool(
     {
       name: "get_autopilot_status",
-      description: `Read Autopilot settings (automations, approvals, brief time, reviewers, release filters), active runs, recent open findings, custom workflows and standing rules in the current workspace. Use this first to find run, workflow and rule IDs, read current settings before changing them, and see whether the authenticated member can manage Autopilot. ${READ}`,
+      description: `Read a snapshot of Autopilot in the current workspace: its settings (automations, approvals, brief time, reviewers, release filters), active runs, recent open findings, the names and IDs of saved custom workflows, standing rules, and whether the authenticated member can manage Autopilot. This only reads stored data and never starts, changes or runs anything. Use it first to find run, workflow and rule IDs and to read current settings before changing them. ${READ}`,
       annotations: {
         title: "Get Autopilot Status",
         readOnlyHint: true,
@@ -84,7 +84,7 @@ export function registerAutopilotTools(server: ToolRegistry, client: NotraClient
   server.tool(
     {
       name: "run_autopilot_workflow",
-      description: `Start a saved custom Autopilot workflow now using its workflowId from get_autopilot_status. Its configured steps may spend AI credits or change external systems. Get explicit user confirmation first. ${WRITE} Returns runId; use get_autopilot_status to check active runs before retrying an uncertain request.`,
+      description: `Start a saved custom Autopilot workflow now using its workflowId from get_autopilot_status. A workflow is a fixed series of steps a workspace member saved in Notra; a run can't add or change steps. Each step is one of: compare GEO visibility over recent days, scan one tracked prompt on AI answer engines, check the website's pages for broken links, ask Notra's agent a question it answers by reading GEO data, posts and the public web, a yes or no decision or condition that picks the next step, and post a message to the one Slack channel the workspace connected to Notra. Prompt scans and agent steps use AI credits. Steps can't edit posts, settings, the website or GitHub. Get explicit user confirmation first. ${WRITE} Returns runId; use get_autopilot_status to check active runs before retrying an uncertain request.`,
       annotations: {
         title: "Run Autopilot Workflow",
         readOnlyHint: false,

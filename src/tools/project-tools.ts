@@ -58,7 +58,7 @@ export function registerProjectTools(server: ToolRegistry, client: NotraClient) 
       annotations: {
         title: "Create Project",
         readOnlyHint: false,
-        openWorldHint: false,
+        openWorldHint: true,
         destructiveHint: false,
         idempotentHint: false,
       },
