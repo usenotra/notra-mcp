@@ -60,6 +60,7 @@ export type ApiOperationId =
   | "getEventTrigger"
   | "getFeedback"
   | "getGeoAgentReadiness"
+  | "getGeoBingWebmaster"
   | "getGeoContentBrief"
   | "getGeoContentCitations"
   | "getGeoIngestSetup"
@@ -71,6 +72,8 @@ export type ApiOperationId =
   | "getGeoPromptHistory"
   | "getGeoPromptResultDetail"
   | "getGeoScan"
+  | "getGeoSearchConsole"
+  | "getGeoSearchConsoleAiPerformance"
   | "getGeoSentiment"
   | "getGeoSentimentAnalysis"
   | "getGeoSettings"
@@ -681,7 +684,7 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
     properties: {
       sourceKind: {
         type: "string",
-        enum: ["manual", "gap", "prompt", "search_console", "ai_search"],
+        enum: ["manual", "gap", "prompt", "search_console", "ai_search", "sentiment"],
         description: "Kind of the claimed item. manual means a brief that was not planned from a gap.",
       },
       sourceId: { type: "string", description: "Gap id, or the brief id when sourceKind is manual." },
@@ -3873,6 +3876,61 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
     description:
       "The project's agent readiness reports, with the latest result, any running scan, the score history and the checks that changed.",
   },
+  getGeoBingWebmaster: {
+    type: "object",
+    properties: {
+      connected: { type: "boolean" },
+      status: {
+        type: ["string", "null"],
+        enum: ["active", "reauth_required", null],
+        description:
+          "`reauth_required` means the account owner has to reconnect in the dashboard. Null while nothing is connected.",
+      },
+      siteUrl: { type: ["string", "null"], description: "The property or site this project reads from." },
+      lastSyncedAt: { type: ["string", "null"] },
+      lastError: { type: ["string", "null"] },
+      queries: {
+        type: "array",
+        items: {
+          type: "object",
+          properties: {
+            query: { type: "string" },
+            clicks: { type: "number" },
+            impressions: { type: "number" },
+            position: { type: "number", description: "Average ranking position." },
+            page: { type: "string", description: "The page shown most often for this query." },
+            pagePosition: { type: "number" },
+            pageImpressions: { type: "number" },
+            aiImpressions: {
+              type: "number",
+              description: "Impressions in Google AI Overviews and AI Mode over the same window. Google only.",
+            },
+            aiClicks: {
+              type: "number",
+              description: "Clicks from Google AI Overviews and AI Mode over the same window. Google only.",
+            },
+          },
+          required: ["query", "clicks", "impressions", "position"],
+        },
+        description: "The queries stored by the last sync, ranked by opportunity, not by clicks.",
+      },
+      organization: {
+        type: "object",
+        properties: {
+          id: {
+            type: "string",
+            description: "Workspace ID. Account API keys can send it, or the slug, as X-Notra-Organization-Id.",
+          },
+          slug: { type: "string", description: "URL-safe workspace handle, unique across Notra." },
+          name: { type: "string", description: "Workspace display name." },
+          logo: { type: ["string", "null"], description: "Workspace logo image URL. Null when none is set." },
+        },
+        required: ["id", "slug", "name", "logo"],
+        description: "Workspace the request ran in.",
+      },
+    },
+    required: ["connected", "status", "siteUrl", "lastSyncedAt", "lastError", "queries", "organization"],
+  },
   getGeoContentBrief: {
     type: "object",
     properties: {
@@ -5228,6 +5286,141 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
     },
     required: ["scan", "organization"],
     description: "The requested scan and the workspace it belongs to.",
+  },
+  getGeoSearchConsole: {
+    type: "object",
+    properties: {
+      connected: { type: "boolean" },
+      status: {
+        type: ["string", "null"],
+        enum: ["active", "reauth_required", null],
+        description:
+          "`reauth_required` means the account owner has to reconnect in the dashboard. Null while nothing is connected.",
+      },
+      siteUrl: { type: ["string", "null"], description: "The property or site this project reads from." },
+      lastSyncedAt: { type: ["string", "null"] },
+      lastError: { type: ["string", "null"] },
+      queries: {
+        type: "array",
+        items: {
+          type: "object",
+          properties: {
+            query: { type: "string" },
+            clicks: { type: "number" },
+            impressions: { type: "number" },
+            position: { type: "number", description: "Average ranking position." },
+            page: { type: "string", description: "The page shown most often for this query." },
+            pagePosition: { type: "number" },
+            pageImpressions: { type: "number" },
+            aiImpressions: {
+              type: "number",
+              description: "Impressions in Google AI Overviews and AI Mode over the same window. Google only.",
+            },
+            aiClicks: {
+              type: "number",
+              description: "Clicks from Google AI Overviews and AI Mode over the same window. Google only.",
+            },
+          },
+          required: ["query", "clicks", "impressions", "position"],
+        },
+        description: "The queries stored by the last sync, ranked by opportunity, not by clicks.",
+      },
+      dataEnabled: {
+        type: "boolean",
+        description:
+          "Whether GEO uses this project's Google Search data. When false, nothing syncs and `queries` is empty.",
+      },
+      organization: {
+        type: "object",
+        properties: {
+          id: {
+            type: "string",
+            description: "Workspace ID. Account API keys can send it, or the slug, as X-Notra-Organization-Id.",
+          },
+          slug: { type: "string", description: "URL-safe workspace handle, unique across Notra." },
+          name: { type: "string", description: "Workspace display name." },
+          logo: { type: ["string", "null"], description: "Workspace logo image URL. Null when none is set." },
+        },
+        required: ["id", "slug", "name", "logo"],
+        description: "Workspace the request ran in.",
+      },
+    },
+    required: ["connected", "status", "siteUrl", "lastSyncedAt", "lastError", "queries", "dataEnabled", "organization"],
+  },
+  getGeoSearchConsoleAiPerformance: {
+    type: "object",
+    properties: {
+      performance: {
+        type: ["object", "null"],
+        properties: {
+          startDate: { type: "string" },
+          endDate: { type: "string" },
+          generativeAi: {
+            type: "object",
+            properties: {
+              clicks: { type: "number" },
+              impressions: { type: "number" },
+              ctr: { type: "number", description: "Click-through rate from 0 to 1." },
+            },
+            required: ["clicks", "impressions", "ctr"],
+            description: "Totals from AI Overviews and AI Mode.",
+          },
+          overall: {
+            type: "object",
+            properties: {
+              clicks: { type: "number" },
+              impressions: { type: "number" },
+              ctr: { type: "number", description: "Click-through rate from 0 to 1." },
+            },
+            required: ["clicks", "impressions", "ctr"],
+            description: "Totals from all Google web search, to compare the AI share against.",
+          },
+          pages: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: {
+                clicks: { type: "number" },
+                impressions: { type: "number" },
+                ctr: { type: "number", description: "Click-through rate from 0 to 1." },
+                key: { type: "string", description: "The page URL or search query." },
+              },
+              required: ["clicks", "impressions", "ctr", "key"],
+            },
+          },
+          queries: {
+            type: ["array", "null"],
+            items: {
+              type: "object",
+              properties: {
+                clicks: { type: "number" },
+                impressions: { type: "number" },
+                ctr: { type: "number", description: "Click-through rate from 0 to 1." },
+                key: { type: "string", description: "The page URL or search query." },
+              },
+              required: ["clicks", "impressions", "ctr", "key"],
+            },
+            description: "Null when Google does not return queries for this scope.",
+          },
+        },
+        required: ["startDate", "endDate", "generativeAi", "overall", "pages", "queries"],
+      },
+      organization: {
+        type: "object",
+        properties: {
+          id: {
+            type: "string",
+            description: "Workspace ID. Account API keys can send it, or the slug, as X-Notra-Organization-Id.",
+          },
+          slug: { type: "string", description: "URL-safe workspace handle, unique across Notra." },
+          name: { type: "string", description: "Workspace display name." },
+          logo: { type: ["string", "null"], description: "Workspace logo image URL. Null when none is set." },
+        },
+        required: ["id", "slug", "name", "logo"],
+        description: "Workspace the request ran in.",
+      },
+    },
+    required: ["performance", "organization"],
   },
   getGeoSentiment: {
     type: "object",
@@ -12131,8 +12324,24 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
             capturedAt: { type: "string", description: "ISO timestamp when the answer was captured." },
             answer: { type: "string", description: "Full answer text." },
             excerpt: { type: "string", description: "Part of the answer around the brand mention." },
+            downside: {
+              type: ["string", "null"],
+              description:
+                "The answer's main criticism of the brand in a few words, in the answer's language. `null` when none was found or for answers captured before this field existed.",
+            },
           },
-          required: ["id", "scanId", "promptId", "prompt", "engine", "language", "capturedAt", "answer", "excerpt"],
+          required: [
+            "id",
+            "scanId",
+            "promptId",
+            "prompt",
+            "engine",
+            "language",
+            "capturedAt",
+            "answer",
+            "excerpt",
+            "downside",
+          ],
         },
         description:
           "Answers that mentioned the brand negatively, newest first, 25 per page. Covers every tracked language, sequences and personas, with one answer per conversation: its first turn that mentions the brand.",
@@ -14942,7 +15151,7 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
     properties: {
       sourceKind: {
         type: "string",
-        enum: ["manual", "gap", "prompt", "search_console", "ai_search"],
+        enum: ["manual", "gap", "prompt", "search_console", "ai_search", "sentiment"],
         description: "Kind of the claimed item. manual means a brief that was not planned from a gap.",
       },
       sourceId: { type: "string", description: "Gap id, or the brief id when sourceKind is manual." },
@@ -14973,7 +15182,7 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
     properties: {
       sourceKind: {
         type: "string",
-        enum: ["manual", "gap", "prompt", "search_console", "ai_search"],
+        enum: ["manual", "gap", "prompt", "search_console", "ai_search", "sentiment"],
         description: "Kind of the claimed item. manual means a brief that was not planned from a gap.",
       },
       sourceId: { type: "string", description: "Gap id, or the brief id when sourceKind is manual." },

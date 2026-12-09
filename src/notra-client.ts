@@ -197,6 +197,11 @@ import type {
   GeoWebAnalyticsResponse,
 } from "./types/geo-web-analytics.js";
 import type {
+  GeoBingWebmasterResponse,
+  GeoSearchConsoleAiPerformanceResponse,
+  GeoSearchConsoleResponse,
+} from "./types/geo-search-engines.js";
+import type {
   GeoContentCitationsResponse,
   GeoPromptResultDetailResponse,
   GeoPromptResultSummariesResponse,
@@ -1658,5 +1663,20 @@ export class NotraClient {
 
   async listGeoAnalyticsImports(projectId: string): Promise<GeoAnalyticsImportsResponse> {
     return this.request<GeoAnalyticsImportsResponse>("GET", this.geoPath(projectId, "/traffic/imports"));
+  }
+
+  async getGeoSearchConsole(projectId: string): Promise<GeoSearchConsoleResponse> {
+    return this.request<GeoSearchConsoleResponse>("GET", this.geoPath(projectId, "/search-console"));
+  }
+
+  async getGeoSearchConsoleAiPerformance(projectId: string): Promise<GeoSearchConsoleAiPerformanceResponse> {
+    return this.request<GeoSearchConsoleAiPerformanceResponse>(
+      "GET",
+      this.geoPath(projectId, "/search-console/ai-performance"),
+    );
+  }
+
+  async getGeoBingWebmaster(projectId: string): Promise<GeoBingWebmasterResponse> {
+    return this.request<GeoBingWebmasterResponse>("GET", this.geoPath(projectId, "/bing-webmaster"));
   }
 }
