@@ -1,6 +1,6 @@
 import type { Organization } from "./api.js";
 
-export interface GeoSearchEngineQuery {
+interface GeoSearchEngineQuery {
   query: string;
   clicks: number;
   impressions: number;
