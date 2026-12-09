@@ -13,6 +13,7 @@ export type Output = {
 export type Trend = {
   days: string[];
   brands: { brand: string; mentions: number[] }[];
+  totals?: number[];
   checks: number[] | null;
 };
 
@@ -26,7 +27,7 @@ export type BrandRow = {
   visibilityDelta: number | null;
 };
 
-export type ChartData = { days: string[]; values: Map<string, number[]> };
+type ChartData = { days: string[]; values: Map<string, number[]> };
 
 export type ShareOfVoiceModel = {
   brands: BrandRow[];
@@ -34,7 +35,7 @@ export type ShareOfVoiceModel = {
   visibility: ChartData | null;
 };
 
-export const TREND_META_KEY = "notra/shareOfVoiceTrend";
+const TREND_META_KEY = "notra/shareOfVoiceTrend";
 const MIN_SETTLED_DAYS = 2;
 
 function isTrend(value: unknown): value is Trend {
@@ -81,7 +82,10 @@ export function buildShareOfVoiceModel(output: Output, trend: Trend | null, them
   const days = trend?.days ?? [];
   const mentionsOf = new Map(trend?.brands.map((brand) => [brand.brand, brand.mentions]) ?? []);
   const series = ranked.map((point) => mentionsOf.get(point.brand) ?? days.map(() => 0));
-  const totals = days.map((_, index) => series.reduce((total, values) => total + (values[index] ?? 0), 0));
+  const totals =
+    trend?.totals?.length === days.length
+      ? trend.totals
+      : days.map((_, index) => series.reduce((total, values) => total + (values[index] ?? 0), 0));
   const checks = trend?.checks ?? null;
   const answered = checks
     ? series.map((values) => values.map((value, index) => Math.min(value, checks[index] ?? 0)))

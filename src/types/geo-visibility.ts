@@ -196,5 +196,6 @@ export interface GeoCompetitorShareSummary {
 export interface GeoShareOfVoiceViewTrend {
   days: string[];
   brands: Array<{ brand: string; mentions: number[] }>;
+  totals: number[];
   checks: number[] | null;
 }

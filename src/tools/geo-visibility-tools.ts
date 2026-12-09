@@ -16,6 +16,7 @@ import type { NotraClient } from "../notra-client.js";
 
 import { summarizeCompetitorShare } from "../utils/geo-competitor-share.js";
 import { handleError, handleViewResult } from "../utils/mcp.js";
+import { GEO_SHARE_OF_VOICE_CHECKS_TIMEOUT_MS } from "../constants/geo.js";
 import { shareOfVoiceViewMeta } from "../utils/geo-share-of-voice-view.js";
 import { chartView } from "../utils/views.js";
 import { apiOutputSchema } from "../utils/output-schema.js";
@@ -148,7 +149,9 @@ export function registerGeoVisibilityTools(server: ToolRegistry, client: NotraCl
       handleViewResult(async () => {
         const [response, visibility] = await Promise.all([
           client.getGeoVisibilityCompetitorShare(projectId, window),
-          client.getGeoVisibilityTimeseries(projectId, window).catch(() => null),
+          client
+            .getGeoVisibilityTimeseries(projectId, window, { timeoutMs: GEO_SHARE_OF_VOICE_CHECKS_TIMEOUT_MS })
+            .catch(() => null),
         ]);
         const data = summarizeCompetitorShare(response, { brands, limit, includeTrends });
         return { data, viewMeta: shareOfVoiceViewMeta(response, data, visibility) };

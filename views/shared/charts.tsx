@@ -108,7 +108,8 @@ export function TimeChart({
   const drawn = stacks.flatMap(({ item, upper }) =>
     upper.filter((_, index) => variant !== "line" || item.values[index] != null),
   );
-  const min = scale && variant === "line" && drawn.length ? niceMin(Math.min(...drawn), max) : 0;
+  const scaledMin = scale && variant === "line" && drawn.length ? niceMin(Math.min(...drawn), max) : 0;
+  const min = scaledMin < max ? scaledMin : 0;
   const x = (index: number) =>
     variant === "bar"
       ? PAD.left + ((index + 0.5) / Math.max(days.length, 1)) * innerWidth
@@ -252,52 +253,6 @@ export function TimeChart({
       ) : null}
       {hiddenKeys ? null : <Legend series={series} hidden={ownHidden} onToggle={toggle} />}
     </div>
-  );
-}
-
-export type Slice = { label: string; value: number; color: string };
-
-export function Donut({ slices, center, caption }: { slices: Slice[]; center: string; caption?: string }) {
-  const total = slices.reduce((sum, slice) => sum + slice.value, 0) || 1;
-  const radius = 70;
-  const circumference = 2 * Math.PI * radius;
-  let offset = 0;
-  return (
-    <svg
-      viewBox="0 0 180 180"
-      role="img"
-      aria-label={slices.map((slice) => `${slice.label} ${slice.value}`).join(", ")}
-    >
-      <g transform="rotate(-90 90 90)">
-        {slices.map((slice) => {
-          const length = (slice.value / total) * circumference;
-          const dash = `${Math.max(0, length - 2)} ${circumference}`;
-          const element = (
-            <circle
-              key={slice.label}
-              cx={90}
-              cy={90}
-              r={radius}
-              fill="none"
-              stroke={slice.color}
-              strokeWidth={18}
-              strokeDasharray={dash}
-              strokeDashoffset={-offset}
-            />
-          );
-          offset += length;
-          return element;
-        })}
-      </g>
-      <text x={90} y={88} textAnchor="middle" fontSize={22} fontWeight={600} fill="currentColor">
-        {center}
-      </text>
-      {caption ? (
-        <text x={90} y={108} textAnchor="middle" fontSize={11} className="nv-axis">
-          {caption}
-        </text>
-      ) : null}
-    </svg>
   );
 }
 
