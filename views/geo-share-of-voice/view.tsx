@@ -2,6 +2,7 @@ import { cn } from "cn";
 import { useState } from "react";
 import { TimeChart } from "../shared/charts";
 import { formatCount, formatPercent } from "../shared/format";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/table/components/table";
 import { NotraView, Shell } from "../shared/layout";
 import { buildShareOfVoiceModel, readTrend, type BrandRow, type Metric, type Output } from "./model";
 
@@ -67,43 +68,43 @@ function BrandList({
   onToggle: (key: string) => void;
 }) {
   return (
-    <div className="border-border min-w-0 overflow-hidden rounded-xl border">
-      <div className="text-muted-foreground border-border grid h-9 grid-cols-[1rem_1.25rem_minmax(0,1fr)_auto_4rem] items-center gap-2 border-b px-3 text-[11px] font-medium">
-        <span />
-        <span>#</span>
-        <span>Brand</span>
-        <span className="text-right">{metric === "visibility" ? "Visibility" : "Share"}</span>
-        <span className="text-right">Change</span>
-      </div>
-      <ul className="max-h-80 overflow-y-auto">
-        {brands.map((brand, rank) => {
-          const value = metric === "visibility" ? (brand.visibility ?? 0) : brand.share;
-          const delta = metric === "visibility" ? brand.visibilityDelta : brand.shareDelta;
-          return (
-            <li
-              key={brand.key}
-              className="border-table-row-border grid h-10 grid-cols-[1rem_1.25rem_minmax(0,1fr)_auto_4rem] items-center gap-2 border-b px-3 text-sm last:border-b-0"
-            >
-              <input
-                type="checkbox"
-                aria-label={`Show ${brand.brand} in the chart`}
-                checked={!hidden.has(brand.key)}
-                onChange={() => onToggle(brand.key)}
-                className="accent-primary size-3.5"
-              />
-              <span className="text-muted-foreground text-xs tabular-nums">{rank + 1}</span>
-              <span className="flex min-w-0 items-center gap-2">
-                <span className="nv-swatch" style={{ background: brand.color }} />
-                <span className="truncate">{brand.brand}</span>
-              </span>
-              <span className="text-right tabular-nums">{formatRate(value)}</span>
-              <span className="text-right">
-                <DeltaPill value={delta} />
-              </span>
-            </li>
-          );
-        })}
-      </ul>
+    <div className="min-w-0">
+      <Table className="table-fixed">
+        <TableHeader>
+          <TableRow>
+            <TableHead>Brand</TableHead>
+            <TableHead className="w-20 text-right">{metric === "visibility" ? "Visibility" : "Share"}</TableHead>
+            <TableHead className="w-24 text-right">Change</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {brands.map((brand) => {
+            const value = metric === "visibility" ? (brand.visibility ?? 0) : brand.share;
+            const delta = metric === "visibility" ? brand.visibilityDelta : brand.shareDelta;
+            return (
+              <TableRow key={brand.key}>
+                <TableCell>
+                  <label className="flex min-w-0 cursor-pointer items-center gap-3">
+                    <input
+                      type="checkbox"
+                      aria-label={`Show ${brand.brand} in the chart`}
+                      checked={!hidden.has(brand.key)}
+                      onChange={() => onToggle(brand.key)}
+                      className="accent-primary size-3.5 shrink-0"
+                    />
+                    <span className="nv-swatch" style={{ background: brand.color }} />
+                    <span className="truncate text-sm font-medium">{brand.brand}</span>
+                  </label>
+                </TableCell>
+                <TableCell className="text-right text-sm tabular-nums">{formatRate(value)}</TableCell>
+                <TableCell className="text-right">
+                  <DeltaPill value={delta} />
+                </TableCell>
+              </TableRow>
+            );
+          })}
+        </TableBody>
+      </Table>
     </div>
   );
 }
@@ -129,7 +130,7 @@ function ShareOfVoiceBody({ output, model }: { output: Output; model: ReturnType
         </p>
         {model.visibility ? <MetricToggle metric={metric} onChange={setSelected} /> : null}
       </div>
-      <div className="grid gap-4 @2xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+      <div className="grid gap-4 @2xl:grid-cols-[minmax(0,11fr)_minmax(0,9fr)]">
         <div className="min-w-0">
           {chart.days.length > 1 ? (
             <TimeChart
