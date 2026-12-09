@@ -39,3 +39,6 @@ export const GEO_SNAPSHOT_OPTIONAL_TIMEOUT_MS = 5_000;
 export const GEO_AGENT_READINESS_HIDDEN_CHECK_IDS: ReadonlySet<string> = new Set(["notra-feedback-md"]);
 export const GEO_COMPETITOR_SHARE_DEFAULT_LIMIT = 10;
 export const GEO_COMPETITOR_SHARE_MAX_LIMIT = 50;
+
+export const GEO_SHARE_OF_VOICE_VIEW_META_KEY = "notra/shareOfVoiceTrend";
+export const GEO_SHARE_OF_VOICE_CHECKS_TIMEOUT_MS = 5_000;

@@ -18,21 +18,21 @@ Opening `https://mcp.usenotra.com/mcp` in a browser shows setup steps for Claude
 
 GEO and traffic tools render as interactive MCP Apps views in clients that support them (ChatGPT, Claude and other MCP Apps hosts), and return the same data as JSON everywhere else. The charts follow the Notra dashboard's look and the host's light or dark theme. Coding agents are left out of the engine charts:
 
-| Tool                            | View                                                                   |
-| ------------------------------- | ---------------------------------------------------------------------- |
-| `get_geo_visibility_timeseries` | Mentions per day, overall and per engine                               |
-| `get_geo_visibility_overview`   | Mention rate per engine                                                |
-| `get_geo_competitor_share`      | Share of voice donut, plus brand trends with `includeTrends`           |
-| `get_geo_competitor_detail`     | Daily mentions and recent prompts for one brand                        |
-| `get_geo_sentiment`             | Sentiment score, daily positive/neutral/negative mix, per-engine split |
-| `get_geo_language_share`        | Mention rate per prompt language                                       |
-| `get_geo_traffic_overview`      | AI crawler, citation, referral and conversion funnel with daily trend  |
-| `get_geo_web_analytics`         | Visitors, views, sessions and AI visitors                              |
-| `get_geo_traffic_journey_stats` | AI journeys per day and top pages                                      |
-| `get_geo_mcp_analytics`         | MCP requests per day, latency and top tools                            |
-| `get_geo_persona_activity`      | Mention rate per persona over time                                     |
-| `get_geo_agent_readiness`       | Readiness score gauge, history and open issues                         |
-| `get_post_agent_reach`          | AI traffic to one published post                                       |
+| Tool                            | View                                                                    |
+| ------------------------------- | ----------------------------------------------------------------------- |
+| `get_geo_visibility_timeseries` | Mentions per day, overall and per engine                                |
+| `get_geo_visibility_overview`   | Mention rate per engine                                                 |
+| `get_geo_competitor_share`      | Daily visibility and share of voice per brand, with a ranked brand list |
+| `get_geo_competitor_detail`     | Daily mentions and recent prompts for one brand                         |
+| `get_geo_sentiment`             | Sentiment score, daily positive/neutral/negative mix, per-engine split  |
+| `get_geo_language_share`        | Mention rate per prompt language                                        |
+| `get_geo_traffic_overview`      | AI crawler, citation, referral and conversion funnel with daily trend   |
+| `get_geo_web_analytics`         | Visitors, views, sessions and AI visitors                               |
+| `get_geo_traffic_journey_stats` | AI journeys per day and top pages                                       |
+| `get_geo_mcp_analytics`         | MCP requests per day, latency and top tools                             |
+| `get_geo_persona_activity`      | Mention rate per persona over time                                      |
+| `get_geo_agent_readiness`       | Readiness score gauge, history and open issues                          |
+| `get_post_agent_reach`          | AI traffic to one published post                                        |
 
 Views live in [`views/`](views) and are built with [mcp-use](https://github.com/mcp-use/mcp-use) into `build/views.json`, so they ship with both the npm package and the hosted server. Cards and tables come from the [Notra UI registry](https://ui.usenotra.com); `pnpm sync:ui` refreshes them in `views/components`.
 

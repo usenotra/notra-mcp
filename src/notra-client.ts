@@ -1308,9 +1308,11 @@ export class NotraClient {
   async getGeoVisibilityTimeseries(
     projectId: string,
     params?: GeoWindowParams,
+    options?: RequestTimeoutOptions,
   ): Promise<GeoVisibilityTimeseriesResponse> {
     return this.request<GeoVisibilityTimeseriesResponse>("GET", this.geoPath(projectId, "/visibility/timeseries"), {
       params,
+      ...options,
     });
   }
 
