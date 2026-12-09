@@ -51,6 +51,7 @@ export interface GeoSentimentEvidenceResponse {
     capturedAt: string;
     answer: string;
     excerpt: string;
+    downside: string | null;
   }>;
   nextCursor: string | null;
   organization: Organization;

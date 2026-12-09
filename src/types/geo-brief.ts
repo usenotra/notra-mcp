@@ -153,7 +153,7 @@ export interface ReportGeoContentAgentFailureRequest extends GeoContentClaimTarg
 }
 
 export interface ClaimGeoContentResponse {
-  sourceKind: GeoBriefSourceKind | "ai_search";
+  sourceKind: GeoBriefSourceKind | "ai_search" | "sentiment";
   sourceId: string;
   agent: string;
   expiresAt: string;
@@ -161,7 +161,7 @@ export interface ClaimGeoContentResponse {
 }
 
 export interface ReleaseGeoContentClaimResponse {
-  sourceKind: GeoBriefSourceKind | "ai_search";
+  sourceKind: GeoBriefSourceKind | "ai_search" | "sentiment";
   sourceId: string;
   released: boolean;
   organization: Organization;
