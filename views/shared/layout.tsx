@@ -11,7 +11,7 @@ type ViewProps<T> = {
   subtitle?: (output: T, input: Record<string, unknown> | undefined) => string | undefined;
   isEmpty?: (output: T) => boolean;
   emptyMessage?: string;
-  children: (output: T, theme: Theme) => ReactNode;
+  children: (output: T, theme: Theme, meta: Record<string, unknown> | undefined) => ReactNode;
 };
 
 export function NotraView<T>(props: ViewProps<T>) {
@@ -45,7 +45,7 @@ function ViewBody<T>({ title, subtitle, isEmpty, emptyMessage, children, theme }
       isEmpty?.(output) === true ? (
         <State message={emptyMessage ?? "No data for this period yet."} />
       ) : (
-        children(output, theme)
+        children(output, theme, context.meta)
       );
   }
 
@@ -71,7 +71,7 @@ export function State({ message, busy = false }: { message: string; busy?: boole
   );
 }
 
-function Shell({ children, className }: { children: ReactNode; className?: string }) {
+export function Shell({ children, className }: { children: ReactNode; className?: string }) {
   return (
     <div className="border-shell-border bg-shell rounded-2xl border p-0.5">
       <div

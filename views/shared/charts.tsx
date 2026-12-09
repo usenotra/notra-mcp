@@ -33,6 +33,12 @@ function niceMax(value: number): number {
   return step * magnitude;
 }
 
+function niceMin(value: number, max: number): number {
+  if (value <= 0) return 0;
+  const step = niceMax((max - value) / 4 || max / 4) || 1;
+  return Math.max(0, Math.floor(value / step) * step);
+}
+
 function tickIndexes(count: number, max = 6): number[] {
   if (count <= max) return Array.from({ length: count }, (_, index) => index);
   const step = (count - 1) / (max - 1);
@@ -68,6 +74,8 @@ export function TimeChart({
   stacked = false,
   variant = "area",
   format = formatCount,
+  hiddenKeys,
+  scale = false,
 }: {
   days: string[];
   series: Series[];
@@ -75,8 +83,11 @@ export function TimeChart({
   stacked?: boolean;
   variant?: "area" | "line" | "bar";
   format?: (value: number) => string;
+  hiddenKeys?: ReadonlySet<string>;
+  scale?: boolean;
 }) {
-  const [hidden, setHidden] = useState<Set<string>>(new Set());
+  const [ownHidden, setHidden] = useState<Set<string>>(new Set());
+  const hidden = hiddenKeys ?? ownHidden;
   const [hover, setHover] = useState<number | null>(null);
   const { ref, width: WIDTH } = useWidth();
   const visible = series.filter((item) => !hidden.has(item.key));
@@ -94,11 +105,16 @@ export function TimeChart({
   }, [days, visible, stacked]);
 
   const max = niceMax(Math.max(0, ...stacks.flatMap((stack) => stack.upper)));
+  const drawn = stacks.flatMap(({ item, upper }) =>
+    upper.filter((_, index) => variant !== "line" || item.values[index] != null),
+  );
+  const min = scale && variant === "line" && drawn.length ? niceMin(Math.min(...drawn), max) : 0;
   const x = (index: number) =>
     variant === "bar"
       ? PAD.left + ((index + 0.5) / Math.max(days.length, 1)) * innerWidth
       : PAD.left + (days.length <= 1 ? innerWidth / 2 : (index / (days.length - 1)) * innerWidth);
-  const y = (value: number) => PAD.top + innerHeight - (value / max) * innerHeight;
+  const y = (value: number) =>
+    PAD.top + innerHeight - ((value - min) / Math.max(max - min, Number.EPSILON)) * innerHeight;
 
   const toggle = (key: string) =>
     setHidden((current) => {
@@ -131,20 +147,17 @@ export function TimeChart({
         onMouseMove={onMove}
         onMouseLeave={() => setHover(null)}
       >
-        {[0, 0.5, 1].map((fraction) => (
-          <g key={fraction}>
-            <line
-              className="nv-gridline"
-              x1={PAD.left}
-              x2={WIDTH - PAD.right}
-              y1={y(max * fraction)}
-              y2={y(max * fraction)}
-            />
-            <text className="nv-axis" x={PAD.left - 6} y={y(max * fraction) + 3} textAnchor="end">
-              {format(max * fraction)}
-            </text>
-          </g>
-        ))}
+        {[0, 0.5, 1].map((fraction) => {
+          const tick = min + (max - min) * fraction;
+          return (
+            <g key={fraction}>
+              <line className="nv-gridline" x1={PAD.left} x2={WIDTH - PAD.right} y1={y(tick)} y2={y(tick)} />
+              <text className="nv-axis" x={PAD.left - 6} y={y(tick) + 3} textAnchor="end">
+                {format(tick)}
+              </text>
+            </g>
+          );
+        })}
         {tickIndexes(days.length, Math.max(2, Math.floor(WIDTH / 90))).map((index) => (
           <text key={index} className="nv-axis" x={x(index)} y={height - 6} textAnchor="middle">
             {formatDay(days[index])}
@@ -237,7 +250,7 @@ export function TimeChart({
           ))}
         </div>
       ) : null}
-      <Legend series={series} hidden={hidden} onToggle={toggle} />
+      {hiddenKeys ? null : <Legend series={series} hidden={ownHidden} onToggle={toggle} />}
     </div>
   );
 }

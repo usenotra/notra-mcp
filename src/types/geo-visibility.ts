@@ -192,3 +192,9 @@ export interface GeoCompetitorShareSummary {
   timeseries?: GeoVisibilityCompetitorShareResponse["timeseries"];
   organization: Organization;
 }
+
+export interface GeoShareOfVoiceViewTrend {
+  days: string[];
+  brands: Array<{ brand: string; mentions: number[] }>;
+  checks: number[] | null;
+}

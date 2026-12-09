@@ -23,3 +23,15 @@ export async function handleError<T>(fn: () => Promise<T>): Promise<HandledResul
     };
   }
 }
+
+export async function handleViewResult<T>(
+  fn: () => Promise<{ data: T; viewMeta: Record<string, unknown> }>,
+): Promise<HandledResult> {
+  let viewMeta: Record<string, unknown> | undefined;
+  const result = await handleError(async () => {
+    const output = await fn();
+    viewMeta = output.viewMeta;
+    return output.data;
+  });
+  return viewMeta && !result.isError ? { ...result, _meta: viewMeta } : result;
+}
