@@ -28,8 +28,14 @@ export const SITE_PUBLISH_TIMEOUT_MS = 70_000;
  */
 export const SITE_WRITE_TIMEOUT_MS = 70_000;
 
-/** get_site_post_preview waits at most this long, below common MCP client timeouts. */
-export const POST_PREVIEW_MAX_WAIT_SECONDS = 45;
+/**
+ * get_site_post_preview waits at most this long. MCP proxies such as Executor
+ * stop waiting for a tool call after about 30 seconds, so the wait and its
+ * last read have to finish well before that.
+ */
+export const POST_PREVIEW_MAX_WAIT_SECONDS = 20;
+/** Larger waits from older instructions are still accepted, and cut to the maximum. */
+export const POST_PREVIEW_ACCEPTED_WAIT_SECONDS = 60;
 export const POST_PREVIEW_POLL_MS = 3_000;
 /** A preview build that ended without going live. */
 export const POST_PREVIEW_STOPPED_STATUSES = new Set(["failed", "canceled", "expired", "superseded", "skipped"]);

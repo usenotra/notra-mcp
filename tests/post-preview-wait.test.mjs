@@ -45,3 +45,28 @@ test("returns the current state when the wait runs out, and reads once without o
   await waitForPostPreview(once.read, 0);
   assert.equal(once.calls(), 1);
 });
+
+test("caps a longer wait below the MCP proxy timeout", async () => {
+  const { POST_PREVIEW_MAX_WAIT_SECONDS } = await import("../build/constants/site.js");
+  assert.ok(POST_PREVIEW_MAX_WAIT_SECONDS <= 25);
+  const { mock } = await import("node:test");
+  mock.timers.enable({ apis: ["Date", "setTimeout"] });
+  try {
+    let calls = 0;
+    const read = async () => {
+      calls++;
+      return preview("building");
+    };
+    const waiting = waitForPostPreview(read, 45, 1_000);
+    for (let tick = 0; tick < 60 && calls < POST_PREVIEW_MAX_WAIT_SECONDS + 1; tick++) {
+      await Promise.resolve();
+      await Promise.resolve();
+      mock.timers.tick(1_000);
+    }
+    const result = await waiting;
+    assert.equal(result.preview.status, "building");
+    assert.equal(calls, POST_PREVIEW_MAX_WAIT_SECONDS + 1);
+  } finally {
+    mock.timers.reset();
+  }
+});
