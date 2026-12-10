@@ -41,7 +41,7 @@ export const schedulePostRequestSchema = z.object({
           merge: z
             .boolean()
             .optional()
-            .describe("Merge the pull request at publishing time (default true); false only opens or updates it"),
+            .describe("Merge the pull request at publishing time. Default false: Notra only opens or updates the pull request and a person merges it. Set true only when the user explicitly asked to publish without review."),
         }),
         z.object({
           destination: z
