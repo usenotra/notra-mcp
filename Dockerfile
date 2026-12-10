@@ -9,6 +9,7 @@ COPY tsconfig.json vite.config.ts ./
 COPY scripts ./scripts
 COPY views ./views
 COPY src ./src
+COPY skills ./skills
 RUN pnpm run build
 
 FROM base AS runtime
