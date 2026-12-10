@@ -49,6 +49,10 @@ const EXCLUDED_SPEC_ROUTES = {
     "unbounded full answers; list_geo_prompt_result_summaries and get_geo_prompt_result_detail cover it",
   "GET /v2/eve/v1/session/{sessionId}/stream":
     "NDJSON event stream, cannot be surfaced through a request/response tool",
+  "POST /v1/geo/handoffs":
+    "agent hand-off runs before MCP is connected and needs an agent registration token, not an MCP session",
+  "GET /v1/geo/handoffs/{handoffId}": "agent hand-off polling needs the same agent registration token",
+  "POST /v1/geo/handoffs/{handoffId}/claim": "agent hand-off claim links need the same agent registration token",
 };
 
 /** Routes covered by code that does not go through NotraClient. */
