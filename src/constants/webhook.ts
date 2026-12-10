@@ -13,6 +13,7 @@ export const WEBHOOK_EVENT_VALUES = [
   "geo.scan.failed",
   "geo.alert.triggered",
   "autopilot.run.finished",
+  "feedback.received",
 ] as const;
 export const WEBHOOK_DELIVERY_STATUS_VALUES = [
   "pending",
