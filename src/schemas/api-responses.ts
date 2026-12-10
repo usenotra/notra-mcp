@@ -14,6 +14,7 @@ export type ApiOperationId =
   | "createBrandColor"
   | "createBrandIdentity"
   | "createEventTrigger"
+  | "createGeoHandoff"
   | "createGeoPrompt"
   | "createGeoPromptScan"
   | "createGeoScan"
@@ -63,6 +64,7 @@ export type ApiOperationId =
   | "getGeoBingWebmaster"
   | "getGeoContentBrief"
   | "getGeoContentCitations"
+  | "getGeoHandoff"
   | "getGeoIngestSetup"
   | "getGeoMcpAnalytics"
   | "getGeoMcpToolDetail"
@@ -168,6 +170,7 @@ export type ApiOperationId =
   | "publishSite"
   | "redeploySiteDeployment"
   | "releaseGeoContentClaim"
+  | "replaceGeoHandoffClaim"
   | "replyToPostComment"
   | "reportGeoContentAgentFailure"
   | "requestAutopilotChanges"
@@ -327,8 +330,19 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
             type: ["string", "null"],
             description: "When the custom prompt was added. `null` for auto prompts.",
           },
+          wording: {
+            type: ["string", "null"],
+            enum: ["category", "buyer", null],
+            description:
+              "`category` when the prompt uses the category's own words, `buyer` when it describes the problem in a buyer's words. `null` when untagged.",
+          },
+          branded: {
+            type: "boolean",
+            description:
+              "Whether the prompt names a tracked brand. Branded prompts are scanned and their answers kept, but visibility, mention rate and share of voice leave them out.",
+          },
         },
-        required: ["id", "prompt", "enabled", "source", "tags", "createdAt"],
+        required: ["id", "prompt", "enabled", "source", "tags", "createdAt", "wording", "branded"],
         description: "A prompt tracked in the project's scans.",
       },
       organization: {
@@ -929,6 +943,11 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
                     description: "Post to the organization's Slack notification channel after a successful run.",
                   },
                   email: { type: "boolean", description: "Email the workspace owners after a successful run." },
+                  slackFullText: {
+                    type: "boolean",
+                    description:
+                      "Include the generated text in the Slack message, not only a link to it. Off when absent; the dashboard turns it on for new automations.",
+                  },
                 },
                 required: ["slack", "email"],
                 description:
@@ -983,6 +1002,128 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
     required: ["eventTrigger", "organization"],
     description: "The event trigger.",
   },
+  createGeoHandoff: {
+    type: "object",
+    properties: {
+      handoffId: { type: "string" },
+      status: { type: "string", enum: ["pending", "approved", "denied", "expired"] },
+      stage: { type: "string", enum: ["awaiting_review", "awaiting_payment", "applying", "awaiting_code", "complete"] },
+      reviewUrl: { type: "string", format: "uri" },
+      expiresAt: { type: "string" },
+      intervalSeconds: { type: "integer" },
+      codeReady: {
+        type: "boolean",
+        description:
+          "True once the review page shows the person a code. While the stage is awaiting_code and this is false, the claim attempt expired: mint a new one and send it to the claim endpoint.",
+      },
+      humanMessage: { type: "string", description: "What to tell the person next, when they need to act." },
+      summary: {
+        type: "object",
+        properties: {
+          brand: { type: "string" },
+          prompts: { type: "integer" },
+          brandedPrompts: { type: "integer" },
+          competitors: { type: "integer" },
+          nameCollisions: { type: "integer" },
+          engines: { type: "array", items: { type: "string" } },
+          languages: { type: "array", items: { type: "string" } },
+          scanIntervalHours: { type: "integer" },
+        },
+        required: [
+          "brand",
+          "prompts",
+          "brandedPrompts",
+          "competitors",
+          "nameCollisions",
+          "engines",
+          "languages",
+          "scanIntervalHours",
+        ],
+      },
+      estimate: {
+        type: "object",
+        properties: {
+          answersPerScan: { type: "integer" },
+          answersPerMonth: { type: "integer" },
+          recommendedPlan: { type: ["string", "null"] },
+        },
+        required: ["answersPerScan", "answersPerMonth", "recommendedPlan"],
+        description: "AI answers the setup uses, from the same estimate as GET /v1/pricing.",
+      },
+      warnings: {
+        type: "array",
+        items: {
+          type: "object",
+          properties: { code: { type: "string" }, message: { type: "string" }, path: { type: "string" } },
+          required: ["code", "message"],
+        },
+      },
+      organization: {
+        type: ["object", "null"],
+        properties: { id: { type: "string" }, slug: { type: "string" }, name: { type: "string" } },
+        required: ["id", "slug", "name"],
+      },
+      project: {
+        type: ["object", "null"],
+        properties: { id: { type: "string" }, name: { type: "string" }, url: { type: "string", format: "uri" } },
+        required: ["id", "name", "url"],
+      },
+      applied: {
+        type: ["object", "null"],
+        properties: {
+          competitors: { type: "integer" },
+          nameCollisions: { type: "integer" },
+          prompts: { type: "integer" },
+          promptIds: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: { ref: { type: "string" }, id: { type: "string" } },
+              required: ["ref", "id"],
+            },
+          },
+        },
+        required: ["competitors", "nameCollisions", "prompts", "promptIds"],
+      },
+      scan: {
+        type: ["object", "null"],
+        properties: { id: { type: ["string", "null"] }, error: { type: ["string", "null"] } },
+        required: ["id", "error"],
+      },
+      mcp: {
+        type: ["object", "null"],
+        properties: {
+          url: { type: "string", format: "uri" },
+          clients: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: { name: { type: "string" }, instructions: { type: "string" }, command: { type: "string" } },
+              required: ["name", "instructions"],
+            },
+          },
+        },
+        required: ["url", "clients"],
+      },
+    },
+    required: [
+      "handoffId",
+      "status",
+      "stage",
+      "reviewUrl",
+      "expiresAt",
+      "intervalSeconds",
+      "codeReady",
+      "summary",
+      "estimate",
+      "warnings",
+      "organization",
+      "project",
+      "applied",
+      "scan",
+      "mcp",
+    ],
+  },
   createGeoPrompt: {
     type: "object",
     properties: {
@@ -1012,8 +1153,19 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
             type: ["string", "null"],
             description: "When the custom prompt was added. `null` for auto prompts.",
           },
+          wording: {
+            type: ["string", "null"],
+            enum: ["category", "buyer", null],
+            description:
+              "`category` when the prompt uses the category's own words, `buyer` when it describes the problem in a buyer's words. `null` when untagged.",
+          },
+          branded: {
+            type: "boolean",
+            description:
+              "Whether the prompt names a tracked brand. Branded prompts are scanned and their answers kept, but visibility, mention rate and share of voice leave them out.",
+          },
         },
-        required: ["id", "prompt", "enabled", "source", "tags", "createdAt"],
+        required: ["id", "prompt", "enabled", "source", "tags", "createdAt", "wording", "branded"],
         description: "A prompt tracked in the project's scans.",
       },
       organization: {
@@ -1656,6 +1808,11 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
                     description: "Post to the organization's Slack notification channel after a successful run.",
                   },
                   email: { type: "boolean", description: "Email the workspace owners after a successful run." },
+                  slackFullText: {
+                    type: "boolean",
+                    description:
+                      "Include the generated text in the Slack message, not only a link to it. Off when absent; the dashboard turns it on for new automations.",
+                  },
                 },
                 required: ["slack", "email"],
                 description:
@@ -1861,6 +2018,7 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
                 "geo.scan.failed",
                 "geo.alert.triggered",
                 "autopilot.run.finished",
+                "feedback.received",
               ],
             },
             description: "Event types delivered to this endpoint.",
@@ -3313,6 +3471,11 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
                     description: "Post to the organization's Slack notification channel after a successful run.",
                   },
                   email: { type: "boolean", description: "Email the workspace owners after a successful run." },
+                  slackFullText: {
+                    type: "boolean",
+                    description:
+                      "Include the generated text in the Slack message, not only a link to it. Off when absent; the dashboard turns it on for new automations.",
+                  },
                 },
                 required: ["slack", "email"],
                 description:
@@ -3379,6 +3542,12 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
             description: "Project the feedback is filed under, or null for none.",
           },
           source: { type: "string", enum: ["mcp", "api", "sdk"], description: "Channel the feedback arrived through." },
+          channel: {
+            type: ["string", "null"],
+            enum: ["public_url", "authenticated", null],
+            description:
+              "How it reached Notra: public_url when posted anonymously to the public feedback URL, authenticated with an ingest token or API key. Null for feedback received before this was recorded.",
+          },
           kind: {
             type: "string",
             enum: ["bug", "feature", "praise", "question", "other"],
@@ -3391,7 +3560,11 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
             description:
               "Overall sentiment, as submitted or classified by Notra. Null when it could not be classified.",
           },
-          status: { type: "string", enum: ["new", "triaged", "resolved", "archived"], description: "Triage status." },
+          status: {
+            type: "string",
+            enum: ["new", "triaged", "resolved", "archived", "spam"],
+            description: "Triage status.",
+          },
           title: {
             type: ["string", "null"],
             description: "Short summary, as submitted or written by Notra. Null when none could be written.",
@@ -3439,6 +3612,7 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
           "id",
           "projectId",
           "source",
+          "channel",
           "kind",
           "sentiment",
           "status",
@@ -4303,6 +4477,128 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
     ],
     description:
       "Content published for the project and whether AI answers cite it: the green dots on the visibility chart.",
+  },
+  getGeoHandoff: {
+    type: "object",
+    properties: {
+      handoffId: { type: "string" },
+      status: { type: "string", enum: ["pending", "approved", "denied", "expired"] },
+      stage: { type: "string", enum: ["awaiting_review", "awaiting_payment", "applying", "awaiting_code", "complete"] },
+      reviewUrl: { type: "string", format: "uri" },
+      expiresAt: { type: "string" },
+      intervalSeconds: { type: "integer" },
+      codeReady: {
+        type: "boolean",
+        description:
+          "True once the review page shows the person a code. While the stage is awaiting_code and this is false, the claim attempt expired: mint a new one and send it to the claim endpoint.",
+      },
+      humanMessage: { type: "string", description: "What to tell the person next, when they need to act." },
+      summary: {
+        type: "object",
+        properties: {
+          brand: { type: "string" },
+          prompts: { type: "integer" },
+          brandedPrompts: { type: "integer" },
+          competitors: { type: "integer" },
+          nameCollisions: { type: "integer" },
+          engines: { type: "array", items: { type: "string" } },
+          languages: { type: "array", items: { type: "string" } },
+          scanIntervalHours: { type: "integer" },
+        },
+        required: [
+          "brand",
+          "prompts",
+          "brandedPrompts",
+          "competitors",
+          "nameCollisions",
+          "engines",
+          "languages",
+          "scanIntervalHours",
+        ],
+      },
+      estimate: {
+        type: "object",
+        properties: {
+          answersPerScan: { type: "integer" },
+          answersPerMonth: { type: "integer" },
+          recommendedPlan: { type: ["string", "null"] },
+        },
+        required: ["answersPerScan", "answersPerMonth", "recommendedPlan"],
+        description: "AI answers the setup uses, from the same estimate as GET /v1/pricing.",
+      },
+      warnings: {
+        type: "array",
+        items: {
+          type: "object",
+          properties: { code: { type: "string" }, message: { type: "string" }, path: { type: "string" } },
+          required: ["code", "message"],
+        },
+      },
+      organization: {
+        type: ["object", "null"],
+        properties: { id: { type: "string" }, slug: { type: "string" }, name: { type: "string" } },
+        required: ["id", "slug", "name"],
+      },
+      project: {
+        type: ["object", "null"],
+        properties: { id: { type: "string" }, name: { type: "string" }, url: { type: "string", format: "uri" } },
+        required: ["id", "name", "url"],
+      },
+      applied: {
+        type: ["object", "null"],
+        properties: {
+          competitors: { type: "integer" },
+          nameCollisions: { type: "integer" },
+          prompts: { type: "integer" },
+          promptIds: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: { ref: { type: "string" }, id: { type: "string" } },
+              required: ["ref", "id"],
+            },
+          },
+        },
+        required: ["competitors", "nameCollisions", "prompts", "promptIds"],
+      },
+      scan: {
+        type: ["object", "null"],
+        properties: { id: { type: ["string", "null"] }, error: { type: ["string", "null"] } },
+        required: ["id", "error"],
+      },
+      mcp: {
+        type: ["object", "null"],
+        properties: {
+          url: { type: "string", format: "uri" },
+          clients: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: { name: { type: "string" }, instructions: { type: "string" }, command: { type: "string" } },
+              required: ["name", "instructions"],
+            },
+          },
+        },
+        required: ["url", "clients"],
+      },
+    },
+    required: [
+      "handoffId",
+      "status",
+      "stage",
+      "reviewUrl",
+      "expiresAt",
+      "intervalSeconds",
+      "codeReady",
+      "summary",
+      "estimate",
+      "warnings",
+      "organization",
+      "project",
+      "applied",
+      "scan",
+      "mcp",
+    ],
   },
   getGeoIngestSetup: {
     type: "object",
@@ -9259,6 +9555,7 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
               "geo.scan.failed",
               "geo.alert.triggered",
               "autopilot.run.finished",
+              "feedback.received",
             ],
             description: "Type of event the delivery carries.",
           },
@@ -10600,6 +10897,11 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
                       description: "Post to the organization's Slack notification channel after a successful run.",
                     },
                     email: { type: "boolean", description: "Email the workspace owners after a successful run." },
+                    slackFullText: {
+                      type: "boolean",
+                      description:
+                        "Include the generated text in the Slack message, not only a link to it. Off when absent; the dashboard turns it on for new automations.",
+                    },
                   },
                   required: ["slack", "email"],
                   description:
@@ -10680,6 +10982,12 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
               enum: ["mcp", "api", "sdk"],
               description: "Channel the feedback arrived through.",
             },
+            channel: {
+              type: ["string", "null"],
+              enum: ["public_url", "authenticated", null],
+              description:
+                "How it reached Notra: public_url when posted anonymously to the public feedback URL, authenticated with an ingest token or API key. Null for feedback received before this was recorded.",
+            },
             kind: {
               type: "string",
               enum: ["bug", "feature", "praise", "question", "other"],
@@ -10692,7 +11000,11 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
               description:
                 "Overall sentiment, as submitted or classified by Notra. Null when it could not be classified.",
             },
-            status: { type: "string", enum: ["new", "triaged", "resolved", "archived"], description: "Triage status." },
+            status: {
+              type: "string",
+              enum: ["new", "triaged", "resolved", "archived", "spam"],
+              description: "Triage status.",
+            },
             title: {
               type: ["string", "null"],
               description: "Short summary, as submitted or written by Notra. Null when none could be written.",
@@ -10740,6 +11052,7 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
             "id",
             "projectId",
             "source",
+            "channel",
             "kind",
             "sentiment",
             "status",
@@ -12036,8 +12349,19 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
               type: ["string", "null"],
               description: "When the custom prompt was added. `null` for auto prompts.",
             },
+            wording: {
+              type: ["string", "null"],
+              enum: ["category", "buyer", null],
+              description:
+                "`category` when the prompt uses the category's own words, `buyer` when it describes the problem in a buyer's words. `null` when untagged.",
+            },
+            branded: {
+              type: "boolean",
+              description:
+                "Whether the prompt names a tracked brand. Branded prompts are scanned and their answers kept, but visibility, mention rate and share of voice leave them out.",
+            },
           },
-          required: ["id", "prompt", "enabled", "source", "tags", "createdAt"],
+          required: ["id", "prompt", "enabled", "source", "tags", "createdAt", "wording", "branded"],
           description: "A prompt tracked in the project's scans.",
         },
         description:
@@ -13734,6 +14058,11 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
                       description: "Post to the organization's Slack notification channel after a successful run.",
                     },
                     email: { type: "boolean", description: "Email the workspace owners after a successful run." },
+                    slackFullText: {
+                      type: "boolean",
+                      description:
+                        "Include the generated text in the Slack message, not only a link to it. Off when absent; the dashboard turns it on for new automations.",
+                    },
                   },
                   required: ["slack", "email"],
                   description:
@@ -14168,6 +14497,7 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
                 "geo.scan.failed",
                 "geo.alert.triggered",
                 "autopilot.run.finished",
+                "feedback.received",
               ],
               description: "Type of event the delivery carries.",
             },
@@ -14248,6 +14578,7 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
                   "geo.scan.failed",
                   "geo.alert.triggered",
                   "autopilot.run.finished",
+                  "feedback.received",
                 ],
               },
               description: "Event types delivered to this endpoint.",
@@ -15176,6 +15507,128 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
     },
     required: ["sourceKind", "sourceId", "released", "organization"],
   },
+  replaceGeoHandoffClaim: {
+    type: "object",
+    properties: {
+      handoffId: { type: "string" },
+      status: { type: "string", enum: ["pending", "approved", "denied", "expired"] },
+      stage: { type: "string", enum: ["awaiting_review", "awaiting_payment", "applying", "awaiting_code", "complete"] },
+      reviewUrl: { type: "string", format: "uri" },
+      expiresAt: { type: "string" },
+      intervalSeconds: { type: "integer" },
+      codeReady: {
+        type: "boolean",
+        description:
+          "True once the review page shows the person a code. While the stage is awaiting_code and this is false, the claim attempt expired: mint a new one and send it to the claim endpoint.",
+      },
+      humanMessage: { type: "string", description: "What to tell the person next, when they need to act." },
+      summary: {
+        type: "object",
+        properties: {
+          brand: { type: "string" },
+          prompts: { type: "integer" },
+          brandedPrompts: { type: "integer" },
+          competitors: { type: "integer" },
+          nameCollisions: { type: "integer" },
+          engines: { type: "array", items: { type: "string" } },
+          languages: { type: "array", items: { type: "string" } },
+          scanIntervalHours: { type: "integer" },
+        },
+        required: [
+          "brand",
+          "prompts",
+          "brandedPrompts",
+          "competitors",
+          "nameCollisions",
+          "engines",
+          "languages",
+          "scanIntervalHours",
+        ],
+      },
+      estimate: {
+        type: "object",
+        properties: {
+          answersPerScan: { type: "integer" },
+          answersPerMonth: { type: "integer" },
+          recommendedPlan: { type: ["string", "null"] },
+        },
+        required: ["answersPerScan", "answersPerMonth", "recommendedPlan"],
+        description: "AI answers the setup uses, from the same estimate as GET /v1/pricing.",
+      },
+      warnings: {
+        type: "array",
+        items: {
+          type: "object",
+          properties: { code: { type: "string" }, message: { type: "string" }, path: { type: "string" } },
+          required: ["code", "message"],
+        },
+      },
+      organization: {
+        type: ["object", "null"],
+        properties: { id: { type: "string" }, slug: { type: "string" }, name: { type: "string" } },
+        required: ["id", "slug", "name"],
+      },
+      project: {
+        type: ["object", "null"],
+        properties: { id: { type: "string" }, name: { type: "string" }, url: { type: "string", format: "uri" } },
+        required: ["id", "name", "url"],
+      },
+      applied: {
+        type: ["object", "null"],
+        properties: {
+          competitors: { type: "integer" },
+          nameCollisions: { type: "integer" },
+          prompts: { type: "integer" },
+          promptIds: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: { ref: { type: "string" }, id: { type: "string" } },
+              required: ["ref", "id"],
+            },
+          },
+        },
+        required: ["competitors", "nameCollisions", "prompts", "promptIds"],
+      },
+      scan: {
+        type: ["object", "null"],
+        properties: { id: { type: ["string", "null"] }, error: { type: ["string", "null"] } },
+        required: ["id", "error"],
+      },
+      mcp: {
+        type: ["object", "null"],
+        properties: {
+          url: { type: "string", format: "uri" },
+          clients: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: { name: { type: "string" }, instructions: { type: "string" }, command: { type: "string" } },
+              required: ["name", "instructions"],
+            },
+          },
+        },
+        required: ["url", "clients"],
+      },
+    },
+    required: [
+      "handoffId",
+      "status",
+      "stage",
+      "reviewUrl",
+      "expiresAt",
+      "intervalSeconds",
+      "codeReady",
+      "summary",
+      "estimate",
+      "warnings",
+      "organization",
+      "project",
+      "applied",
+      "scan",
+      "mcp",
+    ],
+  },
   replyToPostComment: { type: "object", properties: { id: { type: "string" } }, required: ["id"] },
   reportGeoContentAgentFailure: {
     type: "object",
@@ -16088,6 +16541,12 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
             description: "Project the feedback is filed under, or null for none.",
           },
           source: { type: "string", enum: ["mcp", "api", "sdk"], description: "Channel the feedback arrived through." },
+          channel: {
+            type: ["string", "null"],
+            enum: ["public_url", "authenticated", null],
+            description:
+              "How it reached Notra: public_url when posted anonymously to the public feedback URL, authenticated with an ingest token or API key. Null for feedback received before this was recorded.",
+          },
           kind: {
             type: "string",
             enum: ["bug", "feature", "praise", "question", "other"],
@@ -16100,7 +16559,11 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
             description:
               "Overall sentiment, as submitted or classified by Notra. Null when it could not be classified.",
           },
-          status: { type: "string", enum: ["new", "triaged", "resolved", "archived"], description: "Triage status." },
+          status: {
+            type: "string",
+            enum: ["new", "triaged", "resolved", "archived", "spam"],
+            description: "Triage status.",
+          },
           title: {
             type: ["string", "null"],
             description: "Short summary, as submitted or written by Notra. Null when none could be written.",
@@ -16148,6 +16611,7 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
           "id",
           "projectId",
           "source",
+          "channel",
           "kind",
           "sentiment",
           "status",
@@ -16170,7 +16634,7 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
       deduplicated: {
         type: "boolean",
         description:
-          "True when the same submission was acknowledged again instead of creating a new entry. The response does not show later triage changes.",
+          "True when the same submission was acknowledged again instead of creating a new entry. The response does not show later triage changes, and its status is always new, even for submissions filed as spam.",
       },
     },
     required: ["feedback", "deduplicated"],
@@ -16188,6 +16652,12 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
             description: "Project the feedback is filed under, or null for none.",
           },
           source: { type: "string", enum: ["mcp", "api", "sdk"], description: "Channel the feedback arrived through." },
+          channel: {
+            type: ["string", "null"],
+            enum: ["public_url", "authenticated", null],
+            description:
+              "How it reached Notra: public_url when posted anonymously to the public feedback URL, authenticated with an ingest token or API key. Null for feedback received before this was recorded.",
+          },
           kind: {
             type: "string",
             enum: ["bug", "feature", "praise", "question", "other"],
@@ -16200,7 +16670,11 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
             description:
               "Overall sentiment, as submitted or classified by Notra. Null when it could not be classified.",
           },
-          status: { type: "string", enum: ["new", "triaged", "resolved", "archived"], description: "Triage status." },
+          status: {
+            type: "string",
+            enum: ["new", "triaged", "resolved", "archived", "spam"],
+            description: "Triage status.",
+          },
           title: {
             type: ["string", "null"],
             description: "Short summary, as submitted or written by Notra. Null when none could be written.",
@@ -16248,6 +16722,7 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
           "id",
           "projectId",
           "source",
+          "channel",
           "kind",
           "sentiment",
           "status",
@@ -16270,7 +16745,7 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
       deduplicated: {
         type: "boolean",
         description:
-          "True when the same submission was acknowledged again instead of creating a new entry. The response does not show later triage changes.",
+          "True when the same submission was acknowledged again instead of creating a new entry. The response does not show later triage changes, and its status is always new, even for submissions filed as spam.",
       },
     },
     required: ["feedback", "deduplicated"],
@@ -16698,6 +17173,11 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
                     description: "Post to the organization's Slack notification channel after a successful run.",
                   },
                   email: { type: "boolean", description: "Email the workspace owners after a successful run." },
+                  slackFullText: {
+                    type: "boolean",
+                    description:
+                      "Include the generated text in the Slack message, not only a link to it. Off when absent; the dashboard turns it on for new automations.",
+                  },
                 },
                 required: ["slack", "email"],
                 description:
@@ -16764,6 +17244,12 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
             description: "Project the feedback is filed under, or null for none.",
           },
           source: { type: "string", enum: ["mcp", "api", "sdk"], description: "Channel the feedback arrived through." },
+          channel: {
+            type: ["string", "null"],
+            enum: ["public_url", "authenticated", null],
+            description:
+              "How it reached Notra: public_url when posted anonymously to the public feedback URL, authenticated with an ingest token or API key. Null for feedback received before this was recorded.",
+          },
           kind: {
             type: "string",
             enum: ["bug", "feature", "praise", "question", "other"],
@@ -16776,7 +17262,11 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
             description:
               "Overall sentiment, as submitted or classified by Notra. Null when it could not be classified.",
           },
-          status: { type: "string", enum: ["new", "triaged", "resolved", "archived"], description: "Triage status." },
+          status: {
+            type: "string",
+            enum: ["new", "triaged", "resolved", "archived", "spam"],
+            description: "Triage status.",
+          },
           title: {
             type: ["string", "null"],
             description: "Short summary, as submitted or written by Notra. Null when none could be written.",
@@ -16824,6 +17314,7 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
           "id",
           "projectId",
           "source",
+          "channel",
           "kind",
           "sentiment",
           "status",
@@ -17246,8 +17737,19 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
             type: ["string", "null"],
             description: "When the custom prompt was added. `null` for auto prompts.",
           },
+          wording: {
+            type: ["string", "null"],
+            enum: ["category", "buyer", null],
+            description:
+              "`category` when the prompt uses the category's own words, `buyer` when it describes the problem in a buyer's words. `null` when untagged.",
+          },
+          branded: {
+            type: "boolean",
+            description:
+              "Whether the prompt names a tracked brand. Branded prompts are scanned and their answers kept, but visibility, mention rate and share of voice leave them out.",
+          },
         },
-        required: ["id", "prompt", "enabled", "source", "tags", "createdAt"],
+        required: ["id", "prompt", "enabled", "source", "tags", "createdAt", "wording", "branded"],
         description: "A prompt tracked in the project's scans.",
       },
       organization: {
@@ -17954,6 +18456,11 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
                     description: "Post to the organization's Slack notification channel after a successful run.",
                   },
                   email: { type: "boolean", description: "Email the workspace owners after a successful run." },
+                  slackFullText: {
+                    type: "boolean",
+                    description:
+                      "Include the generated text in the Slack message, not only a link to it. Off when absent; the dashboard turns it on for new automations.",
+                  },
                 },
                 required: ["slack", "email"],
                 description:
