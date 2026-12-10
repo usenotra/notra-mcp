@@ -3,17 +3,17 @@ name: humanizer
 description: Removes signs of AI-generated writing from text. Works as a sub-skill of the other writing skills, humanizing a near-final draft before publishing.
 ---
 
-# Humanizer: remove AI writing patterns
+# Humanizer: AI writing patterns
 
 A humanizing edit identifies and removes signs of AI-generated text so writing sounds more natural and human. This guide is based on Wikipedia's "Signs of AI writing" page, maintained by WikiProject AI Cleanup.
 
 ## The edit
 
-1. **Identify AI patterns.** The patterns listed below are the checklist.
-2. **Rewrite problematic sections.** Natural alternatives replace the AI-isms.
-3. **Preserve meaning.** The core message stays intact.
-4. **Maintain voice.** The tone matches the intended one (formal, casual, technical, etc.).
-5. **Add soul.** Removing bad patterns is half the job; the result also has actual personality.
+1. **AI patterns.** The patterns listed below are the checklist.
+2. **Rewritten sections.** Natural alternatives replace the AI-isms.
+3. **Meaning.** The core message stays intact.
+4. **Voice.** The tone matches the intended one (formal, casual, technical, etc.).
+5. **Soul.** The result has actual personality; removing bad patterns is only half the job.
 
 ---
 

@@ -4,7 +4,7 @@ import { after, before, test } from "node:test";
 
 const SKILLS = ["blog-post", "changelog", "geo-reporting", "humanizer", "linkedin", "twitter", "unslop"];
 const IMPERATIVE =
-  /\b[Yy]ou (?:must|should|need to|have to)\b|\bMUST\b|^\s*(?:[-*•]\s+|\d+\.\s+)?(?:\*\*)?(?:Always|Never|Do not|Don't|Make sure)\b/m;
+  /\b[Yy]ou (?:must|should|need to|have to)\b|\bMUST\b|^\s*(?:[-*•]\s+|\d+\.\s+)?(?:\*\*)?(?:Always|Never|Do not|Don't|Make sure)\b|^\s*(?:[-*•]\s+|\d+\.\s+)?\*\*(?:Add|Avoid|Identify|Keep|Maintain|Preserve|Remove|Replace|Rewrite|Use|Write)\b/m;
 
 let server;
 let url;
