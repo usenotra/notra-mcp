@@ -24,7 +24,8 @@
     "sync:ui": "node scripts/sync-ui.mjs"
   },
   "files": [
-    "build"
+    "build",
+    "skills"
   ],
   "repository": {
     "type": "git",
