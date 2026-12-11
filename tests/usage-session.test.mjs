@@ -48,7 +48,8 @@ function oauthToken(sub, workspace, { issuer = ISSUER, key = signingKey } = {}) 
 
 async function sessions() {
   const { createUsageSessions } = await import("../build/utils/usage-session.js");
-  return createUsageSessions(IDLE_MS, 100);
+  const resolve = createUsageSessions(IDLE_MS, 100);
+  return (...args) => resolve(...args)?.id;
 }
 
 before(async () => {
@@ -181,7 +182,8 @@ test("groups OAuth callers by user and consent workspace, not by token", async (
 
 test("forgets the least recently seen callers past the cap", async () => {
   const { createUsageSessions } = await import("../build/utils/usage-session.js");
-  const resolve = createUsageSessions(IDLE_MS, 2);
+  const track = createUsageSessions(IDLE_MS, 2);
+  const resolve = (...args) => track(...args)?.id;
   const a = resolve(apiKey("a"), headers(), NOW);
   const b = resolve(apiKey("b"), headers(), NOW);
   assert.equal(resolve(apiKey("a"), headers(), NOW + 1), a);
@@ -222,6 +224,48 @@ test("puts a 2025-era initialize in the same session as the requests after it", 
     ["initialize", "tools/list"],
   );
   assert.equal(events[0].sessionId, events[1].sessionId);
+});
+
+test("names a 2025-era client on the requests after its initialize", async () => {
+  const app = await initializeApp();
+  const requestHeaders = headers({ agent: "node" });
+
+  await drain();
+  await initialize(app, requestHeaders);
+  await rpc("tools/list", undefined, requestHeaders);
+  await rpc("tools/call", { name: "whoami", arguments: {} }, requestHeaders);
+  await rpc("tools/list", undefined, headers({ token: "another-account-key", agent: "node" }));
+  const events = await drain();
+
+  assert.deepEqual(
+    events.map((event) => event.client?.name),
+    ["legacy", "legacy", "legacy", undefined],
+  );
+});
+
+test("remembers the client across an idle gap and lets a newer name replace it", async () => {
+  const { createUsageSessions } = await import("../build/utils/usage-session.js");
+  const resolve = createUsageSessions(IDLE_MS, 100);
+  const legacy = { name: "legacy", version: "1.0.0" };
+  const first = resolve(apiKey(), headers(), NOW, legacy);
+
+  const later = resolve(apiKey(), headers(), NOW + IDLE_MS + 1);
+  assert.notEqual(later.id, first.id);
+  assert.deepEqual(later.client, legacy);
+
+  const renamed = resolve(apiKey(), headers(), NOW + IDLE_MS + 2, { name: "modern", version: "2.0.0" });
+  assert.equal(renamed.client.name, "modern");
+  assert.equal(resolve(apiKey("another-account-key"), headers(), NOW).client, undefined);
+});
+
+test("reports resource reads", async () => {
+  await drain();
+  await rpc("resources/read", { uri: "notra://geo/glossary" });
+  const [event] = await drain();
+
+  assert.equal(event.method, "resources/read");
+  assert.equal(event.target, "notra://geo/glossary");
+  assert.equal(event.status, "ok");
 });
 
 test("keeps a token with a borrowed subject out of that user's session", async () => {
