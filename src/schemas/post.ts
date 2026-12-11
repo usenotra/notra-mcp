@@ -335,7 +335,7 @@ export const createPostPullRequestSchema = z
       .min(1)
       .optional()
       .describe(
-        "GitHub integration ID, from the github array of list_integrations, of the repository to open the pull request in. Omit when only one repository is connected.",
+        "GitHub integration ID, from the github array of list_integrations, of the repository to open the pull request in. Omit to use the repository the post was generated from, or the only one that publishes this content; required when several could.",
       ),
     github: z
       .object({
