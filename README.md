@@ -184,7 +184,7 @@ When `NODE_ENV=development`, the default AuthKit domain is `essential-berry-67-d
 
 ## Hosted usage statistics
 
-The HTTP server reports MCP usage to Notra's MCP server analytics through [`@usenotra/geo/mcp`](https://github.com/usenotra/geo-sdk). Every `tools/list` and `tools/call` request is recorded with its method, tool name, status (`ok`, `tool_error` or `rpc_error`), latency, response size, and the server name and version. `tools/list` answers also record the advertised tools. Local stdio servers do not emit usage events.
+The HTTP server reports MCP usage to Notra's MCP server analytics through [`@usenotra/geo/mcp`](https://github.com/usenotra/geo-sdk). Every `initialize`, `tools/list`, `tools/call` and `resources/read` request is recorded with its method, tool name or resource URI, status (`ok`, `tool_error` or `rpc_error`), latency, response size, the client's name and version, and the server name and version. `tools/list` answers also record the advertised tools. Clients on MCP 2025 versions name themselves only in `initialize`, so the server remembers that name for the caller's later requests. Local stdio servers do not emit usage events.
 
 Set the Notra GEO token on the hosted deployment to enable tracking:
 
