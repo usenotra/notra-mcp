@@ -339,11 +339,39 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
           branded: {
             type: "boolean",
             description:
-              "Whether the prompt names a tracked brand. Branded prompts are scanned and their answers kept, but visibility, mention rate and share of voice leave them out.",
+              "Whether the prompt names your brand by its name, an alias, a domain or a domain label, or was marked branded.",
+          },
+          scored: {
+            type: "boolean",
+            description:
+              "Whether the prompt counts toward visibility, mention, share of voice and citation metrics. Unscored prompts are still scanned and keep their answers and history.",
+          },
+          unscoredReason: {
+            type: ["string", "null"],
+            enum: ["brand", "competitor", null],
+            description:
+              "Why the prompt is unscored: `brand` when it names or was marked as your brand, `competitor` when it names a tracked competitor. `null` when scored. Reclassified whenever the brand settings or competitors change.",
           },
         },
-        required: ["id", "prompt", "enabled", "source", "tags", "createdAt", "wording", "branded"],
+        required: [
+          "id",
+          "prompt",
+          "enabled",
+          "source",
+          "tags",
+          "createdAt",
+          "wording",
+          "branded",
+          "scored",
+          "unscoredReason",
+        ],
         description: "A prompt tracked in the project's scans.",
+      },
+      warnings: {
+        type: "array",
+        items: { type: "string" },
+        description:
+          "Returned when a prompt is created: one entry when the new prompt names your brand or a tracked competitor and won't count toward visibility metrics, otherwise empty.",
       },
       organization: {
         type: "object",
@@ -1162,11 +1190,39 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
           branded: {
             type: "boolean",
             description:
-              "Whether the prompt names a tracked brand. Branded prompts are scanned and their answers kept, but visibility, mention rate and share of voice leave them out.",
+              "Whether the prompt names your brand by its name, an alias, a domain or a domain label, or was marked branded.",
+          },
+          scored: {
+            type: "boolean",
+            description:
+              "Whether the prompt counts toward visibility, mention, share of voice and citation metrics. Unscored prompts are still scanned and keep their answers and history.",
+          },
+          unscoredReason: {
+            type: ["string", "null"],
+            enum: ["brand", "competitor", null],
+            description:
+              "Why the prompt is unscored: `brand` when it names or was marked as your brand, `competitor` when it names a tracked competitor. `null` when scored. Reclassified whenever the brand settings or competitors change.",
           },
         },
-        required: ["id", "prompt", "enabled", "source", "tags", "createdAt", "wording", "branded"],
+        required: [
+          "id",
+          "prompt",
+          "enabled",
+          "source",
+          "tags",
+          "createdAt",
+          "wording",
+          "branded",
+          "scored",
+          "unscoredReason",
+        ],
         description: "A prompt tracked in the project's scans.",
+      },
+      warnings: {
+        type: "array",
+        items: { type: "string" },
+        description:
+          "Returned when a prompt is created: one entry when the new prompt names your brand or a tracked competitor and won't count toward visibility metrics, otherwise empty.",
       },
       organization: {
         type: "object",
@@ -9828,6 +9884,12 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
         description:
           "Rows not added because the prompt was blank or already tracked, or repeated in the import. Compared case-insensitively.",
       },
+      warnings: {
+        type: "array",
+        items: { type: "string" },
+        description:
+          "One entry per imported prompt that names your brand or a tracked competitor. Those prompts are tracked but don't count toward visibility metrics.",
+      },
       issues: {
         type: "array",
         items: {
@@ -9855,7 +9917,7 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
         description: "Workspace the request ran in.",
       },
     },
-    required: ["imported", "updated", "skipped", "issues", "organization"],
+    required: ["imported", "updated", "skipped", "warnings", "issues", "organization"],
     description: "Counts of imported, skipped and rejected prompt rows.",
   },
   importSiteAuthors: {
@@ -12358,10 +12420,32 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
             branded: {
               type: "boolean",
               description:
-                "Whether the prompt names a tracked brand. Branded prompts are scanned and their answers kept, but visibility, mention rate and share of voice leave them out.",
+                "Whether the prompt names your brand by its name, an alias, a domain or a domain label, or was marked branded.",
+            },
+            scored: {
+              type: "boolean",
+              description:
+                "Whether the prompt counts toward visibility, mention, share of voice and citation metrics. Unscored prompts are still scanned and keep their answers and history.",
+            },
+            unscoredReason: {
+              type: ["string", "null"],
+              enum: ["brand", "competitor", null],
+              description:
+                "Why the prompt is unscored: `brand` when it names or was marked as your brand, `competitor` when it names a tracked competitor. `null` when scored. Reclassified whenever the brand settings or competitors change.",
             },
           },
-          required: ["id", "prompt", "enabled", "source", "tags", "createdAt", "wording", "branded"],
+          required: [
+            "id",
+            "prompt",
+            "enabled",
+            "source",
+            "tags",
+            "createdAt",
+            "wording",
+            "branded",
+            "scored",
+            "unscoredReason",
+          ],
           description: "A prompt tracked in the project's scans.",
         },
         description:
@@ -17746,11 +17830,39 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
           branded: {
             type: "boolean",
             description:
-              "Whether the prompt names a tracked brand. Branded prompts are scanned and their answers kept, but visibility, mention rate and share of voice leave them out.",
+              "Whether the prompt names your brand by its name, an alias, a domain or a domain label, or was marked branded.",
+          },
+          scored: {
+            type: "boolean",
+            description:
+              "Whether the prompt counts toward visibility, mention, share of voice and citation metrics. Unscored prompts are still scanned and keep their answers and history.",
+          },
+          unscoredReason: {
+            type: ["string", "null"],
+            enum: ["brand", "competitor", null],
+            description:
+              "Why the prompt is unscored: `brand` when it names or was marked as your brand, `competitor` when it names a tracked competitor. `null` when scored. Reclassified whenever the brand settings or competitors change.",
           },
         },
-        required: ["id", "prompt", "enabled", "source", "tags", "createdAt", "wording", "branded"],
+        required: [
+          "id",
+          "prompt",
+          "enabled",
+          "source",
+          "tags",
+          "createdAt",
+          "wording",
+          "branded",
+          "scored",
+          "unscoredReason",
+        ],
         description: "A prompt tracked in the project's scans.",
+      },
+      warnings: {
+        type: "array",
+        items: { type: "string" },
+        description:
+          "Returned when a prompt is created: one entry when the new prompt names your brand or a tracked competitor and won't count toward visibility metrics, otherwise empty.",
       },
       organization: {
         type: "object",
