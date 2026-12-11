@@ -184,7 +184,7 @@ When `NODE_ENV=development`, the default AuthKit domain is `essential-berry-67-d
 
 ## Hosted usage statistics
 
-The HTTP server reports MCP usage to Notra's MCP server analytics through [`@usenotra/geo/mcp`](https://github.com/usenotra/geo-sdk). Every `tools/list` and `tools/call` request is recorded with its method, tool name, status (`ok`, `tool_error` or `rpc_error`), latency, response size, and the server name and version. `tools/list` answers also record the advertised tools. Local stdio servers do not emit usage events.
+The HTTP server reports MCP usage to Notra's MCP server analytics through [`@usenotra/geo/mcp`](https://github.com/usenotra/geo-sdk). Every `initialize`, `tools/list`, `tools/call` and `resources/read` request is recorded with its method, tool name or resource URI, status (`ok`, `tool_error` or `rpc_error`), latency, response size, the client's name and version, and the server name and version. `tools/list` answers also record the advertised tools. Clients on MCP 2025 versions name themselves only in `initialize`, so the server remembers that name for the caller's later requests. Local stdio servers do not emit usage events.
 
 Set the Notra GEO token on the hosted deployment to enable tracking:
 
@@ -283,7 +283,7 @@ Use OAuth or an account API key; organization API keys are not supported. Readin
 | `schedule_post`              | Schedule an existing post for publishing in Notra and optionally GitHub, X, or LinkedIn                     |
 | `cancel_post_schedule`       | Cancel pending publishing destinations; pass `withdraw` to also close the post's open pull request          |
 
-To turn a pull request into a post, call `generate_post` with `pullRequest` (`owner`, `repo`, `number`) and optionally a `brief`, poll `get_post_generation_status` for the `postId`, then call `create_post_pull_request` to open a draft pull request with the post. Calling it again updates that pull request. A `brief` also works on its own to say what a post from recent activity should cover.
+To turn a pull request into a post, call `generate_post` with `pullRequest` (`owner`, `repo`, `number`) and optionally a `brief`, poll `get_post_generation_status` for the `postId`, then call `create_post_pull_request` to open a draft pull request with the post. It opens in the repository the post was generated from; when several repositories could take the post, pass `integrationId` from `list_integrations`. Calling it again updates that pull request. A `brief` also works on its own to say what a post from recent activity should cover.
 
 Post publishing schedules are separate from the content-generation schedules below. `schedule_post` requires an ISO 8601 `scheduledAt` timestamp, accepts an optional IANA `timeZone` (default `UTC`), and supports at most two external destinations. GitHub destinations use `repositoryId` from `list_integrations` and an optional `merge` flag (default `true`); social destinations use a connected X or LinkedIn `accountId`. Omitting destinations schedules publishing in Notra only.
 
@@ -300,7 +300,7 @@ Notra Sites are hosted blogs and changelogs built from a GitHub repository. Sett
 | `deploy_site`              | Build and publish the newest commit on the production branch                                      |
 | `redeploy_site_deployment` | Rebuild the same commit, for example to retry a failed build                                      |
 | `preview_post_on_site`     | Build a private preview of a Site with a saved post added, without touching the repository        |
-| `get_site_post_preview`    | Get the status and URL of a post's preview; `waitSeconds` waits for the build                     |
+| `get_site_post_preview`    | Get the status and URL of a post's preview; `waitSeconds` waits up to 20 s for the build          |
 | `list_commented_posts`     | Find posts with open comments, or the one a preview or post link points at                        |
 | `list_post_comments`       | Read a post's comment threads from the editor and its site preview                                |
 | `reply_to_post_comment`    | Answer a comment thread as the signed-in user                                                     |

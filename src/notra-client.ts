@@ -644,10 +644,11 @@ export class NotraClient {
     );
   }
 
-  async getSitePostPreview(siteId: string, postId: string): Promise<SitePostPreviewResponse> {
+  async getSitePostPreview(siteId: string, postId: string, timeoutMs = 30_000): Promise<SitePostPreviewResponse> {
     return this.request<SitePostPreviewResponse>(
       "GET",
       sitePath(siteId, `/post-previews/${encodeURIComponent(postId)}`),
+      { timeoutMs },
     );
   }
 
