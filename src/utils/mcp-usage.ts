@@ -77,11 +77,13 @@ async function track<T>(
   const client = request.client ?? metaClient(request.params) ?? session?.client;
   const protocolVersion = request.headers?.get("mcp-protocol-version") ?? undefined;
   // Each request gets a fresh tracked transport, so without a session id the
-  // SDK would give every request its own random session.
+  // SDK would give every request its own random session. The SDK keeps each
+  // transport's batcher until the transport closes, so the sink has a `close`.
   const sink: McpTransportLike = {
     sessionId: session?.id,
     onmessage: () => {},
     send: async () => {},
+    close: async () => {},
   };
   const transport = trackMcpTransport(sink, {
     ...options,
@@ -107,6 +109,9 @@ async function track<T>(
       error: { code: -32603, message: error instanceof Error ? error.message : "Internal error" },
     });
     throw error;
+  } finally {
+    // Sends the event and releases the batcher without holding the response.
+    void transport.close?.();
   }
 }
 

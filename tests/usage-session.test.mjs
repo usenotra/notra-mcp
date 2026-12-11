@@ -268,6 +268,19 @@ test("reports resource reads", async () => {
   assert.equal(event.status, "ok");
 });
 
+test("sends each request's event without waiting for a flush", async () => {
+  await drain();
+  await rpc("tools/list");
+  await rpc("tools/call", { name: "whoami", arguments: {} });
+
+  // flushMcpEvents reaches only batchers that are still open, so finding the
+  // events here without it means each request closed its batcher.
+  assert.deepEqual(
+    ingested.splice(0).map((event) => event.method),
+    ["tools/list", "tools/call"],
+  );
+});
+
 test("keeps a token with a borrowed subject out of that user's session", async () => {
   const app = await initializeApp();
   const agent = "oauth-client/1.0.0";
