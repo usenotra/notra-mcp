@@ -16,6 +16,7 @@ import { NotraClient } from "./notra-client.js";
 import { registerAutopilotOutreachTools } from "./tools/autopilot-outreach-tools.js";
 import { registerAutopilotTools } from "./tools/autopilot-tools.js";
 import { registerBrandIdentityTools } from "./tools/brand-identity-tools.js";
+import { registerEventTools } from "./tools/event-tools.js";
 import { registerEventTriggerTools } from "./tools/event-trigger-tools.js";
 import { registerFeedbackInboxTools, registerFeedbackTools } from "./tools/feedback-tools.js";
 import { registerGeoAgentReadinessTools } from "./tools/geo-agent-readiness-tools.js";
@@ -71,6 +72,7 @@ const CONTENT_REGISTRARS: readonly Registrar[] = [
   registerScheduleTools,
   registerEventTriggerTools,
   registerWebhookTools,
+  registerEventTools,
   registerSkillTools,
   registerFeedbackInboxTools,
 ];
