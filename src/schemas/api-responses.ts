@@ -1766,7 +1766,7 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
                   ],
                 },
                 description:
-                  "Credited authors in display order. Authors deleted since they were assigned are omitted. On blog posts that publish to a Notra Sites site, authors whose id starts with site: come from the site's blog.json, unpublished Design changes included.",
+                  "Credited authors in display order. Authors deleted since they were assigned are omitted. On blog posts that publish to a Notra Sites site, authors whose id starts with site: come from the site's blog.json, unpublished Design changes included. On a draft not linked to a site yet, they are listed with their bare id as name until the post is published to a site.",
               },
               featured: { type: "boolean", description: "Pinned to the top of the blog index on hosted sites." },
               noindex: {
@@ -2778,8 +2778,13 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
         description:
           "blog.json has staged Design changes that are not live yet. Publish them with POST /v1/sites/{siteId}/publish or from the dashboard.",
       },
+      defaultAuthorId: {
+        type: ["string", "null"],
+        description:
+          "The author written into published blog posts that credit none, set in the dashboard under Design → Authors. Null when there is none or it is no longer in blog.json. Read-only here.",
+      },
     },
-    required: ["site", "authors", "authorPage", "hasUnpublishedChanges"],
+    required: ["site", "authors", "authorPage", "hasUnpublishedChanges", "defaultAuthorId"],
     description:
       "The Site's authors and author page layout in blog.json after the request, including unpublished changes.",
   },
@@ -8971,7 +8976,7 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
                   ],
                 },
                 description:
-                  "Credited authors in display order. Authors deleted since they were assigned are omitted. On blog posts that publish to a Notra Sites site, authors whose id starts with site: come from the site's blog.json, unpublished Design changes included.",
+                  "Credited authors in display order. Authors deleted since they were assigned are omitted. On blog posts that publish to a Notra Sites site, authors whose id starts with site: come from the site's blog.json, unpublished Design changes included. On a draft not linked to a site yet, they are listed with their bare id as name until the post is published to a site.",
               },
               featured: { type: "boolean", description: "Pinned to the top of the blog index on hosted sites." },
               noindex: {
@@ -10512,6 +10517,11 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
         description:
           "blog.json has staged Design changes that are not live yet. Publish them with POST /v1/sites/{siteId}/publish or from the dashboard.",
       },
+      defaultAuthorId: {
+        type: ["string", "null"],
+        description:
+          "The author written into published blog posts that credit none, set in the dashboard under Design → Authors. Null when there is none or it is no longer in blog.json. Read-only here.",
+      },
       imported: { type: "array", items: { type: "string" }, description: "Ids written to blog.json." },
       avatarsSkipped: {
         type: "array",
@@ -10520,7 +10530,15 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
           "Ids whose avatar was a dashboard upload, which only the dashboard import can copy into the site. Set their avatar with PUT afterwards.",
       },
     },
-    required: ["site", "authors", "authorPage", "hasUnpublishedChanges", "imported", "avatarsSkipped"],
+    required: [
+      "site",
+      "authors",
+      "authorPage",
+      "hasUnpublishedChanges",
+      "defaultAuthorId",
+      "imported",
+      "avatarsSkipped",
+    ],
     description:
       "The Site's authors after the import, with the ids that were written and those whose avatar was skipped.",
   },
@@ -14834,7 +14852,7 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
                     ],
                   },
                   description:
-                    "Credited authors in display order. Authors deleted since they were assigned are omitted. On blog posts that publish to a Notra Sites site, authors whose id starts with site: come from the site's blog.json, unpublished Design changes included.",
+                    "Credited authors in display order. Authors deleted since they were assigned are omitted. On blog posts that publish to a Notra Sites site, authors whose id starts with site: come from the site's blog.json, unpublished Design changes included. On a draft not linked to a site yet, they are listed with their bare id as name until the post is published to a site.",
                 },
                 featured: { type: "boolean", description: "Pinned to the top of the blog index on hosted sites." },
                 noindex: {
@@ -15297,8 +15315,13 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
         description:
           "blog.json has staged Design changes that are not live yet. Publish them with POST /v1/sites/{siteId}/publish or from the dashboard.",
       },
+      defaultAuthorId: {
+        type: ["string", "null"],
+        description:
+          "The author written into published blog posts that credit none, set in the dashboard under Design → Authors. Null when there is none or it is no longer in blog.json. Read-only here.",
+      },
     },
-    required: ["site", "authors", "authorPage", "hasUnpublishedChanges"],
+    required: ["site", "authors", "authorPage", "hasUnpublishedChanges", "defaultAuthorId"],
     description:
       "The Site's authors and author page layout in blog.json after the request, including unpublished changes.",
   },
@@ -19573,7 +19596,7 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
                   ],
                 },
                 description:
-                  "Credited authors in display order. Authors deleted since they were assigned are omitted. On blog posts that publish to a Notra Sites site, authors whose id starts with site: come from the site's blog.json, unpublished Design changes included.",
+                  "Credited authors in display order. Authors deleted since they were assigned are omitted. On blog posts that publish to a Notra Sites site, authors whose id starts with site: come from the site's blog.json, unpublished Design changes included. On a draft not linked to a site yet, they are listed with their bare id as name until the post is published to a site.",
               },
               featured: { type: "boolean", description: "Pinned to the top of the blog index on hosted sites." },
               noindex: {
@@ -19952,8 +19975,13 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
         description:
           "blog.json has staged Design changes that are not live yet. Publish them with POST /v1/sites/{siteId}/publish or from the dashboard.",
       },
+      defaultAuthorId: {
+        type: ["string", "null"],
+        description:
+          "The author written into published blog posts that credit none, set in the dashboard under Design → Authors. Null when there is none or it is no longer in blog.json. Read-only here.",
+      },
     },
-    required: ["site", "authors", "authorPage", "hasUnpublishedChanges"],
+    required: ["site", "authors", "authorPage", "hasUnpublishedChanges", "defaultAuthorId"],
     description:
       "The Site's authors and author page layout in blog.json after the request, including unpublished changes.",
   },
@@ -20166,8 +20194,13 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
         description:
           "blog.json has staged Design changes that are not live yet. Publish them with POST /v1/sites/{siteId}/publish or from the dashboard.",
       },
+      defaultAuthorId: {
+        type: ["string", "null"],
+        description:
+          "The author written into published blog posts that credit none, set in the dashboard under Design → Authors. Null when there is none or it is no longer in blog.json. Read-only here.",
+      },
     },
-    required: ["site", "authors", "authorPage", "hasUnpublishedChanges"],
+    required: ["site", "authors", "authorPage", "hasUnpublishedChanges", "defaultAuthorId"],
     description:
       "The Site's authors and author page layout in blog.json after the request, including unpublished changes.",
   },

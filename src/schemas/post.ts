@@ -128,7 +128,7 @@ const updatePostInput = z.strictObject({
     .max(5)
     .optional()
     .describe(
-      "Replace the credited authors of a blog post or changelog, in display order; [] clears them and omitting it keeps them. On a blog post that publishes to a Notra Site, credit the site's authors with their ref from list_site_authors, e.g. site:jane-doe. Keep a Notra author by passing the id get_post shows for it.",
+      "Replace the credited authors of a blog post or changelog, in display order; [] clears them and omitting it keeps them. Credit a Notra Site's authors with their ref from list_site_authors, e.g. site:jane-doe; a draft not linked to a site yet accepts them too, and refs the site doesn't have are dropped when it is published there. A post with no authors gets the site's defaultAuthorId on publish. Keep a Notra author by passing the id get_post shows for it.",
     ),
 });
 
