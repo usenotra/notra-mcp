@@ -158,7 +158,7 @@ export function trackInitialize(serverInfo: McpPeerInfo) {
     // invalid one gets no session, and mcp-use refuses the request anyway.
     const token = parseBearerToken(c.req.header("authorization"));
     const auth = token ? await authenticateBearerToken(token, getOAuthConfig()).catch(() => undefined) : undefined;
-    return track(
+    await track(
       options,
       { method: "initialize", params, auth, headers: c.req.raw.headers },
       async () => {
@@ -166,6 +166,8 @@ export function trackInitialize(serverInfo: McpPeerInfo) {
         if (!c.res.ok) throw new Error(`HTTP ${c.res.status}`);
       },
       () => ({ protocolVersion: params.protocolVersion, serverInfo }),
-    );
+    ).catch((error: unknown) => {
+      if (c.res.ok) throw error;
+    });
   };
 }
