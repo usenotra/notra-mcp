@@ -45,3 +45,82 @@ test("returns the current state when the wait runs out, and reads once without o
   await waitForPostPreview(once.read, 0);
   assert.equal(once.calls(), 1);
 });
+
+test("caps a longer wait below the MCP proxy timeout", async () => {
+  const { POST_PREVIEW_MAX_WAIT_SECONDS } = await import("../build/constants/site.js");
+  assert.ok(POST_PREVIEW_MAX_WAIT_SECONDS <= 25);
+  const { mock } = await import("node:test");
+  mock.timers.enable({ apis: ["Date", "setTimeout"] });
+  try {
+    let calls = 0;
+    const read = async () => {
+      calls++;
+      return preview("building");
+    };
+    const waiting = waitForPostPreview(read, 45, 1_000);
+    for (let tick = 0; tick < 60 && calls < POST_PREVIEW_MAX_WAIT_SECONDS + 1; tick++) {
+      await new Promise((resolve) => setImmediate(resolve));
+      mock.timers.tick(1_000);
+    }
+    const result = await waiting;
+    assert.equal(result.preview.status, "building");
+    assert.equal(calls, POST_PREVIEW_MAX_WAIT_SECONDS + 1);
+  } finally {
+    mock.timers.reset();
+  }
+});
+
+test("cuts off a read still running after the deadline and returns the last state", async () => {
+  const { POST_PREVIEW_MAX_WAIT_SECONDS, POST_PREVIEW_READ_GRACE_MS } = await import("../build/constants/site.js");
+  const { mock } = await import("node:test");
+  mock.timers.enable({ apis: ["Date", "setTimeout"] });
+  try {
+    let calls = 0;
+    const read = (timeoutMs) => {
+      calls++;
+      if (calls === 1) return Promise.resolve(preview("building"));
+      // A hung API read: only its timeout ends it.
+      return new Promise((_, reject) => setTimeout(() => reject(new Error("timed out")), timeoutMs));
+    };
+    const started = Date.now();
+    let elapsed;
+    const waiting = waitForPostPreview(read, 45, 1_000).finally(() => (elapsed = Date.now() - started));
+    for (let tick = 0; tick < 120 && elapsed === undefined; tick++) {
+      await new Promise((resolve) => setImmediate(resolve));
+      mock.timers.tick(500);
+    }
+    const result = await waiting;
+    assert.equal(result.preview.status, "building");
+    assert.ok(elapsed <= POST_PREVIEW_MAX_WAIT_SECONDS * 1000 + POST_PREVIEW_READ_GRACE_MS);
+  } finally {
+    mock.timers.reset();
+  }
+});
+
+test("still reports an API error from a read that ends after the deadline", async () => {
+  const { POST_PREVIEW_MAX_WAIT_SECONDS } = await import("../build/constants/site.js");
+  const { mock } = await import("node:test");
+  mock.timers.enable({ apis: ["Date", "setTimeout"] });
+  try {
+    let calls = 0;
+    const read = () => {
+      calls++;
+      if (calls === 1) return Promise.resolve(preview("building"));
+      // Starts just before the deadline and fails with an API error after it.
+      return new Promise((_, reject) => setTimeout(() => reject(new Error("HTTP 500")), 2_000));
+    };
+    let outcome;
+    const waiting = waitForPostPreview(read, 45, POST_PREVIEW_MAX_WAIT_SECONDS * 1000 - 500).then(
+      () => (outcome = "resolved"),
+      (error) => (outcome = error.message),
+    );
+    for (let tick = 0; tick < 120 && outcome === undefined; tick++) {
+      await new Promise((resolve) => setImmediate(resolve));
+      mock.timers.tick(500);
+    }
+    await waiting;
+    assert.equal(outcome, "HTTP 500");
+  } finally {
+    mock.timers.reset();
+  }
+});
