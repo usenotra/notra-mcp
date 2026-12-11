@@ -256,3 +256,24 @@ test("the API's own selectionRequired wins over the membership count", async () 
   assert.equal(isWorkspaceSelectionRequired(context(false), auth), false);
   assert.equal(isWorkspaceSelectionRequired(context(true), { ...auth, organizationId: "brew" }), true);
 });
+
+test("partial updates reject empty changes and misspelled fields before dispatch", async () => {
+  for (const [name, ids, change] of [
+    ["update_post", { postId: "post" }, { slug: null }],
+    ["update_brand_identity", { brandIdentityId: "brand" }, { companyName: null }],
+    ["update_brand_color", { brandIdentityId: "brand", colorId: "color" }, { name: null }],
+    ["update_skill", { currentName: "notes" }, { description: "New description" }],
+    ["update_geo_settings", { projectId: "project" }, { aliases: [] }],
+  ]) {
+    const call = (fields) => rpc("tools/call", { name, arguments: { ...ids, ...fields } }, { workspace: "brew" });
+    assert.match((await call({})).content[0].text, /at least one field/, name);
+    assert.match((await call({ ...change, typo: true })).content[0].text, /typo/, name);
+    // The test upstream returns 404 for valid updates, including explicit clears.
+    assert.match((await call(change)).content[0].text, /HTTP 404/, name);
+  }
+  const sections = await rpc("tools/call", {
+    name: "update_site_sections",
+    arguments: { siteId: "site", blog: "/blog", changeLog: "/news" },
+  });
+  assert.match(sections.content[0].text, /changeLog/);
+});
