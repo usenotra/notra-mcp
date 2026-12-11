@@ -541,11 +541,11 @@ Page views and outbound link clicks from the notra.js script, plus history impor
 
 Queries from Google Search Console and Bing Webmaster Tools, plus Google AI Overview performance. Connect accounts and turn Google data on or off in the dashboard.
 
-| Tool                                    | Description                                                                           |
-| --------------------------------------- | ------------------------------------------------------------------------------------- |
-| `get_geo_search_console`                | Search Console connection and synced queries, with AI Overview clicks and impressions |
-| `get_geo_search_console_ai_performance` | Live AI Overviews and AI Mode totals, pages and queries for the last 28 days          |
-| `get_geo_bing_webmaster`                | Bing Webmaster Tools connection and synced queries                                    |
+| Tool                                    | Description                                                                                                                      |
+| --------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `get_geo_search_console`                | Search Console connection and synced queries, with AI Overview clicks and impressions; filter by `minPosition` and `maxPosition` |
+| `get_geo_search_console_ai_performance` | Live AI Overviews and AI Mode totals, pages and queries for the last 28 days                                                     |
+| `get_geo_bing_webmaster`                | Bing Webmaster Tools connection and synced queries                                                                               |
 
 ### MCP server analytics
 
