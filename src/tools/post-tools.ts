@@ -148,7 +148,7 @@ export function registerPostTools(server: ToolRegistry, client: NotraClient) {
     {
       name: "generate_post",
       description:
-        "Queue an async job in which Notra writes a post from your GitHub and Linear activity. Returns the job (id, status, contentType, lookbackWindow, postId, error) and the organization, not the post. Poll get_post_generation_status until it completes; job.postId then holds the new post. Pass pullRequest to write about one pull request, and brief to say what the post should cover. Then create_post_pull_request can put a blog post or changelog into a draft pull request.",
+        "Queue an async job in which Notra writes a post from your GitHub and Linear activity. Returns the job (id, status, contentType, lookbackWindow, postId, error) and the organization, not the post. Poll get_post_generation_status until it completes; job.postId then holds the new post. Pass pullRequest to write about one pull request, and brief to say what the post should cover. Then create_post_pull_request can put a blog post or changelog into a draft pull request; it opens in the repository the post was generated from when that is one repository, otherwise pass integrationId from the github array of list_integrations.",
       annotations: {
         title: "Generate Post",
         readOnlyHint: false,
@@ -166,7 +166,7 @@ export function registerPostTools(server: ToolRegistry, client: NotraClient) {
     {
       name: "create_post_pull_request",
       description:
-        "Open a draft GitHub pull request for a saved blog post or changelog, using the repository's configured content path, site metadata and images. It is always a draft and never merged. Calling it again for the same post and repository updates its open pull request instead of opening another. Omit integrationId and github when only one repository is connected. Returns pullRequest (number, url, branchName, path, and operation, which says whether it was created or updated) and the organization.",
+        "Open a draft GitHub pull request for a saved blog post or changelog, using the repository's configured content path, site metadata and images. It is always a draft and never merged. Calling it again for the same post and repository updates its open pull request instead of opening another. Without integrationId or github, it uses the repository of the post's earlier pull request, else the one connected repository the post was generated from, else the only connected repository that publishes this content type; when that is still ambiguous it fails with 400 and lists each repository's integrationId to pass. Returns pullRequest (number, url, branchName, path, and operation, which says whether it was created or updated) and the organization.",
       annotations: {
         title: "Create Post Pull Request",
         readOnlyHint: false,

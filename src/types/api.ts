@@ -347,12 +347,15 @@ export interface ListGithubActivityParams {
   since?: string;
   until?: string;
   page?: number;
+  detail?: "full" | "summary";
+  search?: string;
 }
 
 interface GithubActivityItem {
   ref: string;
   title: string;
   body: string | null;
+  labels: string[];
   author: string | null;
   url: string;
   occurredAt: string;
