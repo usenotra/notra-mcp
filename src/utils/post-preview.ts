@@ -14,9 +14,10 @@ function postPreviewSettled(preview: SitePostPreview | null): boolean {
 /**
  * Polls until the preview settles or `waitSeconds` pass, so agents without a
  * shell can wait for a build in one call. The wait never exceeds
- * POST_PREVIEW_MAX_WAIT_SECONDS, and each read is cut off
- * POST_PREVIEW_READ_GRACE_MS after the deadline, so the whole call stays below
- * MCP proxy timeouts. A cut-off read returns the last state read.
+ * POST_PREVIEW_MAX_WAIT_SECONDS, and a read still running
+ * POST_PREVIEW_READ_GRACE_MS after the deadline is abandoned for the last
+ * state read, so the whole call stays below MCP proxy timeouts. Read errors
+ * are never swallowed.
  */
 export async function waitForPostPreview(
   read: (timeoutMs?: number) => Promise<SitePostPreviewResponse>,
@@ -25,8 +26,11 @@ export async function waitForPostPreview(
 ): Promise<SitePostPreviewResponse> {
   if (waitSeconds <= 0) return read();
   const deadline = Date.now() + Math.min(waitSeconds, POST_PREVIEW_MAX_WAIT_SECONDS) * 1000;
-  const budget = () => Math.max(deadline + POST_PREVIEW_READ_GRACE_MS - Date.now(), 1);
-  let result = await read(budget());
+  const cutoff = deadline + POST_PREVIEW_READ_GRACE_MS;
+  // The request's own timeout ends after the cutoff, so it frees the request
+  // without ever being the error the caller sees.
+  const readTimeout = () => Math.max(cutoff - Date.now(), 0) + POST_PREVIEW_READ_GRACE_MS;
+  let result = await read(readTimeout());
   for (;;) {
     const remaining = deadline - Date.now();
     if (postPreviewSettled(result.preview) || remaining <= 0) {
@@ -34,11 +38,16 @@ export async function waitForPostPreview(
     }
     // A short wait still gets its read at the deadline.
     await new Promise((resolve) => setTimeout(resolve, Math.min(pollMs, remaining)));
-    try {
-      result = await read(budget());
-    } catch (error) {
-      if (Date.now() < deadline) throw error;
+    const next = read(readTimeout());
+    let timer: Parameters<typeof clearTimeout>[0];
+    const cutOff = new Promise<undefined>((resolve) => {
+      timer = setTimeout(resolve, Math.max(cutoff - Date.now(), 0));
+    });
+    const settled = await Promise.race([next, cutOff]).finally(() => clearTimeout(timer));
+    if (!settled) {
+      next.catch(() => {});
       return result;
     }
+    result = settled;
   }
 }
