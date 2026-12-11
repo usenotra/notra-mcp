@@ -355,7 +355,7 @@ interface GithubActivityItem {
   ref: string;
   title: string;
   body: string | null;
-  labels: string[];
+  labels?: string[];
   author: string | null;
   url: string;
   occurredAt: string;
