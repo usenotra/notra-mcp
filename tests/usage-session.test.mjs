@@ -245,3 +245,31 @@ test("keeps a token with a borrowed subject out of that user's session", async (
   assert.notEqual(bad.sessionId, first.sessionId);
   assert.notEqual(other.sessionId, first.sessionId);
 });
+
+test("passes a rejected initialize through with its own status and reports it as failed", async () => {
+  const { trackInitialize } = await import("../build/utils/mcp-usage.js");
+  const app = new Hono();
+  app.use("/mcp", trackInitialize({ name: "notra", version: "test" }));
+  app.post("/mcp", (c) => c.json({ jsonrpc: "2.0", id: 1, error: { code: -32020, message: "header mismatch" } }, 400));
+
+  await drain();
+  const response = await app.request("/mcp", {
+    method: "POST",
+    headers: {
+      ...Object.fromEntries(headers()),
+      "Content-Type": "application/json",
+      "MCP-Protocol-Version": "2026-07-28",
+    },
+    body: JSON.stringify({
+      jsonrpc: "2.0",
+      id: 1,
+      method: "initialize",
+      params: { protocolVersion: "2025-11-25", capabilities: {}, clientInfo: { name: "modern", version: "1.0.0" } },
+    }),
+  });
+  assert.equal(response.status, 400);
+  assert.equal((await response.json()).error.code, -32020);
+  const [event] = await drain();
+  assert.equal(event.method, "initialize");
+  assert.equal(event.status, "rpc_error");
+});
