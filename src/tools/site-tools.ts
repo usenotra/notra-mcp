@@ -274,7 +274,9 @@ export function registerSiteTools(server: ToolRegistry, client: NotraClient) {
       outputSchema: shareJsonSchema(apiOutputSchema("getSitePostPreview")),
     },
     ({ siteId, postId, waitSeconds }) =>
-      handleError(() => waitForPostPreview(() => client.getSitePostPreview(siteId, postId), waitSeconds ?? 0)),
+      handleError(() =>
+        waitForPostPreview((timeoutMs) => client.getSitePostPreview(siteId, postId, timeoutMs), waitSeconds ?? 0),
+      ),
   );
 
   server.tool(

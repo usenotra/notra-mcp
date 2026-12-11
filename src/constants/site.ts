@@ -37,5 +37,7 @@ export const POST_PREVIEW_MAX_WAIT_SECONDS = 20;
 /** Larger waits from older instructions are still accepted, and cut to the maximum. */
 export const POST_PREVIEW_ACCEPTED_WAIT_SECONDS = 60;
 export const POST_PREVIEW_POLL_MS = 3_000;
+/** A read still in flight at the deadline gets this long; then the last state is returned. */
+export const POST_PREVIEW_READ_GRACE_MS = 5_000;
 /** A preview build that ended without going live. */
 export const POST_PREVIEW_STOPPED_STATUSES = new Set(["failed", "canceled", "expired", "superseded", "skipped"]);
