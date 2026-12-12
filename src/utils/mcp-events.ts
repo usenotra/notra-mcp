@@ -55,7 +55,11 @@ function decodeHeaderValue(value: string): string {
   return match ? Buffer.from(match[1], "base64").toString("utf8") : value;
 }
 
-/** Notra declares the extension both ways: `extensions` per the spec, `events` as ChatGPT reads it. */
+/**
+ * Notra declares the extension both ways, in `initialize` and
+ * `server/discover` results: `extensions` per the spec, `events` as ChatGPT
+ * reads it.
+ */
 function withEventsCapability(message: unknown): unknown {
   if (!isObject(message) || !isObject(message.result) || !isObject(message.result.capabilities)) return message;
   const capabilities = message.result.capabilities;
@@ -105,15 +109,15 @@ async function advertiseCapability(response: Response): Promise<Response> {
  * it, but a header that is sent must match.
  */
 function checkRoutingHeaders(c: Context, method: EventsMethod, params: Record<string, unknown>) {
+  const required = (c.req.header("mcp-protocol-version") ?? "") >= MCP_ROUTING_HEADERS_PROTOCOL_VERSION;
   const mcpMethod = c.req.header("mcp-method");
-  if (mcpMethod !== undefined && mcpMethod !== method) {
-    throw new McpEventsFailure("header_mismatch", `Mcp-Method header does not match ${method}`, undefined, 400);
+  if (mcpMethod === undefined ? required : mcpMethod !== method) {
+    throw new McpEventsFailure("header_mismatch", `Mcp-Method header must be ${method}`, undefined, 400);
   }
   if (method === "events/list") return;
   const header = c.req.header("mcp-name");
-  const version = c.req.header("mcp-protocol-version") ?? "";
   if (header === undefined) {
-    if (version >= MCP_ROUTING_HEADERS_PROTOCOL_VERSION) {
+    if (required) {
       throw new McpEventsFailure("header_mismatch", "Mcp-Name header is required", undefined, 400);
     }
     return;
@@ -184,7 +188,7 @@ export function mcpEvents() {
   const client = new NotraClient(getRequestAuth);
   return async (c: Context, next: Next) => {
     const message = await peekRequest(c);
-    if (message?.method === "initialize") {
+    if (message?.method === "initialize" || message?.method === "server/discover") {
       await next();
       c.res = await advertiseCapability(c.res);
       return;
@@ -197,7 +201,12 @@ export function mcpEvents() {
     if (!auth) return next();
 
     const method = message.method;
-    const id = message.id ?? null;
+    // A notification can't receive the grant, so it subscribes nothing.
+    if (message.id === undefined) return c.body(null, 202);
+    const id = message.id;
+    if (message.jsonrpc !== "2.0" || (typeof id !== "string" && typeof id !== "number")) {
+      return c.json({ jsonrpc: "2.0", id: null, error: { code: -32600, message: "Invalid Request" } }, 400);
+    }
     try {
       const params = message.params ?? {};
       if (!isObject(params) || (method !== "events/list" && typeof params.name !== "string")) {

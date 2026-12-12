@@ -176,9 +176,39 @@ test("routing headers must match, and Mcp-Name is required from 2026-07-28", asy
     "Mcp-Name": `=?base64?${Buffer.from("autopilot.run.finished").toString("base64")}?=`,
   });
   assert.equal(encoded.message.result.id, subscription.id);
-  const listed = await post("events/list", undefined, { "MCP-Protocol-Version": "2026-07-28" });
+  const listed = await post("events/list", undefined, {
+    "MCP-Protocol-Version": "2026-07-28",
+    "Mcp-Method": "events/list",
+  });
   assert.ok(listed.message.result);
+  const noMethod = await post("events/list", undefined, { "MCP-Protocol-Version": "2026-07-28" });
+  assert.equal(noMethod.message.error.code, -32020);
   assert.equal(requests.length, 2);
+});
+
+test("notifications and malformed envelopes subscribe nothing", async () => {
+  const notification = await fetch(url, {
+    method: "POST",
+    headers: {
+      Authorization: "Bearer test-account-key",
+      Accept: "application/json, text/event-stream",
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ jsonrpc: "2.0", method: "events/subscribe", params: subscribeParams }),
+  });
+  assert.equal(notification.status, 202);
+  const malformed = await fetch(url, {
+    method: "POST",
+    headers: {
+      Authorization: "Bearer test-account-key",
+      Accept: "application/json, text/event-stream",
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ id: 9, method: "events/subscribe", params: subscribeParams }),
+  });
+  assert.equal(malformed.status, 400);
+  assert.equal((await malformed.json()).error.code, -32600);
+  assert.equal(requests.length, 0);
 });
 
 test("events/* without a token gets the OAuth challenge", async () => {
