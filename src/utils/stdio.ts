@@ -69,6 +69,7 @@ export function serveStdio(server: NotraMcpServer, headers: Record<string, strin
         }),
       );
       for (const reply of await readMessages(response)) {
+        if (controller.signal.aborted) return;
         if (message.method === "initialize" && typeof reply.result?.protocolVersion === "string") {
           protocolVersion = reply.result.protocolVersion;
         }
@@ -83,16 +84,15 @@ export function serveStdio(server: NotraMcpServer, headers: Record<string, strin
         });
       }
     } finally {
-      if (id !== undefined) inFlight.delete(id);
+      if (id !== undefined && inFlight.get(id) === controller) inFlight.delete(id);
     }
   };
 
-  createInterface({ input: process.stdin, crlfDelay: Infinity })
-    .on("line", (line) => {
-      if (!line.trim()) return;
-      forward(line).catch((error: unknown) => {
-        console.error("MCP stdio error:", error);
-      });
-    })
-    .on("close", () => process.exit(0));
+  // Let Node drain pending replies and stdout on EOF. Forcing exit truncates large tool lists.
+  createInterface({ input: process.stdin, crlfDelay: Infinity }).on("line", (line) => {
+    if (!line.trim()) return;
+    forward(line).catch((error: unknown) => {
+      console.error("MCP stdio error:", error);
+    });
+  });
 }

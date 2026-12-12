@@ -118,7 +118,7 @@ export const setSiteAuthorPageSchema = z.object({
     .describe("inline puts the avatar beside the name and title; stacked puts it above them"),
 });
 
-export const updateSiteSectionsSchema = z.object({
+export const updateSiteSectionsSchema = z.strictObject({
   siteId: siteIdSchema,
   blog: z
     .string()
