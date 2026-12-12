@@ -3,6 +3,7 @@
 import "zod/compile";
 
 import "dotenv/config";
+import { fileURLToPath } from "node:url";
 import { ORGANIZATION_ID_HEADER } from "./constants/organization.js";
 import { createServer } from "./server.js";
 import { readOrganizationIdEnv } from "./utils/organization.js";
@@ -19,6 +20,8 @@ parseToolsets(process.env.NOTRA_MCP_TOOLSETS);
 
 // Account API keys work in every workspace their user belongs to; this pins the one to act on.
 const organizationId = readOrganizationIdEnv();
+
+process.chdir(fileURLToPath(new URL("..", import.meta.url)));
 
 serveStdio(createServer(), {
   Authorization: `Bearer ${apiKey}`,

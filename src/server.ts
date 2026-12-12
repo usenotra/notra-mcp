@@ -145,6 +145,7 @@ export function createServer(options: CreateServerOptions = {}): NotraMcpServer 
     oauth: createOAuthProvider(getOAuthConfig(), options.authorizationServerMetadata),
     publicLandingPage: true,
     logging: { enabled: false },
+    skills: true,
   });
 
   const client = new NotraClient(getRequestAuth);
