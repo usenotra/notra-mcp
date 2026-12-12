@@ -33,6 +33,9 @@ const eventTrigger = {
   ...timestamps,
 };
 const publication = (autoMerge) => ({
+  jobId: "job-1",
+  status: "succeeded",
+  error: null,
   operation: "created",
   branchName: "notra/post-1",
   path: "content/changelog/post-1.mdx",
@@ -56,7 +59,7 @@ before(async () => {
     const route = `${req.method} ${req.url}`;
     requests.push({ route, body });
     const routes = {
-      "POST /v1/sites/site-1/publications": [200, publication(body?.autoMerge ?? false)],
+      "POST /v1/sites/site-1/publications": [202, publication(body?.autoMerge ?? false)],
       "POST /v1/schedules": [201, { schedule, organization }],
       "PATCH /v1/schedules/schedule-1": [200, { schedule, organization }],
       "POST /v1/event-triggers": [201, { eventTrigger, organization }],
