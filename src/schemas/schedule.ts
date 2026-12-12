@@ -100,7 +100,7 @@ export const schedulePayloadSchema = z.object({
         })
         .optional()
         .describe(
-          "Open a pull request on this Notra Site's GitHub repository for each generated blog post or changelog; other output types are skipped. A person merges it unless autoMerge is true. Works with or without autoPublish.",
+          "Open a pull request on this Notra Site's GitHub repository for each generated blog post or changelog; other output types are skipped. A person merges it; with autoMerge true, Notra merges it only once every auto-merge guard passes and otherwise leaves it open for a person. Works with or without autoPublish.",
         ),
     })
     .optional()
@@ -175,7 +175,7 @@ export const updateScheduleSchema = z
           .nullable()
           .optional()
           .describe(
-            "Open a pull request on this Notra Site's GitHub repository for each generated blog post or changelog; other output types are skipped. A person merges it unless autoMerge is true. Works with or without autoPublish. null removes it; omit to keep it.",
+            "Open a pull request on this Notra Site's GitHub repository for each generated blog post or changelog; other output types are skipped. A person merges it; with autoMerge true, Notra merges it only once every auto-merge guard passes and otherwise leaves it open for a person. Works with or without autoPublish. null removes it; omit to keep it.",
           ),
       })
       .nullable()
