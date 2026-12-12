@@ -1766,7 +1766,7 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
                   ],
                 },
                 description:
-                  "Credited authors in display order. Authors deleted since they were assigned are omitted. On blog posts that publish to a Notra Sites site, authors whose id starts with site: come from the site's blog.json, unpublished Design changes included. On a draft not linked to a site yet, they are listed with their bare id as name until the post is published to a site.",
+                  "Credited authors in display order. Authors deleted since they were assigned are omitted. On blog posts that publish to a Notra Sites site, authors whose id starts with site: come from the site's blog.json, unpublished Design changes included. Until the post is published to a site, refs that site's blog.json doesn't have are listed with their bare id as name.",
               },
               featured: { type: "boolean", description: "Pinned to the top of the blog index on hosted sites." },
               noindex: {
@@ -8976,7 +8976,7 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
                   ],
                 },
                 description:
-                  "Credited authors in display order. Authors deleted since they were assigned are omitted. On blog posts that publish to a Notra Sites site, authors whose id starts with site: come from the site's blog.json, unpublished Design changes included. On a draft not linked to a site yet, they are listed with their bare id as name until the post is published to a site.",
+                  "Credited authors in display order. Authors deleted since they were assigned are omitted. On blog posts that publish to a Notra Sites site, authors whose id starts with site: come from the site's blog.json, unpublished Design changes included. Until the post is published to a site, refs that site's blog.json doesn't have are listed with their bare id as name.",
               },
               featured: { type: "boolean", description: "Pinned to the top of the blog index on hosted sites." },
               noindex: {
@@ -14852,7 +14852,7 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
                     ],
                   },
                   description:
-                    "Credited authors in display order. Authors deleted since they were assigned are omitted. On blog posts that publish to a Notra Sites site, authors whose id starts with site: come from the site's blog.json, unpublished Design changes included. On a draft not linked to a site yet, they are listed with their bare id as name until the post is published to a site.",
+                    "Credited authors in display order. Authors deleted since they were assigned are omitted. On blog posts that publish to a Notra Sites site, authors whose id starts with site: come from the site's blog.json, unpublished Design changes included. Until the post is published to a site, refs that site's blog.json doesn't have are listed with their bare id as name.",
                 },
                 featured: { type: "boolean", description: "Pinned to the top of the blog index on hosted sites." },
                 noindex: {
@@ -19596,7 +19596,7 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
                   ],
                 },
                 description:
-                  "Credited authors in display order. Authors deleted since they were assigned are omitted. On blog posts that publish to a Notra Sites site, authors whose id starts with site: come from the site's blog.json, unpublished Design changes included. On a draft not linked to a site yet, they are listed with their bare id as name until the post is published to a site.",
+                  "Credited authors in display order. Authors deleted since they were assigned are omitted. On blog posts that publish to a Notra Sites site, authors whose id starts with site: come from the site's blog.json, unpublished Design changes included. Until the post is published to a site, refs that site's blog.json doesn't have are listed with their bare id as name.",
               },
               featured: { type: "boolean", description: "Pinned to the top of the blog index on hosted sites." },
               noindex: {
