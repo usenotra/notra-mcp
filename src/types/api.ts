@@ -95,12 +95,25 @@ export interface PostDeleteResponse {
   organization: Organization;
 }
 
+/** Site metadata of a blog post or changelog; omitted fields keep their current value. */
+interface PostMetadataInput {
+  coverImage?: { url: string; alt?: string } | null;
+  tags?: string[];
+  excerpt?: string | null;
+  authorIds?: string[];
+  featured?: boolean;
+  noindex?: boolean;
+  hidden?: boolean;
+  displayDate?: string | null;
+}
+
 export interface CreatePostRequest {
   title: string;
   contentType: CreatableContentType;
   slug?: string | null;
   markdown?: string;
   status?: PostStatus;
+  metadata?: PostMetadataInput;
 }
 
 type PostStatus = (typeof POST_STATUS_VALUES)[number];
@@ -393,7 +406,7 @@ export interface UpdatePostRequest {
   slug?: string | null;
   markdown?: string;
   status?: PostStatus;
-  metadata?: { authorIds?: string[] };
+  metadata?: PostMetadataInput;
 }
 
 export interface ListPostsParams {

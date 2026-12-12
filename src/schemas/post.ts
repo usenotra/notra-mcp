@@ -54,6 +54,50 @@ export const getPostAgentReachSchema = z.object({
   ...geoWindowShape,
 });
 
+const authorIdsSchema = z.array(z.string().min(1).max(64)).max(5);
+
+const postMetadataSchema = z.strictObject({
+  coverImage: z
+    .strictObject({
+      url: z.string().min(1).max(2048).describe("https URL of the image, or a Notra upload path"),
+      alt: z.string().max(300).optional().describe("Alt text. Defaults to empty."),
+    })
+    .nullable()
+    .optional()
+    .describe("Cover image; null removes it."),
+  tags: z
+    .array(z.string().max(40))
+    .max(12)
+    .optional()
+    .describe("Replaces all tags, up to 12; duplicates are dropped case-insensitively. [] clears them."),
+  excerpt: z
+    .string()
+    .max(300)
+    .nullable()
+    .optional()
+    .describe(
+      "Custom summary for post cards and meta descriptions. null or an empty string derives it from the first paragraph again.",
+    ),
+  authorIds: authorIdsSchema
+    .optional()
+    .describe(
+      "Credited authors of a blog post or changelog, in display order, up to 5; replaces the current list and [] clears it. Use ids from get_post, or credit a Notra Site's authors with their ref from list_site_authors, e.g. site:jane-doe; a post not published to a site yet accepts any of them, and refs the site doesn't have are dropped when it is published there. A post with no authors gets the site's defaultAuthorId on publish.",
+    ),
+  featured: z.boolean().optional().describe("Pin the post to the top of the blog index."),
+  noindex: z.boolean().optional().describe("Ask search engines not to index the post and leave it out of the sitemap."),
+  hidden: z
+    .boolean()
+    .optional()
+    .describe(
+      "Hide the post from site listings, feeds, sitemaps, search indexing and generated AI indexes. Its direct URL still works, so it is not private.",
+    ),
+  displayDate: z.iso
+    .date("Expected a YYYY-MM-DD date")
+    .nullable()
+    .optional()
+    .describe("Date shown on the post, as YYYY-MM-DD. null falls back to the publish date."),
+});
+
 export const createPostSchema = z.object({
   title: z
     .string()
@@ -86,6 +130,11 @@ export const createPostSchema = z.object({
     .optional()
     .describe(
       "Whether the post starts as a draft or is published right away. Omit to create a draft. Publishing can expose it on a hosted site.",
+    ),
+  metadata: postMetadataSchema
+    .optional()
+    .describe(
+      "Site metadata, for blog posts and changelogs only; the API rejects it for other content types. Omitted fields keep their defaults: no cover, tags, excerpt or authors, not featured, hidden or noindex, and the publish date as display date.",
     ),
 });
 
@@ -123,19 +172,25 @@ const updatePostInput = z.strictObject({
     .describe(
       "Move the post to draft or publish it. Publishing can expose it on a hosted site. Omit to keep the current status.",
     ),
-  authorIds: z
-    .array(z.string().min(1).max(64))
-    .max(5)
+  authorIds: authorIdsSchema
     .optional()
     .describe(
-      "Replace the credited authors of a blog post or changelog, in display order; [] clears them and omitting it keeps them. Credit a Notra Site's authors with their ref from list_site_authors, e.g. site:jane-doe; a post not published to a site yet accepts any of them, and refs the site doesn't have are dropped when it is published there. A post with no authors gets the site's defaultAuthorId on publish. Keep a Notra author by passing the id get_post shows for it.",
+      "Replace the credited authors of a blog post or changelog, in display order; [] clears them and omitting it keeps them. Credit a Notra Site's authors with their ref from list_site_authors, e.g. site:jane-doe; a post not published to a site yet accepts any of them, and refs the site doesn't have are dropped when it is published there. A post with no authors gets the site's defaultAuthorId on publish. Keep a Notra author by passing the id get_post shows for it. Same as metadata.authorIds; pass only one of them.",
+    ),
+  metadata: postMetadataSchema
+    .optional()
+    .describe(
+      "Site metadata to change, for blog posts and changelogs only; the API rejects it for other content types. Send only the fields to change; the rest keep their current value.",
     ),
 });
 
-export const updatePostSchema = updatePostInput.refine(
-  ({ postId, ...changes }) => Object.values(changes).some((value) => value !== undefined),
-  { message: "Provide at least one field to update" },
-);
+export const updatePostSchema = updatePostInput
+  .refine(({ postId, ...changes }) => Object.values(changes).some((value) => value !== undefined), {
+    message: "Provide at least one field to update",
+  })
+  .refine(({ authorIds, metadata }) => authorIds === undefined || metadata?.authorIds === undefined, {
+    message: "Pass authorIds or metadata.authorIds, not both",
+  });
 
 export const deletePostSchema = z.object({
   postId: z.string().min(1).describe("ID of the post to delete permanently, as returned by list_posts."),

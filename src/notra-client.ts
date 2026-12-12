@@ -248,10 +248,12 @@ import type {
   ListSiteDeploymentsResponse,
   SitePostPreviewResponse,
   SitePublicationResponse,
+  PublishSitePostOptions,
+  PublishSitePostRequest,
   StartSiteDeploymentResponse,
 } from "./types/site.js";
 import type { CreditsResponse, WorkspaceContextResponse } from "./types/workspace.js";
-import { describeApiError, readApiErrorMessage } from "./utils/api-error.js";
+import { describeApiError, readApiErrorMessage, RetryableApiError, retryAfterSeconds } from "./utils/api-error.js";
 import { withoutHiddenReadinessChecks } from "./utils/geo-agent-readiness.js";
 import { appendQueryParams } from "./utils/query-params.js";
 import {
@@ -404,9 +406,11 @@ export class NotraClient {
         describeOrganizationError(apiMessage, auth, workspaces),
       );
       const apiMessage = readApiErrorMessage(data);
-      throw apiMessage && isInvalidSelectionError(apiMessage, auth)
-        ? new InvalidWorkspaceSelectionError(message)
-        : new Error(message);
+      if (apiMessage && isInvalidSelectionError(apiMessage, auth)) {
+        throw new InvalidWorkspaceSelectionError(message);
+      }
+      const retryAfter = retryAfterSeconds(response.headers.get("retry-after"));
+      throw retryAfter === undefined ? new Error(message) : new RetryableApiError(message, retryAfter);
     }
 
     return data as T;
@@ -671,14 +675,18 @@ export class NotraClient {
   async publishPostToSite(
     siteId: string,
     postId: string,
-    autoMerge?: boolean,
+    options: PublishSitePostOptions = {},
     timeoutMs = 30_000,
   ): Promise<SitePublicationResponse> {
-    return this.request<SitePublicationResponse, { postId: string; autoMerge?: boolean }>(
-      "POST",
-      sitePath(siteId, "/publications"),
-      { body: autoMerge === undefined ? { postId } : { postId, autoMerge }, timeoutMs },
-    );
+    const { autoMerge, updateExisting } = options;
+    return this.request<SitePublicationResponse, PublishSitePostRequest>("POST", sitePath(siteId, "/publications"), {
+      body: {
+        postId,
+        ...(autoMerge !== undefined && { autoMerge }),
+        ...(updateExisting !== undefined && { updateExisting }),
+      },
+      timeoutMs,
+    });
   }
 
   async getSitePublication(siteId: string, postId: string, timeoutMs = 30_000): Promise<SitePublicationResponse> {

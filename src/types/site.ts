@@ -204,6 +204,15 @@ export interface CreateSitePostPreviewRequest {
   password?: string | null;
 }
 
+export interface PublishSitePostOptions {
+  autoMerge?: boolean;
+  updateExisting?: boolean;
+}
+
+export interface PublishSitePostRequest extends PublishSitePostOptions {
+  postId: string;
+}
+
 export interface SitePublicationResponse {
   organization: Organization;
   jobId: string | null;
