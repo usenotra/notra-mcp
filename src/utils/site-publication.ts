@@ -14,10 +14,10 @@ type PublicationRequest = (timeoutMs: number) => Promise<SitePublicationResponse
  * Runs `start` (the publish or the first read), then reads the job until it
  * succeeded or failed, or until `waitSeconds` (at most
  * SITE_PUBLICATION_MAX_WAIT_SECONDS) pass, and returns the latest state. One
- * budget covers the whole call: it starts before `start`, which may use all of
- * it, and a read still running SITE_PUBLICATION_READ_GRACE_MS after the
- * deadline is abandoned for the last state, so the call stays below MCP proxy
- * timeouts. Read errors are never swallowed.
+ * budget covers the whole call: the deadline starts before `start`, which
+ * times out SITE_PUBLICATION_READ_GRACE_MS after it, and a read still running
+ * that long after the deadline is abandoned for the last state, so the call
+ * stays below MCP proxy timeouts. Read errors are never swallowed.
  */
 export async function waitForSitePublication(
   start: PublicationRequest,
@@ -25,11 +25,9 @@ export async function waitForSitePublication(
   waitSeconds: number,
   pollMs = SITE_PUBLICATION_POLL_MS,
 ): Promise<SitePublicationResponse> {
-  const startedAt = Date.now();
-  const deadline = startedAt + Math.min(Math.max(waitSeconds, 0), SITE_PUBLICATION_MAX_WAIT_SECONDS) * 1000;
+  const deadline = Date.now() + Math.min(Math.max(waitSeconds, 0), SITE_PUBLICATION_MAX_WAIT_SECONDS) * 1000;
   const cutoff = deadline + SITE_PUBLICATION_READ_GRACE_MS;
-  const budgetEnd = startedAt + SITE_PUBLICATION_MAX_WAIT_SECONDS * 1000 + SITE_PUBLICATION_READ_GRACE_MS;
-  let result = await start(Math.max(budgetEnd - Date.now(), 1));
+  let result = await start(cutoff - Date.now());
   for (;;) {
     const remaining = deadline - Date.now();
     if (!SITE_PUBLICATION_PENDING_STATUSES.has(result.status ?? "") || remaining <= 0) {

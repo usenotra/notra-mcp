@@ -88,6 +88,17 @@ test("bounds every request by the wait and returns the last job when a read hang
   }
 });
 
+test("bounds the first request by the requested wait", async () => {
+  const { SITE_PUBLICATION_READ_GRACE_MS } = await import("../build/constants/site.js");
+  let startTimeout;
+  const start = async (timeoutMs) => {
+    startTimeout = timeoutMs;
+    return job("queued");
+  };
+  await waitForSitePublication(start, async () => job("queued"), 0, 1);
+  assert.ok(startTimeout <= SITE_PUBLICATION_READ_GRACE_MS, `start timeout ${startTimeout} ms`);
+});
+
 test("still reports an API error from a read that ends before the cutoff", async () => {
   const read = async () => {
     throw new Error("HTTP 500");
