@@ -222,6 +222,7 @@ https://mcp.usenotra.com/mcp?toolsets=geo
 | ----------------- | --------------------------------------------------------------------------- |
 | `whoami`          | Show the current workspace and authenticated account information            |
 | `list_workspaces` | List accepted and pending workspaces available to the authenticated account |
+| `get_credits`     | Show the workspace's AI credit balance (read-only)                          |
 
 On `/mcp`, an account key can use one connection for several workspaces: send `X-Notra-Organization-Id: <id-or-slug>` on each request and change it on the next call. If your client cannot vary headers, pin the workspace with [`/mcp/<slug>`](#workspace-scoped-url) or `NOTRA_ORGANIZATION_ID` (stdio). OAuth tokens stay in their consent workspace.
 

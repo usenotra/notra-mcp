@@ -5,6 +5,10 @@ export const whoAmIInputSchema = z.object({});
 
 export const listWorkspacesInputSchema = z.object({});
 
+export const getCreditsInputSchema = z.object({});
+
+export const getCreditsOutputSchema = apiObjectOutputSchema("getCredits");
+
 const workspaceSchema = apiResponsePropertySchema("getWorkspaces", "currentWorkspace");
 const authenticationSchema = apiResponsePropertySchema("getWorkspaces", "authentication");
 
