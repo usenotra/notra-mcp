@@ -33,6 +33,7 @@ export interface SiteAuthorsResponse {
   site: { id: string; name: string };
   authors: SiteAuthor[];
   authorPage: SiteAuthorPageLayout;
+  defaultAuthorId: string | null;
   hasUnpublishedChanges: boolean;
 }
 
