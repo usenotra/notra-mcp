@@ -61,18 +61,7 @@ const MANUAL_COVERAGE = {
 };
 
 /** Client routes the production API has not shipped yet. Remove entries once they appear in the spec. */
-const PENDING_API_ROUTES = {
-  "GET /v1/projects/{projectId}/geo/shelf":
-    "merged in usenotra/notra#3729, deploys 2026-12-12 ~11:00Z; remove once it is in the production spec",
-  "POST /v1/projects/{projectId}/geo/shelf":
-    "merged in usenotra/notra#3729, deploys 2026-12-12 ~11:00Z; remove once it is in the production spec",
-  "GET /v1/projects/{projectId}/geo/shelf/next":
-    "merged in usenotra/notra#3729, deploys 2026-12-12 ~11:00Z; remove once it is in the production spec",
-  "GET /v1/projects/{projectId}/geo/shelf/{entryId}":
-    "merged in usenotra/notra#3729, deploys 2026-12-12 ~11:00Z; remove once it is in the production spec",
-  "PATCH /v1/projects/{projectId}/geo/shelf/{entryId}":
-    "merged in usenotra/notra#3729, deploys 2026-12-12 ~11:00Z; remove once it is in the production spec",
-};
+const PENDING_API_ROUTES = {};
 
 function normalizeSpecPath(specPath) {
   return specPath.replace(/\{[^}]+\}/g, PLACEHOLDER);
