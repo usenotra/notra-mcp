@@ -22,7 +22,9 @@ export const listEventsSchema = z.object({
   since: z.iso
     .datetime({ offset: true })
     .optional()
-    .describe("Only events created at or after this ISO 8601 time. Use it instead of cursor for a one-off look back."),
+    .describe(
+      "Only events created at or after this ISO 8601 time, for example to look back a few hours on a first call. With cursor, both apply.",
+    ),
   limit: z
     .number()
     .int()
