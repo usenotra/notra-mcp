@@ -316,7 +316,7 @@ Notra Sites are hosted blogs and changelogs built from a GitHub repository. Sett
 | `reply_to_post_comment`    | Answer a comment thread as the signed-in user                                                     |
 | `resolve_post_comments`    | Mark threads done after your edit addressed them                                                  |
 | `publish_post_to_site`     | Open or update a pull request that adds a post to the Site's repository; it goes live once merged |
-| `get_site_publication`     | Read the last publication job, failure or pull request for a post on a Site                       |
+| `get_site_publication`     | Read a `publish_post_to_site` job, waiting up to 20 s; call again while it is queued or running   |
 | `list_site_authors`        | List a site's blog.json authors, unpublished changes included, with post usage                    |
 | `upsert_site_author`       | Create or replace a site author, or rename one with `previousId`                                  |
 | `delete_site_author`       | Remove a site author                                                                              |
@@ -325,7 +325,7 @@ Notra Sites are hosted blogs and changelogs built from a GitHub repository. Sett
 | `update_site_sections`     | Choose which of the blog and changelog the Site serves, and their paths                           |
 | `publish_site_design`      | Publish the site's unpublished blog.json changes and deploy it                                    |
 
-`publish_post_to_site` always opens or updates a pull request, even when the repository publishes directly from the dashboard.
+`publish_post_to_site` always opens or updates a pull request, even when the repository publishes directly from the dashboard. It runs as a background job: the call waits up to 20 s for it, and `get_site_publication` follows it after that. Calling it again while the job runs returns the same job, never a second pull request, and a failed attempt deletes the empty branch it created.
 
 Author changes are saved to the site's `blog.json` as unpublished Design changes, the same draft the dashboard's Design tab shows, and go live with `publish_site_design` or the dashboard's Publish. Author ids are 1 to 40 lowercase letters, digits and dashes, and links must be `https://` URLs. Renaming or deleting an author that is live or credited on posts needs `force`. `publish_site_design` refuses while other files on the site have unpublished changes. To credit a site author on a blog post, pass its `site:<id>` ref in `update_post`'s `authorIds`.
 

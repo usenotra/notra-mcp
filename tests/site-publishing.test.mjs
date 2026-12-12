@@ -33,6 +33,9 @@ const eventTrigger = {
   ...timestamps,
 };
 const publication = (autoMerge) => ({
+  jobId: "job-1",
+  status: "succeeded",
+  error: null,
   operation: "created",
   branchName: "notra/post-1",
   path: "content/changelog/post-1.mdx",
@@ -56,12 +59,9 @@ before(async () => {
     const route = `${req.method} ${req.url}`;
     requests.push({ route, body });
     const routes = {
-      "GET /v1/sites/site-1/publications/post-1": [
-        200,
-        { ...publication(false), jobId: "job-1", status: "succeeded", error: null },
-      ],
+      "GET /v1/sites/site-1/publications/post-1": [200, publication(false)],
       "POST /v1/sites/site-1/publications": [
-        200,
+        202,
         body?.postId === "queued-post"
           ? {
               organization,
@@ -146,7 +146,7 @@ test("get_site_publication reads the latest job without republishing", async () 
 });
 
 test("publish_post_to_site accepts queued jobs before a pull request exists", async () => {
-  const result = await callTool("publish_post_to_site", { siteId: "site-1", postId: "queued-post" });
+  const result = await callTool("publish_post_to_site", { siteId: "site-1", postId: "queued-post", waitSeconds: 0 });
   assert.equal(result.structuredContent.status, "queued");
   assert.equal(result.structuredContent.pullRequestUrl, null);
   assert.equal(requests.length, 1);

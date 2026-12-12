@@ -73,6 +73,23 @@ export interface PostResponse {
   post: Post | null;
 }
 
+/** Latest background sync of a post's edits to GitHub. */
+interface PostGitHubSync {
+  jobId: string;
+  status: "queued" | "running" | "succeeded" | "failed";
+  error: string | null;
+  skipped: boolean;
+  pullRequestNumber: number | null;
+  pullRequestUrl: string | null;
+  nextAttemptAt: string | null;
+  updatedAt: string;
+}
+
+/** GET and PATCH /v1/posts/{postId}. */
+export interface PostWithSyncResponse extends PostResponse {
+  githubSync: PostGitHubSync | null;
+}
+
 export interface PostDeleteResponse {
   id: string;
   organization: Organization;
