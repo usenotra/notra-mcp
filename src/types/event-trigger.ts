@@ -4,7 +4,7 @@ import type {
   EVENT_TRIGGER_PUBLISH_DESTINATION_VALUES,
   EVENT_TRIGGER_SOURCE_TYPE_VALUES,
 } from "../constants/event-trigger.js";
-import type { Organization } from "./api.js";
+import type { Organization, ScheduleSiteTarget } from "./api.js";
 
 type EventTriggerSourceType = (typeof EVENT_TRIGGER_SOURCE_TYPE_VALUES)[number];
 type EventTriggerEventType = (typeof EVENT_TRIGGER_EVENT_TYPE_VALUES)[number];
@@ -24,6 +24,7 @@ interface EventTriggerTargets {
 interface EventTriggerOutputConfig {
   publishDestination?: EventTriggerPublishDestination;
   brandVoiceId?: string;
+  site?: ScheduleSiteTarget;
 }
 
 interface EventTrigger {
