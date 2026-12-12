@@ -1,0 +1,257 @@
+import assert from "node:assert/strict";
+import { once } from "node:events";
+import { createServer as createHttpServer } from "node:http";
+import { after, before, beforeEach, test } from "node:test";
+
+const catalog = {
+  events: [
+    {
+      name: "autopilot.run.finished",
+      title: "Autopilot run finished",
+      description: "An Autopilot run reached a terminal status.",
+      delivery: ["webhook"],
+      inputSchema: { type: "object", properties: {}, additionalProperties: false },
+      payloadSchema: { type: "object", properties: { runId: { type: "string" } } },
+    },
+  ],
+};
+const subscription = {
+  id: "sub_0123456789abcdef0123456789abcdef",
+  refreshBefore: "2026-12-12T10:00:00.000Z",
+  cursor: null,
+  truncated: false,
+  deliveryStatus: { active: true, lastDeliveryAt: null, lastError: null },
+};
+const requests = [];
+let reply = () => [200, {}];
+let upstream;
+let server;
+let url;
+let nextId = 1;
+
+before(async () => {
+  upstream = createHttpServer(async (req, res) => {
+    let body = "";
+    for await (const chunk of req) body += chunk;
+    requests.push({
+      method: req.method,
+      url: req.url,
+      headers: req.headers,
+      body: body ? JSON.parse(body) : undefined,
+    });
+    const [status, payload] = reply(req);
+    res.writeHead(status, { "Content-Type": "application/json" }).end(JSON.stringify(payload));
+  }).listen(0, "127.0.0.1");
+  await once(upstream, "listening");
+  process.env.NOTRA_API_BASE = `http://127.0.0.1:${upstream.address().port}`;
+  delete process.env.NOTRA_MCP_TOOLSETS;
+  const { createServer } = await import("../build/server.js");
+  const { mcpEvents } = await import("../build/utils/mcp-events.js");
+  server = createServer();
+  server.use("/mcp", mcpEvents());
+  ({ url } = await server.listen(0, { host: "127.0.0.1" }));
+});
+
+after(async () => {
+  try {
+    await server?.close();
+  } finally {
+    if (upstream) await new Promise((resolve) => upstream.close(resolve));
+  }
+});
+
+beforeEach(() => {
+  requests.length = 0;
+  reply = (req) => {
+    if (req.url === "/v1/events/catalog") return [200, catalog];
+    if (req.url === "/v1/events/subscriptions") return [200, subscription];
+    if (req.url === "/v1/events/subscriptions/unsubscribe") return [200, {}];
+    return [404, { error: "Not found" }];
+  };
+});
+
+async function post(method, params, headers = {}) {
+  const id = nextId++;
+  const response = await fetch(url, {
+    method: "POST",
+    headers: {
+      Authorization: "Bearer test-account-key",
+      Accept: "application/json, text/event-stream",
+      "Content-Type": "application/json",
+      ...headers,
+    },
+    body: JSON.stringify({ jsonrpc: "2.0", id, method, params }),
+    signal: AbortSignal.timeout(5_000),
+  });
+  const body = await response.text();
+  const messages = response.headers.get("content-type")?.includes("text/event-stream")
+    ? body
+        .split("\n")
+        .filter((line) => line.startsWith("data:"))
+        .map((line) => JSON.parse(line.slice(5)))
+    : [JSON.parse(body)];
+  return { status: response.status, message: messages.find((message) => message.id === id) };
+}
+
+const subscribeParams = {
+  name: "autopilot.run.finished",
+  arguments: {},
+  delivery: { mode: "webhook", url: "https://hooks.example.com/mcp", secret: `whsec_${"a".repeat(32)}` },
+  ttlMs: 3_600_000,
+};
+
+test("initialize advertises the events extension both ways", async () => {
+  const { status, message } = await post("initialize", {
+    protocolVersion: "2025-06-18",
+    capabilities: {},
+    clientInfo: { name: "test", version: "1.0.0" },
+  });
+  assert.equal(status, 200);
+  assert.deepEqual(message.result.capabilities.extensions["io.modelcontextprotocol/events"], {});
+  assert.deepEqual(message.result.capabilities.events, {});
+  assert.ok(message.result.capabilities.tools);
+});
+
+test("events/list returns Notra's catalog", async () => {
+  const { message } = await post("events/list");
+  assert.deepEqual(message.result, { resultType: "complete", events: catalog.events });
+  assert.equal(requests[0].url, "/v1/events/catalog");
+  assert.equal(requests[0].headers.authorization, "Bearer test-account-key");
+});
+
+test("events/subscribe forwards the params and returns the grant", async () => {
+  const { message } = await post("events/subscribe", subscribeParams, { "Mcp-Name": "autopilot.run.finished" });
+  assert.deepEqual(message.result, { resultType: "complete", ...subscription });
+  assert.equal(requests[0].method, "POST");
+  assert.equal(requests[0].url, "/v1/events/subscriptions");
+  assert.deepEqual(requests[0].body, subscribeParams);
+});
+
+test("events/unsubscribe forwards only the key and returns an empty result", async () => {
+  const { message } = await post("events/unsubscribe", {
+    name: "autopilot.run.finished",
+    delivery: { url: "https://hooks.example.com/mcp", secret: "ignored" },
+  });
+  assert.deepEqual(message.result, { resultType: "complete" });
+  assert.deepEqual(requests[0].body, {
+    name: "autopilot.run.finished",
+    delivery: { url: "https://hooks.example.com/mcp" },
+  });
+});
+
+test("API errors map to the extension's JSON-RPC codes", async () => {
+  const cases = [
+    [
+      422,
+      { error: "x", code: "callback_endpoint_error", reason: "challenge_failed" },
+      -32027,
+      { reason: "challenge_failed" },
+    ],
+    [404, { error: "x", code: "not_found", reason: "subscription" }, -32023, { kind: "subscription" }],
+    [409, { error: "x", code: "resource_exhausted", reason: "subscriptions" }, -32025, { limit: "subscriptions" }],
+    [400, { error: "x", code: "unsupported", reason: "deliveryMode" }, -32026, { feature: "deliveryMode" }],
+    [400, { error: "x", code: "invalid_params" }, -32602, undefined],
+    [403, { error: "Forbidden" }, -32024, undefined],
+    [429, { error: "Rate limit exceeded" }, -32025, { limit: "rate" }],
+  ];
+  for (const [status, body, code, data] of cases) {
+    reply = () => [status, body];
+    const { message } = await post("events/subscribe", subscribeParams);
+    assert.equal(message.error.code, code, JSON.stringify(body));
+    assert.deepEqual(message.error.data, data);
+  }
+});
+
+test("routing headers must match, and Mcp-Name is required from 2026-07-28", async () => {
+  const mismatch = await post("events/subscribe", subscribeParams, { "Mcp-Name": "geo.alert.triggered" });
+  assert.equal(mismatch.status, 400);
+  assert.equal(mismatch.message.error.code, -32020);
+  const method = await post("events/subscribe", subscribeParams, {
+    "Mcp-Name": "autopilot.run.finished",
+    "Mcp-Method": "events/unsubscribe",
+  });
+  assert.equal(method.message.error.code, -32020);
+  const missing = await post("events/unsubscribe", subscribeParams, { "MCP-Protocol-Version": "2026-07-28" });
+  assert.equal(missing.message.error.code, -32020);
+  const encoded = await post("events/subscribe", subscribeParams, {
+    "Mcp-Name": `=?base64?${Buffer.from("autopilot.run.finished").toString("base64")}?=`,
+  });
+  assert.equal(encoded.message.result.id, subscription.id);
+  const listed = await post("events/list", undefined, {
+    "MCP-Protocol-Version": "2026-07-28",
+    "Mcp-Method": "events/list",
+  });
+  assert.ok(listed.message.result);
+  const noMethod = await post("events/list", undefined, { "MCP-Protocol-Version": "2026-07-28" });
+  assert.equal(noMethod.message.error.code, -32020);
+  assert.equal(requests.length, 2);
+});
+
+test("notifications and malformed envelopes subscribe nothing", async () => {
+  const notification = await fetch(url, {
+    method: "POST",
+    headers: {
+      Authorization: "Bearer test-account-key",
+      Accept: "application/json, text/event-stream",
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ jsonrpc: "2.0", method: "events/subscribe", params: subscribeParams }),
+  });
+  assert.equal(notification.status, 202);
+  const malformed = await fetch(url, {
+    method: "POST",
+    headers: {
+      Authorization: "Bearer test-account-key",
+      Accept: "application/json, text/event-stream",
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ id: 9, method: "events/subscribe", params: subscribeParams }),
+  });
+  assert.equal(malformed.status, 400);
+  assert.equal((await malformed.json()).error.code, -32600);
+  assert.equal(requests.length, 0);
+});
+
+test("events/* without a token gets the OAuth challenge", async () => {
+  const response = await fetch(url, {
+    method: "POST",
+    headers: { Accept: "application/json, text/event-stream", "Content-Type": "application/json" },
+    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "events/list" }),
+  });
+  assert.equal(response.status, 401);
+  assert.match(response.headers.get("www-authenticate") ?? "", /resource_metadata/);
+  assert.equal(requests.length, 0);
+});
+
+test("stdio serves 2026-07-28 clients that skip initialize and name the version in _meta", async () => {
+  const { spawn } = await import("node:child_process");
+  const { createInterface } = await import("node:readline");
+  const child = spawn(process.execPath, ["build/index.js"], {
+    env: {
+      PATH: process.env.PATH,
+      DOTENV_CONFIG_PATH: "/dev/null",
+      NOTRA_API_KEY: "test-account-key",
+      NOTRA_API_BASE: process.env.NOTRA_API_BASE,
+      MCP_USE_ANONYMIZED_TELEMETRY: "false",
+    },
+    stdio: ["pipe", "pipe", "ignore"],
+  });
+  const lines = createInterface({ input: child.stdout })[Symbol.asyncIterator]();
+  const meta = {
+    "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+    "io.modelcontextprotocol/clientCapabilities": {},
+  };
+  const call = async (id, method, params) => {
+    child.stdin.write(`${JSON.stringify({ jsonrpc: "2.0", id, method, params: { ...params, _meta: meta } })}\n`);
+    return JSON.parse((await lines.next()).value);
+  };
+  try {
+    const discover = await call(1, "server/discover", {});
+    assert.deepEqual(discover.result.capabilities.extensions["io.modelcontextprotocol/events"], {});
+    const subscribed = await call(2, "events/subscribe", subscribeParams);
+    assert.equal(subscribed.result.id, subscription.id);
+    assert.equal(requests.at(-1).url, "/v1/events/subscriptions");
+  } finally {
+    child.kill();
+  }
+});

@@ -58,10 +58,18 @@ const EXCLUDED_SPEC_ROUTES = {
 /** Routes covered by code that does not go through NotraClient. */
 const MANUAL_COVERAGE = {
   "POST /v1/feedback/{organizationSlug}": ["submit_feedback"],
+  // MCP Events methods served by src/utils/mcp-events.ts, not tools.
+  "GET /v1/events/catalog": ["events/list"],
+  "POST /v1/events/subscriptions": ["events/subscribe"],
+  "POST /v1/events/subscriptions/unsubscribe": ["events/unsubscribe"],
 };
 
 /** Client routes the production API has not shipped yet. Remove entries once they appear in the spec. */
-const PENDING_API_ROUTES = {};
+const PENDING_API_ROUTES = {
+  "GET /v1/events/catalog": "ships in usenotra/notra#3751",
+  "POST /v1/events/subscriptions": "ships in usenotra/notra#3751",
+  "POST /v1/events/subscriptions/unsubscribe": "ships in usenotra/notra#3751",
+};
 
 function normalizeSpecPath(specPath) {
   return specPath.replace(/\{[^}]+\}/g, PLACEHOLDER);
