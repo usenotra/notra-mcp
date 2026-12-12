@@ -1,1 +1,64 @@
-{}
+{
+  "getNotificationSettings": {
+    "type": "object",
+    "properties": {
+      "scheduledContentCreation": {
+        "type": "boolean"
+      },
+      "scheduledContentFailed": {
+        "type": "boolean"
+      },
+      "scheduledContentSkipped": {
+        "type": "boolean"
+      },
+      "dailySummary": {
+        "type": "boolean"
+      },
+      "autopilotDrafts": {
+        "type": "boolean"
+      },
+      "autopilotUsage": {
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "scheduledContentCreation",
+      "scheduledContentFailed",
+      "scheduledContentSkipped",
+      "dailySummary",
+      "autopilotDrafts",
+      "autopilotUsage"
+    ]
+  },
+  "updateNotificationSettings": {
+    "type": "object",
+    "properties": {
+      "scheduledContentCreation": {
+        "type": "boolean"
+      },
+      "scheduledContentFailed": {
+        "type": "boolean"
+      },
+      "scheduledContentSkipped": {
+        "type": "boolean"
+      },
+      "dailySummary": {
+        "type": "boolean"
+      },
+      "autopilotDrafts": {
+        "type": "boolean"
+      },
+      "autopilotUsage": {
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "scheduledContentCreation",
+      "scheduledContentFailed",
+      "scheduledContentSkipped",
+      "dailySummary",
+      "autopilotDrafts",
+      "autopilotUsage"
+    ]
+  }
+}

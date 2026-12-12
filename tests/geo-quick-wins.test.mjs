@@ -44,6 +44,40 @@ before(async () => {
     const base = "/v1/projects/project-1/geo";
     const route = `${req.method} ${pathname}`;
     const reply = (code, data) => res.writeHead(code, { "Content-Type": "application/json" }).end(JSON.stringify(data));
+    if (route.startsWith(`GET ${base}/search-console/`)) {
+      const unavailable = { organization, unavailable: "not_connected", siteUrl: null };
+      const responses = {
+        analytics: {
+          ...unavailable,
+          range: null,
+          comparisonRange: null,
+          firstIncompleteDate: null,
+          rows: [],
+          nextStartRow: null,
+          comparisonComplete: true,
+        },
+        "declining-pages": {
+          ...unavailable,
+          range: null,
+          comparisonRange: null,
+          totals: null,
+          complete: true,
+          pages: [],
+        },
+        opportunities: { ...unavailable, range: null, complete: true, opportunities: [] },
+        inspect: {
+          ...unavailable,
+          url: searchParams.get("url"),
+          inspectedAt: null,
+          cached: false,
+          inspection: null,
+          budget: null,
+        },
+        sitemaps: { ...unavailable, health: null },
+        sites: { organization, unavailable: "not_connected", selectedSiteUrl: null, sites: [] },
+      };
+      return reply(200, responses[pathname.split("/").at(-1)]);
+    }
     if (route === `GET ${base}/shopping/products`) return reply(200, { ...sample, products: [] });
     if (route === `GET ${base}/shopping/brands`) return reply(200, { ...sample, brands });
     if (route === `GET ${base}/shopping/merchants`)
@@ -118,6 +152,49 @@ async function callTool(name, args) {
   assert.deepEqual(JSON.parse(reply.result.content[0].text), reply.result.structuredContent);
   return reply.result.structuredContent;
 }
+
+test("live Search Console tools make scoped GETs and preserve unavailable results", async () => {
+  const filters = [{ dimension: "page", operator: "contains", expression: "/blog/?a&b" }];
+  const page = "https://example.com/blog/?a=1&b=2";
+  for (const [name, path, input, query] of [
+    [
+      "query_geo_search_console_analytics",
+      "analytics",
+      { dimensions: ["page", "query"], filters, startRow: 0 },
+      { dimensions: "page,query", filters: JSON.stringify(filters), startRow: "0" },
+    ],
+    ["list_geo_search_console_declining_pages", "declining-pages", { minClicks: 12 }, { minClicks: "12" }],
+    ["list_geo_search_console_opportunities", "opportunities", { limit: 7 }, { limit: "7" }],
+    ["inspect_geo_search_console_url", "inspect", { url: page, fresh: false }, { url: page, fresh: "false" }],
+    ["get_geo_search_console_sitemaps", "sitemaps", {}, {}],
+    ["list_geo_search_console_sites", "sites", {}, {}],
+  ]) {
+    const data = await callTool(name, { projectId: "project-1", ...input });
+    assert.equal(data.unavailable, "not_connected");
+    assert.deepEqual(requests.at(-1), {
+      method: "GET",
+      pathname: `/v1/projects/project-1/geo/search-console/${path}`,
+      query,
+      body: "",
+    });
+  }
+});
+
+test("invalid Search Console filters and credentials are refused before dispatch", async () => {
+  const count = requests.length;
+  for (const [name, input] of [
+    ["query_geo_search_console_analytics", { startDate: "2026-01-01" }],
+    ["query_geo_search_console_analytics", { compare: "previous_year", dimensions: ["date"] }],
+    ["query_geo_search_console_analytics", { type: "discover" }],
+    ["list_geo_search_console_opportunities", { minPosition: 20, maxPosition: 3 }],
+    ["inspect_geo_search_console_url", { url: "https://user:pass@example.com" }],
+    ["inspect_geo_search_console_url", { url: "not a URL" }],
+  ]) {
+    const reply = await rpc("tools/call", { name, arguments: { projectId: "project-1", ...input } });
+    assert.ok(reply.error || reply.result.isError);
+  }
+  assert.equal(requests.length, count);
+});
 
 test("shopping tools are read-only GEO tools that pass filters through and add the trigger rate", async () => {
   const { result } = await rpc("tools/list");
@@ -272,6 +349,7 @@ test("the server card carries the instructions and a capability summary", async 
     "content",
     "geo",
     "autopilot",
+    "settings",
     "resources",
   ]);
   assert.match(SERVER_INSTRUCTIONS, /notra:\/\/geo\/glossary/);

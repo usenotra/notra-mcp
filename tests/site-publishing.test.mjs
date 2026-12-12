@@ -33,6 +33,9 @@ const eventTrigger = {
   ...timestamps,
 };
 const publication = (autoMerge) => ({
+  jobId: "job-1",
+  status: "succeeded",
+  error: null,
   operation: "created",
   branchName: "notra/post-1",
   path: "content/changelog/post-1.mdx",
@@ -56,7 +59,24 @@ before(async () => {
     const route = `${req.method} ${req.url}`;
     requests.push({ route, body });
     const routes = {
-      "POST /v1/sites/site-1/publications": [200, publication(body?.autoMerge ?? false)],
+      "GET /v1/sites/site-1/publications/post-1": [200, publication(false)],
+      "POST /v1/sites/site-1/publications": [
+        202,
+        body?.postId === "queued-post"
+          ? {
+              organization,
+              jobId: "job-2",
+              status: "queued",
+              error: null,
+              operation: null,
+              branchName: null,
+              path: null,
+              pullRequestNumber: null,
+              pullRequestUrl: null,
+              autoMerge: false,
+            }
+          : publication(body?.autoMerge ?? false),
+      ],
       "POST /v1/schedules": [201, { schedule, organization }],
       "PATCH /v1/schedules/schedule-1": [200, { schedule, organization }],
       "POST /v1/event-triggers": [201, { eventTrigger, organization }],
@@ -118,6 +138,19 @@ function onlyRequest() {
   assert.equal(requests.length, 1, JSON.stringify(requests));
   return requests[0];
 }
+
+test("get_site_publication reads the latest job without republishing", async () => {
+  const result = await callTool("get_site_publication", { siteId: "site-1", postId: "post-1" });
+  assert.equal(onlyRequest().route, "GET /v1/sites/site-1/publications/post-1");
+  assert.equal(result.structuredContent.status, "succeeded");
+});
+
+test("publish_post_to_site accepts queued jobs before a pull request exists", async () => {
+  const result = await callTool("publish_post_to_site", { siteId: "site-1", postId: "queued-post", waitSeconds: 0 });
+  assert.equal(result.structuredContent.status, "queued");
+  assert.equal(result.structuredContent.pullRequestUrl, null);
+  assert.equal(requests.length, 1);
+});
 
 test("publish_post_to_site leaves autoMerge to the API when it is omitted", async () => {
   const result = await callTool("publish_post_to_site", { siteId: "site-1", postId: "post-1" });

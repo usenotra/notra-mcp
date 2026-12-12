@@ -69,6 +69,8 @@ const PENDING_API_ROUTES = {
   "GET /v1/events/catalog": "ships in usenotra/notra#3751",
   "POST /v1/events/subscriptions": "ships in usenotra/notra#3751",
   "POST /v1/events/subscriptions/unsubscribe": "ships in usenotra/notra#3751",
+  "GET /v1/settings/notifications": "usenotra/notra#3790 (merged, not yet deployed)",
+  "PATCH /v1/settings/notifications": "usenotra/notra#3790 (merged, not yet deployed)",
 };
 
 function normalizeSpecPath(specPath) {

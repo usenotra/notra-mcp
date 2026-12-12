@@ -73,9 +73,38 @@ export interface PostResponse {
   post: Post | null;
 }
 
+/** Latest background sync of a post's edits to GitHub. */
+interface PostGitHubSync {
+  jobId: string;
+  status: "queued" | "running" | "succeeded" | "failed";
+  error: string | null;
+  skipped: boolean;
+  pullRequestNumber: number | null;
+  pullRequestUrl: string | null;
+  nextAttemptAt: string | null;
+  updatedAt: string;
+}
+
+/** GET and PATCH /v1/posts/{postId}. */
+export interface PostWithSyncResponse extends PostResponse {
+  githubSync: PostGitHubSync | null;
+}
+
 export interface PostDeleteResponse {
   id: string;
   organization: Organization;
+}
+
+/** Site metadata of a blog post or changelog. Omitted fields keep their current value on update and their defaults on create. */
+interface PostMetadataInput {
+  coverImage?: { url: string; alt?: string } | null;
+  tags?: string[];
+  excerpt?: string | null;
+  authorIds?: string[];
+  featured?: boolean;
+  noindex?: boolean;
+  hidden?: boolean;
+  displayDate?: string | null;
 }
 
 export interface CreatePostRequest {
@@ -84,6 +113,7 @@ export interface CreatePostRequest {
   slug?: string | null;
   markdown?: string;
   status?: PostStatus;
+  metadata?: PostMetadataInput;
 }
 
 type PostStatus = (typeof POST_STATUS_VALUES)[number];
@@ -376,7 +406,7 @@ export interface UpdatePostRequest {
   slug?: string | null;
   markdown?: string;
   status?: PostStatus;
-  metadata?: { authorIds?: string[] };
+  metadata?: PostMetadataInput;
 }
 
 export interface ListPostsParams {

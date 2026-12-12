@@ -1,11 +1,12 @@
 import { GEO_LONG_RUNNING_TIMEOUT_MS } from "./constants/geo.js";
+import { notificationSettings, type NotificationUpdate } from "./schemas/settings.js";
 import {
   ORGANIZATION_ID_HEADER,
   ORGANIZATION_SELECTION_REQUIRED_ERROR,
   WORKSPACE_CHOICES_LOOKUP_TIMEOUT_MS,
 } from "./constants/organization.js";
 import { POST_PULL_REQUEST_TIMEOUT_MS } from "./constants/post.js";
-import { SITE_PUBLISH_TIMEOUT_MS, SITE_WRITE_TIMEOUT_MS } from "./constants/site.js";
+import { SITE_WRITE_TIMEOUT_MS } from "./constants/site.js";
 import type {
   BrandColorDeleteResponse,
   BrandColorListResponse,
@@ -38,6 +39,7 @@ import type {
   CreatePostPullRequestResponse,
   PostListResponse,
   PostResponse,
+  PostWithSyncResponse,
   RunScheduleResponse,
   ScheduleDeleteResponse,
   ScheduleListResponse,
@@ -250,12 +252,20 @@ import type {
   GetSiteDeploymentResponse,
   GetSiteResponse,
   ListSiteDeploymentsResponse,
-  PublishSitePostResponse,
   SitePostPreviewResponse,
+  SitePublicationResponse,
+  PublishSitePostOptions,
+  PublishSitePostRequest,
   StartSiteDeploymentResponse,
 } from "./types/site.js";
 import type { CreditsResponse, WorkspaceContextResponse } from "./types/workspace.js";
-import { describeApiError, NotraApiError, readApiErrorMessage } from "./utils/api-error.js";
+import {
+  describeApiError,
+  NotraApiError,
+  readApiErrorMessage,
+  RetryableApiError,
+  retryAfterSeconds,
+} from "./utils/api-error.js";
 import { withoutHiddenReadinessChecks } from "./utils/geo-agent-readiness.js";
 import { appendQueryParams } from "./utils/query-params.js";
 import {
@@ -265,6 +275,14 @@ import {
   isInvalidSelectionError,
 } from "./utils/organization.js";
 import { createRequestSignal } from "./utils/request-scope.js";
+
+/** A failed response as an error, retryable when it names a Retry-After delay. */
+function apiError(response: Response, message: string, body: unknown): NotraApiError {
+  const retryAfter = retryAfterSeconds(response.headers.get("retry-after"));
+  return retryAfter === undefined
+    ? new NotraApiError(message, response.status, body)
+    : new RetryableApiError(message, response.status, body, retryAfter);
+}
 
 function sitePath(siteId: string, suffix: string): string {
   return `/v1/sites/${encodeURIComponent(siteId)}${suffix}`;
@@ -396,7 +414,11 @@ export class NotraClient {
         throw cancelled;
       }
       if (!response.ok) {
-        throw new Error(describeApiError(response, undefined, (message) => message));
+        throw apiError(
+          response,
+          describeApiError(response, undefined, (message) => message),
+          undefined,
+        );
       }
       throw new Error("Invalid JSON response from API");
     }
@@ -408,9 +430,10 @@ export class NotraClient {
         describeOrganizationError(apiMessage, auth, workspaces),
       );
       const apiMessage = readApiErrorMessage(data);
-      throw apiMessage && isInvalidSelectionError(apiMessage, auth)
-        ? new InvalidWorkspaceSelectionError(message)
-        : new NotraApiError(message, response.status, data);
+      if (apiMessage && isInvalidSelectionError(apiMessage, auth)) {
+        throw new InvalidWorkspaceSelectionError(message);
+      }
+      throw apiError(response, message, data);
     }
 
     return data as T;
@@ -587,8 +610,8 @@ export class NotraClient {
     });
   }
 
-  async getPost(postId: string): Promise<PostResponse> {
-    const data = await this.request<PostResponse>("GET", `/v1/posts/${encodeURIComponent(postId)}`);
+  async getPost(postId: string): Promise<PostWithSyncResponse> {
+    const data = await this.request<PostWithSyncResponse>("GET", `/v1/posts/${encodeURIComponent(postId)}`);
     if (!data.post) {
       throw new Error(`Post not found: ${postId}`);
     }
@@ -672,19 +695,35 @@ export class NotraClient {
     );
   }
 
-  async publishPostToSite(siteId: string, postId: string, autoMerge?: boolean): Promise<PublishSitePostResponse> {
-    return this.request<PublishSitePostResponse, { postId: string; autoMerge?: boolean }>(
-      "POST",
-      sitePath(siteId, "/publications"),
-      {
-        body: autoMerge === undefined ? { postId } : { postId, autoMerge },
-        timeoutMs: SITE_PUBLISH_TIMEOUT_MS,
+  async publishPostToSite(
+    siteId: string,
+    postId: string,
+    options: PublishSitePostOptions = {},
+    timeoutMs = 30_000,
+  ): Promise<SitePublicationResponse> {
+    const { autoMerge, updateExisting } = options;
+    return this.request<SitePublicationResponse, PublishSitePostRequest>("POST", sitePath(siteId, "/publications"), {
+      body: {
+        postId,
+        ...(autoMerge !== undefined && { autoMerge }),
+        ...(updateExisting !== undefined && { updateExisting }),
       },
+      timeoutMs,
+    });
+  }
+
+  async getSitePublication(siteId: string, postId: string, timeoutMs = 30_000): Promise<SitePublicationResponse> {
+    return this.request<SitePublicationResponse>(
+      "GET",
+      sitePath(siteId, `/publications/${encodeURIComponent(postId)}`),
+      { timeoutMs },
     );
   }
 
-  async updatePost(postId: string, body: UpdatePostRequest): Promise<PostResponse> {
-    return this.request<PostResponse, UpdatePostRequest>("PATCH", `/v1/posts/${encodeURIComponent(postId)}`, { body });
+  async updatePost(postId: string, body: UpdatePostRequest): Promise<PostWithSyncResponse> {
+    return this.request<PostWithSyncResponse, UpdatePostRequest>("PATCH", `/v1/posts/${encodeURIComponent(postId)}`, {
+      body,
+    });
   }
 
   async deletePost(postId: string): Promise<PostDeleteResponse> {
@@ -1048,6 +1087,14 @@ export class NotraClient {
       withoutOrganization,
       timeoutMs,
     });
+  }
+
+  async getNotificationSettings() {
+    return notificationSettings.parse(await this.request("GET", "/v1/settings/notifications"));
+  }
+
+  async updateNotificationSettings(body: NotificationUpdate) {
+    return notificationSettings.parse(await this.request("PATCH", "/v1/settings/notifications", { body }));
   }
 
   async getCredits(): Promise<CreditsResponse> {
@@ -1756,6 +1803,30 @@ export class NotraClient {
 
   async getGeoSearchConsole(projectId: string, params?: GeoSearchConsoleParams): Promise<GeoSearchConsoleResponse> {
     return this.request<GeoSearchConsoleResponse>("GET", this.geoPath(projectId, "/search-console"), { params });
+  }
+
+  async queryGeoSearchConsoleAnalytics(projectId: string, params: object) {
+    return this.request("GET", this.geoPath(projectId, "/search-console/analytics"), { params });
+  }
+
+  async listGeoSearchConsoleDecliningPages(projectId: string, params: object) {
+    return this.request("GET", this.geoPath(projectId, "/search-console/declining-pages"), { params });
+  }
+
+  async listGeoSearchConsoleOpportunities(projectId: string, params: object) {
+    return this.request("GET", this.geoPath(projectId, "/search-console/opportunities"), { params });
+  }
+
+  async inspectGeoSearchConsoleUrl(projectId: string, params: { url: string; fresh?: boolean }) {
+    return this.request("GET", this.geoPath(projectId, "/search-console/inspect"), { params });
+  }
+
+  async getGeoSearchConsoleSitemaps(projectId: string) {
+    return this.request("GET", this.geoPath(projectId, "/search-console/sitemaps"));
+  }
+
+  async listGeoSearchConsoleSites(projectId: string) {
+    return this.request("GET", this.geoPath(projectId, "/search-console/sites"));
   }
 
   async getGeoSearchConsoleAiPerformance(projectId: string): Promise<GeoSearchConsoleAiPerformanceResponse> {

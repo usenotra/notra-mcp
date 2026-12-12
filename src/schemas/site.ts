@@ -2,6 +2,7 @@ import * as z from "zod";
 import {
   POST_PREVIEW_ACCEPTED_WAIT_SECONDS,
   POST_PREVIEW_MAX_WAIT_SECONDS,
+  SITE_PUBLICATION_MAX_WAIT_SECONDS,
   SITE_AUTHOR_AVATAR_PATTERN,
   SITE_AUTHOR_ID_PATTERN,
   SITE_AUTHOR_PAGE_LAYOUT_VALUES,
@@ -188,6 +189,16 @@ export const createSitePostPreviewSchema = z.object({
 
 const sitePostSchema = z.object({ siteId: siteIdSchema, postId: postIdSchema });
 
+const publicationWaitSchema = z
+  .number()
+  .int()
+  .min(0)
+  .max(SITE_PUBLICATION_MAX_WAIT_SECONDS)
+  .optional()
+  .describe(
+    `Wait up to this many seconds (max ${SITE_PUBLICATION_MAX_WAIT_SECONDS}) for the publication job to succeed or fail before returning. Defaults to ${SITE_PUBLICATION_MAX_WAIT_SECONDS}; pass 0 to return the queued job right away.`,
+  );
+
 export const publishSitePostSchema = sitePostSchema.extend({
   autoMerge: z
     .boolean()
@@ -195,7 +206,16 @@ export const publishSitePostSchema = sitePostSchema.extend({
     .describe(
       "Merge the pull request without a person once every check passed, the Site preview built, only the post's files changed, nobody commented and the workspace is under its daily auto-merge limit; otherwise it stays open and the workspace is emailed. Defaults to false. Set true only when the user explicitly asked to publish without review.",
     ),
+  updateExisting: z
+    .boolean()
+    .optional()
+    .describe(
+      "Replace a file the Site's repository already has at the post's path (for example a hand-written blog/<slug>.mdx) with this post. The file keeps its path, extension and any frontmatter keys Notra doesn't manage, the change always goes through a pull request, and the post is linked to the file afterwards so later edits sync to it. It still fails when another Notra post is published to that file. Defaults to false: the job fails, with the reason in error, when a file Notra didn't publish for this post is at the path. Set true only when the user confirmed the existing file should be replaced.",
+    ),
+  waitSeconds: publicationWaitSchema,
 });
+
+export const getSitePublicationSchema = sitePostSchema.extend({ waitSeconds: publicationWaitSchema });
 
 export const getSitePostPreviewSchema = sitePostSchema.extend({
   waitSeconds: z

@@ -13,6 +13,20 @@ export class NotraApiError extends Error {
   }
 }
 
+/** An API error that names a delay (Retry-After) after which the same request may succeed. */
+export class RetryableApiError extends NotraApiError {
+  override name = "RetryableApiError";
+
+  constructor(
+    message: string,
+    status: number,
+    body: unknown,
+    readonly retryAfterSeconds: number,
+  ) {
+    super(message, status, body);
+  }
+}
+
 /**
  * Builds the message an agent sees for a failed API call. Keeps the HTTP
  * status, the machine-readable `code`, the API's `recovery` hint and the
@@ -51,7 +65,7 @@ export function readApiErrorMessage(data: unknown): string | undefined {
   return body?.message ?? body?.error;
 }
 
-function retryAfterSeconds(value: string | null): number | undefined {
+export function retryAfterSeconds(value: string | null): number | undefined {
   if (!value) {
     return undefined;
   }
