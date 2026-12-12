@@ -56,13 +56,13 @@ before(async () => {
     const route = `${req.method} ${req.url}`;
     requests.push({ route, body });
     const routes = {
-      "POST /v1/sites/site-1/publications": () => [200, publication(body?.autoMerge ?? false)],
-      "POST /v1/schedules": () => [201, { schedule, organization }],
-      "PATCH /v1/schedules/schedule-1": () => [200, { schedule, organization }],
-      "POST /v1/event-triggers": () => [201, { eventTrigger, organization }],
-      "PATCH /v1/event-triggers/trigger-1": () => [200, { eventTrigger, organization }],
+      "POST /v1/sites/site-1/publications": [200, publication(body?.autoMerge ?? false)],
+      "POST /v1/schedules": [201, { schedule, organization }],
+      "PATCH /v1/schedules/schedule-1": [200, { schedule, organization }],
+      "POST /v1/event-triggers": [201, { eventTrigger, organization }],
+      "PATCH /v1/event-triggers/trigger-1": [200, { eventTrigger, organization }],
     };
-    const [code, data] = routes[route]?.() ?? [404, { error: "Not found" }];
+    const [code, data] = routes[route] ?? [404, { error: "Not found" }];
     res.writeHead(code, { "Content-Type": "application/json" }).end(JSON.stringify(data));
   }).listen(0, "127.0.0.1");
   await once(upstream, "listening");
