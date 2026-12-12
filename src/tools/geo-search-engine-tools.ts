@@ -1,5 +1,6 @@
 import type { ToolRegistry } from "../types/server.js";
 import type { NotraClient } from "../notra-client.js";
+import { getGeoSearchConsoleSchema } from "../schemas/geo-search-engines.js";
 import { geoProjectOnlySchema } from "../schemas/geo-traffic.js";
 import { shareJsonSchema } from "../utils/json-schema-cache.js";
 import { handleError } from "../utils/mcp.js";
@@ -12,12 +13,13 @@ export function registerGeoSearchEngineTools(server: ToolRegistry, client: Notra
     {
       name: "get_geo_search_console",
       description:
-        "Get a project's Google Search Console data. Returns connected, status (active, reauth_required or null), siteUrl as the Search Console property, lastSyncedAt, lastError, dataEnabled and queries from the last daily sync, ranked by opportunity: per query clicks, impressions, average position, the page Google showed most with its pagePosition and pageImpressions, and aiImpressions and aiClicks from AI Overviews and AI Mode where Google reported them. dataEnabled false means the project turned Google Search data off, so nothing syncs and queries is empty. Use get_geo_search_console_ai_performance for AI Overview totals. Connect, change the property and turn the data on or off in the Notra dashboard.",
+        "Get a project's Google Search Console data. Returns connected, status (active, reauth_required or null), siteUrl as the Search Console property, lastSyncedAt, lastError, dataEnabled and queries from the last daily sync, ranked by opportunity: per query clicks, impressions, average position, the page Google showed most with its pagePosition and pageImpressions, and aiImpressions and aiClicks from AI Overviews and AI Mode where Google reported them. Pass minPosition and maxPosition to only get queries in that range of average positions, for example 5 and 20 for queries close to page one that are worth improving. dataEnabled false means the project turned Google Search data off, so nothing syncs and queries is empty. Use get_geo_search_console_ai_performance for AI Overview totals. Connect, change the property and turn the data on or off in the Notra dashboard.",
       annotations: { title: "Get Google Search Console Data", ...READ_ONLY },
-      inputSchema: shareJsonSchema(geoProjectOnlySchema),
+      inputSchema: shareJsonSchema(getGeoSearchConsoleSchema),
       outputSchema: shareJsonSchema(apiOutputSchema("getGeoSearchConsole")),
     },
-    ({ projectId }) => handleError(() => client.getGeoSearchConsole(projectId)),
+    ({ projectId, minPosition, maxPosition }) =>
+      handleError(() => client.getGeoSearchConsole(projectId, { minPosition, maxPosition })),
   );
 
   server.tool(

@@ -200,6 +200,7 @@ import type {
 import type {
   GeoBingWebmasterResponse,
   GeoSearchConsoleAiPerformanceResponse,
+  GeoSearchConsoleParams,
   GeoSearchConsoleResponse,
 } from "./types/geo-search-engines.js";
 import type {
@@ -1673,8 +1674,8 @@ export class NotraClient {
     return this.request<GeoAnalyticsImportsResponse>("GET", this.geoPath(projectId, "/traffic/imports"));
   }
 
-  async getGeoSearchConsole(projectId: string): Promise<GeoSearchConsoleResponse> {
-    return this.request<GeoSearchConsoleResponse>("GET", this.geoPath(projectId, "/search-console"));
+  async getGeoSearchConsole(projectId: string, params?: GeoSearchConsoleParams): Promise<GeoSearchConsoleResponse> {
+    return this.request<GeoSearchConsoleResponse>("GET", this.geoPath(projectId, "/search-console"), { params });
   }
 
   async getGeoSearchConsoleAiPerformance(projectId: string): Promise<GeoSearchConsoleAiPerformanceResponse> {
