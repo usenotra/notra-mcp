@@ -95,6 +95,7 @@ Which tools answer common GEO questions. Start every project with \`list_project
 
 1. \`get_geo_snapshot\`: one-call diagnosis with recommended next actions (each names the tool and arguments to call).
 2. \`list_geo_whats_next\`: everything waiting on a person, ranked.
+3. \`list_geo_shelf_next\`: the Shelf Space pages (pages AI answers cite) worth working on next, each with its next step, why and first action.
 
 ## How visible are we in AI answers?
 

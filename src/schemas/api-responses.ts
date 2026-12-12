@@ -19,6 +19,7 @@ export type ApiOperationId =
   | "createGeoPromptScan"
   | "createGeoScan"
   | "createGeoSequence"
+  | "createGeoShelfEntry"
   | "createGitHubIntegration"
   | "createPost"
   | "createPostGeneration"
@@ -79,6 +80,7 @@ export type ApiOperationId =
   | "getGeoSentiment"
   | "getGeoSentimentAnalysis"
   | "getGeoSettings"
+  | "getGeoShelfEntry"
   | "getGeoShoppingBrands"
   | "getGeoShoppingIssues"
   | "getGeoShoppingMerchants"
@@ -142,6 +144,8 @@ export type ApiOperationId =
   | "listGeoScans"
   | "listGeoSentimentEvidence"
   | "listGeoSequences"
+  | "listGeoShelf"
+  | "listGeoShelfNext"
   | "listGeoShelfSources"
   | "listGeoTrafficJourneys"
   | "listGeoTrafficPages"
@@ -205,6 +209,7 @@ export type ApiOperationId =
   | "updateGeoPrompt"
   | "updateGeoSequence"
   | "updateGeoSettings"
+  | "updateGeoShelfEntry"
   | "updateOutreachPitchDetails"
   | "updatePost"
   | "updateProject"
@@ -1340,6 +1345,243 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
     },
     required: ["sequence", "organization"],
     description: "The created or updated sequence and the workspace it belongs to.",
+  },
+  createGeoShelfEntry: {
+    type: "object",
+    properties: {
+      entry: {
+        type: "object",
+        properties: {
+          id: { type: "string" },
+          url: { type: "string" },
+          domain: { type: "string" },
+          title: { type: ["string", "null"] },
+          kind: {
+            type: "string",
+            enum: ["listicle", "review_site", "community", "news", "docs", "video", "other"],
+            description: "Type of page: listicle, review_site, community, news, docs, video or other.",
+          },
+          ownership: { type: "string", enum: ["third_party", "own", "competitor"] },
+          origin: { type: "string", enum: ["scan", "manual"] },
+          readStatus: {
+            type: "string",
+            enum: ["pending", "ok", "blocked", "failed"],
+            description: "Whether Notra could read the page.",
+          },
+          nextStep: {
+            type: "object",
+            properties: {
+              kind: {
+                type: "string",
+                enum: [
+                  "get_listed",
+                  "add_link",
+                  "join_thread",
+                  "counter_page",
+                  "check_page",
+                  "keep_current",
+                  "wait_for_read",
+                  "monitor",
+                  "closed",
+                ],
+                description:
+                  "What to do. get_listed: the page lists products like yours, or competitors, and not you; pitch its editor. add_link: it names you without a link. join_thread: a community thread AI answers cite; reply. counter_page: a competitor's page AI answers keep citing; publish your own. check_page: Notra could not read the page; check it by hand. keep_current: your own page. wait_for_read: Notra reads it after the next scan. monitor: nothing to do now. closed: the ticket is closed.",
+              },
+              actionable: {
+                type: "boolean",
+                description:
+                  "Whether the step is work for someone: get_listed, add_link, join_thread, counter_page or check_page.",
+              },
+              priority: {
+                type: "integer",
+                minimum: 0,
+                description:
+                  "What doing it is worth: step weight × (30-day citations + 2 × prompts + 5 × competitors listed, at most 4). 0 for steps that need nobody. Comparable across entries.",
+              },
+              why: {
+                type: "string",
+                description:
+                  "One sentence on why, from what the page shows: who it lists instead of you, or what kept Notra from telling.",
+              },
+              suggestedAction: { type: "string", description: "What to do first, in one or two sentences." },
+            },
+            required: ["kind", "actionable", "priority", "why", "suggestedAction"],
+          },
+          evidence: {
+            type: "object",
+            properties: {
+              citations30d: {
+                type: "integer",
+                minimum: 0,
+                description: "AI answers in the last 30 days that cited the page.",
+              },
+              citationsTotal: { type: "integer", minimum: 0 },
+              promptCount: {
+                type: "integer",
+                minimum: 0,
+                description: "Distinct tracked prompts whose answers cited the page.",
+              },
+              prompts: {
+                type: "array",
+                items: { type: "string" },
+                description:
+                  "Tracked prompts whose answers cited the page in the last 30 days without naming you, at most 10. Empty in the list; filled on a single entry.",
+              },
+              engines: { type: "array", items: { type: "string" }, description: "Engines that cited the page." },
+              lastCitedAt: { type: ["string", "null"] },
+            },
+            required: ["citations30d", "citationsTotal", "promptCount", "prompts", "engines", "lastCitedAt"],
+          },
+          onPage: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: {
+                competitorId: {
+                  type: ["string", "null"],
+                  description: "Tracked competitor ID, null for your own brand. Pass it in onPage to update the page.",
+                },
+                name: { type: "string" },
+                domain: { type: ["string", "null"] },
+                isYou: { type: "boolean" },
+                status: { type: "string", enum: ["present", "absent", "unknown"] },
+                position: {
+                  type: ["integer", "null"],
+                  exclusiveMinimum: 0,
+                  description: "1-based position on the page when known.",
+                },
+                hasLink: { type: "boolean" },
+                excerpt: {
+                  type: ["string", "null"],
+                  description: "Text around the brand on the page. Null in the list.",
+                },
+                checkedBy: {
+                  type: "string",
+                  enum: ["fetch", "manual"],
+                  description: "fetch: Notra read the page. manual: a teammate set it in the dashboard.",
+                },
+              },
+              required: [
+                "competitorId",
+                "name",
+                "domain",
+                "isYou",
+                "status",
+                "position",
+                "hasLink",
+                "excerpt",
+                "checkedBy",
+              ],
+            },
+            description:
+              "Your brand on the page, and on a single entry every tracked competitor checked, with the text around each. The list keeps only your own row to stay small; `competitorsListed` names the competitors.",
+          },
+          competitorsListed: {
+            type: "array",
+            items: { type: "string" },
+            description: "Tracked competitors on the page, in page order.",
+          },
+          contacts: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: {
+                type: {
+                  type: "string",
+                  enum: ["email", "submit_form", "contact_page", "github_pr", "author_profile", "forum_reply"],
+                },
+                value: { type: "string" },
+                foundOn: {
+                  type: "string",
+                  enum: ["page", "contact_page", "person"],
+                  description:
+                    "page: on the cited page itself. contact_page: the site's contact page. person: logged by a teammate.",
+                },
+              },
+              required: ["type", "value", "foundOn"],
+            },
+            description:
+              "How to reach the page's editor: addresses on the page's own domain, and routes Autopilot outreach found. Only routes the page or a teammate showed. Empty in the list; filled on a single entry.",
+          },
+          ticket: {
+            type: ["object", "null"],
+            properties: {
+              status: { type: "string", enum: ["open", "in_progress", "won", "lost", "dismissed"] },
+              priority: { type: ["string", "null"], enum: ["low", "medium", "high", null] },
+              assignee: {
+                type: ["object", "null"],
+                properties: { memberId: { type: "string" }, name: { type: "string" } },
+                required: ["memberId", "name"],
+                description: "Organization member working on it.",
+              },
+              dueAt: { type: ["string", "null"] },
+              notes: { type: ["string", "null"] },
+              openedAt: { type: "string" },
+              resolvedAt: { type: ["string", "null"] },
+            },
+            required: ["status", "priority", "assignee", "dueAt", "notes", "openedAt", "resolvedAt"],
+            description: "The team's ticket for this page. Null when none.",
+          },
+          outreach: {
+            type: ["object", "null"],
+            properties: {
+              findingId: { type: "string", description: "Autopilot outreach finding ID, for the Autopilot tools." },
+              status: {
+                type: "string",
+                description:
+                  "Where Autopilot outreach stands: reading, ready, sent, listed, unanswered, skipped, closed or failed.",
+              },
+              mailStatus: {
+                type: ["string", "null"],
+                description:
+                  "Where the pitch email stands: draft, scheduled, sent, replied, listed, bounced, complained, failed or unanswered. Null without a pitch.",
+              },
+              subject: { type: ["string", "null"] },
+              skipReason: { type: ["string", "null"] },
+            },
+            required: ["findingId", "status", "mailStatus", "subject", "skipReason"],
+            description:
+              "What Autopilot outreach did with the page. Null when it has not touched it or outreach is off.",
+          },
+          dashboardUrl: { type: "string", description: "The Shelf Space page in the Notra dashboard." },
+          updatedAt: { type: "string" },
+        },
+        required: [
+          "id",
+          "url",
+          "domain",
+          "title",
+          "kind",
+          "ownership",
+          "origin",
+          "readStatus",
+          "nextStep",
+          "evidence",
+          "onPage",
+          "competitorsListed",
+          "contacts",
+          "ticket",
+          "outreach",
+          "dashboardUrl",
+          "updatedAt",
+        ],
+      },
+      organization: {
+        type: "object",
+        properties: {
+          id: {
+            type: "string",
+            description: "Workspace ID. Account API keys can send it, or the slug, as X-Notra-Organization-Id.",
+          },
+          slug: { type: "string", description: "URL-safe workspace handle, unique across Notra." },
+          name: { type: "string", description: "Workspace display name." },
+          logo: { type: ["string", "null"], description: "Workspace logo image URL. Null when none is set." },
+        },
+        required: ["id", "slug", "name", "logo"],
+        description: "Workspace the request ran in.",
+      },
+    },
+    required: ["entry", "organization"],
   },
   createGitHubIntegration: {
     type: "object",
@@ -6515,6 +6757,243 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
     },
     required: ["configured", "settings", "organization"],
     description: "The project's GEO settings and the workspace they belong to.",
+  },
+  getGeoShelfEntry: {
+    type: "object",
+    properties: {
+      entry: {
+        type: "object",
+        properties: {
+          id: { type: "string" },
+          url: { type: "string" },
+          domain: { type: "string" },
+          title: { type: ["string", "null"] },
+          kind: {
+            type: "string",
+            enum: ["listicle", "review_site", "community", "news", "docs", "video", "other"],
+            description: "Type of page: listicle, review_site, community, news, docs, video or other.",
+          },
+          ownership: { type: "string", enum: ["third_party", "own", "competitor"] },
+          origin: { type: "string", enum: ["scan", "manual"] },
+          readStatus: {
+            type: "string",
+            enum: ["pending", "ok", "blocked", "failed"],
+            description: "Whether Notra could read the page.",
+          },
+          nextStep: {
+            type: "object",
+            properties: {
+              kind: {
+                type: "string",
+                enum: [
+                  "get_listed",
+                  "add_link",
+                  "join_thread",
+                  "counter_page",
+                  "check_page",
+                  "keep_current",
+                  "wait_for_read",
+                  "monitor",
+                  "closed",
+                ],
+                description:
+                  "What to do. get_listed: the page lists products like yours, or competitors, and not you; pitch its editor. add_link: it names you without a link. join_thread: a community thread AI answers cite; reply. counter_page: a competitor's page AI answers keep citing; publish your own. check_page: Notra could not read the page; check it by hand. keep_current: your own page. wait_for_read: Notra reads it after the next scan. monitor: nothing to do now. closed: the ticket is closed.",
+              },
+              actionable: {
+                type: "boolean",
+                description:
+                  "Whether the step is work for someone: get_listed, add_link, join_thread, counter_page or check_page.",
+              },
+              priority: {
+                type: "integer",
+                minimum: 0,
+                description:
+                  "What doing it is worth: step weight × (30-day citations + 2 × prompts + 5 × competitors listed, at most 4). 0 for steps that need nobody. Comparable across entries.",
+              },
+              why: {
+                type: "string",
+                description:
+                  "One sentence on why, from what the page shows: who it lists instead of you, or what kept Notra from telling.",
+              },
+              suggestedAction: { type: "string", description: "What to do first, in one or two sentences." },
+            },
+            required: ["kind", "actionable", "priority", "why", "suggestedAction"],
+          },
+          evidence: {
+            type: "object",
+            properties: {
+              citations30d: {
+                type: "integer",
+                minimum: 0,
+                description: "AI answers in the last 30 days that cited the page.",
+              },
+              citationsTotal: { type: "integer", minimum: 0 },
+              promptCount: {
+                type: "integer",
+                minimum: 0,
+                description: "Distinct tracked prompts whose answers cited the page.",
+              },
+              prompts: {
+                type: "array",
+                items: { type: "string" },
+                description:
+                  "Tracked prompts whose answers cited the page in the last 30 days without naming you, at most 10. Empty in the list; filled on a single entry.",
+              },
+              engines: { type: "array", items: { type: "string" }, description: "Engines that cited the page." },
+              lastCitedAt: { type: ["string", "null"] },
+            },
+            required: ["citations30d", "citationsTotal", "promptCount", "prompts", "engines", "lastCitedAt"],
+          },
+          onPage: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: {
+                competitorId: {
+                  type: ["string", "null"],
+                  description: "Tracked competitor ID, null for your own brand. Pass it in onPage to update the page.",
+                },
+                name: { type: "string" },
+                domain: { type: ["string", "null"] },
+                isYou: { type: "boolean" },
+                status: { type: "string", enum: ["present", "absent", "unknown"] },
+                position: {
+                  type: ["integer", "null"],
+                  exclusiveMinimum: 0,
+                  description: "1-based position on the page when known.",
+                },
+                hasLink: { type: "boolean" },
+                excerpt: {
+                  type: ["string", "null"],
+                  description: "Text around the brand on the page. Null in the list.",
+                },
+                checkedBy: {
+                  type: "string",
+                  enum: ["fetch", "manual"],
+                  description: "fetch: Notra read the page. manual: a teammate set it in the dashboard.",
+                },
+              },
+              required: [
+                "competitorId",
+                "name",
+                "domain",
+                "isYou",
+                "status",
+                "position",
+                "hasLink",
+                "excerpt",
+                "checkedBy",
+              ],
+            },
+            description:
+              "Your brand on the page, and on a single entry every tracked competitor checked, with the text around each. The list keeps only your own row to stay small; `competitorsListed` names the competitors.",
+          },
+          competitorsListed: {
+            type: "array",
+            items: { type: "string" },
+            description: "Tracked competitors on the page, in page order.",
+          },
+          contacts: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: {
+                type: {
+                  type: "string",
+                  enum: ["email", "submit_form", "contact_page", "github_pr", "author_profile", "forum_reply"],
+                },
+                value: { type: "string" },
+                foundOn: {
+                  type: "string",
+                  enum: ["page", "contact_page", "person"],
+                  description:
+                    "page: on the cited page itself. contact_page: the site's contact page. person: logged by a teammate.",
+                },
+              },
+              required: ["type", "value", "foundOn"],
+            },
+            description:
+              "How to reach the page's editor: addresses on the page's own domain, and routes Autopilot outreach found. Only routes the page or a teammate showed. Empty in the list; filled on a single entry.",
+          },
+          ticket: {
+            type: ["object", "null"],
+            properties: {
+              status: { type: "string", enum: ["open", "in_progress", "won", "lost", "dismissed"] },
+              priority: { type: ["string", "null"], enum: ["low", "medium", "high", null] },
+              assignee: {
+                type: ["object", "null"],
+                properties: { memberId: { type: "string" }, name: { type: "string" } },
+                required: ["memberId", "name"],
+                description: "Organization member working on it.",
+              },
+              dueAt: { type: ["string", "null"] },
+              notes: { type: ["string", "null"] },
+              openedAt: { type: "string" },
+              resolvedAt: { type: ["string", "null"] },
+            },
+            required: ["status", "priority", "assignee", "dueAt", "notes", "openedAt", "resolvedAt"],
+            description: "The team's ticket for this page. Null when none.",
+          },
+          outreach: {
+            type: ["object", "null"],
+            properties: {
+              findingId: { type: "string", description: "Autopilot outreach finding ID, for the Autopilot tools." },
+              status: {
+                type: "string",
+                description:
+                  "Where Autopilot outreach stands: reading, ready, sent, listed, unanswered, skipped, closed or failed.",
+              },
+              mailStatus: {
+                type: ["string", "null"],
+                description:
+                  "Where the pitch email stands: draft, scheduled, sent, replied, listed, bounced, complained, failed or unanswered. Null without a pitch.",
+              },
+              subject: { type: ["string", "null"] },
+              skipReason: { type: ["string", "null"] },
+            },
+            required: ["findingId", "status", "mailStatus", "subject", "skipReason"],
+            description:
+              "What Autopilot outreach did with the page. Null when it has not touched it or outreach is off.",
+          },
+          dashboardUrl: { type: "string", description: "The Shelf Space page in the Notra dashboard." },
+          updatedAt: { type: "string" },
+        },
+        required: [
+          "id",
+          "url",
+          "domain",
+          "title",
+          "kind",
+          "ownership",
+          "origin",
+          "readStatus",
+          "nextStep",
+          "evidence",
+          "onPage",
+          "competitorsListed",
+          "contacts",
+          "ticket",
+          "outreach",
+          "dashboardUrl",
+          "updatedAt",
+        ],
+      },
+      organization: {
+        type: "object",
+        properties: {
+          id: {
+            type: "string",
+            description: "Workspace ID. Account API keys can send it, or the slug, as X-Notra-Organization-Id.",
+          },
+          slug: { type: "string", description: "URL-safe workspace handle, unique across Notra." },
+          name: { type: "string", description: "Workspace display name." },
+          logo: { type: ["string", "null"], description: "Workspace logo image URL. Null when none is set." },
+        },
+        required: ["id", "slug", "name", "logo"],
+        description: "Workspace the request ran in.",
+      },
+    },
+    required: ["entry", "organization"],
   },
   getGeoShoppingBrands: {
     type: "object",
@@ -12822,6 +13301,496 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
     required: ["sequences", "organization"],
     description: "The project's multi-turn sequences and the workspace they belong to.",
   },
+  listGeoShelf: {
+    type: "object",
+    properties: {
+      entries: {
+        type: "array",
+        items: {
+          type: "object",
+          properties: {
+            id: { type: "string" },
+            url: { type: "string" },
+            domain: { type: "string" },
+            title: { type: ["string", "null"] },
+            kind: {
+              type: "string",
+              enum: ["listicle", "review_site", "community", "news", "docs", "video", "other"],
+              description: "Type of page: listicle, review_site, community, news, docs, video or other.",
+            },
+            ownership: { type: "string", enum: ["third_party", "own", "competitor"] },
+            origin: { type: "string", enum: ["scan", "manual"] },
+            readStatus: {
+              type: "string",
+              enum: ["pending", "ok", "blocked", "failed"],
+              description: "Whether Notra could read the page.",
+            },
+            nextStep: {
+              type: "object",
+              properties: {
+                kind: {
+                  type: "string",
+                  enum: [
+                    "get_listed",
+                    "add_link",
+                    "join_thread",
+                    "counter_page",
+                    "check_page",
+                    "keep_current",
+                    "wait_for_read",
+                    "monitor",
+                    "closed",
+                  ],
+                  description:
+                    "What to do. get_listed: the page lists products like yours, or competitors, and not you; pitch its editor. add_link: it names you without a link. join_thread: a community thread AI answers cite; reply. counter_page: a competitor's page AI answers keep citing; publish your own. check_page: Notra could not read the page; check it by hand. keep_current: your own page. wait_for_read: Notra reads it after the next scan. monitor: nothing to do now. closed: the ticket is closed.",
+                },
+                actionable: {
+                  type: "boolean",
+                  description:
+                    "Whether the step is work for someone: get_listed, add_link, join_thread, counter_page or check_page.",
+                },
+                priority: {
+                  type: "integer",
+                  minimum: 0,
+                  description:
+                    "What doing it is worth: step weight × (30-day citations + 2 × prompts + 5 × competitors listed, at most 4). 0 for steps that need nobody. Comparable across entries.",
+                },
+                why: {
+                  type: "string",
+                  description:
+                    "One sentence on why, from what the page shows: who it lists instead of you, or what kept Notra from telling.",
+                },
+                suggestedAction: { type: "string", description: "What to do first, in one or two sentences." },
+              },
+              required: ["kind", "actionable", "priority", "why", "suggestedAction"],
+            },
+            evidence: {
+              type: "object",
+              properties: {
+                citations30d: {
+                  type: "integer",
+                  minimum: 0,
+                  description: "AI answers in the last 30 days that cited the page.",
+                },
+                citationsTotal: { type: "integer", minimum: 0 },
+                promptCount: {
+                  type: "integer",
+                  minimum: 0,
+                  description: "Distinct tracked prompts whose answers cited the page.",
+                },
+                prompts: {
+                  type: "array",
+                  items: { type: "string" },
+                  description:
+                    "Tracked prompts whose answers cited the page in the last 30 days without naming you, at most 10. Empty in the list; filled on a single entry.",
+                },
+                engines: { type: "array", items: { type: "string" }, description: "Engines that cited the page." },
+                lastCitedAt: { type: ["string", "null"] },
+              },
+              required: ["citations30d", "citationsTotal", "promptCount", "prompts", "engines", "lastCitedAt"],
+            },
+            onPage: {
+              type: "array",
+              items: {
+                type: "object",
+                properties: {
+                  competitorId: {
+                    type: ["string", "null"],
+                    description:
+                      "Tracked competitor ID, null for your own brand. Pass it in onPage to update the page.",
+                  },
+                  name: { type: "string" },
+                  domain: { type: ["string", "null"] },
+                  isYou: { type: "boolean" },
+                  status: { type: "string", enum: ["present", "absent", "unknown"] },
+                  position: {
+                    type: ["integer", "null"],
+                    exclusiveMinimum: 0,
+                    description: "1-based position on the page when known.",
+                  },
+                  hasLink: { type: "boolean" },
+                  excerpt: {
+                    type: ["string", "null"],
+                    description: "Text around the brand on the page. Null in the list.",
+                  },
+                  checkedBy: {
+                    type: "string",
+                    enum: ["fetch", "manual"],
+                    description: "fetch: Notra read the page. manual: a teammate set it in the dashboard.",
+                  },
+                },
+                required: [
+                  "competitorId",
+                  "name",
+                  "domain",
+                  "isYou",
+                  "status",
+                  "position",
+                  "hasLink",
+                  "excerpt",
+                  "checkedBy",
+                ],
+              },
+              description:
+                "Your brand on the page, and on a single entry every tracked competitor checked, with the text around each. The list keeps only your own row to stay small; `competitorsListed` names the competitors.",
+            },
+            competitorsListed: {
+              type: "array",
+              items: { type: "string" },
+              description: "Tracked competitors on the page, in page order.",
+            },
+            contacts: {
+              type: "array",
+              items: {
+                type: "object",
+                properties: {
+                  type: {
+                    type: "string",
+                    enum: ["email", "submit_form", "contact_page", "github_pr", "author_profile", "forum_reply"],
+                  },
+                  value: { type: "string" },
+                  foundOn: {
+                    type: "string",
+                    enum: ["page", "contact_page", "person"],
+                    description:
+                      "page: on the cited page itself. contact_page: the site's contact page. person: logged by a teammate.",
+                  },
+                },
+                required: ["type", "value", "foundOn"],
+              },
+              description:
+                "How to reach the page's editor: addresses on the page's own domain, and routes Autopilot outreach found. Only routes the page or a teammate showed. Empty in the list; filled on a single entry.",
+            },
+            ticket: {
+              type: ["object", "null"],
+              properties: {
+                status: { type: "string", enum: ["open", "in_progress", "won", "lost", "dismissed"] },
+                priority: { type: ["string", "null"], enum: ["low", "medium", "high", null] },
+                assignee: {
+                  type: ["object", "null"],
+                  properties: { memberId: { type: "string" }, name: { type: "string" } },
+                  required: ["memberId", "name"],
+                  description: "Organization member working on it.",
+                },
+                dueAt: { type: ["string", "null"] },
+                notes: { type: ["string", "null"] },
+                openedAt: { type: "string" },
+                resolvedAt: { type: ["string", "null"] },
+              },
+              required: ["status", "priority", "assignee", "dueAt", "notes", "openedAt", "resolvedAt"],
+              description: "The team's ticket for this page. Null when none.",
+            },
+            outreach: {
+              type: ["object", "null"],
+              properties: {
+                findingId: { type: "string", description: "Autopilot outreach finding ID, for the Autopilot tools." },
+                status: {
+                  type: "string",
+                  description:
+                    "Where Autopilot outreach stands: reading, ready, sent, listed, unanswered, skipped, closed or failed.",
+                },
+                mailStatus: {
+                  type: ["string", "null"],
+                  description:
+                    "Where the pitch email stands: draft, scheduled, sent, replied, listed, bounced, complained, failed or unanswered. Null without a pitch.",
+                },
+                subject: { type: ["string", "null"] },
+                skipReason: { type: ["string", "null"] },
+              },
+              required: ["findingId", "status", "mailStatus", "subject", "skipReason"],
+              description:
+                "What Autopilot outreach did with the page. Null when it has not touched it or outreach is off.",
+            },
+            dashboardUrl: { type: "string", description: "The Shelf Space page in the Notra dashboard." },
+            updatedAt: { type: "string" },
+          },
+          required: [
+            "id",
+            "url",
+            "domain",
+            "title",
+            "kind",
+            "ownership",
+            "origin",
+            "readStatus",
+            "nextStep",
+            "evidence",
+            "onPage",
+            "competitorsListed",
+            "contacts",
+            "ticket",
+            "outreach",
+            "dashboardUrl",
+            "updatedAt",
+          ],
+        },
+      },
+      nextOffset: { type: ["integer", "null"], minimum: 0 },
+      totalCount: { type: "integer", minimum: 0 },
+      filteredCount: { type: "integer", minimum: 0 },
+      organization: {
+        type: "object",
+        properties: {
+          id: {
+            type: "string",
+            description: "Workspace ID. Account API keys can send it, or the slug, as X-Notra-Organization-Id.",
+          },
+          slug: { type: "string", description: "URL-safe workspace handle, unique across Notra." },
+          name: { type: "string", description: "Workspace display name." },
+          logo: { type: ["string", "null"], description: "Workspace logo image URL. Null when none is set." },
+        },
+        required: ["id", "slug", "name", "logo"],
+        description: "Workspace the request ran in.",
+      },
+    },
+    required: ["entries", "nextOffset", "totalCount", "filteredCount", "organization"],
+    description: "Shelf Space entries with their next step, why and what to do, best first.",
+  },
+  listGeoShelfNext: {
+    type: "object",
+    properties: {
+      entries: {
+        type: "array",
+        items: {
+          type: "object",
+          properties: {
+            id: { type: "string" },
+            url: { type: "string" },
+            domain: { type: "string" },
+            title: { type: ["string", "null"] },
+            kind: {
+              type: "string",
+              enum: ["listicle", "review_site", "community", "news", "docs", "video", "other"],
+              description: "Type of page: listicle, review_site, community, news, docs, video or other.",
+            },
+            ownership: { type: "string", enum: ["third_party", "own", "competitor"] },
+            origin: { type: "string", enum: ["scan", "manual"] },
+            readStatus: {
+              type: "string",
+              enum: ["pending", "ok", "blocked", "failed"],
+              description: "Whether Notra could read the page.",
+            },
+            nextStep: {
+              type: "object",
+              properties: {
+                kind: {
+                  type: "string",
+                  enum: [
+                    "get_listed",
+                    "add_link",
+                    "join_thread",
+                    "counter_page",
+                    "check_page",
+                    "keep_current",
+                    "wait_for_read",
+                    "monitor",
+                    "closed",
+                  ],
+                  description:
+                    "What to do. get_listed: the page lists products like yours, or competitors, and not you; pitch its editor. add_link: it names you without a link. join_thread: a community thread AI answers cite; reply. counter_page: a competitor's page AI answers keep citing; publish your own. check_page: Notra could not read the page; check it by hand. keep_current: your own page. wait_for_read: Notra reads it after the next scan. monitor: nothing to do now. closed: the ticket is closed.",
+                },
+                actionable: {
+                  type: "boolean",
+                  description:
+                    "Whether the step is work for someone: get_listed, add_link, join_thread, counter_page or check_page.",
+                },
+                priority: {
+                  type: "integer",
+                  minimum: 0,
+                  description:
+                    "What doing it is worth: step weight × (30-day citations + 2 × prompts + 5 × competitors listed, at most 4). 0 for steps that need nobody. Comparable across entries.",
+                },
+                why: {
+                  type: "string",
+                  description:
+                    "One sentence on why, from what the page shows: who it lists instead of you, or what kept Notra from telling.",
+                },
+                suggestedAction: { type: "string", description: "What to do first, in one or two sentences." },
+              },
+              required: ["kind", "actionable", "priority", "why", "suggestedAction"],
+            },
+            evidence: {
+              type: "object",
+              properties: {
+                citations30d: {
+                  type: "integer",
+                  minimum: 0,
+                  description: "AI answers in the last 30 days that cited the page.",
+                },
+                citationsTotal: { type: "integer", minimum: 0 },
+                promptCount: {
+                  type: "integer",
+                  minimum: 0,
+                  description: "Distinct tracked prompts whose answers cited the page.",
+                },
+                prompts: {
+                  type: "array",
+                  items: { type: "string" },
+                  description:
+                    "Tracked prompts whose answers cited the page in the last 30 days without naming you, at most 10. Empty in the list; filled on a single entry.",
+                },
+                engines: { type: "array", items: { type: "string" }, description: "Engines that cited the page." },
+                lastCitedAt: { type: ["string", "null"] },
+              },
+              required: ["citations30d", "citationsTotal", "promptCount", "prompts", "engines", "lastCitedAt"],
+            },
+            onPage: {
+              type: "array",
+              items: {
+                type: "object",
+                properties: {
+                  competitorId: {
+                    type: ["string", "null"],
+                    description:
+                      "Tracked competitor ID, null for your own brand. Pass it in onPage to update the page.",
+                  },
+                  name: { type: "string" },
+                  domain: { type: ["string", "null"] },
+                  isYou: { type: "boolean" },
+                  status: { type: "string", enum: ["present", "absent", "unknown"] },
+                  position: {
+                    type: ["integer", "null"],
+                    exclusiveMinimum: 0,
+                    description: "1-based position on the page when known.",
+                  },
+                  hasLink: { type: "boolean" },
+                  excerpt: {
+                    type: ["string", "null"],
+                    description: "Text around the brand on the page. Null in the list.",
+                  },
+                  checkedBy: {
+                    type: "string",
+                    enum: ["fetch", "manual"],
+                    description: "fetch: Notra read the page. manual: a teammate set it in the dashboard.",
+                  },
+                },
+                required: [
+                  "competitorId",
+                  "name",
+                  "domain",
+                  "isYou",
+                  "status",
+                  "position",
+                  "hasLink",
+                  "excerpt",
+                  "checkedBy",
+                ],
+              },
+              description:
+                "Your brand on the page, and on a single entry every tracked competitor checked, with the text around each. The list keeps only your own row to stay small; `competitorsListed` names the competitors.",
+            },
+            competitorsListed: {
+              type: "array",
+              items: { type: "string" },
+              description: "Tracked competitors on the page, in page order.",
+            },
+            contacts: {
+              type: "array",
+              items: {
+                type: "object",
+                properties: {
+                  type: {
+                    type: "string",
+                    enum: ["email", "submit_form", "contact_page", "github_pr", "author_profile", "forum_reply"],
+                  },
+                  value: { type: "string" },
+                  foundOn: {
+                    type: "string",
+                    enum: ["page", "contact_page", "person"],
+                    description:
+                      "page: on the cited page itself. contact_page: the site's contact page. person: logged by a teammate.",
+                  },
+                },
+                required: ["type", "value", "foundOn"],
+              },
+              description:
+                "How to reach the page's editor: addresses on the page's own domain, and routes Autopilot outreach found. Only routes the page or a teammate showed. Empty in the list; filled on a single entry.",
+            },
+            ticket: {
+              type: ["object", "null"],
+              properties: {
+                status: { type: "string", enum: ["open", "in_progress", "won", "lost", "dismissed"] },
+                priority: { type: ["string", "null"], enum: ["low", "medium", "high", null] },
+                assignee: {
+                  type: ["object", "null"],
+                  properties: { memberId: { type: "string" }, name: { type: "string" } },
+                  required: ["memberId", "name"],
+                  description: "Organization member working on it.",
+                },
+                dueAt: { type: ["string", "null"] },
+                notes: { type: ["string", "null"] },
+                openedAt: { type: "string" },
+                resolvedAt: { type: ["string", "null"] },
+              },
+              required: ["status", "priority", "assignee", "dueAt", "notes", "openedAt", "resolvedAt"],
+              description: "The team's ticket for this page. Null when none.",
+            },
+            outreach: {
+              type: ["object", "null"],
+              properties: {
+                findingId: { type: "string", description: "Autopilot outreach finding ID, for the Autopilot tools." },
+                status: {
+                  type: "string",
+                  description:
+                    "Where Autopilot outreach stands: reading, ready, sent, listed, unanswered, skipped, closed or failed.",
+                },
+                mailStatus: {
+                  type: ["string", "null"],
+                  description:
+                    "Where the pitch email stands: draft, scheduled, sent, replied, listed, bounced, complained, failed or unanswered. Null without a pitch.",
+                },
+                subject: { type: ["string", "null"] },
+                skipReason: { type: ["string", "null"] },
+              },
+              required: ["findingId", "status", "mailStatus", "subject", "skipReason"],
+              description:
+                "What Autopilot outreach did with the page. Null when it has not touched it or outreach is off.",
+            },
+            dashboardUrl: { type: "string", description: "The Shelf Space page in the Notra dashboard." },
+            updatedAt: { type: "string" },
+          },
+          required: [
+            "id",
+            "url",
+            "domain",
+            "title",
+            "kind",
+            "ownership",
+            "origin",
+            "readStatus",
+            "nextStep",
+            "evidence",
+            "onPage",
+            "competitorsListed",
+            "contacts",
+            "ticket",
+            "outreach",
+            "dashboardUrl",
+            "updatedAt",
+          ],
+        },
+      },
+      nextOffset: { type: ["integer", "null"], minimum: 0 },
+      totalCount: { type: "integer", minimum: 0 },
+      filteredCount: { type: "integer", minimum: 0 },
+      organization: {
+        type: "object",
+        properties: {
+          id: {
+            type: "string",
+            description: "Workspace ID. Account API keys can send it, or the slug, as X-Notra-Organization-Id.",
+          },
+          slug: { type: "string", description: "URL-safe workspace handle, unique across Notra." },
+          name: { type: "string", description: "Workspace display name." },
+          logo: { type: ["string", "null"], description: "Workspace logo image URL. Null when none is set." },
+        },
+        required: ["id", "slug", "name", "logo"],
+        description: "Workspace the request ran in.",
+      },
+    },
+    required: ["entries", "nextOffset", "totalCount", "filteredCount", "organization"],
+    description: "Shelf Space entries with their next step, why and what to do, best first.",
+  },
   listGeoShelfSources: {
     type: "object",
     properties: {
@@ -18087,6 +19056,243 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
     },
     required: ["configured", "settings", "organization"],
     description: "The project's GEO settings and the workspace they belong to.",
+  },
+  updateGeoShelfEntry: {
+    type: "object",
+    properties: {
+      entry: {
+        type: "object",
+        properties: {
+          id: { type: "string" },
+          url: { type: "string" },
+          domain: { type: "string" },
+          title: { type: ["string", "null"] },
+          kind: {
+            type: "string",
+            enum: ["listicle", "review_site", "community", "news", "docs", "video", "other"],
+            description: "Type of page: listicle, review_site, community, news, docs, video or other.",
+          },
+          ownership: { type: "string", enum: ["third_party", "own", "competitor"] },
+          origin: { type: "string", enum: ["scan", "manual"] },
+          readStatus: {
+            type: "string",
+            enum: ["pending", "ok", "blocked", "failed"],
+            description: "Whether Notra could read the page.",
+          },
+          nextStep: {
+            type: "object",
+            properties: {
+              kind: {
+                type: "string",
+                enum: [
+                  "get_listed",
+                  "add_link",
+                  "join_thread",
+                  "counter_page",
+                  "check_page",
+                  "keep_current",
+                  "wait_for_read",
+                  "monitor",
+                  "closed",
+                ],
+                description:
+                  "What to do. get_listed: the page lists products like yours, or competitors, and not you; pitch its editor. add_link: it names you without a link. join_thread: a community thread AI answers cite; reply. counter_page: a competitor's page AI answers keep citing; publish your own. check_page: Notra could not read the page; check it by hand. keep_current: your own page. wait_for_read: Notra reads it after the next scan. monitor: nothing to do now. closed: the ticket is closed.",
+              },
+              actionable: {
+                type: "boolean",
+                description:
+                  "Whether the step is work for someone: get_listed, add_link, join_thread, counter_page or check_page.",
+              },
+              priority: {
+                type: "integer",
+                minimum: 0,
+                description:
+                  "What doing it is worth: step weight × (30-day citations + 2 × prompts + 5 × competitors listed, at most 4). 0 for steps that need nobody. Comparable across entries.",
+              },
+              why: {
+                type: "string",
+                description:
+                  "One sentence on why, from what the page shows: who it lists instead of you, or what kept Notra from telling.",
+              },
+              suggestedAction: { type: "string", description: "What to do first, in one or two sentences." },
+            },
+            required: ["kind", "actionable", "priority", "why", "suggestedAction"],
+          },
+          evidence: {
+            type: "object",
+            properties: {
+              citations30d: {
+                type: "integer",
+                minimum: 0,
+                description: "AI answers in the last 30 days that cited the page.",
+              },
+              citationsTotal: { type: "integer", minimum: 0 },
+              promptCount: {
+                type: "integer",
+                minimum: 0,
+                description: "Distinct tracked prompts whose answers cited the page.",
+              },
+              prompts: {
+                type: "array",
+                items: { type: "string" },
+                description:
+                  "Tracked prompts whose answers cited the page in the last 30 days without naming you, at most 10. Empty in the list; filled on a single entry.",
+              },
+              engines: { type: "array", items: { type: "string" }, description: "Engines that cited the page." },
+              lastCitedAt: { type: ["string", "null"] },
+            },
+            required: ["citations30d", "citationsTotal", "promptCount", "prompts", "engines", "lastCitedAt"],
+          },
+          onPage: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: {
+                competitorId: {
+                  type: ["string", "null"],
+                  description: "Tracked competitor ID, null for your own brand. Pass it in onPage to update the page.",
+                },
+                name: { type: "string" },
+                domain: { type: ["string", "null"] },
+                isYou: { type: "boolean" },
+                status: { type: "string", enum: ["present", "absent", "unknown"] },
+                position: {
+                  type: ["integer", "null"],
+                  exclusiveMinimum: 0,
+                  description: "1-based position on the page when known.",
+                },
+                hasLink: { type: "boolean" },
+                excerpt: {
+                  type: ["string", "null"],
+                  description: "Text around the brand on the page. Null in the list.",
+                },
+                checkedBy: {
+                  type: "string",
+                  enum: ["fetch", "manual"],
+                  description: "fetch: Notra read the page. manual: a teammate set it in the dashboard.",
+                },
+              },
+              required: [
+                "competitorId",
+                "name",
+                "domain",
+                "isYou",
+                "status",
+                "position",
+                "hasLink",
+                "excerpt",
+                "checkedBy",
+              ],
+            },
+            description:
+              "Your brand on the page, and on a single entry every tracked competitor checked, with the text around each. The list keeps only your own row to stay small; `competitorsListed` names the competitors.",
+          },
+          competitorsListed: {
+            type: "array",
+            items: { type: "string" },
+            description: "Tracked competitors on the page, in page order.",
+          },
+          contacts: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: {
+                type: {
+                  type: "string",
+                  enum: ["email", "submit_form", "contact_page", "github_pr", "author_profile", "forum_reply"],
+                },
+                value: { type: "string" },
+                foundOn: {
+                  type: "string",
+                  enum: ["page", "contact_page", "person"],
+                  description:
+                    "page: on the cited page itself. contact_page: the site's contact page. person: logged by a teammate.",
+                },
+              },
+              required: ["type", "value", "foundOn"],
+            },
+            description:
+              "How to reach the page's editor: addresses on the page's own domain, and routes Autopilot outreach found. Only routes the page or a teammate showed. Empty in the list; filled on a single entry.",
+          },
+          ticket: {
+            type: ["object", "null"],
+            properties: {
+              status: { type: "string", enum: ["open", "in_progress", "won", "lost", "dismissed"] },
+              priority: { type: ["string", "null"], enum: ["low", "medium", "high", null] },
+              assignee: {
+                type: ["object", "null"],
+                properties: { memberId: { type: "string" }, name: { type: "string" } },
+                required: ["memberId", "name"],
+                description: "Organization member working on it.",
+              },
+              dueAt: { type: ["string", "null"] },
+              notes: { type: ["string", "null"] },
+              openedAt: { type: "string" },
+              resolvedAt: { type: ["string", "null"] },
+            },
+            required: ["status", "priority", "assignee", "dueAt", "notes", "openedAt", "resolvedAt"],
+            description: "The team's ticket for this page. Null when none.",
+          },
+          outreach: {
+            type: ["object", "null"],
+            properties: {
+              findingId: { type: "string", description: "Autopilot outreach finding ID, for the Autopilot tools." },
+              status: {
+                type: "string",
+                description:
+                  "Where Autopilot outreach stands: reading, ready, sent, listed, unanswered, skipped, closed or failed.",
+              },
+              mailStatus: {
+                type: ["string", "null"],
+                description:
+                  "Where the pitch email stands: draft, scheduled, sent, replied, listed, bounced, complained, failed or unanswered. Null without a pitch.",
+              },
+              subject: { type: ["string", "null"] },
+              skipReason: { type: ["string", "null"] },
+            },
+            required: ["findingId", "status", "mailStatus", "subject", "skipReason"],
+            description:
+              "What Autopilot outreach did with the page. Null when it has not touched it or outreach is off.",
+          },
+          dashboardUrl: { type: "string", description: "The Shelf Space page in the Notra dashboard." },
+          updatedAt: { type: "string" },
+        },
+        required: [
+          "id",
+          "url",
+          "domain",
+          "title",
+          "kind",
+          "ownership",
+          "origin",
+          "readStatus",
+          "nextStep",
+          "evidence",
+          "onPage",
+          "competitorsListed",
+          "contacts",
+          "ticket",
+          "outreach",
+          "dashboardUrl",
+          "updatedAt",
+        ],
+      },
+      organization: {
+        type: "object",
+        properties: {
+          id: {
+            type: "string",
+            description: "Workspace ID. Account API keys can send it, or the slug, as X-Notra-Organization-Id.",
+          },
+          slug: { type: "string", description: "URL-safe workspace handle, unique across Notra." },
+          name: { type: "string", description: "Workspace display name." },
+          logo: { type: ["string", "null"], description: "Workspace logo image URL. Null when none is set." },
+        },
+        required: ["id", "slug", "name", "logo"],
+        description: "Workspace the request ran in.",
+      },
+    },
+    required: ["entry", "organization"],
   },
   updateOutreachPitchDetails: {
     type: "object",
