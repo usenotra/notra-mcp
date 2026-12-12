@@ -5,7 +5,7 @@ import {
   WORKSPACE_CHOICES_LOOKUP_TIMEOUT_MS,
 } from "./constants/organization.js";
 import { POST_PULL_REQUEST_TIMEOUT_MS } from "./constants/post.js";
-import { SITE_PUBLISH_TIMEOUT_MS, SITE_WRITE_TIMEOUT_MS } from "./constants/site.js";
+import { SITE_WRITE_TIMEOUT_MS } from "./constants/site.js";
 import type {
   BrandColorDeleteResponse,
   BrandColorListResponse,
@@ -244,8 +244,8 @@ import type {
   GetSiteDeploymentResponse,
   GetSiteResponse,
   ListSiteDeploymentsResponse,
-  PublishSitePostResponse,
   SitePostPreviewResponse,
+  SitePublicationResponse,
   StartSiteDeploymentResponse,
 } from "./types/site.js";
 import type { CreditsResponse, WorkspaceContextResponse } from "./types/workspace.js";
@@ -666,14 +666,18 @@ export class NotraClient {
     );
   }
 
-  async publishPostToSite(siteId: string, postId: string, autoMerge?: boolean): Promise<PublishSitePostResponse> {
-    return this.request<PublishSitePostResponse, { postId: string; autoMerge?: boolean }>(
+  async publishPostToSite(siteId: string, postId: string, autoMerge?: boolean): Promise<SitePublicationResponse> {
+    return this.request<SitePublicationResponse, { postId: string; autoMerge?: boolean }>(
       "POST",
       sitePath(siteId, "/publications"),
-      {
-        body: autoMerge === undefined ? { postId } : { postId, autoMerge },
-        timeoutMs: SITE_PUBLISH_TIMEOUT_MS,
-      },
+      { body: autoMerge === undefined ? { postId } : { postId, autoMerge } },
+    );
+  }
+
+  async getSitePublication(siteId: string, postId: string): Promise<SitePublicationResponse> {
+    return this.request<SitePublicationResponse>(
+      "GET",
+      sitePath(siteId, `/publications/${encodeURIComponent(postId)}`),
     );
   }
 

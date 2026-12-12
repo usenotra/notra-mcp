@@ -112,6 +112,7 @@ export type ApiOperationId =
   | "getSite"
   | "getSiteDeployment"
   | "getSitePostPreview"
+  | "getSitePublication"
   | "getSkill"
   | "getWebhookDelivery"
   | "getWorkspaces"
@@ -9135,8 +9136,56 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
         ],
         description: "Null when no post with this ID exists in the organization; the response is still 200.",
       },
+      githubSync: {
+        type: ["object", "null"],
+        properties: {
+          jobId: { type: "string", description: "The sync job." },
+          status: {
+            type: "string",
+            enum: ["queued", "running", "succeeded", "failed"],
+            description:
+              "queued or running while the sync runs in the background, then succeeded or failed. Read the post again with GET /v1/posts/{postId} to follow it.",
+          },
+          error: {
+            type: ["string", "null"],
+            description:
+              "Why the sync failed. A queued sync that GitHub turned away keeps the reason here while it waits to retry.",
+          },
+          skipped: {
+            type: "boolean",
+            description:
+              "The sync succeeded without changing GitHub, for example because the pull request was closed or merged.",
+          },
+          pullRequestNumber: {
+            type: ["integer", "null"],
+            description: "The pull request the sync updated, once it succeeded.",
+          },
+          pullRequestUrl: { type: ["string", "null"], description: "URL of that pull request." },
+          nextAttemptAt: {
+            type: ["string", "null"],
+            description:
+              "When a queued sync runs next, as an ISO 8601 timestamp, for example after a rate limit resets.",
+          },
+          updatedAt: {
+            type: "string",
+            description: "When the job was queued, or when it finished, as an ISO 8601 timestamp.",
+          },
+        },
+        required: [
+          "jobId",
+          "status",
+          "error",
+          "skipped",
+          "pullRequestNumber",
+          "pullRequestUrl",
+          "nextAttemptAt",
+          "updatedAt",
+        ],
+        description:
+          "The latest sync of the post's edits to GitHub. Null when the post was never synced through the API.",
+      },
     },
-    required: ["organization", "post"],
+    required: ["organization", "post", "githubSync"],
     description: "The requested post, or null when it does not exist.",
   },
   getPostAgentReach: {
@@ -10147,6 +10196,79 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
     },
     required: ["preview", "organization"],
     description: "The post's private preview on the Site.",
+  },
+  getSitePublication: {
+    type: "object",
+    properties: {
+      jobId: {
+        type: ["string", "null"],
+        description:
+          "The publication job. Null from GET when the post was never published to this Site through this endpoint.",
+      },
+      status: {
+        type: ["string", "null"],
+        enum: ["queued", "running", "succeeded", "failed", null],
+        description:
+          "queued or running while the job publishes in the background, then succeeded or failed. Poll GET /v1/sites/{siteId}/publications/{postId} until it is no longer queued or running. Null when there is no job.",
+      },
+      error: {
+        type: ["string", "null"],
+        description:
+          "Why the job failed. A queued job that GitHub turned away keeps the reason here while it waits to retry.",
+      },
+      operation: {
+        type: ["string", "null"],
+        enum: ["created", "updated", null],
+        description:
+          "created when a new pull request was opened, updated when the post's open pull request was updated. Null until the job succeeds.",
+      },
+      branchName: {
+        type: ["string", "null"],
+        description:
+          "Branch the pull request merges from, once known. A queued update of an open pull request reports its branch right away.",
+      },
+      path: { type: ["string", "null"], description: "Path of the post's file in the repository, once known." },
+      pullRequestNumber: {
+        type: ["integer", "null"],
+        description:
+          "Number of the publishing pull request on GitHub, once known. A post that already has an open pull request reports it right away; retries update it and never open a second one.",
+      },
+      pullRequestUrl: {
+        type: ["string", "null"],
+        description: "URL of the publishing pull request on GitHub, once known.",
+      },
+      autoMerge: {
+        type: "boolean",
+        description: "Whether Notra merges the pull request once every guard passes. False means a person merges it.",
+      },
+      organization: {
+        type: "object",
+        properties: {
+          id: {
+            type: "string",
+            description: "Workspace ID. Account API keys can send it, or the slug, as X-Notra-Organization-Id.",
+          },
+          slug: { type: "string", description: "URL-safe workspace handle, unique across Notra." },
+          name: { type: "string", description: "Workspace display name." },
+          logo: { type: ["string", "null"], description: "Workspace logo image URL. Null when none is set." },
+        },
+        required: ["id", "slug", "name", "logo"],
+        description: "Workspace the request ran in.",
+      },
+    },
+    required: [
+      "jobId",
+      "status",
+      "error",
+      "operation",
+      "branchName",
+      "path",
+      "pullRequestNumber",
+      "pullRequestUrl",
+      "autoMerge",
+      "organization",
+    ],
+    description: "The job that publishes the post to the Site's repository, with its pull request once known.",
   },
   getSkill: {
     type: "object",
@@ -16601,16 +16723,43 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
   publishPostToSite: {
     type: "object",
     properties: {
-      operation: {
-        type: "string",
-        enum: ["created", "updated"],
+      jobId: {
+        type: ["string", "null"],
         description:
-          "created when a new pull request was opened, updated when the post's open pull request was updated.",
+          "The publication job. Null from GET when the post was never published to this Site through this endpoint.",
       },
-      branchName: { type: "string", description: "Branch the pull request merges from." },
-      path: { type: "string", description: "Path of the post's file in the repository." },
-      pullRequestNumber: { type: "integer", description: "Number of the publishing pull request on GitHub." },
-      pullRequestUrl: { type: "string", description: "URL of the publishing pull request on GitHub." },
+      status: {
+        type: ["string", "null"],
+        enum: ["queued", "running", "succeeded", "failed", null],
+        description:
+          "queued or running while the job publishes in the background, then succeeded or failed. Poll GET /v1/sites/{siteId}/publications/{postId} until it is no longer queued or running. Null when there is no job.",
+      },
+      error: {
+        type: ["string", "null"],
+        description:
+          "Why the job failed. A queued job that GitHub turned away keeps the reason here while it waits to retry.",
+      },
+      operation: {
+        type: ["string", "null"],
+        enum: ["created", "updated", null],
+        description:
+          "created when a new pull request was opened, updated when the post's open pull request was updated. Null until the job succeeds.",
+      },
+      branchName: {
+        type: ["string", "null"],
+        description:
+          "Branch the pull request merges from, once known. A queued update of an open pull request reports its branch right away.",
+      },
+      path: { type: ["string", "null"], description: "Path of the post's file in the repository, once known." },
+      pullRequestNumber: {
+        type: ["integer", "null"],
+        description:
+          "Number of the publishing pull request on GitHub, once known. A post that already has an open pull request reports it right away; retries update it and never open a second one.",
+      },
+      pullRequestUrl: {
+        type: ["string", "null"],
+        description: "URL of the publishing pull request on GitHub, once known.",
+      },
       autoMerge: {
         type: "boolean",
         description: "Whether Notra merges the pull request once every guard passes. False means a person merges it.",
@@ -16630,8 +16779,19 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
         description: "Workspace the request ran in.",
       },
     },
-    required: ["operation", "branchName", "path", "pullRequestNumber", "pullRequestUrl", "autoMerge", "organization"],
-    description: "The pull request that publishes the post to the Site's repository.",
+    required: [
+      "jobId",
+      "status",
+      "error",
+      "operation",
+      "branchName",
+      "path",
+      "pullRequestNumber",
+      "pullRequestUrl",
+      "autoMerge",
+      "organization",
+    ],
+    description: "The job that publishes the post to the Site's repository, with its pull request once known.",
   },
   publishSite: {
     type: "object",
@@ -19915,8 +20075,64 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
         ],
         description: "The post after the update was saved.",
       },
+      githubSync: {
+        allOf: [
+          {
+            type: ["object", "null"],
+            properties: {
+              jobId: { type: "string", description: "The sync job." },
+              status: {
+                type: "string",
+                enum: ["queued", "running", "succeeded", "failed"],
+                description:
+                  "queued or running while the sync runs in the background, then succeeded or failed. Read the post again with GET /v1/posts/{postId} to follow it.",
+              },
+              error: {
+                type: ["string", "null"],
+                description:
+                  "Why the sync failed. A queued sync that GitHub turned away keeps the reason here while it waits to retry.",
+              },
+              skipped: {
+                type: "boolean",
+                description:
+                  "The sync succeeded without changing GitHub, for example because the pull request was closed or merged.",
+              },
+              pullRequestNumber: {
+                type: ["integer", "null"],
+                description: "The pull request the sync updated, once it succeeded.",
+              },
+              pullRequestUrl: { type: ["string", "null"], description: "URL of that pull request." },
+              nextAttemptAt: {
+                type: ["string", "null"],
+                description:
+                  "When a queued sync runs next, as an ISO 8601 timestamp, for example after a rate limit resets.",
+              },
+              updatedAt: {
+                type: "string",
+                description: "When the job was queued, or when it finished, as an ISO 8601 timestamp.",
+              },
+            },
+            required: [
+              "jobId",
+              "status",
+              "error",
+              "skipped",
+              "pullRequestNumber",
+              "pullRequestUrl",
+              "nextAttemptAt",
+              "updatedAt",
+            ],
+            description:
+              "The latest sync of the post's edits to GitHub. Null when the post was never synced through the API.",
+          },
+          {
+            description:
+              "The GitHub sync this update queued, or the post's latest one when it queued none. Null when the post was never synced. The sync runs after the response; follow it with GET /v1/posts/{postId}.",
+          },
+        ],
+      },
     },
-    required: ["organization", "post"],
+    required: ["organization", "post", "githubSync"],
     description: "The updated post.",
   },
   updateProject: {

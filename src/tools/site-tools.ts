@@ -12,16 +12,19 @@ import type { ToolRegistry } from "../types/server.js";
 import {
   createSitePostPreviewSchema,
   getSitePostPreviewSchema,
+  getSitePublicationSchema,
   listSiteDeploymentsSchema,
-  siteDeploymentSchema,
   publishSitePostSchema,
+  siteDeploymentSchema,
   siteSchema,
 } from "../schemas/site.js";
+import { SITE_PUBLICATION_MAX_WAIT_SECONDS } from "../constants/site.js";
 import { shareJsonSchema } from "../utils/json-schema-cache.js";
 
 import type { NotraClient } from "../notra-client.js";
 import { handleError } from "../utils/mcp.js";
 import { waitForPostPreview } from "../utils/post-preview.js";
+import { waitForSitePublication } from "../utils/site-publication.js";
 import { apiOutputSchema } from "../utils/output-schema.js";
 
 const STAGED =
@@ -279,11 +282,13 @@ export function registerSiteTools(server: ToolRegistry, client: NotraClient) {
       ),
   );
 
+  const PUBLICATION_FIELDS =
+    "Returns jobId, status (queued or running while it works, then succeeded or failed), error (why it failed, or why GitHub turned it away while it waits to retry), operation (created or updated), branchName, path, pullRequestNumber, pullRequestUrl, autoMerge and the organization.";
+
   server.tool(
     {
       name: "publish_post_to_site",
-      description:
-        "Open a pull request that adds a saved blog post or changelog, with its images and frontmatter, to a Site's GitHub repository, or update the post's open pull request. The post goes live once someone merges the pull request, or with autoMerge once Notra's guarded auto-merge does; it is never committed straight to the production branch. Returns operation (whether the pull request was created or updated), branchName, path, pullRequestNumber, pullRequestUrl, autoMerge and the organization.",
+      description: `Open a pull request that adds a saved blog post or changelog, with its images and frontmatter, to a Site's GitHub repository, or update the post's open pull request. The post goes live once someone merges the pull request, or with autoMerge once Notra's guarded auto-merge does; it is never committed straight to the production branch. Publishing runs as a background job: this call waits up to waitSeconds for it and returns the job. While status is still queued or running, call get_site_publication instead of publishing again; calling this again while the job runs returns the same job and never opens a second pull request. When it failed, tell the user error; the empty branch it created was deleted, so it is safe to publish again once the cause is fixed. ${PUBLICATION_FIELDS}`,
       annotations: {
         title: "Publish Post to Site",
         readOnlyHint: false,
@@ -294,6 +299,28 @@ export function registerSiteTools(server: ToolRegistry, client: NotraClient) {
       inputSchema: shareJsonSchema(publishSitePostSchema),
       outputSchema: shareJsonSchema(apiOutputSchema("publishPostToSite")),
     },
-    ({ siteId, postId, autoMerge }) => handleError(() => client.publishPostToSite(siteId, postId, autoMerge)),
+    ({ siteId, postId, autoMerge, waitSeconds }) =>
+      handleError(async () =>
+        waitForSitePublication(
+          await client.publishPostToSite(siteId, postId, autoMerge),
+          () => client.getSitePublication(siteId, postId),
+          waitSeconds ?? SITE_PUBLICATION_MAX_WAIT_SECONDS,
+        ),
+      ),
+  );
+
+  server.tool(
+    {
+      name: "get_site_publication",
+      description: `Get the latest publish_post_to_site job of a post on a Site, waiting up to waitSeconds while it is queued or running. Call it again while status is still queued or running. status null means the post was never published to that Site this way. ${PUBLICATION_FIELDS}`,
+      annotations: { title: "Get Site Publication", ...SITE_READ_ANNOTATIONS },
+      inputSchema: shareJsonSchema(getSitePublicationSchema),
+      outputSchema: shareJsonSchema(apiOutputSchema("getSitePublication")),
+    },
+    ({ siteId, postId, waitSeconds }) =>
+      handleError(async () => {
+        const read = () => client.getSitePublication(siteId, postId);
+        return waitForSitePublication(await read(), read, waitSeconds ?? SITE_PUBLICATION_MAX_WAIT_SECONDS);
+      }),
   );
 }
