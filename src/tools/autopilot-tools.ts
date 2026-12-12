@@ -28,6 +28,8 @@ const READ =
   "Requires autopilot.read. Works with organization API keys as well as OAuth and account API keys; an organization key sees canManage false.";
 const WRITE =
   "Requires a workspace owner or admin, through OAuth or an account API key with a selected workspace, and autopilot.write; organization API keys are refused.";
+const RUN =
+  "Requires autopilot.write: a workspace owner or admin through OAuth or an account API key with a selected workspace, or an organization API key an owner or admin granted autopilot.write.";
 
 export function registerAutopilotTools(server: ToolRegistry, client: NotraClient, outreachEnabled: boolean) {
   server.tool(
@@ -50,7 +52,7 @@ export function registerAutopilotTools(server: ToolRegistry, client: NotraClient
   server.tool(
     {
       name: "run_autopilot",
-      description: `Start a full Autopilot run now, or run only the selected built-in automation. This can spend AI credits and open or merge GitHub pull requests according to the workspace's approval settings. Get explicit user confirmation first. ${WRITE} Returns runId and alreadyRunning; if alreadyRunning is true, no new run started. Use get_autopilot_status to check active runs before retrying an uncertain request.`,
+      description: `Start a full Autopilot run now, or run only the selected built-in automation. This can spend AI credits and open or merge GitHub pull requests according to the workspace's approval settings. Get explicit user confirmation first. ${RUN} Returns runId and alreadyRunning; if alreadyRunning is true, no new run started. Use get_autopilot_status to check active runs before retrying an uncertain request.`,
       annotations: {
         title: "Run Autopilot",
         readOnlyHint: false,
@@ -67,7 +69,7 @@ export function registerAutopilotTools(server: ToolRegistry, client: NotraClient
   server.tool(
     {
       name: "stop_autopilot_run",
-      description: `Stop an active Autopilot or custom workflow run using its runId from get_autopilot_status. This interrupts the run, but does not undo completed work. Get explicit user confirmation first. ${WRITE}`,
+      description: `Stop an active Autopilot or custom workflow run using its runId from get_autopilot_status. This interrupts the run, but does not undo completed work. Get explicit user confirmation first. ${RUN}`,
       annotations: {
         title: "Stop Autopilot Run",
         readOnlyHint: false,
@@ -84,7 +86,7 @@ export function registerAutopilotTools(server: ToolRegistry, client: NotraClient
   server.tool(
     {
       name: "run_autopilot_workflow",
-      description: `Start a saved custom Autopilot workflow now using its workflowId from get_autopilot_status. A workflow is a fixed series of steps a workspace member saved in Notra; a run can't add or change steps. Each step is one of: compare GEO visibility over recent days, scan one tracked prompt on AI answer engines, check the website's pages for broken links, ask Notra's agent a question it answers by reading GEO data, posts and the public web, a yes or no decision or condition that picks the next step, and post a message to the one Slack channel the workspace connected to Notra. Prompt scans and agent steps use AI credits. Steps can't edit posts, settings, the website or GitHub. Get explicit user confirmation first. ${WRITE} Returns runId; use get_autopilot_status to check active runs before retrying an uncertain request.`,
+      description: `Start a saved custom Autopilot workflow now using its workflowId from get_autopilot_status. A workflow is a fixed series of steps a workspace member saved in Notra; a run can't add or change steps. Each step is one of: compare GEO visibility over recent days, scan one tracked prompt on AI answer engines, check the website's pages for broken links, ask Notra's agent a question it answers by reading GEO data, posts and the public web, a yes or no decision or condition that picks the next step, and post a message to the one Slack channel the workspace connected to Notra. Prompt scans and agent steps use AI credits. Steps can't edit posts, settings, the website or GitHub. Get explicit user confirmation first. ${RUN} Returns runId; use get_autopilot_status to check active runs before retrying an uncertain request.`,
       annotations: {
         title: "Run Autopilot Workflow",
         readOnlyHint: false,
