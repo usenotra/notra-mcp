@@ -53,6 +53,7 @@ const EXCLUDED_SPEC_ROUTES = {
     "agent hand-off runs before MCP is connected and needs an agent registration token, not an MCP session",
   "GET /v1/geo/handoffs/{handoffId}": "agent hand-off polling needs the same agent registration token",
   "POST /v1/geo/handoffs/{handoffId}/claim": "agent hand-off claim links need the same agent registration token",
+  "GET /v1/events": "list_events ships in usenotra/notra-mcp#140, which removes this entry",
 };
 
 /** Routes covered by code that does not go through NotraClient. */
@@ -61,18 +62,7 @@ const MANUAL_COVERAGE = {
 };
 
 /** Client routes the production API has not shipped yet. Remove entries once they appear in the spec. */
-const PENDING_API_ROUTES = {
-  "GET /v1/projects/{projectId}/geo/shelf":
-    "merged in usenotra/notra#3729, deploys 2026-12-12 ~11:00Z; remove once it is in the production spec",
-  "POST /v1/projects/{projectId}/geo/shelf":
-    "merged in usenotra/notra#3729, deploys 2026-12-12 ~11:00Z; remove once it is in the production spec",
-  "GET /v1/projects/{projectId}/geo/shelf/next":
-    "merged in usenotra/notra#3729, deploys 2026-12-12 ~11:00Z; remove once it is in the production spec",
-  "GET /v1/projects/{projectId}/geo/shelf/{entryId}":
-    "merged in usenotra/notra#3729, deploys 2026-12-12 ~11:00Z; remove once it is in the production spec",
-  "PATCH /v1/projects/{projectId}/geo/shelf/{entryId}":
-    "merged in usenotra/notra#3729, deploys 2026-12-12 ~11:00Z; remove once it is in the production spec",
-};
+const PENDING_API_ROUTES = {};
 
 function normalizeSpecPath(specPath) {
   return specPath.replace(/\{[^}]+\}/g, PLACEHOLDER);

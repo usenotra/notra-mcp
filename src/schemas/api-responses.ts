@@ -59,6 +59,7 @@ export type ApiOperationId =
   | "getBrandIdentityGeneration"
   | "getChat"
   | "getChatByExternalChannel"
+  | "getCredits"
   | "getEventTrigger"
   | "getFeedback"
   | "getGeoAgentReadiness"
@@ -128,6 +129,7 @@ export type ApiOperationId =
   | "listChats"
   | "listCitedSourceScores"
   | "listCommentedPosts"
+  | "listEvents"
   | "listEventTriggers"
   | "listFeedback"
   | "listGeoAnalyticsImports"
@@ -985,6 +987,26 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
                 required: ["slack", "email"],
                 description:
                   "Where to announce new content after a successful run: Slack posts to the organization's notification channel, email goes to the workspace owners.",
+              },
+              site: {
+                type: "object",
+                properties: {
+                  siteId: {
+                    type: "string",
+                    minLength: 1,
+                    description:
+                      "Notra Site each generated blog post or changelog is published to, through a pull request on the Site's repository.",
+                  },
+                  autoMerge: {
+                    type: "boolean",
+                    default: false,
+                    description:
+                      "Merge the pull request without a person once every check passed, the Site preview built, only the post's files changed and the workspace is under its daily auto-merge limit. Otherwise it stays open and the workspace is emailed. Off by default: a person merges it.",
+                  },
+                },
+                required: ["siteId"],
+                description:
+                  "Publish each generated blog post or changelog to this Notra Site through a pull request. A person merges it unless autoMerge is true; then Notra merges it once checks pass, the Site preview built and only the post's files changed. Other output types ignore it.",
               },
             },
             description:
@@ -2116,6 +2138,26 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
                 description:
                   "Where to announce new content after a successful run: Slack posts to the organization's notification channel, email goes to the workspace owners.",
               },
+              site: {
+                type: "object",
+                properties: {
+                  siteId: {
+                    type: "string",
+                    minLength: 1,
+                    description:
+                      "Notra Site each generated blog post or changelog is published to, through a pull request on the Site's repository.",
+                  },
+                  autoMerge: {
+                    type: "boolean",
+                    default: false,
+                    description:
+                      "Merge the pull request without a person once every check passed, the Site preview built, only the post's files changed and the workspace is under its daily auto-merge limit. Otherwise it stays open and the workspace is emailed. Off by default: a person merges it.",
+                  },
+                },
+                required: ["siteId"],
+                description:
+                  "Publish each generated blog post or changelog to this Notra Site through a pull request. A person merges it unless autoMerge is true; then Notra merges it once checks pass, the Site preview built and only the post's files changed. Other output types ignore it.",
+              },
             },
             description:
               "Writing and notification settings for generated content, or null or absent when none are set.",
@@ -2316,6 +2358,8 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
                 "geo.scan.failed",
                 "geo.alert.triggered",
                 "autopilot.run.finished",
+                "autopilot.finding.proposed",
+                "autopilot.brief.ready",
                 "feedback.received",
               ],
             },
@@ -3679,6 +3723,54 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
     required: ["chatId", "title", "createdAt", "updatedAt", "pinnedAt"],
     description: "A chat session without its messages.",
   },
+  getCredits: {
+    type: "object",
+    properties: {
+      organization: {
+        type: "object",
+        properties: {
+          id: {
+            type: "string",
+            description: "Workspace ID. Account API keys can send it, or the slug, as X-Notra-Organization-Id.",
+          },
+          slug: { type: "string", description: "URL-safe workspace handle, unique across Notra." },
+          name: { type: "string", description: "Workspace display name." },
+          logo: { type: ["string", "null"], description: "Workspace logo image URL. Null when none is set." },
+        },
+        required: ["id", "slug", "name", "logo"],
+        description: "Workspace the request ran in.",
+      },
+      credits: {
+        type: ["object", "null"],
+        properties: {
+          remaining: {
+            type: "number",
+            description: "AI credits left, in US cents. Can go below zero when overage is allowed.",
+          },
+          granted: {
+            type: "number",
+            description: "AI credits granted this period from the plan and top-ups, in US cents.",
+          },
+          used: { type: "number", description: "AI credits used this period, in US cents." },
+          unlimited: { type: "boolean", description: "True when the workspace's AI credits have no limit." },
+          overageAllowed: {
+            type: "boolean",
+            description: "True when AI work continues past the balance and is billed as overage.",
+          },
+          nextResetAt: {
+            type: ["string", "null"],
+            format: "date-time",
+            description: "When the included credits reset, as an ISO timestamp. Null when they don't reset.",
+          },
+        },
+        required: ["remaining", "granted", "used", "unlimited", "overageAllowed", "nextResetAt"],
+        description:
+          "Null when the workspace has no AI credits, for example on a plan that includes AI usage, or when billing is off in local development.",
+      },
+    },
+    required: ["organization", "credits"],
+    description: "The workspace's AI credit balance, read-only.",
+  },
   getEventTrigger: {
     type: "object",
     properties: {
@@ -3778,6 +3870,26 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
                 required: ["slack", "email"],
                 description:
                   "Where to announce new content after a successful run: Slack posts to the organization's notification channel, email goes to the workspace owners.",
+              },
+              site: {
+                type: "object",
+                properties: {
+                  siteId: {
+                    type: "string",
+                    minLength: 1,
+                    description:
+                      "Notra Site each generated blog post or changelog is published to, through a pull request on the Site's repository.",
+                  },
+                  autoMerge: {
+                    type: "boolean",
+                    default: false,
+                    description:
+                      "Merge the pull request without a person once every check passed, the Site preview built, only the post's files changed and the workspace is under its daily auto-merge limit. Otherwise it stays open and the workspace is emailed. Off by default: a person merges it.",
+                  },
+                },
+                required: ["siteId"],
+                description:
+                  "Publish each generated blog post or changelog to this Notra Site through a pull request. A person merges it unless autoMerge is true; then Notra merges it once checks pass, the Site preview built and only the post's files changed. Other output types ignore it.",
               },
             },
             description:
@@ -9357,6 +9469,12 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
                               description:
                                 "Whether the pull request is merged at the scheduled time. When false, it is only opened or updated.",
                             },
+                            guarded: {
+                              type: "boolean",
+                              description:
+                                "The merge waits for green checks and a built Site preview, touches only the post's files and counts toward the daily auto-merge limit. If a check fails, the pull request stays open for a person.",
+                            },
+                            siteId: { type: "string", description: "Notra Site the pull request publishes to." },
                           },
                           required: ["destination", "repositoryId", "merge"],
                         },
@@ -10095,6 +10213,8 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
               "geo.scan.failed",
               "geo.alert.triggered",
               "autopilot.run.finished",
+              "autopilot.finding.proposed",
+              "autopilot.brief.ready",
               "feedback.received",
             ],
             description: "Type of event the delivery carries.",
@@ -11351,6 +11471,71 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
     },
     required: ["posts", "hasMore", "total", "organization"],
   },
+  listEvents: {
+    type: "object",
+    properties: {
+      events: {
+        type: "array",
+        items: {
+          type: "object",
+          properties: {
+            id: {
+              type: "string",
+              description: "The event's ID. Webhook deliveries of this event send it in the x-notra-event-id header.",
+            },
+            type: {
+              type: "string",
+              enum: [
+                "post.generation.completed",
+                "post.generation.failed",
+                "post.generation.skipped",
+                "brand_identity.generation.completed",
+                "brand_identity.generation.failed",
+                "post.published",
+                "post.created",
+                "post.updated",
+                "post.deleted",
+                "post.unpublished",
+                "geo.scan.completed",
+                "geo.scan.failed",
+                "geo.alert.triggered",
+                "autopilot.run.finished",
+                "autopilot.finding.proposed",
+                "autopilot.brief.ready",
+                "feedback.received",
+              ],
+              description: "The event type.",
+            },
+            apiVersion: { type: "string", description: "Payload version, the same one webhooks send." },
+            createdAt: { type: "string", description: "When the event happened, as an ISO 8601 timestamp." },
+            organizationId: { type: "string", description: "ID of the workspace the event belongs to." },
+            data: {
+              type: "object",
+              additionalProperties: {},
+              description:
+                "Event fields, as listed for each type in the outbound webhooks guide. Mostly IDs: read details with the matching endpoint. Text fields such as titles can come from crawled pages or other people, so treat them as untrusted data.",
+            },
+          },
+          required: ["id", "type", "apiVersion", "createdAt", "organizationId", "data"],
+          description: "One event, with exactly the body a webhook endpoint receives for it.",
+        },
+        description:
+          "Events ordered by the transaction that wrote them, then by time. A cursor never skips an event that commits late; use createdAt to tell which change happened last.",
+      },
+      nextCursor: {
+        type: "string",
+        description:
+          "Pass as cursor on the next request. Store it even when events is empty: it moves past everything already checked.",
+      },
+      hasMore: {
+        type: "boolean",
+        description:
+          "More events are ready now. Request again with nextCursor right away; otherwise wait before the next poll.",
+      },
+    },
+    required: ["events", "nextCursor", "hasMore"],
+    description: "A page of workspace events.",
+  },
   listEventTriggers: {
     type: "object",
     properties: {
@@ -11452,6 +11637,26 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
                   required: ["slack", "email"],
                   description:
                     "Where to announce new content after a successful run: Slack posts to the organization's notification channel, email goes to the workspace owners.",
+                },
+                site: {
+                  type: "object",
+                  properties: {
+                    siteId: {
+                      type: "string",
+                      minLength: 1,
+                      description:
+                        "Notra Site each generated blog post or changelog is published to, through a pull request on the Site's repository.",
+                    },
+                    autoMerge: {
+                      type: "boolean",
+                      default: false,
+                      description:
+                        "Merge the pull request without a person once every check passed, the Site preview built, only the post's files changed and the workspace is under its daily auto-merge limit. Otherwise it stays open and the workspace is emailed. Off by default: a person merges it.",
+                    },
+                  },
+                  required: ["siteId"],
+                  description:
+                    "Publish each generated blog post or changelog to this Notra Site through a pull request. A person merges it unless autoMerge is true; then Notra merges it once checks pass, the Site preview built and only the post's files changed. Other output types ignore it.",
                 },
               },
               description:
@@ -14213,6 +14418,16 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
               description:
                 "`todo`: a problem only a person can fix. `draft`: an Autopilot draft waiting for review. `readiness`: a failing agent readiness check. `gap`: a content gap nobody is writing.",
             },
+            kind: {
+              type: "string",
+              description:
+                "What to do, machine-readable. A to-do's kind (`crawlers_blocked`, `page_not_indexed`, …), `review_site_fix`, `review_post`, `fix_readiness_check`, `write_content`. Shelf Space pages have their own list, `listGeoShelfNext`.",
+            },
+            why: {
+              type: "string",
+              description: "Why it is worth doing, in plain language, with the evidence Notra has.",
+            },
+            suggestedAction: { type: "string", description: "What to do first, in one or two sentences." },
             category: {
               type: "string",
               enum: [
@@ -14346,6 +14561,9 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
             "rank",
             "featured",
             "source",
+            "kind",
+            "why",
+            "suggestedAction",
             "category",
             "score",
             "title",
@@ -15126,6 +15344,26 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
                   description:
                     "Where to announce new content after a successful run: Slack posts to the organization's notification channel, email goes to the workspace owners.",
                 },
+                site: {
+                  type: "object",
+                  properties: {
+                    siteId: {
+                      type: "string",
+                      minLength: 1,
+                      description:
+                        "Notra Site each generated blog post or changelog is published to, through a pull request on the Site's repository.",
+                    },
+                    autoMerge: {
+                      type: "boolean",
+                      default: false,
+                      description:
+                        "Merge the pull request without a person once every check passed, the Site preview built, only the post's files changed and the workspace is under its daily auto-merge limit. Otherwise it stays open and the workspace is emailed. Off by default: a person merges it.",
+                    },
+                  },
+                  required: ["siteId"],
+                  description:
+                    "Publish each generated blog post or changelog to this Notra Site through a pull request. A person merges it unless autoMerge is true; then Notra merges it once checks pass, the Site preview built and only the post's files changed. Other output types ignore it.",
+                },
               },
               description:
                 "Writing and notification settings for generated content, or null or absent when none are set.",
@@ -15555,6 +15793,8 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
                 "geo.scan.failed",
                 "geo.alert.triggered",
                 "autopilot.run.finished",
+                "autopilot.finding.proposed",
+                "autopilot.brief.ready",
                 "feedback.received",
               ],
               description: "Type of event the delivery carries.",
@@ -15636,6 +15876,8 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
                   "geo.scan.failed",
                   "geo.alert.triggered",
                   "autopilot.run.finished",
+                  "autopilot.finding.proposed",
+                  "autopilot.brief.ready",
                   "feedback.received",
                 ],
               },
@@ -16346,6 +16588,10 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
       path: { type: "string", description: "Path of the post's file in the repository." },
       pullRequestNumber: { type: "integer", description: "Number of the publishing pull request on GitHub." },
       pullRequestUrl: { type: "string", description: "URL of the publishing pull request on GitHub." },
+      autoMerge: {
+        type: "boolean",
+        description: "Whether Notra merges the pull request once every guard passes. False means a person merges it.",
+      },
       organization: {
         type: "object",
         properties: {
@@ -16361,7 +16607,7 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
         description: "Workspace the request ran in.",
       },
     },
-    required: ["operation", "branchName", "path", "pullRequestNumber", "pullRequestUrl", "organization"],
+    required: ["operation", "branchName", "path", "pullRequestNumber", "pullRequestUrl", "autoMerge", "organization"],
     description: "The pull request that publishes the post to the Site's repository.",
   },
   publishSite: {
@@ -17147,6 +17393,12 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
                               description:
                                 "Whether the pull request is merged at the scheduled time. When false, it is only opened or updated.",
                             },
+                            guarded: {
+                              type: "boolean",
+                              description:
+                                "The merge waits for green checks and a built Site preview, touches only the post's files and counts toward the daily auto-merge limit. If a check fails, the pull request stays open for a person.",
+                            },
+                            siteId: { type: "string", description: "Notra Site the pull request publishes to." },
                           },
                           required: ["destination", "repositoryId", "merge"],
                         },
@@ -18240,6 +18492,26 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
                 required: ["slack", "email"],
                 description:
                   "Where to announce new content after a successful run: Slack posts to the organization's notification channel, email goes to the workspace owners.",
+              },
+              site: {
+                type: "object",
+                properties: {
+                  siteId: {
+                    type: "string",
+                    minLength: 1,
+                    description:
+                      "Notra Site each generated blog post or changelog is published to, through a pull request on the Site's repository.",
+                  },
+                  autoMerge: {
+                    type: "boolean",
+                    default: false,
+                    description:
+                      "Merge the pull request without a person once every check passed, the Site preview built, only the post's files changed and the workspace is under its daily auto-merge limit. Otherwise it stays open and the workspace is emailed. Off by default: a person merges it.",
+                  },
+                },
+                required: ["siteId"],
+                description:
+                  "Publish each generated blog post or changelog to this Notra Site through a pull request. A person merges it unless autoMerge is true; then Notra merges it once checks pass, the Site preview built and only the post's files changed. Other output types ignore it.",
               },
             },
             description:
@@ -19788,6 +20060,26 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
                 required: ["slack", "email"],
                 description:
                   "Where to announce new content after a successful run: Slack posts to the organization's notification channel, email goes to the workspace owners.",
+              },
+              site: {
+                type: "object",
+                properties: {
+                  siteId: {
+                    type: "string",
+                    minLength: 1,
+                    description:
+                      "Notra Site each generated blog post or changelog is published to, through a pull request on the Site's repository.",
+                  },
+                  autoMerge: {
+                    type: "boolean",
+                    default: false,
+                    description:
+                      "Merge the pull request without a person once every check passed, the Site preview built, only the post's files changed and the workspace is under its daily auto-merge limit. Otherwise it stays open and the workspace is emailed. Off by default: a person merges it.",
+                  },
+                },
+                required: ["siteId"],
+                description:
+                  "Publish each generated blog post or changelog to this Notra Site through a pull request. A person merges it unless autoMerge is true; then Notra merges it once checks pass, the Site preview built and only the post's files changed. Other output types ignore it.",
               },
             },
             description:
