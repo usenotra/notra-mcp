@@ -157,6 +157,7 @@ function toFailure(error: unknown): McpEventsFailure {
   }
   if (error.status === 401 || error.status === 403) return new McpEventsFailure("forbidden", error.message);
   if (error.status === 400) return new McpEventsFailure("invalid_params", error.message);
+  if (error.status === 429) return new McpEventsFailure("resource_exhausted", error.message, { limit: "rate" });
   return new McpEventsFailure("internal_error", error.message);
 }
 

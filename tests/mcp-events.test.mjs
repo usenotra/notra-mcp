@@ -152,6 +152,7 @@ test("API errors map to the extension's JSON-RPC codes", async () => {
     [400, { error: "x", code: "unsupported", reason: "deliveryMode" }, -32026, { feature: "deliveryMode" }],
     [400, { error: "x", code: "invalid_params" }, -32602, undefined],
     [403, { error: "Forbidden" }, -32024, undefined],
+    [429, { error: "Rate limit exceeded" }, -32025, { limit: "rate" }],
   ];
   for (const [status, body, code, data] of cases) {
     reply = () => [status, body];
