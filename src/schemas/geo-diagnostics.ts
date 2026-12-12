@@ -1,5 +1,5 @@
 import * as z from "zod";
-import { apiObjectOutputSchema, apiResponsePropertySchema } from "../utils/output-schema.js";
+import { apiResponsePropertySchema } from "../utils/output-schema.js";
 import { trafficClassificationSchema } from "./geo-traffic.js";
 import { geoResourceIdSchema, geoWindowShape, projectIdSchema } from "./geo-fields.js";
 
@@ -11,28 +11,6 @@ export const getGeoSnapshotSchema = z.object({
 export const getGeoChangesSchema = z.object({ projectId: projectIdSchema });
 
 export const listGeoWhatsNextSchema = z.object({ projectId: projectIdSchema });
-
-const whatsNextItemSchema = (apiResponsePropertySchema("listGeoWhatsNext", "items") as z.ZodArray<z.ZodObject>).element;
-
-/**
- * What's next items with their action fields declared, so clients find them in
- * tools/list. Optional until usenotra/notra#3729 is in the production spec;
- * regenerating the output schemas then makes them required there.
- */
-export const geoWhatsNextOutputSchema = apiObjectOutputSchema("listGeoWhatsNext").extend({
-  items: z.array(
-    whatsNextItemSchema.extend({
-      kind: z
-        .string()
-        .optional()
-        .describe(
-          "What to do, machine-readable: a to-do kind, review_site_fix, review_post, fix_readiness_check or write_content.",
-        ),
-      why: z.string().optional().describe("Why it is worth doing, in plain language, with Notra's evidence."),
-      suggestedAction: z.string().optional().describe("What to do first, in one or two sentences."),
-    }),
-  ),
-});
 
 export const getGeoPromptHistorySchema = z.object({
   projectId: projectIdSchema,

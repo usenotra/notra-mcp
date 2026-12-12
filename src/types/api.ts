@@ -428,6 +428,7 @@ interface Schedule {
   outputConfig: {
     publishDestination?: PublishDestination;
     brandVoiceId?: string;
+    site?: ScheduleSiteTarget;
   } | null;
   enabled: boolean;
   autoPublish: boolean;
@@ -452,6 +453,12 @@ export interface ScheduleDeleteResponse {
   organization: Organization;
 }
 
+/** Site that each generated blog post or changelog opens a pull request on. */
+export interface ScheduleSiteTarget {
+  siteId: string;
+  autoMerge?: boolean;
+}
+
 export interface CreateScheduleRequest {
   name: string;
   sourceType: ScheduleSourceType;
@@ -466,6 +473,7 @@ export interface CreateScheduleRequest {
   outputConfig?: {
     publishDestination?: PublishDestination;
     brandVoiceId?: string;
+    site?: ScheduleSiteTarget;
   };
   enabled: boolean;
   autoPublish?: boolean;
@@ -486,6 +494,7 @@ export interface UpdateScheduleRequest {
   outputConfig?: {
     publishDestination?: PublishDestination | null;
     brandVoiceId?: string | null;
+    site?: ScheduleSiteTarget | null;
   } | null;
   enabled?: boolean;
   autoPublish?: boolean;

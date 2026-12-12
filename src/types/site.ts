@@ -210,4 +210,5 @@ export interface PublishSitePostResponse {
   path: string;
   pullRequestNumber: number;
   pullRequestUrl: string;
+  autoMerge: boolean;
 }
