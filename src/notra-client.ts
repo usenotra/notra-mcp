@@ -650,11 +650,15 @@ export class NotraClient {
     );
   }
 
-  async publishPostToSite(siteId: string, postId: string): Promise<PublishSitePostResponse> {
-    return this.request<PublishSitePostResponse, { postId: string }>("POST", sitePath(siteId, "/publications"), {
-      body: { postId },
-      timeoutMs: SITE_PUBLISH_TIMEOUT_MS,
-    });
+  async publishPostToSite(siteId: string, postId: string, autoMerge?: boolean): Promise<PublishSitePostResponse> {
+    return this.request<PublishSitePostResponse, { postId: string; autoMerge?: boolean }>(
+      "POST",
+      sitePath(siteId, "/publications"),
+      {
+        body: autoMerge === undefined ? { postId } : { postId, autoMerge },
+        timeoutMs: SITE_PUBLISH_TIMEOUT_MS,
+      },
+    );
   }
 
   async updatePost(postId: string, body: UpdatePostRequest): Promise<PostResponse> {

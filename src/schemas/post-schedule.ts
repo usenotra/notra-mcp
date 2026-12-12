@@ -42,7 +42,7 @@ export const schedulePostRequestSchema = z.object({
             .boolean()
             .optional()
             .describe(
-              "Merge the pull request at publishing time. Default false: Notra only opens or updates the pull request and a person merges it. Set true only when the user explicitly asked to publish without review.",
+              "Merge the pull request at publishing time. Default false: Notra only opens or updates the pull request and a person merges it. With true, Notra merges only once checks pass, the Site preview built and only the post's files changed; otherwise it stays open for a person. Set true only when the user explicitly asked to publish without review.",
             ),
         }),
         z.object({

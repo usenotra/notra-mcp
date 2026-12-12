@@ -187,6 +187,15 @@ export const createSitePostPreviewSchema = z.object({
 
 export const sitePostSchema = z.object({ siteId: siteIdSchema, postId: postIdSchema });
 
+export const publishSitePostSchema = sitePostSchema.extend({
+  autoMerge: z
+    .boolean()
+    .optional()
+    .describe(
+      "Merge the pull request without a person once every check passed, the Site preview built, only the post's files changed, nobody commented and the workspace is under its daily auto-merge limit; otherwise it stays open and the workspace is emailed. Defaults to false. Set true only when the user explicitly asked to publish without review.",
+    ),
+});
+
 export const getSitePostPreviewSchema = sitePostSchema.extend({
   waitSeconds: z
     .number()

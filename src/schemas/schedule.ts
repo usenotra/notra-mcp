@@ -88,6 +88,20 @@ export const schedulePayloadSchema = z.object({
         .describe(
           "Brand identity ID, from list_brand_identities, whose voice each run writes in. Omit to use the default brand identity.",
         ),
+      site: z
+        .object({
+          siteId: z.string().min(1).describe("Notra Site ID, from list_sites"),
+          autoMerge: z
+            .boolean()
+            .optional()
+            .describe(
+              "Merge each pull request without a person once every check passed, the Site preview built, only the post's files changed and the workspace is under its daily auto-merge limit; otherwise it stays open and the workspace is emailed. Defaults to false. Set true only when the user explicitly asked to publish without review.",
+            ),
+        })
+        .optional()
+        .describe(
+          "Publish each generated blog post or changelog to this Notra Site through a pull request that a person merges, unless autoMerge is true.",
+        ),
     })
     .optional()
     .describe("Optional publishing and voice settings"),
@@ -147,6 +161,21 @@ export const updateScheduleSchema = z
           .optional()
           .describe(
             "Brand identity ID, from list_brand_identities, whose voice each run writes in. null switches to the default brand identity; omit to keep it.",
+          ),
+        site: z
+          .object({
+            siteId: z.string().min(1).describe("Notra Site ID, from list_sites"),
+            autoMerge: z
+              .boolean()
+              .optional()
+              .describe(
+                "Merge each pull request without a person once every check passed, the Site preview built, only the post's files changed and the workspace is under its daily auto-merge limit; otherwise it stays open and the workspace is emailed. Defaults to false. Set true only when the user explicitly asked to publish without review.",
+              ),
+          })
+          .nullable()
+          .optional()
+          .describe(
+            "Publish each generated blog post or changelog to this Notra Site through a pull request that a person merges, unless autoMerge is true. null removes it; omit to keep it.",
           ),
       })
       .nullable()
