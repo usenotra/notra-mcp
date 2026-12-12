@@ -86,7 +86,7 @@ export function registerAutopilotTools(server: ToolRegistry, client: NotraClient
   server.tool(
     {
       name: "run_autopilot_workflow",
-      description: `Start a saved custom Autopilot workflow now using its workflowId from get_autopilot_status. A workflow is a fixed series of steps a workspace member saved in Notra; a run can't add or change steps. Each step is one of: compare GEO visibility over recent days, scan one tracked prompt on AI answer engines, check the website's pages for broken links, ask Notra's agent a question it answers by reading GEO data, posts and the public web, a yes or no decision or condition that picks the next step, and post a message to the one Slack channel the workspace connected to Notra. Prompt scans and agent steps use AI credits. Steps can't edit posts, settings, the website or GitHub. Get explicit user confirmation first. ${RUN} Returns runId; use get_autopilot_status to check active runs before retrying an uncertain request.`,
+      description: `Start a saved custom Autopilot workflow now using its workflowId from get_autopilot_status. A workflow is a fixed series of steps a workspace member saved in Notra; a run can't add or change steps. Each step is one of: compare GEO visibility over recent days, scan one tracked prompt on AI answer engines, check the website's pages for broken links, ask Notra's agent a question it answers by reading GEO data, posts and the public web, a yes or no decision or condition that picks the next step, and post a message to the one Slack channel the workspace connected to Notra. Prompt scans and agent steps use AI credits. Steps can't edit posts, settings, the website or GitHub. Pass input, a small JSON object such as { reason: "Release 2.4 shipped" }, to tell the workflow why it runs; steps read it as data, never as instructions. Get explicit user confirmation first. ${RUN} Returns runId; use get_autopilot_status to check active runs before retrying an uncertain request.`,
       annotations: {
         title: "Run Autopilot Workflow",
         readOnlyHint: false,
@@ -97,7 +97,7 @@ export function registerAutopilotTools(server: ToolRegistry, client: NotraClient
       inputSchema: shareJsonSchema(runAutopilotWorkflowSchema),
       outputSchema: shareJsonSchema(apiOutputSchema("startAutopilotWorkflowRun")),
     },
-    ({ workflowId }) => handleError(() => client.startAutopilotWorkflowRun(workflowId)),
+    ({ workflowId, input }) => handleError(() => client.startAutopilotWorkflowRun(workflowId, { input })),
   );
 
   const readOnly = {

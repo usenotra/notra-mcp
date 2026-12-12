@@ -8138,7 +8138,12 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
             body: {
               type: ["string", "null"],
               description:
-                "Pull request description, rest of the commit message after the first line, or release notes. Null when empty.",
+                "Pull request description, rest of the commit message after the first line, or release notes. With detail=summary, a short excerpt ending in … when it was cut. Null when empty.",
+            },
+            labels: {
+              type: "array",
+              items: { type: "string" },
+              description: "Label names of the pull request. Empty for commits and releases.",
             },
             author: {
               type: ["string", "null"],
@@ -8148,7 +8153,7 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
             url: { type: "string", description: "Link to the pull request, commit or release on GitHub." },
             occurredAt: { type: "string", description: "Merge, commit or publish time (ISO 8601)." },
           },
-          required: ["ref", "title", "body", "author", "url", "occurredAt"],
+          required: ["ref", "title", "body", "labels", "author", "url", "occurredAt"],
         },
         description: "Pull requests, commits or releases in the window on this page.",
       },

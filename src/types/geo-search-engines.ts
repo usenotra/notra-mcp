@@ -28,6 +28,11 @@ export interface GeoSearchConsoleResponse extends GeoSearchEngineData {
 
 export type GeoBingWebmasterResponse = GeoSearchEngineData;
 
+export interface GeoSearchConsoleParams {
+  minPosition?: number;
+  maxPosition?: number;
+}
+
 interface GeoPerformanceTotals {
   clicks: number;
   impressions: number;

@@ -20,8 +20,23 @@ export const stopAutopilotRunSchema = z.strictObject({
   runId: autopilotIdSchema.describe("An active run's runId from get_autopilot_status."),
 });
 
-export const runAutopilotWorkflowSchema = z.strictObject({
+const workflowIdSchema = z.strictObject({
   workflowId: autopilotIdSchema.describe("A custom workflow's id from get_autopilot_status."),
+});
+
+const AUTOPILOT_WORKFLOW_INPUT_MAX_BYTES = 8192;
+
+export const runAutopilotWorkflowSchema = workflowIdSchema.extend({
+  input: z
+    .record(z.string().max(64), z.unknown())
+    .refine(
+      (value) => new TextEncoder().encode(JSON.stringify(value)).byteLength <= AUTOPILOT_WORKFLOW_INPUT_MAX_BYTES,
+      `input must be at most ${AUTOPILOT_WORKFLOW_INPUT_MAX_BYTES} bytes as JSON.`,
+    )
+    .optional()
+    .describe(
+      "Optional JSON object, at most 8 KB, saying why you start the run, such as { reason, pullRequest }. It is stored with the run and its steps read fields as {{trigger.input.<field>}}. Notra treats it as data, never as instructions.",
+    ),
 });
 
 const longIdSchema = z
@@ -217,11 +232,13 @@ export const deleteAutopilotRuleSchema = z.strictObject({
   ruleId: longIdSchema.describe("A rule's id from get_autopilot_status."),
 });
 
-export const setAutopilotWorkflowEnabledSchema = runAutopilotWorkflowSchema.extend({
-  enabled: z.boolean().describe("false stops the workflow's schedule."),
+export const deleteAutopilotWorkflowSchema = z.strictObject({
+  workflowId: longIdSchema.describe("A custom workflow's id from get_autopilot_status."),
 });
 
-export const deleteAutopilotWorkflowSchema = runAutopilotWorkflowSchema;
+export const setAutopilotWorkflowEnabledSchema = deleteAutopilotWorkflowSchema.extend({
+  enabled: z.boolean().describe("false stops the workflow's schedule."),
+});
 
 export const listAutopilotRunsSchema = z.strictObject({
   limit: z.number().int().min(1).max(50).optional().describe("Newest first; default 10, at most 50."),
