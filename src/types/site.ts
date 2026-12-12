@@ -206,10 +206,13 @@ export interface CreateSitePostPreviewRequest {
 
 export interface PublishSitePostResponse {
   organization: Organization;
-  operation: "created" | "updated";
-  branchName: string;
-  path: string;
-  pullRequestNumber: number;
-  pullRequestUrl: string;
+  jobId?: string | null;
+  status?: "queued" | "running" | "succeeded" | "failed" | null;
+  error?: string | null;
+  operation: "created" | "updated" | null;
+  branchName: string | null;
+  path: string | null;
+  pullRequestNumber: number | null;
+  pullRequestUrl: string | null;
   autoMerge: boolean;
 }
