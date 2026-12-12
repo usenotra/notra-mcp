@@ -288,7 +288,7 @@ export function registerSiteTools(server: ToolRegistry, client: NotraClient) {
   server.tool(
     {
       name: "publish_post_to_site",
-      description: `Open a pull request that adds a saved blog post or changelog, with its images and frontmatter, to a Site's GitHub repository, or update the post's open pull request. The post goes live once someone merges the pull request, or with autoMerge once Notra's guarded auto-merge does; it is never committed straight to the production branch. Publishing runs as a background job: this call waits up to waitSeconds for it and returns the job. While status is still queued or running, call get_site_publication instead of publishing again; calling this again while the job runs returns the same job and never opens a second pull request. When it failed, tell the user error; the empty branch it created was deleted, so it is safe to publish again once the cause is fixed. ${PUBLICATION_FIELDS}`,
+      description: `Open a pull request that adds a saved blog post or changelog, with its images and frontmatter, to a Site's GitHub repository, or update the post's open pull request. The post goes live once someone merges the pull request, or with autoMerge once Notra's guarded auto-merge does; it is never committed straight to the production branch. Publishing runs as a background job: this call waits up to waitSeconds for it and returns the job. While status is still queued or running, call get_site_publication instead of publishing again; calling this again while the job runs returns the same job and never opens a second pull request. When it failed, tell the user error; the empty branch it created was deleted, so it is safe to publish again once the cause is fixed. If it failed because the Site already has a file at the post's path that Notra didn't publish, ask the user before publishing again with updateExisting. When another request is publishing or updating the same post, the call retries once if that request should finish within waitSeconds; otherwise it fails with HTTP 409 and "Retry after Ns", so call it again after that delay. ${PUBLICATION_FIELDS}`,
       annotations: {
         title: "Publish Post to Site",
         readOnlyHint: false,
@@ -301,10 +301,10 @@ export function registerSiteTools(server: ToolRegistry, client: NotraClient) {
         apiObjectOutputSchema("publishPostToSite").partial({ jobId: true, status: true, error: true }),
       ),
     },
-    ({ siteId, postId, autoMerge, waitSeconds }) =>
+    ({ siteId, postId, autoMerge, updateExisting, waitSeconds }) =>
       handleError(async () =>
         waitForSitePublication(
-          (timeoutMs) => client.publishPostToSite(siteId, postId, autoMerge, timeoutMs),
+          (timeoutMs) => client.publishPostToSite(siteId, postId, { autoMerge, updateExisting }, timeoutMs),
           (timeoutMs) => client.getSitePublication(siteId, postId, timeoutMs),
           waitSeconds ?? SITE_PUBLICATION_MAX_WAIT_SECONDS,
         ),

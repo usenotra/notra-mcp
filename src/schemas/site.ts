@@ -206,6 +206,12 @@ export const publishSitePostSchema = sitePostSchema.extend({
     .describe(
       "Merge the pull request without a person once every check passed, the Site preview built, only the post's files changed, nobody commented and the workspace is under its daily auto-merge limit; otherwise it stays open and the workspace is emailed. Defaults to false. Set true only when the user explicitly asked to publish without review.",
     ),
+  updateExisting: z
+    .boolean()
+    .optional()
+    .describe(
+      "Replace a file the Site's repository already has at the post's path (for example a hand-written blog/<slug>.mdx) with this post. The file keeps its path, extension and any frontmatter keys Notra doesn't manage, the change always goes through a pull request, and the post is linked to the file afterwards so later edits sync to it. It still fails when another Notra post is published to that file. Defaults to false: the job fails, with the reason in error, when a file Notra didn't publish for this post is at the path. Set true only when the user confirmed the existing file should be replaced.",
+    ),
   waitSeconds: publicationWaitSchema,
 });
 
