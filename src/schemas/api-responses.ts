@@ -58,6 +58,7 @@ export type ApiOperationId =
   | "getBrandIdentityGeneration"
   | "getChat"
   | "getChatByExternalChannel"
+  | "getCredits"
   | "getEventTrigger"
   | "getFeedback"
   | "getGeoAgentReadiness"
@@ -3436,6 +3437,54 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
     },
     required: ["chatId", "title", "createdAt", "updatedAt", "pinnedAt"],
     description: "A chat session without its messages.",
+  },
+  getCredits: {
+    type: "object",
+    properties: {
+      organization: {
+        type: "object",
+        properties: {
+          id: {
+            type: "string",
+            description: "Workspace ID. Account API keys can send it, or the slug, as X-Notra-Organization-Id.",
+          },
+          slug: { type: "string", description: "URL-safe workspace handle, unique across Notra." },
+          name: { type: "string", description: "Workspace display name." },
+          logo: { type: ["string", "null"], description: "Workspace logo image URL. Null when none is set." },
+        },
+        required: ["id", "slug", "name", "logo"],
+        description: "Workspace the request ran in.",
+      },
+      credits: {
+        type: ["object", "null"],
+        properties: {
+          remaining: {
+            type: "number",
+            description: "AI credits left, in US cents. Can go below zero when overage is allowed.",
+          },
+          granted: {
+            type: "number",
+            description: "AI credits granted this period from the plan and top-ups, in US cents.",
+          },
+          used: { type: "number", description: "AI credits used this period, in US cents." },
+          unlimited: { type: "boolean", description: "True when the workspace's AI credits have no limit." },
+          overageAllowed: {
+            type: "boolean",
+            description: "True when AI work continues past the balance and is billed as overage.",
+          },
+          nextResetAt: {
+            type: ["string", "null"],
+            format: "date-time",
+            description: "When the included credits reset, as an ISO timestamp. Null when they don't reset.",
+          },
+        },
+        required: ["remaining", "granted", "used", "unlimited", "overageAllowed", "nextResetAt"],
+        description:
+          "Null when the workspace has no AI credits, for example on a plan that includes AI usage, or when billing is off in local development.",
+      },
+    },
+    required: ["organization", "credits"],
+    description: "The workspace's AI credit balance, read-only.",
   },
   getEventTrigger: {
     type: "object",

@@ -239,7 +239,7 @@ import type {
   SitePostPreviewResponse,
   StartSiteDeploymentResponse,
 } from "./types/site.js";
-import type { WorkspaceContextResponse } from "./types/workspace.js";
+import type { CreditsResponse, WorkspaceContextResponse } from "./types/workspace.js";
 import { describeApiError, readApiErrorMessage } from "./utils/api-error.js";
 import { withoutHiddenReadinessChecks } from "./utils/geo-agent-readiness.js";
 import { appendQueryParams } from "./utils/query-params.js";
@@ -1006,6 +1006,10 @@ export class NotraClient {
       withoutOrganization,
       timeoutMs,
     });
+  }
+
+  async getCredits(): Promise<CreditsResponse> {
+    return this.request<CreditsResponse>("GET", "/v1/me/credits");
   }
 
   async createProject(body: CreateProjectRequest): Promise<ProjectResponse> {
