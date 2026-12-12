@@ -12,25 +12,19 @@ export function shareOfVoiceViewMeta(
   visibility: GeoVisibilityTimeseriesResponse | null,
 ): Record<string, GeoShareOfVoiceViewTrend> {
   const brands = summary.points.map((point) => point.brand);
-  const wanted = new Set(brands);
-  const series = response.timeseries.filter((point) => wanted.has(point.brand));
-  const days = [
-    ...new Set([
-      ...response.timeseries.map((point) => point.day),
-      ...(visibility?.points.map((point) => point.day) ?? []),
-    ]),
-  ].sort();
+  const uniqueDays = new Set<string>();
+  for (const point of response.timeseries) uniqueDays.add(point.day);
+  for (const point of visibility?.points ?? []) uniqueDays.add(point.day);
+  const days = [...uniqueDays].sort();
   const dayIndex = new Map(days.map((day, index) => [day, index]));
   const mentionsOf = new Map(brands.map((brand) => [brand, days.map(() => 0)]));
-  for (const point of series) {
-    const values = mentionsOf.get(point.brand);
-    const index = dayIndex.get(point.day);
-    if (values && index !== undefined) values[index] += point.mentions;
-  }
   const totals = days.map(() => 0);
   for (const point of response.timeseries) {
     const index = dayIndex.get(point.day);
-    if (index !== undefined) totals[index] += point.mentions;
+    if (index === undefined) continue;
+    totals[index] += point.mentions;
+    const values = mentionsOf.get(point.brand);
+    if (values) values[index] += point.mentions;
   }
   let checks: number[] | null = null;
   if (visibility) {
