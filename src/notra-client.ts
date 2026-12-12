@@ -88,6 +88,7 @@ import type {
   EventTriggerResponse,
   ListEventTriggersParams,
 } from "./types/event-trigger.js";
+import type { EventListResponse, ListEventsParams } from "./types/event.js";
 import type {
   ListWebhookDeliveriesParams,
   WebhookDeliveryListResponse,
@@ -978,6 +979,10 @@ export class NotraClient {
 
   async retryWebhookDelivery(deliveryId: string): Promise<WebhookIdResponse> {
     return this.request<WebhookIdResponse>("POST", `/v1/webhooks/deliveries/${encodeURIComponent(deliveryId)}/retry`);
+  }
+
+  async listEvents(params?: ListEventsParams): Promise<EventListResponse> {
+    return this.request<EventListResponse>("GET", "/v1/events", { params });
   }
 
   async listFeedback(params?: ListFeedbackParams): Promise<FeedbackListResponse> {
