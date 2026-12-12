@@ -30,7 +30,9 @@ export const querySearchConsoleSchema = z
       .min(1)
       .max(4)
       .optional()
-      .describe("Group rows by these, in order. Defaults to [query]. Use [date] for a daily trend, [page] for pages."),
+      .describe(
+        "Group rows by these, in order. Defaults to [query]. Use [date] for a daily trend, [page] for pages. searchAppearance only works on its own; to break one appearance down, filter by it instead.",
+      ),
     type: searchTypeSchema,
     dataState: z
       .enum(["final", "all"])
@@ -74,6 +76,14 @@ export const querySearchConsoleSchema = z
   .refine(({ startDate, endDate }) => Boolean(startDate) === Boolean(endDate), {
     message: "Set both startDate and endDate, or neither",
     path: ["startDate"],
+  })
+  .refine(({ compare, dimensions }) => !compare || compare === "none" || !dimensions?.includes("date"), {
+    message: "compare can't be used with the date dimension",
+    path: ["compare"],
+  })
+  .refine(({ dimensions }) => !dimensions?.includes("searchAppearance") || dimensions.length === 1, {
+    message: "searchAppearance only works as the only dimension; filter by it to break one appearance down",
+    path: ["dimensions"],
   });
 
 export const listDecliningPagesSchema = z.object({
@@ -107,11 +117,10 @@ export const listOpportunitiesSchema = z
     minImpressions: z.number().int().min(1).optional().describe("Defaults to 100."),
     limit: z.number().int().min(1).max(100).optional().describe("Defaults to 25."),
   })
-  .refine(
-    ({ minPosition, maxPosition }) =>
-      minPosition === undefined || maxPosition === undefined || minPosition <= maxPosition,
-    { message: "maxPosition must be greater than or equal to minPosition", path: ["maxPosition"] },
-  );
+  .refine(({ minPosition = 5, maxPosition = 15 }) => minPosition <= maxPosition, {
+    message: "maxPosition must be greater than or equal to minPosition (defaults 5 and 15)",
+    path: ["maxPosition"],
+  });
 
 export const inspectUrlSchema = z.object({
   projectId: projectIdSchema,

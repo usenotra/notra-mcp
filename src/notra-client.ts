@@ -1787,7 +1787,7 @@ export class NotraClient {
 
   async inspectGeoSearchConsoleUrl(
     projectId: string,
-    params: GeoSearchConsoleInspectParams = { url: "" },
+    params: GeoSearchConsoleInspectParams,
   ): Promise<GeoSearchConsoleInspectionResponse> {
     return this.request<GeoSearchConsoleInspectionResponse>("GET", this.geoPath(projectId, "/search-console/inspect"), {
       params,

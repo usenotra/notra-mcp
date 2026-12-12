@@ -22,6 +22,10 @@ test("Search Console analytics needs both window dates or neither", () => {
   assert.equal(parse({ startDate: "2026-11-01" }), false);
   assert.equal(parse({ startDate: "2026-11-01", endDate: "2026-11-28" }), true);
   assert.equal(parse({ dimensions: [] }), false);
+  assert.equal(parse({ dimensions: ["date"], compare: "previous_year" }), false);
+  assert.equal(parse({ dimensions: ["date"], compare: "none" }), true);
+  assert.equal(parse({ dimensions: ["searchAppearance", "page"] }), false);
+  assert.equal(parse({ dimensions: ["searchAppearance"] }), true);
   assert.equal(parse({ filters: [{ dimension: "page", operator: "contains", expression: "/blog/" }] }), true);
 });
 
@@ -30,6 +34,8 @@ test("Search Console opportunities reject a reversed position range", () => {
     listOpportunitiesSchema.safeParse({ projectId: "test", minPosition, maxPosition }).success;
   assert.equal(parse(15, 5), false);
   assert.equal(parse(5, 5), true);
+  assert.equal(parse(undefined, 3), false);
+  assert.equal(parse(20, undefined), false);
 });
 
 test("URL inspection only takes http(s) URLs", () => {
