@@ -61,6 +61,7 @@ import type {
   ListOutreachPitchesParams,
   LogOutreachContactRequest,
   RunAutopilotRequest,
+  RunAutopilotWorkflowRequest,
   UpdateAutopilotSettingsRequest,
   UpdateOutreachPitchDetailsRequest,
   StartAutopilotRunResponse,
@@ -411,10 +412,14 @@ export class NotraClient {
     return this.request<StopAutopilotRunResponse>("POST", `/v1/autopilot/runs/${encodeURIComponent(runId)}/stop`);
   }
 
-  async startAutopilotWorkflowRun(workflowId: string): Promise<StartAutopilotWorkflowRunResponse> {
-    return this.request<StartAutopilotWorkflowRunResponse>(
+  async startAutopilotWorkflowRun(
+    workflowId: string,
+    body: RunAutopilotWorkflowRequest = {},
+  ): Promise<StartAutopilotWorkflowRunResponse> {
+    return this.request<StartAutopilotWorkflowRunResponse, RunAutopilotWorkflowRequest>(
       "POST",
       `/v1/autopilot/workflows/${encodeURIComponent(workflowId)}/run`,
+      body.input === undefined ? undefined : { body },
     );
   }
 

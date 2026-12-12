@@ -361,6 +361,13 @@ test("forwards status and run controls with the request's workspace and account 
       undefined,
       { runId: "workflow-run-1" },
     ],
+    [
+      "run_autopilot_workflow",
+      { workflowId: "workflow-1", input: { reason: "Release 2.4 shipped", pullRequest: 412 } },
+      "POST /v1/autopilot/workflows/workflow-1/run",
+      { input: { reason: "Release 2.4 shipped", pullRequest: 412 } },
+      { runId: "workflow-run-1" },
+    ],
   ];
   for (const [tool, args, route, body, expected] of calls) {
     const { result } = await callTool(tool, args);
@@ -495,6 +502,8 @@ test("rejects invalid inputs before calling the API and reports an API permissio
     ["run_autopilot", { kind: "bad-kind" }],
     ["stop_autopilot_run", { runId: "../escape" }],
     ["run_autopilot_workflow", {}],
+    ["run_autopilot_workflow", { workflowId: "workflow-1", input: "run it" }],
+    ["run_autopilot_workflow", { workflowId: "workflow-1", input: { note: "x".repeat(8200) } }],
     ["update_autopilot_settings", {}],
     ["update_autopilot_settings", { maxOpenPullRequests: 9 }],
     ["update_autopilot_settings", { jobs: { podcasts: true } }],

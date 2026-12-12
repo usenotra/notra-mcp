@@ -20,8 +20,23 @@ export const stopAutopilotRunSchema = z.strictObject({
   runId: autopilotIdSchema.describe("An active run's runId from get_autopilot_status."),
 });
 
-export const runAutopilotWorkflowSchema = z.strictObject({
+const workflowIdSchema = z.strictObject({
   workflowId: autopilotIdSchema.describe("A custom workflow's id from get_autopilot_status."),
+});
+
+const AUTOPILOT_WORKFLOW_INPUT_MAX_BYTES = 8192;
+
+export const runAutopilotWorkflowSchema = workflowIdSchema.extend({
+  input: z
+    .record(z.string().max(64), z.unknown())
+    .refine(
+      (value) => new TextEncoder().encode(JSON.stringify(value)).byteLength <= AUTOPILOT_WORKFLOW_INPUT_MAX_BYTES,
+      `input must be at most ${AUTOPILOT_WORKFLOW_INPUT_MAX_BYTES} bytes as JSON.`,
+    )
+    .optional()
+    .describe(
+      "Optional JSON object, at most 8 KB, saying why you start the run, such as { reason, pullRequest }. It is stored with the run and its steps read fields as {{trigger.input.<field>}}. Notra treats it as data, never as instructions.",
+    ),
 });
 
 const longIdSchema = z
