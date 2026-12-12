@@ -8,7 +8,7 @@ import type { Organization } from "./api.js";
 
 export type ListGeoShelfInput = z.infer<typeof listGeoShelfSchema>;
 export type UpdateGeoShelfEntryInput = z.infer<typeof updateGeoShelfEntrySchema>;
-export type CreateGeoShelfEntryInput = z.infer<typeof createGeoShelfEntrySchema>;
+export type CreateGeoShelfEntryInput = z.input<typeof createGeoShelfEntrySchema>;
 
 /** A Shelf Space page led by its next step; see the API's GeoShelfEntry for every field. */
 interface GeoShelfEntry {
@@ -18,7 +18,16 @@ interface GeoShelfEntry {
   title: string | null;
   kind: string;
   nextStep: {
-    kind: string;
+    kind:
+      | "get_listed"
+      | "add_link"
+      | "join_thread"
+      | "counter_page"
+      | "check_page"
+      | "keep_current"
+      | "wait_for_read"
+      | "monitor"
+      | "closed";
     actionable: boolean;
     priority: number;
     why: string;

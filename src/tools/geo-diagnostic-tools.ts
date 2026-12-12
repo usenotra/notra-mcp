@@ -12,6 +12,7 @@ import {
   listCitedSourceScoresSchema,
   listGeoSentimentEvidenceSchema,
   createGeoShelfEntrySchema,
+  geoWhatsNextOutputSchema,
   getGeoShelfEntrySchema,
   listGeoShelfNextSchema,
   listGeoShelfSchema,
@@ -56,7 +57,7 @@ export function registerGeoDiagnosticTools(server: ToolRegistry, client: NotraCl
         idempotentHint: true,
       },
       inputSchema: shareJsonSchema(listGeoWhatsNextSchema),
-      outputSchema: shareJsonSchema(apiOutputSchema("listGeoWhatsNext")),
+      outputSchema: shareJsonSchema(geoWhatsNextOutputSchema),
     },
     ({ projectId }) => handleError(() => client.listGeoWhatsNext(projectId)),
   );
@@ -245,7 +246,14 @@ export function registerGeoDiagnosticTools(server: ToolRegistry, client: NotraCl
       inputSchema: shareJsonSchema(updateGeoShelfEntrySchema),
       outputSchema: shareJsonSchema(apiOutputSchema("updateGeoShelfEntry")),
     },
-    ({ projectId, entryId, ...body }) => handleError(() => client.updateGeoShelfEntry(projectId, entryId, body)),
+    ({ projectId, entryId, dueAt, ...body }) =>
+      handleError(() =>
+        client.updateGeoShelfEntry(projectId, entryId, {
+          ...body,
+          // The API takes UTC only; an offset names the same instant.
+          ...(dueAt === undefined ? {} : { dueAt: dueAt === null ? null : new Date(dueAt).toISOString() }),
+        }),
+      ),
   );
 
   server.tool(

@@ -7,6 +7,54 @@ import { after, before, test } from "node:test";
 
 let api, mcp, endpoint;
 const apiRequests = [];
+const shelfBodies = [];
+
+function shelfEntry(id) {
+  return {
+    id,
+    url: "https://example.com/best-tools",
+    domain: "example.com",
+    title: "Best tools",
+    kind: "listicle",
+    ownership: "third_party",
+    origin: "scan",
+    readStatus: "ok",
+    nextStep: {
+      kind: "get_listed",
+      actionable: true,
+      priority: 290,
+      why: "Lists Other, not Example.",
+      suggestedAction: "Pitch the editor to add Example.",
+    },
+    evidence: {
+      citations30d: 9,
+      citationsTotal: 14,
+      promptCount: 5,
+      prompts: [],
+      engines: ["openai"],
+      lastCitedAt: day,
+    },
+    onPage: [
+      {
+        competitorId: null,
+        name: "Example",
+        domain: "example.com",
+        isYou: true,
+        status: "absent",
+        position: null,
+        hasLink: false,
+        excerpt: null,
+        checkedBy: "fetch",
+      },
+    ],
+    competitorsListed: ["Other"],
+    contacts: [],
+    ticket: null,
+    outreach: null,
+    dashboardUrl: "https://app.usenotra.com/example/geo/shelf-space?q=example.com",
+    updatedAt: day,
+  };
+}
 const day = "2026-11-01";
 const points = [
   ["crawler", 2],
@@ -134,6 +182,17 @@ before(
           hints: [{ code: "no_competitors_tracked", message: "Add competitors." }],
           organization,
         };
+      } else if (/\/geo\/shelf(\/|$)/.test(path)) {
+        const chunks = [];
+        for await (const chunk of req) chunks.push(chunk);
+        shelfBodies.push(chunks.length ? JSON.parse(Buffer.concat(chunks)) : null);
+        const entry = shelfEntry(path.split("/").at(-1));
+        data =
+          path.endsWith("/shelf") && req.method === "GET"
+            ? { entries: [entry], nextOffset: null, totalCount: 1852, filteredCount: 1, organization }
+            : path.endsWith("/next")
+              ? { entries: [entry], nextOffset: 1, totalCount: 1852, filteredCount: 259, organization }
+              : { entry, organization };
       } else if (path.endsWith("/whats-next")) {
         const item = {
           kind: "write_content",
@@ -494,4 +553,47 @@ test("what's next keeps the API's ranked items, featured flags and per-source de
   assert.equal(structuredContent.items[0].codingPrompt, "Allow GPTBot in robots.txt.");
   assert.equal(structuredContent.items[2].url, null);
   assert.deepEqual(structuredContent.items[3].gap.signal, { kind: "answers", engines: ["openai"] });
+});
+
+test("shelf tools call the Shelf Space routes and keep clearing values", async () => {
+  apiRequests.length = 0;
+  shelfBodies.length = 0;
+  const next = await rpc("tools/call", { name: "list_geo_shelf_next", arguments: { projectId: "active", limit: 3 } });
+  assert.equal(next.structuredContent.entries[0].nextStep.kind, "get_listed");
+  const list = await rpc("tools/call", { name: "list_geo_shelf", arguments: { projectId: "active", ticket: "mine" } });
+  assert.equal(list.structuredContent.totalCount, 1852);
+  const entry = await rpc("tools/call", {
+    name: "get_geo_shelf_entry",
+    arguments: { projectId: "active", entryId: "e1" },
+  });
+  assert.equal(entry.structuredContent.entry.id, "e1");
+  await rpc("tools/call", {
+    name: "update_geo_shelf_entry",
+    arguments: {
+      projectId: "active",
+      entryId: "e1",
+      assigneeMemberId: null,
+      dueAt: "2026-12-14T09:00:00-05:00",
+      onPage: [{ competitorId: null, status: "present" }],
+    },
+  });
+  await rpc("tools/call", {
+    name: "add_geo_shelf_entry",
+    arguments: { projectId: "active", url: "https://example.com/new-list" },
+  });
+
+  const shelf = apiRequests.filter((url) => /\/geo\/shelf(\/|$)/.test(url.pathname));
+  assert.deepEqual(
+    shelf.map((url) => url.pathname.replace(/^.*\/geo/, "")),
+    ["/shelf/next", "/shelf", "/shelf/e1", "/shelf/e1", "/shelf"],
+  );
+  assert.equal(shelf[0].searchParams.get("limit"), "3");
+  assert.equal(shelf[1].searchParams.get("ticket"), "mine");
+  assert.equal(shelf[1].searchParams.get("filter"), "next_steps");
+  assert.deepEqual(shelfBodies[3], {
+    assigneeMemberId: null,
+    dueAt: "2026-12-14T14:00:00.000Z",
+    onPage: [{ competitorId: null, status: "present" }],
+  });
+  assert.deepEqual(shelfBodies[4], { url: "https://example.com/new-list", openTicket: false });
 });
