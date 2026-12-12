@@ -15,6 +15,7 @@ export interface RequestOptions<
 }
 
 export type RequestScope = {
+  isToolVisible?: (name: string) => boolean;
   signal?: AbortSignal;
   auth?: AuthContext;
   organizationScope?: string;

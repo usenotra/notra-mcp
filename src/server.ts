@@ -44,6 +44,7 @@ import { registerSiteTools } from "./tools/site-tools.js";
 import { registerSkillTools } from "./tools/skill-tools.js";
 import { registerWebhookTools } from "./tools/webhook-tools.js";
 import { registerGetCreditsTool, registerListWorkspacesTool, registerWhoAmITool } from "./tools/workspace-tools.js";
+import { registerSettingsDirectory, registerNotificationTools } from "./tools/settings-tools.js";
 import type { AuthContext } from "./types/auth.js";
 import type { CreateServerOptions, NotraMcpServer, ToolRegistry } from "./types/server.js";
 import type { Toolset } from "./types/toolset.js";
@@ -97,6 +98,7 @@ const GEO_REGISTRARS: readonly Registrar[] = [
 ];
 
 const SHARED_REGISTRARS: readonly Registrar[] = [
+  registerSettingsDirectory,
   registerWhoAmITool,
   registerListWorkspacesTool,
   registerGetCreditsTool,
@@ -164,6 +166,7 @@ export function createServer(options: CreateServerOptions = {}): NotraMcpServer 
 
   register(CONTENT_REGISTRARS, "content");
   register(GEO_REGISTRARS, "geo");
+  register([registerNotificationTools], "settings");
   register([(registry, client) => registerAutopilotTools(registry, client, outreachEnabled)], "autopilot");
   if (outreachEnabled) register([registerAutopilotOutreachTools], "autopilot");
   register(SHARED_REGISTRARS);
@@ -192,10 +195,18 @@ export function createServer(options: CreateServerOptions = {}): NotraMcpServer 
   });
 
   server.use("mcp:tools/call", async (ctx, next) => {
-    if (!isVisible(ctx.params.name, requestToolsets(ctx.req))) {
+    const enabled = requestToolsets(ctx.req);
+    if (!isVisible(ctx.params.name, enabled)) {
       return { isError: true, content: [{ type: "text", text: `Tool ${ctx.params.name} not found` }] };
     }
-    return runInRequestScope({ auth: requestAuth(ctx.auth, ctx.req?.raw.headers), signal: ctx.req?.raw.signal }, next);
+    return runInRequestScope(
+      {
+        auth: requestAuth(ctx.auth, ctx.req?.raw.headers),
+        signal: ctx.req?.raw.signal,
+        isToolVisible: (name) => toolOwners.has(name) && isVisible(name, enabled),
+      },
+      next,
+    );
   });
 
   return server;

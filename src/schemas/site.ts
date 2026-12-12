@@ -187,6 +187,8 @@ export const createSitePostPreviewSchema = z.object({
 });
 
 const sitePostSchema = z.object({ siteId: siteIdSchema, postId: postIdSchema });
+const publicationId = z.string().regex(/^[A-Za-z0-9_-]{1,100}$/);
+export const sitePublicationSchema = z.strictObject({ siteId: publicationId, postId: publicationId });
 
 export const publishSitePostSchema = sitePostSchema.extend({
   autoMerge: z

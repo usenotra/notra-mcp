@@ -203,8 +203,9 @@ All toolsets are exposed by default. The [Autopilot outreach tools](#autopilot) 
 | `content`   | Posts, Sites, brand identities, integrations, schedules, event triggers, webhooks, skills, feedback inbox |
 | `geo`       | Projects and every GEO tool                                                                               |
 | `autopilot` | Autopilot settings, findings, rules, workflows, runs, the daily brief and opt-in outreach                 |
+| `settings`  | Workspace notification preferences                                                                        |
 
-Workspace tools and `submit_feedback` are always available.
+Workspace discovery, `list_settings`, `get_credits` and `submit_feedback` are independent of toolset filters.
 
 ```bash
 NOTRA_MCP_TOOLSETS=autopilot npx -y @usenotra/mcp
@@ -225,6 +226,14 @@ https://mcp.usenotra.com/mcp?toolsets=geo
 | `get_credits`     | Show the workspace's AI credit balance (read-only)                          |
 
 On `/mcp`, an account key can use one connection for several workspaces: send `X-Notra-Organization-Id: <id-or-slug>` on each request and change it on the next call. If your client cannot vary headers, pin the workspace with [`/mcp/<slug>`](#workspace-scoped-url) or `NOTRA_ORGANIZATION_ID` (stdio). OAuth tokens stay in their consent workspace.
+
+### Settings
+
+`list_settings` returns dashboard links and related tools for the selected workspace, filtered by the connection's toolsets. It does not grant access. If `selectionRequired` is true, select a workspace first. For account security, API keys, member changes, billing, marketing consent and other actions without tools, give the user the dashboard link. Never request secrets.
+
+`get_notification_settings` requires `notifications.read`. After confirming the workspace and changes with the user, call `update_notification_settings` with e.g. `{"expectedWorkspaceId":"ws_example","changes":{"dailySummary":false}}`. Use the ID from `list_settings` or `whoami`. The ID is a guard, not a selector. Only supplied toggles change. Writes require `notifications.write`, an active subscription and the current owner's OAuth connection or account key, not an organization key. Confirmation is an agent instruction, not an interactive approval gate.
+
+Deploy the dashboard handler first, then the API and finally the MCP server. The API uses the existing internal dashboard connection. A missing or unavailable handler fails closed.
 
 ### Autopilot
 
@@ -307,6 +316,7 @@ Notra Sites are hosted blogs and changelogs built from a GitHub repository. Sett
 | `reply_to_post_comment`    | Answer a comment thread as the signed-in user                                                     |
 | `resolve_post_comments`    | Mark threads done after your edit addressed them                                                  |
 | `publish_post_to_site`     | Open or update a pull request that adds a post to the Site's repository; it goes live once merged |
+| `get_site_publication`     | Read the last publication job, failure or pull request for a post on a Site                       |
 | `list_site_authors`        | List a site's blog.json authors, unpublished changes included, with post usage                    |
 | `upsert_site_author`       | Create or replace a site author, or rename one with `previousId`                                  |
 | `delete_site_author`       | Remove a site author                                                                              |
@@ -555,11 +565,17 @@ Page views and outbound link clicks from the notra.js script, plus history impor
 
 Queries from Google Search Console and Bing Webmaster Tools, plus Google AI Overview performance. Connect accounts and turn Google data on or off in the dashboard.
 
-| Tool                                    | Description                                                                                                                      |
-| --------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| `get_geo_search_console`                | Search Console connection and synced queries, with AI Overview clicks and impressions; filter by `minPosition` and `maxPosition` |
-| `get_geo_search_console_ai_performance` | Live AI Overviews and AI Mode totals, pages and queries for the last 28 days                                                     |
-| `get_geo_bing_webmaster`                | Bing Webmaster Tools connection and synced queries                                                                               |
+| Tool                                      | Description                                                                                                                      |
+| ----------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `get_geo_search_console`                  | Search Console connection and synced queries, with AI Overview clicks and impressions; filter by `minPosition` and `maxPosition` |
+| `get_geo_search_console_ai_performance`   | Live AI Overviews and AI Mode totals, pages and queries for the last 28 days                                                     |
+| `query_geo_search_console_analytics`      | Live performance by dimension, filters, dates and comparison window                                                              |
+| `list_geo_search_console_declining_pages` | Pages losing clicks                                                                                                              |
+| `list_geo_search_console_opportunities`   | Query and page pairs near page one                                                                                               |
+| `inspect_geo_search_console_url`          | Read Google's indexing diagnosis for a URL, cached by default                                                                    |
+| `get_geo_search_console_sitemaps`         | Read submitted sitemaps and their errors                                                                                         |
+| `list_geo_search_console_sites`           | List properties readable by the connected Google account                                                                         |
+| `get_geo_bing_webmaster`                  | Bing Webmaster Tools connection and synced queries                                                                               |
 
 ### MCP server analytics
 

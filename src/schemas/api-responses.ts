@@ -78,6 +78,7 @@ export type ApiOperationId =
   | "getGeoScan"
   | "getGeoSearchConsole"
   | "getGeoSearchConsoleAiPerformance"
+  | "getGeoSearchConsoleSitemaps"
   | "getGeoSentiment"
   | "getGeoSentimentAnalysis"
   | "getGeoSettings"
@@ -100,6 +101,7 @@ export type ApiOperationId =
   | "getGeoWebAnalyticsBreakdowns"
   | "getGeoWebAnalyticsUtm"
   | "getGitHubActivity"
+  | "getNotificationSettings"
   | "getOutreachMailbox"
   | "getOutreachPitch"
   | "getPost"
@@ -112,6 +114,7 @@ export type ApiOperationId =
   | "getSite"
   | "getSiteDeployment"
   | "getSitePostPreview"
+  | "getSitePublication"
   | "getSkill"
   | "getWebhookDelivery"
   | "getWorkspaces"
@@ -119,6 +122,7 @@ export type ApiOperationId =
   | "importGeoCompetitors"
   | "importGeoPrompts"
   | "importSiteAuthors"
+  | "inspectGeoSearchConsoleUrl"
   | "issueGeoIngestToken"
   | "laterOutreachPitch"
   | "listAgentChats"
@@ -144,6 +148,9 @@ export type ApiOperationId =
   | "listGeoPrompts"
   | "listGeoPromptSuggestions"
   | "listGeoScans"
+  | "listGeoSearchConsoleDecliningPages"
+  | "listGeoSearchConsoleOpportunities"
+  | "listGeoSearchConsoleSites"
   | "listGeoSentimentEvidence"
   | "listGeoSequences"
   | "listGeoShelf"
@@ -174,6 +181,7 @@ export type ApiOperationId =
   | "planGeoContentBrief"
   | "publishPostToSite"
   | "publishSite"
+  | "queryGeoSearchConsoleAnalytics"
   | "redeploySiteDeployment"
   | "releaseGeoContentClaim"
   | "replaceGeoHandoffClaim"
@@ -212,6 +220,7 @@ export type ApiOperationId =
   | "updateGeoSequence"
   | "updateGeoSettings"
   | "updateGeoShelfEntry"
+  | "updateNotificationSettings"
   | "updateOutreachPitchDetails"
   | "updatePost"
   | "updateProject"
@@ -6133,6 +6142,93 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
     },
     required: ["performance", "organization"],
   },
+  getGeoSearchConsoleSitemaps: {
+    type: "object",
+    properties: {
+      siteUrl: {
+        type: ["string", "null"],
+        description: "The Search Console property read, such as `sc-domain:example.com` or `https://example.com/`.",
+      },
+      unavailable: {
+        type: ["string", "null"],
+        enum: ["not_connected", "reauth_required", "no_property", "data_disabled", null],
+        description:
+          "Why there is no data: `not_connected`, `reauth_required` (an owner has to reconnect in the dashboard), `no_property` (no Search Console property picked for this project) or `data_disabled` (the project turned Google Search data off). Null when the data is there.",
+      },
+      health: {
+        type: ["object", "null"],
+        properties: {
+          status: { type: "string", enum: ["ok", "warning", "error", "none"] },
+          summary: { type: "string" },
+          totals: {
+            type: "object",
+            properties: {
+              sitemaps: { type: "integer" },
+              withErrors: { type: "integer" },
+              withWarnings: { type: "integer" },
+              pending: { type: "integer" },
+              stale: { type: "integer" },
+              submittedUrls: { type: "integer" },
+            },
+            required: ["sitemaps", "withErrors", "withWarnings", "pending", "stale", "submittedUrls"],
+          },
+          sitemaps: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: {
+                path: { type: "string" },
+                type: { type: ["string", "null"] },
+                isIndex: { type: "boolean" },
+                isPending: { type: "boolean" },
+                lastSubmitted: { type: ["string", "null"] },
+                lastDownloaded: { type: ["string", "null"] },
+                errors: { type: "integer" },
+                warnings: { type: "integer" },
+                contents: {
+                  type: "array",
+                  items: {
+                    type: "object",
+                    properties: { type: { type: "string" }, submitted: { type: "integer" } },
+                    required: ["type", "submitted"],
+                  },
+                },
+                issues: { type: "array", items: { type: "string" } },
+              },
+              required: [
+                "path",
+                "type",
+                "isIndex",
+                "isPending",
+                "lastSubmitted",
+                "lastDownloaded",
+                "errors",
+                "warnings",
+                "contents",
+                "issues",
+              ],
+            },
+          },
+        },
+        required: ["status", "summary", "totals", "sitemaps"],
+      },
+      organization: {
+        type: "object",
+        properties: {
+          id: {
+            type: "string",
+            description: "Workspace ID. Account API keys can send it, or the slug, as X-Notra-Organization-Id.",
+          },
+          slug: { type: "string", description: "URL-safe workspace handle, unique across Notra." },
+          name: { type: "string", description: "Workspace display name." },
+          logo: { type: ["string", "null"], description: "Workspace logo image URL. Null when none is set." },
+        },
+        required: ["id", "slug", "name", "logo"],
+        description: "Workspace the request ran in.",
+      },
+    },
+    required: ["siteUrl", "unavailable", "health", "organization"],
+  },
   getGeoSentiment: {
     type: "object",
     properties: {
@@ -8784,6 +8880,25 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
     required: ["integration", "type", "since", "until", "items", "pagination", "organization"],
     description: "One page of GitHub activity for a connected repository.",
   },
+  getNotificationSettings: {
+    type: "object",
+    properties: {
+      scheduledContentCreation: { type: "boolean" },
+      scheduledContentFailed: { type: "boolean" },
+      scheduledContentSkipped: { type: "boolean" },
+      dailySummary: { type: "boolean" },
+      autopilotDrafts: { type: "boolean" },
+      autopilotUsage: { type: "boolean" },
+    },
+    required: [
+      "scheduledContentCreation",
+      "scheduledContentFailed",
+      "scheduledContentSkipped",
+      "dailySummary",
+      "autopilotDrafts",
+      "autopilotUsage",
+    ],
+  },
   getOutreachMailbox: {
     type: "object",
     properties: {
@@ -9135,8 +9250,56 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
         ],
         description: "Null when no post with this ID exists in the organization; the response is still 200.",
       },
+      githubSync: {
+        type: ["object", "null"],
+        properties: {
+          jobId: { type: "string", description: "The sync job." },
+          status: {
+            type: "string",
+            enum: ["queued", "running", "succeeded", "failed"],
+            description:
+              "queued or running while the sync runs in the background, then succeeded or failed. Read the post again with GET /v1/posts/{postId} to follow it.",
+          },
+          error: {
+            type: ["string", "null"],
+            description:
+              "Why the sync failed. A queued sync that GitHub turned away keeps the reason here while it waits to retry.",
+          },
+          skipped: {
+            type: "boolean",
+            description:
+              "The sync succeeded without changing GitHub, for example because the pull request was closed or merged.",
+          },
+          pullRequestNumber: {
+            type: ["integer", "null"],
+            description: "The pull request the sync updated, once it succeeded.",
+          },
+          pullRequestUrl: { type: ["string", "null"], description: "URL of that pull request." },
+          nextAttemptAt: {
+            type: ["string", "null"],
+            description:
+              "When a queued sync runs next, as an ISO 8601 timestamp, for example after a rate limit resets.",
+          },
+          updatedAt: {
+            type: "string",
+            description: "When the job was queued, or when it finished, as an ISO 8601 timestamp.",
+          },
+        },
+        required: [
+          "jobId",
+          "status",
+          "error",
+          "skipped",
+          "pullRequestNumber",
+          "pullRequestUrl",
+          "nextAttemptAt",
+          "updatedAt",
+        ],
+        description:
+          "The latest sync of the post's edits to GitHub. Null when the post was never synced through the API.",
+      },
     },
-    required: ["organization", "post"],
+    required: ["organization", "post", "githubSync"],
     description: "The requested post, or null when it does not exist.",
   },
   getPostAgentReach: {
@@ -10148,6 +10311,79 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
     required: ["preview", "organization"],
     description: "The post's private preview on the Site.",
   },
+  getSitePublication: {
+    type: "object",
+    properties: {
+      jobId: {
+        type: ["string", "null"],
+        description:
+          "The publication job. Null from GET when the post was never published to this Site through this endpoint.",
+      },
+      status: {
+        type: ["string", "null"],
+        enum: ["queued", "running", "succeeded", "failed", null],
+        description:
+          "queued or running while the job publishes in the background, then succeeded or failed. Poll GET /v1/sites/{siteId}/publications/{postId} until it is no longer queued or running. Null when there is no job.",
+      },
+      error: {
+        type: ["string", "null"],
+        description:
+          "Why the job failed. A queued job that GitHub turned away keeps the reason here while it waits to retry.",
+      },
+      operation: {
+        type: ["string", "null"],
+        enum: ["created", "updated", null],
+        description:
+          "created when a new pull request was opened, updated when the post's open pull request was updated. Null until the job succeeds.",
+      },
+      branchName: {
+        type: ["string", "null"],
+        description:
+          "Branch the pull request merges from, once known. A queued update of an open pull request reports its branch right away.",
+      },
+      path: { type: ["string", "null"], description: "Path of the post's file in the repository, once known." },
+      pullRequestNumber: {
+        type: ["integer", "null"],
+        description:
+          "Number of the publishing pull request on GitHub, once known. A post that already has an open pull request reports it right away; retries update it and never open a second one.",
+      },
+      pullRequestUrl: {
+        type: ["string", "null"],
+        description: "URL of the publishing pull request on GitHub, once known.",
+      },
+      autoMerge: {
+        type: "boolean",
+        description: "Whether Notra merges the pull request once every guard passes. False means a person merges it.",
+      },
+      organization: {
+        type: "object",
+        properties: {
+          id: {
+            type: "string",
+            description: "Workspace ID. Account API keys can send it, or the slug, as X-Notra-Organization-Id.",
+          },
+          slug: { type: "string", description: "URL-safe workspace handle, unique across Notra." },
+          name: { type: "string", description: "Workspace display name." },
+          logo: { type: ["string", "null"], description: "Workspace logo image URL. Null when none is set." },
+        },
+        required: ["id", "slug", "name", "logo"],
+        description: "Workspace the request ran in.",
+      },
+    },
+    required: [
+      "jobId",
+      "status",
+      "error",
+      "operation",
+      "branchName",
+      "path",
+      "pullRequestNumber",
+      "pullRequestUrl",
+      "autoMerge",
+      "organization",
+    ],
+    description: "The job that publishes the post to the Site's repository, with its pull request once known.",
+  },
   getSkill: {
     type: "object",
     properties: {
@@ -10661,6 +10897,178 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
     ],
     description:
       "The Site's authors after the import, with the ids that were written and those whose avatar was skipped.",
+  },
+  inspectGeoSearchConsoleUrl: {
+    type: "object",
+    properties: {
+      siteUrl: {
+        type: ["string", "null"],
+        description: "The Search Console property read, such as `sc-domain:example.com` or `https://example.com/`.",
+      },
+      unavailable: {
+        type: ["string", "null"],
+        enum: ["not_connected", "reauth_required", "no_property", "data_disabled", null],
+        description:
+          "Why there is no data: `not_connected`, `reauth_required` (an owner has to reconnect in the dashboard), `no_property` (no Search Console property picked for this project) or `data_disabled` (the project turned Google Search data off). Null when the data is there.",
+      },
+      url: { type: "string" },
+      inspectedAt: { type: ["string", "null"] },
+      cached: { type: "boolean", description: "True when the answer comes from the last 12 hours' cache." },
+      inspection: {
+        type: ["object", "null"],
+        properties: {
+          verdict: { type: "string", description: "PASS when indexed; FAIL or NEUTRAL (excluded) otherwise." },
+          coverageState: {
+            type: ["string", "null"],
+            description: "Google's words, such as `Crawled - currently not indexed`.",
+          },
+          lastCrawlAt: { type: ["string", "null"] },
+          robotsTxtState: { type: ["string", "null"] },
+          indexingState: { type: ["string", "null"] },
+          pageFetchState: { type: ["string", "null"] },
+          googleCanonical: { type: ["string", "null"] },
+          userCanonical: { type: ["string", "null"] },
+          crawledAs: { type: ["string", "null"] },
+          sitemaps: { type: "array", items: { type: "string" } },
+          referringUrls: {
+            type: "array",
+            items: { type: "string" },
+            description: "Pages Google found linking here. Empty for a page nothing links to.",
+          },
+          inspectionResultLink: { type: ["string", "null"] },
+          mobileUsability: {
+            type: ["object", "null"],
+            properties: {
+              verdict: { type: ["string", "null"] },
+              issues: {
+                type: "array",
+                items: {
+                  type: "object",
+                  properties: { message: { type: "string" }, severity: { type: ["string", "null"] } },
+                  required: ["message", "severity"],
+                },
+              },
+            },
+            required: ["verdict", "issues"],
+            description: "Google deprecated this check; usually null.",
+          },
+          amp: {
+            type: ["object", "null"],
+            properties: {
+              verdict: { type: ["string", "null"] },
+              issues: {
+                type: "array",
+                items: {
+                  type: "object",
+                  properties: { message: { type: "string" }, severity: { type: ["string", "null"] } },
+                  required: ["message", "severity"],
+                },
+              },
+              ampUrl: { type: ["string", "null"] },
+            },
+            required: ["verdict", "issues", "ampUrl"],
+          },
+          richResults: {
+            type: ["object", "null"],
+            properties: {
+              verdict: { type: ["string", "null"] },
+              items: {
+                type: "array",
+                items: {
+                  type: "object",
+                  properties: {
+                    type: { type: "string" },
+                    name: { type: ["string", "null"] },
+                    issues: {
+                      type: "array",
+                      items: {
+                        type: "object",
+                        properties: { message: { type: "string" }, severity: { type: ["string", "null"] } },
+                        required: ["message", "severity"],
+                      },
+                    },
+                  },
+                  required: ["type", "name", "issues"],
+                },
+              },
+            },
+            required: ["verdict", "items"],
+          },
+          diagnosis: {
+            type: "object",
+            properties: {
+              indexed: { type: "boolean" },
+              cause: {
+                type: "string",
+                enum: [
+                  "indexed",
+                  "noindex",
+                  "robots_blocked",
+                  "not_found",
+                  "soft_404",
+                  "server_error",
+                  "redirect",
+                  "access_denied",
+                  "canonical_elsewhere",
+                  "discovered_not_crawled",
+                  "crawled_not_indexed",
+                  "unknown_to_google",
+                  "other",
+                ],
+              },
+              summary: { type: "string" },
+              fix: { type: ["string", "null"] },
+              fixInSiteCode: {
+                type: "boolean",
+                description:
+                  "True when the fix is a change to the site (noindex, robots.txt, a 404, redirects, canonicals), not waiting or asking Google.",
+              },
+            },
+            required: ["indexed", "cause", "summary", "fix", "fixInSiteCode"],
+          },
+        },
+        required: [
+          "verdict",
+          "coverageState",
+          "lastCrawlAt",
+          "robotsTxtState",
+          "indexingState",
+          "pageFetchState",
+          "googleCanonical",
+          "userCanonical",
+          "crawledAs",
+          "sitemaps",
+          "referringUrls",
+          "inspectionResultLink",
+          "mobileUsability",
+          "amp",
+          "richResults",
+          "diagnosis",
+        ],
+      },
+      budget: {
+        type: ["object", "null"],
+        properties: { used: { type: "integer" }, limit: { type: "integer" } },
+        required: ["used", "limit"],
+        description:
+          "Fresh inspections the API spent today for this property, out of its daily share of Google's 2,000.",
+      },
+      organization: {
+        type: "object",
+        properties: {
+          id: {
+            type: "string",
+            description: "Workspace ID. Account API keys can send it, or the slug, as X-Notra-Organization-Id.",
+          },
+          slug: { type: "string", description: "URL-safe workspace handle, unique across Notra." },
+          name: { type: "string", description: "Workspace display name." },
+          logo: { type: ["string", "null"], description: "Workspace logo image URL. Null when none is set." },
+        },
+        required: ["id", "slug", "name", "logo"],
+        description: "Workspace the request ran in.",
+      },
+    },
+    required: ["siteUrl", "unavailable", "url", "inspectedAt", "cached", "inspection", "budget", "organization"],
   },
   issueGeoIngestToken: {
     type: "object",
@@ -13414,6 +13822,224 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
     },
     required: ["scans", "pagination", "organization"],
     description: "One page of the project's scans and the workspace they belong to.",
+  },
+  listGeoSearchConsoleDecliningPages: {
+    type: "object",
+    properties: {
+      siteUrl: {
+        type: ["string", "null"],
+        description: "The Search Console property read, such as `sc-domain:example.com` or `https://example.com/`.",
+      },
+      unavailable: {
+        type: ["string", "null"],
+        enum: ["not_connected", "reauth_required", "no_property", "data_disabled", null],
+        description:
+          "Why there is no data: `not_connected`, `reauth_required` (an owner has to reconnect in the dashboard), `no_property` (no Search Console property picked for this project) or `data_disabled` (the project turned Google Search data off). Null when the data is there.",
+      },
+      range: {
+        type: ["object", "null"],
+        properties: { startDate: { type: "string" }, endDate: { type: "string" } },
+        required: ["startDate", "endDate"],
+      },
+      comparisonRange: {
+        type: ["object", "null"],
+        properties: { startDate: { type: "string" }, endDate: { type: "string" } },
+        required: ["startDate", "endDate"],
+      },
+      totals: {
+        type: ["object", "null"],
+        properties: {
+          current: {
+            type: "object",
+            properties: {
+              clicks: { type: "number" },
+              impressions: { type: "number" },
+              ctr: { type: "number", description: "Click-through rate from 0 to 1." },
+              position: { type: "number", description: "Average position, weighted by impressions. 0 when unknown." },
+            },
+            required: ["clicks", "impressions", "ctr", "position"],
+          },
+          previous: {
+            type: "object",
+            properties: {
+              clicks: { type: "number" },
+              impressions: { type: "number" },
+              ctr: { type: "number", description: "Click-through rate from 0 to 1." },
+              position: { type: "number", description: "Average position, weighted by impressions. 0 when unknown." },
+            },
+            required: ["clicks", "impressions", "ctr", "position"],
+          },
+        },
+        required: ["current", "previous"],
+        description: "The whole property in both windows.",
+      },
+      complete: {
+        type: "boolean",
+        description:
+          "False when the current window had too many pages to read in time, so some pages that lost clicks may be missing. Ask again with a shorter window or a higher minClicks.",
+      },
+      pages: {
+        type: "array",
+        items: {
+          type: "object",
+          properties: {
+            page: { type: "string" },
+            current: {
+              type: "object",
+              properties: {
+                clicks: { type: "number" },
+                impressions: { type: "number" },
+                ctr: { type: "number", description: "Click-through rate from 0 to 1." },
+                position: { type: "number", description: "Average position, weighted by impressions. 0 when unknown." },
+              },
+              required: ["clicks", "impressions", "ctr", "position"],
+            },
+            previous: {
+              type: "object",
+              properties: {
+                clicks: { type: "number" },
+                impressions: { type: "number" },
+                ctr: { type: "number", description: "Click-through rate from 0 to 1." },
+                position: { type: "number", description: "Average position, weighted by impressions. 0 when unknown." },
+              },
+              required: ["clicks", "impressions", "ctr", "position"],
+            },
+            clicksLost: { type: "number" },
+            clicksChange: { type: "number", description: "Share of clicks lost, from -1 (all) to 0." },
+            impressionsChange: {
+              type: "number",
+              description:
+                "Relative change in impressions. Falling impressions mean less demand or lost rankings; steady impressions with fewer clicks point at the snippet or AI answers taking the click.",
+            },
+            positionChange: { type: "number", description: "Positive when the page ranks lower than before." },
+          },
+          required: [
+            "page",
+            "current",
+            "previous",
+            "clicksLost",
+            "clicksChange",
+            "impressionsChange",
+            "positionChange",
+          ],
+        },
+      },
+      organization: {
+        type: "object",
+        properties: {
+          id: {
+            type: "string",
+            description: "Workspace ID. Account API keys can send it, or the slug, as X-Notra-Organization-Id.",
+          },
+          slug: { type: "string", description: "URL-safe workspace handle, unique across Notra." },
+          name: { type: "string", description: "Workspace display name." },
+          logo: { type: ["string", "null"], description: "Workspace logo image URL. Null when none is set." },
+        },
+        required: ["id", "slug", "name", "logo"],
+        description: "Workspace the request ran in.",
+      },
+    },
+    required: ["siteUrl", "unavailable", "range", "comparisonRange", "totals", "complete", "pages", "organization"],
+  },
+  listGeoSearchConsoleOpportunities: {
+    type: "object",
+    properties: {
+      siteUrl: {
+        type: ["string", "null"],
+        description: "The Search Console property read, such as `sc-domain:example.com` or `https://example.com/`.",
+      },
+      unavailable: {
+        type: ["string", "null"],
+        enum: ["not_connected", "reauth_required", "no_property", "data_disabled", null],
+        description:
+          "Why there is no data: `not_connected`, `reauth_required` (an owner has to reconnect in the dashboard), `no_property` (no Search Console property picked for this project) or `data_disabled` (the project turned Google Search data off). Null when the data is there.",
+      },
+      range: {
+        type: ["object", "null"],
+        properties: { startDate: { type: "string" }, endDate: { type: "string" } },
+        required: ["startDate", "endDate"],
+      },
+      complete: {
+        type: "boolean",
+        description:
+          "False when the property has more than 50,000 query and page pairs in the window, so pairs past that were not checked. Google returns pairs by clicks, so the unchecked ones get the fewest clicks.",
+      },
+      opportunities: {
+        type: "array",
+        items: {
+          type: "object",
+          properties: {
+            clicks: { type: "number" },
+            impressions: { type: "number" },
+            ctr: { type: "number", description: "Click-through rate from 0 to 1." },
+            position: { type: "number", description: "Average position, weighted by impressions. 0 when unknown." },
+            query: { type: "string" },
+            page: { type: "string", description: "The page Google ranks for the query." },
+          },
+          required: ["clicks", "impressions", "ctr", "position", "query", "page"],
+        },
+      },
+      organization: {
+        type: "object",
+        properties: {
+          id: {
+            type: "string",
+            description: "Workspace ID. Account API keys can send it, or the slug, as X-Notra-Organization-Id.",
+          },
+          slug: { type: "string", description: "URL-safe workspace handle, unique across Notra." },
+          name: { type: "string", description: "Workspace display name." },
+          logo: { type: ["string", "null"], description: "Workspace logo image URL. Null when none is set." },
+        },
+        required: ["id", "slug", "name", "logo"],
+        description: "Workspace the request ran in.",
+      },
+    },
+    required: ["siteUrl", "unavailable", "range", "complete", "opportunities", "organization"],
+  },
+  listGeoSearchConsoleSites: {
+    type: "object",
+    properties: {
+      unavailable: {
+        type: ["string", "null"],
+        enum: ["not_connected", "reauth_required", "no_property", "data_disabled", null],
+        description:
+          "Why there is no data: `not_connected`, `reauth_required` (an owner has to reconnect in the dashboard), `no_property` (no Search Console property picked for this project) or `data_disabled` (the project turned Google Search data off). Null when the data is there.",
+      },
+      selectedSiteUrl: {
+        type: ["string", "null"],
+        description: "The Search Console property read, such as `sc-domain:example.com` or `https://example.com/`.",
+      },
+      sites: {
+        type: "array",
+        items: {
+          type: "object",
+          properties: {
+            siteUrl: { type: "string" },
+            permissionLevel: {
+              type: ["string", "null"],
+              description: "siteOwner, siteFullUser or siteRestrictedUser. Unverified properties are left out.",
+            },
+            selected: { type: "boolean", description: "Whether this project reads this property." },
+          },
+          required: ["siteUrl", "permissionLevel", "selected"],
+        },
+      },
+      organization: {
+        type: "object",
+        properties: {
+          id: {
+            type: "string",
+            description: "Workspace ID. Account API keys can send it, or the slug, as X-Notra-Organization-Id.",
+          },
+          slug: { type: "string", description: "URL-safe workspace handle, unique across Notra." },
+          name: { type: "string", description: "Workspace display name." },
+          logo: { type: ["string", "null"], description: "Workspace logo image URL. Null when none is set." },
+        },
+        required: ["id", "slug", "name", "logo"],
+        description: "Workspace the request ran in.",
+      },
+    },
+    required: ["unavailable", "selectedSiteUrl", "sites", "organization"],
   },
   listGeoSentimentEvidence: {
     type: "object",
@@ -16601,16 +17227,43 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
   publishPostToSite: {
     type: "object",
     properties: {
-      operation: {
-        type: "string",
-        enum: ["created", "updated"],
+      jobId: {
+        type: ["string", "null"],
         description:
-          "created when a new pull request was opened, updated when the post's open pull request was updated.",
+          "The publication job. Null from GET when the post was never published to this Site through this endpoint.",
       },
-      branchName: { type: "string", description: "Branch the pull request merges from." },
-      path: { type: "string", description: "Path of the post's file in the repository." },
-      pullRequestNumber: { type: "integer", description: "Number of the publishing pull request on GitHub." },
-      pullRequestUrl: { type: "string", description: "URL of the publishing pull request on GitHub." },
+      status: {
+        type: ["string", "null"],
+        enum: ["queued", "running", "succeeded", "failed", null],
+        description:
+          "queued or running while the job publishes in the background, then succeeded or failed. Poll GET /v1/sites/{siteId}/publications/{postId} until it is no longer queued or running. Null when there is no job.",
+      },
+      error: {
+        type: ["string", "null"],
+        description:
+          "Why the job failed. A queued job that GitHub turned away keeps the reason here while it waits to retry.",
+      },
+      operation: {
+        type: ["string", "null"],
+        enum: ["created", "updated", null],
+        description:
+          "created when a new pull request was opened, updated when the post's open pull request was updated. Null until the job succeeds.",
+      },
+      branchName: {
+        type: ["string", "null"],
+        description:
+          "Branch the pull request merges from, once known. A queued update of an open pull request reports its branch right away.",
+      },
+      path: { type: ["string", "null"], description: "Path of the post's file in the repository, once known." },
+      pullRequestNumber: {
+        type: ["integer", "null"],
+        description:
+          "Number of the publishing pull request on GitHub, once known. A post that already has an open pull request reports it right away; retries update it and never open a second one.",
+      },
+      pullRequestUrl: {
+        type: ["string", "null"],
+        description: "URL of the publishing pull request on GitHub, once known.",
+      },
       autoMerge: {
         type: "boolean",
         description: "Whether Notra merges the pull request once every guard passes. False means a person merges it.",
@@ -16630,8 +17283,19 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
         description: "Workspace the request ran in.",
       },
     },
-    required: ["operation", "branchName", "path", "pullRequestNumber", "pullRequestUrl", "autoMerge", "organization"],
-    description: "The pull request that publishes the post to the Site's repository.",
+    required: [
+      "jobId",
+      "status",
+      "error",
+      "operation",
+      "branchName",
+      "path",
+      "pullRequestNumber",
+      "pullRequestUrl",
+      "autoMerge",
+      "organization",
+    ],
+    description: "The job that publishes the post to the Site's repository, with its pull request once known.",
   },
   publishSite: {
     type: "object",
@@ -16646,6 +17310,106 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
     },
     required: ["published", "commitSha", "deploymentQueued"],
     description: "Whether the Site's unpublished blog.json changes were committed and a production deployment queued.",
+  },
+  queryGeoSearchConsoleAnalytics: {
+    type: "object",
+    properties: {
+      siteUrl: {
+        type: ["string", "null"],
+        description: "The Search Console property read, such as `sc-domain:example.com` or `https://example.com/`.",
+      },
+      unavailable: {
+        type: ["string", "null"],
+        enum: ["not_connected", "reauth_required", "no_property", "data_disabled", null],
+        description:
+          "Why there is no data: `not_connected`, `reauth_required` (an owner has to reconnect in the dashboard), `no_property` (no Search Console property picked for this project) or `data_disabled` (the project turned Google Search data off). Null when the data is there.",
+      },
+      range: {
+        type: ["object", "null"],
+        properties: { startDate: { type: "string" }, endDate: { type: "string" } },
+        required: ["startDate", "endDate"],
+      },
+      comparisonRange: {
+        type: ["object", "null"],
+        properties: { startDate: { type: "string" }, endDate: { type: "string" } },
+        required: ["startDate", "endDate"],
+      },
+      firstIncompleteDate: {
+        type: ["string", "null"],
+        description: "With dataState all, days from this date on are still being filled in.",
+      },
+      rows: {
+        type: "array",
+        items: {
+          type: "object",
+          properties: {
+            clicks: { type: "number" },
+            impressions: { type: "number" },
+            ctr: { type: "number", description: "Click-through rate from 0 to 1." },
+            position: { type: "number", description: "Average position, weighted by impressions. 0 when unknown." },
+            keys: {
+              type: "object",
+              properties: {
+                query: { type: "string" },
+                page: { type: "string" },
+                country: { type: "string" },
+                device: { type: "string" },
+                searchAppearance: { type: "string" },
+                date: { type: "string" },
+              },
+              description: "One value per requested dimension.",
+            },
+            previous: {
+              type: ["object", "null"],
+              properties: {
+                clicks: { type: "number" },
+                impressions: { type: "number" },
+                ctr: { type: "number", description: "Click-through rate from 0 to 1." },
+                position: { type: "number", description: "Average position, weighted by impressions. 0 when unknown." },
+              },
+              required: ["clicks", "impressions", "ctr", "position"],
+              description:
+                "The same keys in the comparison window. Null without compare, or when Google had no row for them then.",
+            },
+          },
+          required: ["clicks", "impressions", "ctr", "position", "keys", "previous"],
+        },
+      },
+      nextStartRow: {
+        type: ["integer", "null"],
+        description: "Pass as startRow for the next page. Null on the last page.",
+      },
+      comparisonComplete: {
+        type: "boolean",
+        description:
+          "False when some rows' earlier metrics weren't looked up, because Google was too slow or the earlier window had more matching rows than Notra reads. Those rows have `previous: null` without having been checked. Ask again with a smaller rowLimit or fewer dimensions.",
+      },
+      organization: {
+        type: "object",
+        properties: {
+          id: {
+            type: "string",
+            description: "Workspace ID. Account API keys can send it, or the slug, as X-Notra-Organization-Id.",
+          },
+          slug: { type: "string", description: "URL-safe workspace handle, unique across Notra." },
+          name: { type: "string", description: "Workspace display name." },
+          logo: { type: ["string", "null"], description: "Workspace logo image URL. Null when none is set." },
+        },
+        required: ["id", "slug", "name", "logo"],
+        description: "Workspace the request ran in.",
+      },
+    },
+    required: [
+      "siteUrl",
+      "unavailable",
+      "range",
+      "comparisonRange",
+      "firstIncompleteDate",
+      "rows",
+      "nextStartRow",
+      "comparisonComplete",
+      "organization",
+    ],
   },
   redeploySiteDeployment: {
     type: "object",
@@ -19589,6 +20353,25 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
     },
     required: ["entry", "organization"],
   },
+  updateNotificationSettings: {
+    type: "object",
+    properties: {
+      scheduledContentCreation: { type: "boolean" },
+      scheduledContentFailed: { type: "boolean" },
+      scheduledContentSkipped: { type: "boolean" },
+      dailySummary: { type: "boolean" },
+      autopilotDrafts: { type: "boolean" },
+      autopilotUsage: { type: "boolean" },
+    },
+    required: [
+      "scheduledContentCreation",
+      "scheduledContentFailed",
+      "scheduledContentSkipped",
+      "dailySummary",
+      "autopilotDrafts",
+      "autopilotUsage",
+    ],
+  },
   updateOutreachPitchDetails: {
     type: "object",
     properties: {
@@ -19915,8 +20698,64 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
         ],
         description: "The post after the update was saved.",
       },
+      githubSync: {
+        allOf: [
+          {
+            type: ["object", "null"],
+            properties: {
+              jobId: { type: "string", description: "The sync job." },
+              status: {
+                type: "string",
+                enum: ["queued", "running", "succeeded", "failed"],
+                description:
+                  "queued or running while the sync runs in the background, then succeeded or failed. Read the post again with GET /v1/posts/{postId} to follow it.",
+              },
+              error: {
+                type: ["string", "null"],
+                description:
+                  "Why the sync failed. A queued sync that GitHub turned away keeps the reason here while it waits to retry.",
+              },
+              skipped: {
+                type: "boolean",
+                description:
+                  "The sync succeeded without changing GitHub, for example because the pull request was closed or merged.",
+              },
+              pullRequestNumber: {
+                type: ["integer", "null"],
+                description: "The pull request the sync updated, once it succeeded.",
+              },
+              pullRequestUrl: { type: ["string", "null"], description: "URL of that pull request." },
+              nextAttemptAt: {
+                type: ["string", "null"],
+                description:
+                  "When a queued sync runs next, as an ISO 8601 timestamp, for example after a rate limit resets.",
+              },
+              updatedAt: {
+                type: "string",
+                description: "When the job was queued, or when it finished, as an ISO 8601 timestamp.",
+              },
+            },
+            required: [
+              "jobId",
+              "status",
+              "error",
+              "skipped",
+              "pullRequestNumber",
+              "pullRequestUrl",
+              "nextAttemptAt",
+              "updatedAt",
+            ],
+            description:
+              "The latest sync of the post's edits to GitHub. Null when the post was never synced through the API.",
+          },
+          {
+            description:
+              "The GitHub sync this update queued, or the post's latest one when it queued none. Null when the post was never synced. The sync runs after the response; follow it with GET /v1/posts/{postId}.",
+          },
+        ],
+      },
     },
-    required: ["organization", "post"],
+    required: ["organization", "post", "githubSync"],
     description: "The updated post.",
   },
   updateProject: {

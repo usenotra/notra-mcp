@@ -1,5 +1,6 @@
 export const SERVER_INSTRUCTIONS = [
   "Notra: write, schedule and publish content, and track how AI assistants mention a brand (GEO).",
+  "Use `list_settings` to find settings tools or hand off to the dashboard. Confirm the workspace and exact notification changes with the user before updating. Never ask for keys or login codes.",
   "Confirm with the user before scans, sequence or persona runs, persona generation and content briefs (they use billed AI credits), and before `publish_site_design` or `force`. Only call `submit_feedback` when the user explicitly asks, with content they approved. Never send secrets, credentials, payment or health data, or unrelated personal information through tool inputs.",
   "Content: `list_integrations`, then `list_github_activity` shows what shipped. Draft with `create_post` or let Notra draft with `generate_post`, then publish with `update_post` or `schedule_post`.",
   "Sites (hosted blogs and changelogs): start with `list_sites`. `preview_post_on_site` builds a private preview, `publish_post_to_site` opens a publishing pull request, `get_site_deployment` explains failed builds. Author edits stay unpublished until `publish_site_design`; credit an author with its `site:<id>` ref in `update_post`'s `authorIds`.",
@@ -37,6 +38,7 @@ export const SERVER_CAPABILITY_SUMMARY = {
     "Posts, AI post generation from GitHub and Linear activity, scheduling, hosted Notra Sites with previews and publishing, brand identities, integrations, schedules, event triggers, webhooks, skills and the feedback inbox.",
   geo: "GEO projects, prompts, sequences and personas, scans, visibility, share of voice, sentiment, content gaps and briefs, cited sources and shelf space, ChatGPT Shopping, agent readiness, AI traffic, website and MCP server analytics.",
   autopilot: "Autopilot settings, findings, rules, workflows, runs and the daily brief, with opt-in outreach.",
+  settings: "Read and update workspace notification settings.",
   resources:
     "notra://geo/glossary (metric definitions and default windows) and notra://geo/reporting-guide (which tools to call).",
 };
