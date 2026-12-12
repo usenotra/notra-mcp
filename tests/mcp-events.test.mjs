@@ -221,3 +221,36 @@ test("events/* without a token gets the OAuth challenge", async () => {
   assert.match(response.headers.get("www-authenticate") ?? "", /resource_metadata/);
   assert.equal(requests.length, 0);
 });
+
+test("stdio serves 2026-07-28 clients that skip initialize and name the version in _meta", async () => {
+  const { spawn } = await import("node:child_process");
+  const { createInterface } = await import("node:readline");
+  const child = spawn(process.execPath, ["build/index.js"], {
+    env: {
+      PATH: process.env.PATH,
+      DOTENV_CONFIG_PATH: "/dev/null",
+      NOTRA_API_KEY: "test-account-key",
+      NOTRA_API_BASE: process.env.NOTRA_API_BASE,
+      MCP_USE_ANONYMIZED_TELEMETRY: "false",
+    },
+    stdio: ["pipe", "pipe", "ignore"],
+  });
+  const lines = createInterface({ input: child.stdout })[Symbol.asyncIterator]();
+  const meta = {
+    "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+    "io.modelcontextprotocol/clientCapabilities": {},
+  };
+  const call = async (id, method, params) => {
+    child.stdin.write(`${JSON.stringify({ jsonrpc: "2.0", id, method, params: { ...params, _meta: meta } })}\n`);
+    return JSON.parse((await lines.next()).value);
+  };
+  try {
+    const discover = await call(1, "server/discover", {});
+    assert.deepEqual(discover.result.capabilities.extensions["io.modelcontextprotocol/events"], {});
+    const subscribed = await call(2, "events/subscribe", subscribeParams);
+    assert.equal(subscribed.result.id, subscription.id);
+    assert.equal(requests.at(-1).url, "/v1/events/subscriptions");
+  } finally {
+    child.kill();
+  }
+});
