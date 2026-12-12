@@ -553,13 +553,19 @@ Page views and outbound link clicks from the notra.js script, plus history impor
 
 ### Search engines
 
-Queries from Google Search Console and Bing Webmaster Tools, plus Google AI Overview performance. Connect accounts and turn Google data on or off in the dashboard.
+Queries from Google Search Console and Bing Webmaster Tools, Google AI Overview performance, and live Search Console reports, URL inspection and sitemaps. All read-only: submit sitemaps and request indexing in Search Console. Connect accounts and turn Google data on or off in the dashboard.
 
-| Tool                                    | Description                                                                                                                      |
-| --------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| `get_geo_search_console`                | Search Console connection and synced queries, with AI Overview clicks and impressions; filter by `minPosition` and `maxPosition` |
-| `get_geo_search_console_ai_performance` | Live AI Overviews and AI Mode totals, pages and queries for the last 28 days                                                     |
-| `get_geo_bing_webmaster`                | Bing Webmaster Tools connection and synced queries                                                                               |
+| Tool                                      | Description                                                                                                                         |
+| ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `get_geo_search_console`                  | Search Console connection and synced queries, with AI Overview clicks and impressions; filter by `minPosition` and `maxPosition`    |
+| `get_geo_search_console_ai_performance`   | Live AI Overviews and AI Mode totals, pages and queries for the last 28 days                                                        |
+| `query_geo_search_console`                | Live Performance report: clicks, impressions, ctr and position by query, page, country, device, appearance or date, with comparison |
+| `list_geo_search_console_declining_pages` | Pages losing the most Google clicks against the previous period or year                                                             |
+| `list_geo_search_console_opportunities`   | Queries ranking at positions 5 to 15 with the page that ranks for them                                                              |
+| `inspect_geo_search_console_url`          | URL Inspection: index status, canonical, crawl and rich results, with the likely cause and fix                                      |
+| `get_geo_search_console_sitemaps`         | Submitted sitemaps with errors, warnings, pending and stale ones                                                                    |
+| `list_geo_search_console_sites`           | Search Console properties the connected account can read                                                                            |
+| `get_geo_bing_webmaster`                  | Bing Webmaster Tools connection and synced queries                                                                                  |
 
 ### MCP server analytics
 

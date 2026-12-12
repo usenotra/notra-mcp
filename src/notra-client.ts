@@ -201,8 +201,18 @@ import type {
 import type {
   GeoBingWebmasterResponse,
   GeoSearchConsoleAiPerformanceResponse,
+  GeoSearchConsoleAnalyticsParams,
+  GeoSearchConsoleAnalyticsResponse,
+  GeoSearchConsoleDecliningPagesParams,
+  GeoSearchConsoleDecliningPagesResponse,
+  GeoSearchConsoleInspectionResponse,
+  GeoSearchConsoleInspectParams,
+  GeoSearchConsoleOpportunitiesParams,
+  GeoSearchConsoleOpportunitiesResponse,
   GeoSearchConsoleParams,
   GeoSearchConsoleResponse,
+  GeoSearchConsoleSitemapsResponse,
+  GeoSearchConsoleSitesResponse,
 } from "./types/geo-search-engines.js";
 import type {
   GeoContentCitationsResponse,
@@ -1738,6 +1748,58 @@ export class NotraClient {
       "GET",
       this.geoPath(projectId, "/search-console/ai-performance"),
     );
+  }
+
+  async queryGeoSearchConsoleAnalytics(
+    projectId: string,
+    params?: GeoSearchConsoleAnalyticsParams,
+  ): Promise<GeoSearchConsoleAnalyticsResponse> {
+    return this.request<GeoSearchConsoleAnalyticsResponse>(
+      "GET",
+      this.geoPath(projectId, "/search-console/analytics"),
+      {
+        params,
+      },
+    );
+  }
+
+  async listGeoSearchConsoleDecliningPages(
+    projectId: string,
+    params?: GeoSearchConsoleDecliningPagesParams,
+  ): Promise<GeoSearchConsoleDecliningPagesResponse> {
+    return this.request<GeoSearchConsoleDecliningPagesResponse>(
+      "GET",
+      this.geoPath(projectId, "/search-console/declining-pages"),
+      { params },
+    );
+  }
+
+  async listGeoSearchConsoleOpportunities(
+    projectId: string,
+    params?: GeoSearchConsoleOpportunitiesParams,
+  ): Promise<GeoSearchConsoleOpportunitiesResponse> {
+    return this.request<GeoSearchConsoleOpportunitiesResponse>(
+      "GET",
+      this.geoPath(projectId, "/search-console/opportunities"),
+      { params },
+    );
+  }
+
+  async inspectGeoSearchConsoleUrl(
+    projectId: string,
+    params: GeoSearchConsoleInspectParams = { url: "" },
+  ): Promise<GeoSearchConsoleInspectionResponse> {
+    return this.request<GeoSearchConsoleInspectionResponse>("GET", this.geoPath(projectId, "/search-console/inspect"), {
+      params,
+    });
+  }
+
+  async getGeoSearchConsoleSitemaps(projectId: string): Promise<GeoSearchConsoleSitemapsResponse> {
+    return this.request<GeoSearchConsoleSitemapsResponse>("GET", this.geoPath(projectId, "/search-console/sitemaps"));
+  }
+
+  async listGeoSearchConsoleSites(projectId: string): Promise<GeoSearchConsoleSitesResponse> {
+    return this.request<GeoSearchConsoleSitesResponse>("GET", this.geoPath(projectId, "/search-console/sites"));
   }
 
   async getGeoBingWebmaster(projectId: string): Promise<GeoBingWebmasterResponse> {

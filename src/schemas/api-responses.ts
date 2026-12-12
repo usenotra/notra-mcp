@@ -78,6 +78,7 @@ export type ApiOperationId =
   | "getGeoScan"
   | "getGeoSearchConsole"
   | "getGeoSearchConsoleAiPerformance"
+  | "getGeoSearchConsoleSitemaps"
   | "getGeoSentiment"
   | "getGeoSentimentAnalysis"
   | "getGeoSettings"
@@ -119,6 +120,7 @@ export type ApiOperationId =
   | "importGeoCompetitors"
   | "importGeoPrompts"
   | "importSiteAuthors"
+  | "inspectGeoSearchConsoleUrl"
   | "issueGeoIngestToken"
   | "laterOutreachPitch"
   | "listAgentChats"
@@ -144,6 +146,9 @@ export type ApiOperationId =
   | "listGeoPrompts"
   | "listGeoPromptSuggestions"
   | "listGeoScans"
+  | "listGeoSearchConsoleDecliningPages"
+  | "listGeoSearchConsoleOpportunities"
+  | "listGeoSearchConsoleSites"
   | "listGeoSentimentEvidence"
   | "listGeoSequences"
   | "listGeoShelf"
@@ -174,6 +179,7 @@ export type ApiOperationId =
   | "planGeoContentBrief"
   | "publishPostToSite"
   | "publishSite"
+  | "queryGeoSearchConsoleAnalytics"
   | "redeploySiteDeployment"
   | "releaseGeoContentClaim"
   | "replaceGeoHandoffClaim"
@@ -6133,6 +6139,93 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
     },
     required: ["performance", "organization"],
   },
+  getGeoSearchConsoleSitemaps: {
+    type: "object",
+    properties: {
+      siteUrl: {
+        type: ["string", "null"],
+        description: "The Search Console property read, such as `sc-domain:example.com` or `https://example.com/`.",
+      },
+      unavailable: {
+        type: ["string", "null"],
+        enum: ["not_connected", "reauth_required", "no_property", "data_disabled", null],
+        description:
+          "Why there is no data: `not_connected`, `reauth_required` (an owner has to reconnect in the dashboard), `no_property` (no Search Console property picked for this project) or `data_disabled` (the project turned Google Search data off). Null when the data is there.",
+      },
+      health: {
+        type: ["object", "null"],
+        properties: {
+          status: { type: "string", enum: ["ok", "warning", "error", "none"] },
+          summary: { type: "string" },
+          totals: {
+            type: "object",
+            properties: {
+              sitemaps: { type: "integer" },
+              withErrors: { type: "integer" },
+              withWarnings: { type: "integer" },
+              pending: { type: "integer" },
+              stale: { type: "integer" },
+              submittedUrls: { type: "integer" },
+            },
+            required: ["sitemaps", "withErrors", "withWarnings", "pending", "stale", "submittedUrls"],
+          },
+          sitemaps: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: {
+                path: { type: "string" },
+                type: { type: ["string", "null"] },
+                isIndex: { type: "boolean" },
+                isPending: { type: "boolean" },
+                lastSubmitted: { type: ["string", "null"] },
+                lastDownloaded: { type: ["string", "null"] },
+                errors: { type: "integer" },
+                warnings: { type: "integer" },
+                contents: {
+                  type: "array",
+                  items: {
+                    type: "object",
+                    properties: { type: { type: "string" }, submitted: { type: "integer" } },
+                    required: ["type", "submitted"],
+                  },
+                },
+                issues: { type: "array", items: { type: "string" } },
+              },
+              required: [
+                "path",
+                "type",
+                "isIndex",
+                "isPending",
+                "lastSubmitted",
+                "lastDownloaded",
+                "errors",
+                "warnings",
+                "contents",
+                "issues",
+              ],
+            },
+          },
+        },
+        required: ["status", "summary", "totals", "sitemaps"],
+      },
+      organization: {
+        type: "object",
+        properties: {
+          id: {
+            type: "string",
+            description: "Workspace ID. Account API keys can send it, or the slug, as X-Notra-Organization-Id.",
+          },
+          slug: { type: "string", description: "URL-safe workspace handle, unique across Notra." },
+          name: { type: "string", description: "Workspace display name." },
+          logo: { type: ["string", "null"], description: "Workspace logo image URL. Null when none is set." },
+        },
+        required: ["id", "slug", "name", "logo"],
+        description: "Workspace the request ran in.",
+      },
+    },
+    required: ["siteUrl", "unavailable", "health", "organization"],
+  },
   getGeoSentiment: {
     type: "object",
     properties: {
@@ -10662,6 +10755,178 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
     description:
       "The Site's authors after the import, with the ids that were written and those whose avatar was skipped.",
   },
+  inspectGeoSearchConsoleUrl: {
+    type: "object",
+    properties: {
+      siteUrl: {
+        type: ["string", "null"],
+        description: "The Search Console property read, such as `sc-domain:example.com` or `https://example.com/`.",
+      },
+      unavailable: {
+        type: ["string", "null"],
+        enum: ["not_connected", "reauth_required", "no_property", "data_disabled", null],
+        description:
+          "Why there is no data: `not_connected`, `reauth_required` (an owner has to reconnect in the dashboard), `no_property` (no Search Console property picked for this project) or `data_disabled` (the project turned Google Search data off). Null when the data is there.",
+      },
+      url: { type: "string" },
+      inspectedAt: { type: ["string", "null"] },
+      cached: { type: "boolean", description: "True when the answer comes from the last 12 hours' cache." },
+      inspection: {
+        type: ["object", "null"],
+        properties: {
+          verdict: { type: "string", description: "PASS when indexed; FAIL or NEUTRAL (excluded) otherwise." },
+          coverageState: {
+            type: ["string", "null"],
+            description: "Google's words, such as `Crawled - currently not indexed`.",
+          },
+          lastCrawlAt: { type: ["string", "null"] },
+          robotsTxtState: { type: ["string", "null"] },
+          indexingState: { type: ["string", "null"] },
+          pageFetchState: { type: ["string", "null"] },
+          googleCanonical: { type: ["string", "null"] },
+          userCanonical: { type: ["string", "null"] },
+          crawledAs: { type: ["string", "null"] },
+          sitemaps: { type: "array", items: { type: "string" } },
+          referringUrls: {
+            type: "array",
+            items: { type: "string" },
+            description: "Pages Google found linking here. Empty for a page nothing links to.",
+          },
+          inspectionResultLink: { type: ["string", "null"] },
+          mobileUsability: {
+            type: ["object", "null"],
+            properties: {
+              verdict: { type: ["string", "null"] },
+              issues: {
+                type: "array",
+                items: {
+                  type: "object",
+                  properties: { message: { type: "string" }, severity: { type: ["string", "null"] } },
+                  required: ["message", "severity"],
+                },
+              },
+            },
+            required: ["verdict", "issues"],
+            description: "Google deprecated this check; usually null.",
+          },
+          amp: {
+            type: ["object", "null"],
+            properties: {
+              verdict: { type: ["string", "null"] },
+              issues: {
+                type: "array",
+                items: {
+                  type: "object",
+                  properties: { message: { type: "string" }, severity: { type: ["string", "null"] } },
+                  required: ["message", "severity"],
+                },
+              },
+              ampUrl: { type: ["string", "null"] },
+            },
+            required: ["verdict", "issues", "ampUrl"],
+          },
+          richResults: {
+            type: ["object", "null"],
+            properties: {
+              verdict: { type: ["string", "null"] },
+              items: {
+                type: "array",
+                items: {
+                  type: "object",
+                  properties: {
+                    type: { type: "string" },
+                    name: { type: ["string", "null"] },
+                    issues: {
+                      type: "array",
+                      items: {
+                        type: "object",
+                        properties: { message: { type: "string" }, severity: { type: ["string", "null"] } },
+                        required: ["message", "severity"],
+                      },
+                    },
+                  },
+                  required: ["type", "name", "issues"],
+                },
+              },
+            },
+            required: ["verdict", "items"],
+          },
+          diagnosis: {
+            type: "object",
+            properties: {
+              indexed: { type: "boolean" },
+              cause: {
+                type: "string",
+                enum: [
+                  "indexed",
+                  "noindex",
+                  "robots_blocked",
+                  "not_found",
+                  "soft_404",
+                  "server_error",
+                  "redirect",
+                  "access_denied",
+                  "canonical_elsewhere",
+                  "discovered_not_crawled",
+                  "crawled_not_indexed",
+                  "unknown_to_google",
+                  "other",
+                ],
+              },
+              summary: { type: "string" },
+              fix: { type: ["string", "null"] },
+              fixInSiteCode: {
+                type: "boolean",
+                description:
+                  "True when the fix is a change to the site (noindex, robots.txt, a 404, redirects, canonicals), not waiting or asking Google.",
+              },
+            },
+            required: ["indexed", "cause", "summary", "fix", "fixInSiteCode"],
+          },
+        },
+        required: [
+          "verdict",
+          "coverageState",
+          "lastCrawlAt",
+          "robotsTxtState",
+          "indexingState",
+          "pageFetchState",
+          "googleCanonical",
+          "userCanonical",
+          "crawledAs",
+          "sitemaps",
+          "referringUrls",
+          "inspectionResultLink",
+          "mobileUsability",
+          "amp",
+          "richResults",
+          "diagnosis",
+        ],
+      },
+      budget: {
+        type: ["object", "null"],
+        properties: { used: { type: "integer" }, limit: { type: "integer" } },
+        required: ["used", "limit"],
+        description:
+          "Fresh inspections the API spent today for this property, out of its daily share of Google's 2,000.",
+      },
+      organization: {
+        type: "object",
+        properties: {
+          id: {
+            type: "string",
+            description: "Workspace ID. Account API keys can send it, or the slug, as X-Notra-Organization-Id.",
+          },
+          slug: { type: "string", description: "URL-safe workspace handle, unique across Notra." },
+          name: { type: "string", description: "Workspace display name." },
+          logo: { type: ["string", "null"], description: "Workspace logo image URL. Null when none is set." },
+        },
+        required: ["id", "slug", "name", "logo"],
+        description: "Workspace the request ran in.",
+      },
+    },
+    required: ["siteUrl", "unavailable", "url", "inspectedAt", "cached", "inspection", "budget", "organization"],
+  },
   issueGeoIngestToken: {
     type: "object",
     properties: {
@@ -13414,6 +13679,214 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
     },
     required: ["scans", "pagination", "organization"],
     description: "One page of the project's scans and the workspace they belong to.",
+  },
+  listGeoSearchConsoleDecliningPages: {
+    type: "object",
+    properties: {
+      siteUrl: {
+        type: ["string", "null"],
+        description: "The Search Console property read, such as `sc-domain:example.com` or `https://example.com/`.",
+      },
+      unavailable: {
+        type: ["string", "null"],
+        enum: ["not_connected", "reauth_required", "no_property", "data_disabled", null],
+        description:
+          "Why there is no data: `not_connected`, `reauth_required` (an owner has to reconnect in the dashboard), `no_property` (no Search Console property picked for this project) or `data_disabled` (the project turned Google Search data off). Null when the data is there.",
+      },
+      range: {
+        type: ["object", "null"],
+        properties: { startDate: { type: "string" }, endDate: { type: "string" } },
+        required: ["startDate", "endDate"],
+      },
+      comparisonRange: {
+        type: ["object", "null"],
+        properties: { startDate: { type: "string" }, endDate: { type: "string" } },
+        required: ["startDate", "endDate"],
+      },
+      totals: {
+        type: ["object", "null"],
+        properties: {
+          current: {
+            type: "object",
+            properties: {
+              clicks: { type: "number" },
+              impressions: { type: "number" },
+              ctr: { type: "number", description: "Click-through rate from 0 to 1." },
+              position: { type: "number", description: "Average position, weighted by impressions. 0 when unknown." },
+            },
+            required: ["clicks", "impressions", "ctr", "position"],
+          },
+          previous: {
+            type: "object",
+            properties: {
+              clicks: { type: "number" },
+              impressions: { type: "number" },
+              ctr: { type: "number", description: "Click-through rate from 0 to 1." },
+              position: { type: "number", description: "Average position, weighted by impressions. 0 when unknown." },
+            },
+            required: ["clicks", "impressions", "ctr", "position"],
+          },
+        },
+        required: ["current", "previous"],
+        description: "The whole property in both windows.",
+      },
+      pages: {
+        type: "array",
+        items: {
+          type: "object",
+          properties: {
+            page: { type: "string" },
+            current: {
+              type: "object",
+              properties: {
+                clicks: { type: "number" },
+                impressions: { type: "number" },
+                ctr: { type: "number", description: "Click-through rate from 0 to 1." },
+                position: { type: "number", description: "Average position, weighted by impressions. 0 when unknown." },
+              },
+              required: ["clicks", "impressions", "ctr", "position"],
+            },
+            previous: {
+              type: "object",
+              properties: {
+                clicks: { type: "number" },
+                impressions: { type: "number" },
+                ctr: { type: "number", description: "Click-through rate from 0 to 1." },
+                position: { type: "number", description: "Average position, weighted by impressions. 0 when unknown." },
+              },
+              required: ["clicks", "impressions", "ctr", "position"],
+            },
+            clicksLost: { type: "number" },
+            clicksChange: { type: "number", description: "Share of clicks lost, from -1 (all) to 0." },
+            impressionsChange: {
+              type: "number",
+              description:
+                "Relative change in impressions. Falling impressions mean less demand or lost rankings; steady impressions with fewer clicks point at the snippet or AI answers taking the click.",
+            },
+            positionChange: { type: "number", description: "Positive when the page ranks lower than before." },
+          },
+          required: [
+            "page",
+            "current",
+            "previous",
+            "clicksLost",
+            "clicksChange",
+            "impressionsChange",
+            "positionChange",
+          ],
+        },
+      },
+      organization: {
+        type: "object",
+        properties: {
+          id: {
+            type: "string",
+            description: "Workspace ID. Account API keys can send it, or the slug, as X-Notra-Organization-Id.",
+          },
+          slug: { type: "string", description: "URL-safe workspace handle, unique across Notra." },
+          name: { type: "string", description: "Workspace display name." },
+          logo: { type: ["string", "null"], description: "Workspace logo image URL. Null when none is set." },
+        },
+        required: ["id", "slug", "name", "logo"],
+        description: "Workspace the request ran in.",
+      },
+    },
+    required: ["siteUrl", "unavailable", "range", "comparisonRange", "totals", "pages", "organization"],
+  },
+  listGeoSearchConsoleOpportunities: {
+    type: "object",
+    properties: {
+      siteUrl: {
+        type: ["string", "null"],
+        description: "The Search Console property read, such as `sc-domain:example.com` or `https://example.com/`.",
+      },
+      unavailable: {
+        type: ["string", "null"],
+        enum: ["not_connected", "reauth_required", "no_property", "data_disabled", null],
+        description:
+          "Why there is no data: `not_connected`, `reauth_required` (an owner has to reconnect in the dashboard), `no_property` (no Search Console property picked for this project) or `data_disabled` (the project turned Google Search data off). Null when the data is there.",
+      },
+      range: {
+        type: ["object", "null"],
+        properties: { startDate: { type: "string" }, endDate: { type: "string" } },
+        required: ["startDate", "endDate"],
+      },
+      opportunities: {
+        type: "array",
+        items: {
+          type: "object",
+          properties: {
+            clicks: { type: "number" },
+            impressions: { type: "number" },
+            ctr: { type: "number", description: "Click-through rate from 0 to 1." },
+            position: { type: "number", description: "Average position, weighted by impressions. 0 when unknown." },
+            query: { type: "string" },
+            page: { type: "string", description: "The page Google ranks for the query." },
+          },
+          required: ["clicks", "impressions", "ctr", "position", "query", "page"],
+        },
+      },
+      organization: {
+        type: "object",
+        properties: {
+          id: {
+            type: "string",
+            description: "Workspace ID. Account API keys can send it, or the slug, as X-Notra-Organization-Id.",
+          },
+          slug: { type: "string", description: "URL-safe workspace handle, unique across Notra." },
+          name: { type: "string", description: "Workspace display name." },
+          logo: { type: ["string", "null"], description: "Workspace logo image URL. Null when none is set." },
+        },
+        required: ["id", "slug", "name", "logo"],
+        description: "Workspace the request ran in.",
+      },
+    },
+    required: ["siteUrl", "unavailable", "range", "opportunities", "organization"],
+  },
+  listGeoSearchConsoleSites: {
+    type: "object",
+    properties: {
+      unavailable: {
+        type: ["string", "null"],
+        enum: ["not_connected", "reauth_required", "no_property", "data_disabled", null],
+        description:
+          "Why there is no data: `not_connected`, `reauth_required` (an owner has to reconnect in the dashboard), `no_property` (no Search Console property picked for this project) or `data_disabled` (the project turned Google Search data off). Null when the data is there.",
+      },
+      selectedSiteUrl: {
+        type: ["string", "null"],
+        description: "The Search Console property read, such as `sc-domain:example.com` or `https://example.com/`.",
+      },
+      sites: {
+        type: "array",
+        items: {
+          type: "object",
+          properties: {
+            siteUrl: { type: "string" },
+            permissionLevel: {
+              type: ["string", "null"],
+              description: "siteOwner, siteFullUser or siteRestrictedUser. Unverified properties are left out.",
+            },
+            selected: { type: "boolean", description: "Whether this project reads this property." },
+          },
+          required: ["siteUrl", "permissionLevel", "selected"],
+        },
+      },
+      organization: {
+        type: "object",
+        properties: {
+          id: {
+            type: "string",
+            description: "Workspace ID. Account API keys can send it, or the slug, as X-Notra-Organization-Id.",
+          },
+          slug: { type: "string", description: "URL-safe workspace handle, unique across Notra." },
+          name: { type: "string", description: "Workspace display name." },
+          logo: { type: ["string", "null"], description: "Workspace logo image URL. Null when none is set." },
+        },
+        required: ["id", "slug", "name", "logo"],
+        description: "Workspace the request ran in.",
+      },
+    },
+    required: ["unavailable", "selectedSiteUrl", "sites", "organization"],
   },
   listGeoSentimentEvidence: {
     type: "object",
@@ -16646,6 +17119,100 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
     },
     required: ["published", "commitSha", "deploymentQueued"],
     description: "Whether the Site's unpublished blog.json changes were committed and a production deployment queued.",
+  },
+  queryGeoSearchConsoleAnalytics: {
+    type: "object",
+    properties: {
+      siteUrl: {
+        type: ["string", "null"],
+        description: "The Search Console property read, such as `sc-domain:example.com` or `https://example.com/`.",
+      },
+      unavailable: {
+        type: ["string", "null"],
+        enum: ["not_connected", "reauth_required", "no_property", "data_disabled", null],
+        description:
+          "Why there is no data: `not_connected`, `reauth_required` (an owner has to reconnect in the dashboard), `no_property` (no Search Console property picked for this project) or `data_disabled` (the project turned Google Search data off). Null when the data is there.",
+      },
+      range: {
+        type: ["object", "null"],
+        properties: { startDate: { type: "string" }, endDate: { type: "string" } },
+        required: ["startDate", "endDate"],
+      },
+      comparisonRange: {
+        type: ["object", "null"],
+        properties: { startDate: { type: "string" }, endDate: { type: "string" } },
+        required: ["startDate", "endDate"],
+      },
+      firstIncompleteDate: {
+        type: ["string", "null"],
+        description: "With dataState all, days from this date on are still being filled in.",
+      },
+      rows: {
+        type: "array",
+        items: {
+          type: "object",
+          properties: {
+            clicks: { type: "number" },
+            impressions: { type: "number" },
+            ctr: { type: "number", description: "Click-through rate from 0 to 1." },
+            position: { type: "number", description: "Average position, weighted by impressions. 0 when unknown." },
+            keys: {
+              type: "object",
+              properties: {
+                query: { type: "string" },
+                page: { type: "string" },
+                country: { type: "string" },
+                device: { type: "string" },
+                searchAppearance: { type: "string" },
+                date: { type: "string" },
+              },
+              description: "One value per requested dimension.",
+            },
+            previous: {
+              type: ["object", "null"],
+              properties: {
+                clicks: { type: "number" },
+                impressions: { type: "number" },
+                ctr: { type: "number", description: "Click-through rate from 0 to 1." },
+                position: { type: "number", description: "Average position, weighted by impressions. 0 when unknown." },
+              },
+              required: ["clicks", "impressions", "ctr", "position"],
+              description:
+                "The same keys in the comparison window. Null without compare, or when Google had no row for them then.",
+            },
+          },
+          required: ["clicks", "impressions", "ctr", "position", "keys", "previous"],
+        },
+      },
+      nextStartRow: {
+        type: ["integer", "null"],
+        description: "Pass as startRow for the next page. Null on the last page.",
+      },
+      organization: {
+        type: "object",
+        properties: {
+          id: {
+            type: "string",
+            description: "Workspace ID. Account API keys can send it, or the slug, as X-Notra-Organization-Id.",
+          },
+          slug: { type: "string", description: "URL-safe workspace handle, unique across Notra." },
+          name: { type: "string", description: "Workspace display name." },
+          logo: { type: ["string", "null"], description: "Workspace logo image URL. Null when none is set." },
+        },
+        required: ["id", "slug", "name", "logo"],
+        description: "Workspace the request ran in.",
+      },
+    },
+    required: [
+      "siteUrl",
+      "unavailable",
+      "range",
+      "comparisonRange",
+      "firstIncompleteDate",
+      "rows",
+      "nextStartRow",
+      "organization",
+    ],
   },
   redeploySiteDeployment: {
     type: "object",
