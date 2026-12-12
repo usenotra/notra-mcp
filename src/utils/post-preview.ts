@@ -1,3 +1,5 @@
+import timers from "node:timers/promises";
+import { getRequestSignal } from "./request-scope.js";
 import {
   POST_PREVIEW_MAX_WAIT_SECONDS,
   POST_PREVIEW_POLL_MS,
@@ -37,7 +39,7 @@ export async function waitForPostPreview(
       return result;
     }
     // A short wait still gets its read at the deadline.
-    await new Promise((resolve) => setTimeout(resolve, Math.min(pollMs, remaining)));
+    await timers.setTimeout(Math.min(pollMs, remaining), undefined, { signal: getRequestSignal() });
     const next = read(readTimeout());
     let timer: Parameters<typeof clearTimeout>[0];
     const cutOff = new Promise<undefined>((resolve) => {

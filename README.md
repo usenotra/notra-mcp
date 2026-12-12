@@ -485,6 +485,11 @@ GEO features are scoped to a project. Most GEO tools take a `projectId`; call `l
 | `get_geo_scan`                     | Get a scan and its status                                   |
 | `get_geo_snapshot`                 | Compact cross-signal diagnosis and recommended next actions |
 | `list_geo_whats_next`              | Everything waiting on a person, ranked by what to do first  |
+| `list_geo_shelf`                   | Shelf Space pages with their next step, why and action      |
+| `list_geo_shelf_next`              | The few Shelf Space pages worth the most work right now     |
+| `get_geo_shelf_entry`              | One page: citing prompts, contacts on the page, outreach    |
+| `update_geo_shelf_entry`           | Open, assign, schedule or close a Shelf Space ticket        |
+| `add_geo_shelf_entry`              | Add a page to Shelf Space by hand                           |
 | `get_geo_changes`                  | Changes between the two latest scans                        |
 | `get_geo_visibility_overview`      | Mention rates per answer engine                             |
 | `get_geo_visibility_timeseries`    | Daily mention counts per engine                             |
@@ -561,11 +566,11 @@ Page views and outbound link clicks from the notra.js script, plus history impor
 
 Queries from Google Search Console and Bing Webmaster Tools, plus Google AI Overview performance. Connect accounts and turn Google data on or off in the dashboard.
 
-| Tool                                    | Description                                                                           |
-| --------------------------------------- | ------------------------------------------------------------------------------------- |
-| `get_geo_search_console`                | Search Console connection and synced queries, with AI Overview clicks and impressions |
-| `get_geo_search_console_ai_performance` | Live AI Overviews and AI Mode totals, pages and queries for the last 28 days          |
-| `get_geo_bing_webmaster`                | Bing Webmaster Tools connection and synced queries                                    |
+| Tool                                    | Description                                                                                                                      |
+| --------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `get_geo_search_console`                | Search Console connection and synced queries, with AI Overview clicks and impressions; filter by `minPosition` and `maxPosition` |
+| `get_geo_search_console_ai_performance` | Live AI Overviews and AI Mode totals, pages and queries for the last 28 days                                                     |
+| `get_geo_bing_webmaster`                | Bing Webmaster Tools connection and synced queries                                                                               |
 
 ### MCP server analytics
 

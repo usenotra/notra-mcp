@@ -232,11 +232,13 @@ export const deleteAutopilotRuleSchema = z.strictObject({
   ruleId: longIdSchema.describe("A rule's id from get_autopilot_status."),
 });
 
-export const setAutopilotWorkflowEnabledSchema = workflowIdSchema.extend({
-  enabled: z.boolean().describe("false stops the workflow's schedule."),
+export const deleteAutopilotWorkflowSchema = z.strictObject({
+  workflowId: longIdSchema.describe("A custom workflow's id from get_autopilot_status."),
 });
 
-export const deleteAutopilotWorkflowSchema = workflowIdSchema;
+export const setAutopilotWorkflowEnabledSchema = deleteAutopilotWorkflowSchema.extend({
+  enabled: z.boolean().describe("false stops the workflow's schedule."),
+});
 
 export const listAutopilotRunsSchema = z.strictObject({
   limit: z.number().int().min(1).max(50).optional().describe("Newest first; default 10, at most 50."),

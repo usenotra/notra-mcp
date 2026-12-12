@@ -66,7 +66,6 @@ const MANUAL_COVERAGE = {
 
 /** Client routes the production API has not shipped yet. Remove entries once they appear in the spec. */
 const PENDING_API_ROUTES = {
-  "GET /v1/events": "ships in usenotra/notra#3731",
   "GET /v1/events/catalog": "ships in usenotra/notra#3751",
   "POST /v1/events/subscriptions": "ships in usenotra/notra#3751",
   "POST /v1/events/subscriptions/unsubscribe": "ships in usenotra/notra#3751",
