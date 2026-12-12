@@ -1,5 +1,6 @@
 import * as z from "zod";
 import {
+  POST_PREVIEW_ACCEPTED_WAIT_SECONDS,
   POST_PREVIEW_MAX_WAIT_SECONDS,
   SITE_AUTHOR_AVATAR_PATTERN,
   SITE_AUTHOR_ID_PATTERN,
@@ -192,9 +193,9 @@ export const getSitePostPreviewSchema = sitePostSchema.extend({
     .number()
     .int()
     .min(0)
-    .max(POST_PREVIEW_MAX_WAIT_SECONDS)
+    .max(POST_PREVIEW_ACCEPTED_WAIT_SECONDS)
     .optional()
     .describe(
-      `Wait up to this many seconds (max ${POST_PREVIEW_MAX_WAIT_SECONDS}) for the build to go live or fail before returning. Use 45 right after preview_post_on_site; builds usually take under a minute.`,
+      `Wait up to this many seconds for the build to go live or fail before returning. Larger values are cut to ${POST_PREVIEW_MAX_WAIT_SECONDS}, which keeps the call under MCP client timeouts. Use ${POST_PREVIEW_MAX_WAIT_SECONDS} right after preview_post_on_site; builds usually take 1 to 2 minutes, so call again while it is still building.`,
     ),
 });
