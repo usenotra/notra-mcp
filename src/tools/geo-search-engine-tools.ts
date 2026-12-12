@@ -74,7 +74,7 @@ export function registerGeoSearchEngineTools(server: ToolRegistry, client: Notra
     {
       name: "list_geo_search_console_opportunities",
       description:
-        "List query and page pairs that rank just off the top of Google (average position 5 to 15 with at least 100 impressions by default), live from Search Console, sorted by impressions. These are the cheapest SEO wins: improve the page that already ranks, by answering the query directly, tightening its title and headings, or adding internal links, instead of writing a new page. Returns range and opportunities with query, page, clicks, impressions, ctr and position.",
+        "List query and page pairs that rank just off the top of Google (average position 5 to 15 with at least 100 impressions by default), live from Search Console, sorted by impressions. These are the cheapest SEO wins: improve the page that already ranks, by answering the query directly, tightening its title and headings, or adding internal links, instead of writing a new page. Returns range, complete (false when the property has more than 50,000 query and page pairs, so the ones with the fewest clicks were not checked) and opportunities with query, page, clicks, impressions, ctr and position.",
       annotations: { title: "List Google Ranking Opportunities", ...READ_ONLY, openWorldHint: true },
       inputSchema: shareJsonSchema(listOpportunitiesSchema),
       outputSchema: shareJsonSchema(apiOutputSchema("listGeoSearchConsoleOpportunities")),

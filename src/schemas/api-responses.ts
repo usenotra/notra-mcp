@@ -13811,6 +13811,11 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
         properties: { startDate: { type: "string" }, endDate: { type: "string" } },
         required: ["startDate", "endDate"],
       },
+      complete: {
+        type: "boolean",
+        description:
+          "False when the property has more than 50,000 query and page pairs in the window, so pairs past that were not checked. Google returns pairs by clicks, so the unchecked ones get the fewest clicks.",
+      },
       opportunities: {
         type: "array",
         items: {
@@ -13841,7 +13846,7 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
         description: "Workspace the request ran in.",
       },
     },
-    required: ["siteUrl", "unavailable", "range", "opportunities", "organization"],
+    required: ["siteUrl", "unavailable", "range", "complete", "opportunities", "organization"],
   },
   listGeoSearchConsoleSites: {
     type: "object",

@@ -138,6 +138,7 @@ export interface GeoSearchConsoleOpportunitiesResponse {
   siteUrl: string | null;
   unavailable: GscUnavailable;
   range: GscRange | null;
+  complete: boolean;
   opportunities: (GscMetrics & { query: string; page: string })[];
   organization: Organization;
 }
