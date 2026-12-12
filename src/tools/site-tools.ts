@@ -57,7 +57,7 @@ export function registerSiteTools(server: ToolRegistry, client: NotraClient) {
     {
       name: "list_site_authors",
       description:
-        "List a Notra Site's blog authors from its blog.json, including unpublished Design changes. Each author has its fields, live (in the published blog.json), posts (Notra posts crediting it) and ref, the site:<id> value update_post takes in authorIds. Also returns the author page layout and hasUnpublishedChanges.",
+        "List a Notra Site's blog authors from its blog.json, including unpublished Design changes. Each author has its fields, live (in the published blog.json), posts (Notra posts crediting it) and ref, the site:<id> value update_post takes in authorIds. Also returns the author page layout, hasUnpublishedChanges and defaultAuthorId, the author written into published blog posts that credit none (set in the dashboard; null when there is none).",
       annotations: {
         title: "List Site Authors",
         readOnlyHint: true,
