@@ -53,7 +53,6 @@ const EXCLUDED_SPEC_ROUTES = {
     "agent hand-off runs before MCP is connected and needs an agent registration token, not an MCP session",
   "GET /v1/geo/handoffs/{handoffId}": "agent hand-off polling needs the same agent registration token",
   "POST /v1/geo/handoffs/{handoffId}/claim": "agent hand-off claim links need the same agent registration token",
-  "GET /v1/events": "list_events ships in usenotra/notra-mcp#140, which removes this entry",
 };
 
 /** Routes covered by code that does not go through NotraClient. */
