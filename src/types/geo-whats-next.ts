@@ -5,6 +5,9 @@ interface GeoWhatsNextItem {
   rank: number;
   featured: boolean;
   source: "todo" | "draft" | "readiness" | "gap";
+  kind: string;
+  why: string;
+  suggestedAction: string;
   category:
     | "blocker"
     | "setting"
