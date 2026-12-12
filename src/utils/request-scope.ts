@@ -4,6 +4,10 @@ import type { RequestScope } from "../types/request.js";
 
 const requestScope = new AsyncLocalStorage<RequestScope>();
 
+export function isToolVisible(name: string): boolean {
+  return requestScope.getStore()?.isToolVisible?.(name) ?? false;
+}
+
 /**
  * Runs a tool handler with the MCP request's scope, so every Notra API call it
  * makes acts for that caller and stops when the MCP client cancels or disconnects.

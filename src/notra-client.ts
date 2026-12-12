@@ -1,4 +1,5 @@
 import { GEO_LONG_RUNNING_TIMEOUT_MS } from "./constants/geo.js";
+import { notificationSettings, type NotificationUpdate } from "./schemas/settings.js";
 import {
   ORGANIZATION_ID_HEADER,
   ORGANIZATION_SELECTION_REQUIRED_ERROR,
@@ -1038,6 +1039,14 @@ export class NotraClient {
     });
   }
 
+  async getNotificationSettings() {
+    return notificationSettings.parse(await this.request("GET", "/v1/settings/notifications"));
+  }
+
+  async updateNotificationSettings(body: NotificationUpdate) {
+    return notificationSettings.parse(await this.request("PATCH", "/v1/settings/notifications", { body }));
+  }
+
   async getCredits(): Promise<CreditsResponse> {
     return this.request<CreditsResponse>("GET", "/v1/me/credits");
   }
@@ -1744,6 +1753,30 @@ export class NotraClient {
 
   async getGeoSearchConsole(projectId: string, params?: GeoSearchConsoleParams): Promise<GeoSearchConsoleResponse> {
     return this.request<GeoSearchConsoleResponse>("GET", this.geoPath(projectId, "/search-console"), { params });
+  }
+
+  async queryGeoSearchConsoleAnalytics(projectId: string, params: object) {
+    return this.request("GET", this.geoPath(projectId, "/search-console/analytics"), { params });
+  }
+
+  async listGeoSearchConsoleDecliningPages(projectId: string, params: object) {
+    return this.request("GET", this.geoPath(projectId, "/search-console/declining-pages"), { params });
+  }
+
+  async listGeoSearchConsoleOpportunities(projectId: string, params: object) {
+    return this.request("GET", this.geoPath(projectId, "/search-console/opportunities"), { params });
+  }
+
+  async inspectGeoSearchConsoleUrl(projectId: string, params: { url: string; fresh?: boolean }) {
+    return this.request("GET", this.geoPath(projectId, "/search-console/inspect"), { params });
+  }
+
+  async getGeoSearchConsoleSitemaps(projectId: string) {
+    return this.request("GET", this.geoPath(projectId, "/search-console/sitemaps"));
+  }
+
+  async listGeoSearchConsoleSites(projectId: string) {
+    return this.request("GET", this.geoPath(projectId, "/search-console/sites"));
   }
 
   async getGeoSearchConsoleAiPerformance(projectId: string): Promise<GeoSearchConsoleAiPerformanceResponse> {

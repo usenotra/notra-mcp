@@ -101,6 +101,7 @@ export type ApiOperationId =
   | "getGeoWebAnalyticsBreakdowns"
   | "getGeoWebAnalyticsUtm"
   | "getGitHubActivity"
+  | "getNotificationSettings"
   | "getOutreachMailbox"
   | "getOutreachPitch"
   | "getPost"
@@ -219,6 +220,7 @@ export type ApiOperationId =
   | "updateGeoSequence"
   | "updateGeoSettings"
   | "updateGeoShelfEntry"
+  | "updateNotificationSettings"
   | "updateOutreachPitchDetails"
   | "updatePost"
   | "updateProject"
@@ -8877,6 +8879,25 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
     },
     required: ["integration", "type", "since", "until", "items", "pagination", "organization"],
     description: "One page of GitHub activity for a connected repository.",
+  },
+  getNotificationSettings: {
+    type: "object",
+    properties: {
+      scheduledContentCreation: { type: "boolean" },
+      scheduledContentFailed: { type: "boolean" },
+      scheduledContentSkipped: { type: "boolean" },
+      dailySummary: { type: "boolean" },
+      autopilotDrafts: { type: "boolean" },
+      autopilotUsage: { type: "boolean" },
+    },
+    required: [
+      "scheduledContentCreation",
+      "scheduledContentFailed",
+      "scheduledContentSkipped",
+      "dailySummary",
+      "autopilotDrafts",
+      "autopilotUsage",
+    ],
   },
   getOutreachMailbox: {
     type: "object",
@@ -20331,6 +20352,25 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
       },
     },
     required: ["entry", "organization"],
+  },
+  updateNotificationSettings: {
+    type: "object",
+    properties: {
+      scheduledContentCreation: { type: "boolean" },
+      scheduledContentFailed: { type: "boolean" },
+      scheduledContentSkipped: { type: "boolean" },
+      dailySummary: { type: "boolean" },
+      autopilotDrafts: { type: "boolean" },
+      autopilotUsage: { type: "boolean" },
+    },
+    required: [
+      "scheduledContentCreation",
+      "scheduledContentFailed",
+      "scheduledContentSkipped",
+      "dailySummary",
+      "autopilotDrafts",
+      "autopilotUsage",
+    ],
   },
   updateOutreachPitchDetails: {
     type: "object",
