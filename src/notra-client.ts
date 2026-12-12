@@ -1415,7 +1415,7 @@ export class NotraClient {
 
   async listGeoSentimentEvidence(
     projectId: string,
-    params?: GeoWindowParams & { cursor?: string },
+    params?: GeoWindowParams & { cursor?: string; sentiment?: "negative" | "positive" | "neutral" },
   ): Promise<GeoSentimentEvidenceResponse> {
     return this.request<GeoSentimentEvidenceResponse>("GET", this.geoPath(projectId, "/sentiment/evidence"), {
       params,

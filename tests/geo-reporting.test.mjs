@@ -268,6 +268,26 @@ before(
           ],
           organization,
         };
+      } else if (path.endsWith("/sentiment/evidence")) {
+        data = {
+          organization,
+          items: [
+            {
+              id: "check-1",
+              scanId: "scan-1",
+              promptId: "prompt-1",
+              prompt: "Compare tools",
+              engine: "openai",
+              language: "English",
+              capturedAt: "2026-10-01T10:00:00Z",
+              answer: "Example has a free plan.",
+              excerpt: "Example has a free plan.",
+              downside: null,
+              sentiment: requestUrl.searchParams.get("sentiment") ?? "negative",
+            },
+          ],
+          nextCursor: null,
+        };
       } else if (path.endsWith("/visibility/content-citations")) {
         data = {
           configured,
@@ -479,6 +499,21 @@ test("classification counts requests, including humans and unknowns, across the 
     unknownRequests: 0,
     classifiedShare: null,
   });
+});
+
+test("sentiment evidence forwards the selected label and returns attributable answers", async () => {
+  for (const sentiment of [undefined, "positive", "neutral", "negative"]) {
+    const { structuredContent } = await rpc("tools/call", {
+      name: "list_geo_sentiment_evidence",
+      arguments: { projectId: "active", days: 14, sentiment, cursor: "page-2" },
+    });
+    const request = apiRequests.findLast((url) => url.pathname.endsWith("/sentiment/evidence"));
+    assert.equal(request.searchParams.get("sentiment"), sentiment ?? null);
+    assert.equal(request.searchParams.get("days"), "14");
+    assert.equal(request.searchParams.get("cursor"), "page-2");
+    assert.equal(structuredContent.items[0].sentiment, sentiment ?? "negative");
+    assert.equal(structuredContent.items[0].id, "check-1");
+  }
 });
 
 test("content citations pass the window through and keep the API's posts and impact", async () => {

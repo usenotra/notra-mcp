@@ -498,7 +498,7 @@ GEO features are scoped to a project. Most GEO tools take a `projectId`; call `l
 | `get_geo_prompt_history`           | Compact historical checks for one prompt                    |
 | `get_geo_sentiment`                | Sentiment metrics and previous-period comparison            |
 | `get_geo_sentiment_analysis`       | Stored thematic sentiment analysis                          |
-| `list_geo_sentiment_evidence`      | Paginated answers behind sentiment metrics                  |
+| `list_geo_sentiment_evidence`      | Negative (default), positive or neutral brand mentions      |
 | `list_geo_shelf_sources`           | Paginated citation shelf and opportunity state              |
 | `list_cited_source_scores`         | Cited domains scored and ranked, with outreach targets      |
 | `get_geo_competitor_share`         | Top brands by share of voice, with brand filter and limit   |

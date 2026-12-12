@@ -30,6 +30,10 @@ export const getGeoSentimentAnalysisSchema = getGeoSentimentSchema;
 export const listGeoSentimentEvidenceSchema = z.object({
   projectId: projectIdSchema,
   ...geoWindowShape,
+  sentiment: z
+    .enum(["negative", "positive", "neutral"])
+    .optional()
+    .describe("Saved brand sentiment. Defaults to negative. Keep the same sentiment and window across pages."),
   cursor: z.string().min(1).max(4096).optional().describe("Cursor returned by the previous page"),
 });
 
