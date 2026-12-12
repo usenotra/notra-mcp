@@ -56,10 +56,27 @@ export const getPostAgentReachSchema = z.object({
 
 const authorIdsSchema = z.array(z.string().min(1).max(64)).max(5);
 
+function isHttpsUrl(value: string): boolean {
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" && url.hostname.length > 0;
+  } catch {
+    return false;
+  }
+}
+
 const postMetadataSchema = z.strictObject({
   coverImage: z
     .strictObject({
-      url: z.string().min(1).max(2048).describe("https URL of the image, or a Notra upload path"),
+      url: z
+        .string()
+        .trim()
+        .min(1)
+        .max(2048)
+        .refine((value) => value.startsWith("/api/uploads/") || isHttpsUrl(value), {
+          error: "Use an https URL or a Notra upload path (/api/uploads/...)",
+        })
+        .describe("https URL of the image, or a Notra upload path (/api/uploads/...); plain http is rejected"),
       alt: z.string().max(300).optional().describe("Alt text. Defaults to empty."),
     })
     .nullable()

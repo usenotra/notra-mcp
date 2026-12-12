@@ -56,7 +56,9 @@ before(async () => {
     const publish = route === "POST /v1/sites/site-1/publications" ? publishReplies.shift() : undefined;
     if (publish && publishReplies.length === 0) publishReplies.push(publish);
     const [code, headers, data] = publish ?? routes[route] ?? [404, {}, { error: "Not found" }];
-    res.writeHead(code, { "Content-Type": "application/json", ...headers }).end(JSON.stringify(data));
+    res
+      .writeHead(code, { "Content-Type": "application/json", ...headers })
+      .end(typeof data === "string" ? data : JSON.stringify(data));
   }).listen(0, "127.0.0.1");
   await once(upstream, "listening");
   process.env.NOTRA_API_BASE = `http://127.0.0.1:${upstream.address().port}`;
@@ -146,6 +148,28 @@ test("create_post rejects a displayDate that is not YYYY-MM-DD before calling th
   });
   assert.match(text, /YYYY-MM-DD/);
   assert.deepEqual(routesCalled(), []);
+});
+
+test("create_post rejects a plain http cover image and accepts a Notra upload path", async () => {
+  const base = { title: "Launch notes", contentType: "blog_post" };
+  const text = await rejectedText("create_post", {
+    ...base,
+    metadata: { coverImage: { url: "http://example.com/a.png" } },
+  });
+  assert.match(text, /https URL/);
+  assert.deepEqual(routesCalled(), []);
+  await callTool("create_post", { ...base, metadata: { coverImage: { url: "/api/uploads/cover.png" } } });
+  assert.deepEqual(requests[0].body.metadata, { coverImage: { url: "/api/uploads/cover.png" } });
+});
+
+test("publish_post_to_site retries a busy lock whose error body is not JSON", async () => {
+  publishReplies = [
+    [409, { "Retry-After": "1", "Content-Type": "text/plain" }, "busy"],
+    [202, {}, job("succeeded")],
+  ];
+  const result = await callTool("publish_post_to_site", { siteId: "site-1", postId: "post-1", waitSeconds: 5 });
+  assert.equal(result.structuredContent.status, "succeeded");
+  assert.equal(routesCalled().length, 2);
 });
 
 test("update_post sends displayDate null to fall back to the publish date", async () => {

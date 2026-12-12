@@ -95,7 +95,7 @@ export interface PostDeleteResponse {
   organization: Organization;
 }
 
-/** Site metadata of a blog post or changelog; omitted fields keep their current value. */
+/** Site metadata of a blog post or changelog. Omitted fields keep their current value on update and their defaults on create. */
 interface PostMetadataInput {
   coverImage?: { url: string; alt?: string } | null;
   tags?: string[];
