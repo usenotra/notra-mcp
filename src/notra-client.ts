@@ -38,6 +38,7 @@ import type {
   CreatePostPullRequestResponse,
   PostListResponse,
   PostResponse,
+  PostWithSyncResponse,
   RunScheduleResponse,
   ScheduleDeleteResponse,
   ScheduleListResponse,
@@ -581,8 +582,8 @@ export class NotraClient {
     });
   }
 
-  async getPost(postId: string): Promise<PostResponse> {
-    const data = await this.request<PostResponse>("GET", `/v1/posts/${encodeURIComponent(postId)}`);
+  async getPost(postId: string): Promise<PostWithSyncResponse> {
+    const data = await this.request<PostWithSyncResponse>("GET", `/v1/posts/${encodeURIComponent(postId)}`);
     if (!data.post) {
       throw new Error(`Post not found: ${postId}`);
     }
@@ -666,23 +667,31 @@ export class NotraClient {
     );
   }
 
-  async publishPostToSite(siteId: string, postId: string, autoMerge?: boolean): Promise<SitePublicationResponse> {
+  async publishPostToSite(
+    siteId: string,
+    postId: string,
+    autoMerge?: boolean,
+    timeoutMs = 30_000,
+  ): Promise<SitePublicationResponse> {
     return this.request<SitePublicationResponse, { postId: string; autoMerge?: boolean }>(
       "POST",
       sitePath(siteId, "/publications"),
-      { body: autoMerge === undefined ? { postId } : { postId, autoMerge } },
+      { body: autoMerge === undefined ? { postId } : { postId, autoMerge }, timeoutMs },
     );
   }
 
-  async getSitePublication(siteId: string, postId: string): Promise<SitePublicationResponse> {
+  async getSitePublication(siteId: string, postId: string, timeoutMs = 30_000): Promise<SitePublicationResponse> {
     return this.request<SitePublicationResponse>(
       "GET",
       sitePath(siteId, `/publications/${encodeURIComponent(postId)}`),
+      { timeoutMs },
     );
   }
 
-  async updatePost(postId: string, body: UpdatePostRequest): Promise<PostResponse> {
-    return this.request<PostResponse, UpdatePostRequest>("PATCH", `/v1/posts/${encodeURIComponent(postId)}`, { body });
+  async updatePost(postId: string, body: UpdatePostRequest): Promise<PostWithSyncResponse> {
+    return this.request<PostWithSyncResponse, UpdatePostRequest>("PATCH", `/v1/posts/${encodeURIComponent(postId)}`, {
+      body,
+    });
   }
 
   async deletePost(postId: string): Promise<PostDeleteResponse> {

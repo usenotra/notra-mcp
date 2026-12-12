@@ -25,6 +25,8 @@ export const SITE_AUTHOR_LINK_FIELDS = [
  */
 export const SITE_PUBLICATION_MAX_WAIT_SECONDS = 20;
 export const SITE_PUBLICATION_POLL_MS = 2_000;
+/** A job read still in flight at the deadline gets this long; then the last state is returned. */
+export const SITE_PUBLICATION_READ_GRACE_MS = 5_000;
 /** A publication job still queued or running; anything else is final. */
 export const SITE_PUBLICATION_PENDING_STATUSES = new Set(["queued", "running"]);
 

@@ -302,8 +302,8 @@ export function registerSiteTools(server: ToolRegistry, client: NotraClient) {
     ({ siteId, postId, autoMerge, waitSeconds }) =>
       handleError(async () =>
         waitForSitePublication(
-          await client.publishPostToSite(siteId, postId, autoMerge),
-          () => client.getSitePublication(siteId, postId),
+          (timeoutMs) => client.publishPostToSite(siteId, postId, autoMerge, timeoutMs),
+          (timeoutMs) => client.getSitePublication(siteId, postId, timeoutMs),
           waitSeconds ?? SITE_PUBLICATION_MAX_WAIT_SECONDS,
         ),
       ),
@@ -318,9 +318,9 @@ export function registerSiteTools(server: ToolRegistry, client: NotraClient) {
       outputSchema: shareJsonSchema(apiOutputSchema("getSitePublication")),
     },
     ({ siteId, postId, waitSeconds }) =>
-      handleError(async () => {
-        const read = () => client.getSitePublication(siteId, postId);
-        return waitForSitePublication(await read(), read, waitSeconds ?? SITE_PUBLICATION_MAX_WAIT_SECONDS);
+      handleError(() => {
+        const read = (timeoutMs: number) => client.getSitePublication(siteId, postId, timeoutMs);
+        return waitForSitePublication(read, read, waitSeconds ?? SITE_PUBLICATION_MAX_WAIT_SECONDS);
       }),
   );
 }

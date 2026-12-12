@@ -19,6 +19,8 @@ const job = (status, extra = {}) => ({
   ...extra,
 });
 
+const first = (response) => async () => response;
+
 function reader(...responses) {
   let calls = 0;
   const read = async () => responses[Math.min(calls++, responses.length - 1)];
@@ -27,7 +29,7 @@ function reader(...responses) {
 
 test("waits until the job succeeded and returns its pull request", async () => {
   const { read, calls } = reader(job("running"), job("succeeded", { pullRequestNumber: 7 }));
-  const result = await waitForSitePublication(job("queued"), read, 5, 1);
+  const result = await waitForSitePublication(first(job("queued")), read, 5, 1);
   assert.equal(result.status, "succeeded");
   assert.equal(result.pullRequestNumber, 7);
   assert.equal(calls(), 2);
@@ -35,21 +37,62 @@ test("waits until the job succeeded and returns its pull request", async () => {
 
 test("stops at a failed job, a missing one, and without a wait", async () => {
   const failed = reader(job("failed", { error: "GitHub could not create the draft pull request" }));
-  assert.equal((await waitForSitePublication(job("queued"), failed.read, 5, 1)).error.length > 0, true);
+  assert.equal((await waitForSitePublication(first(job("queued")), failed.read, 5, 1)).error.length > 0, true);
   const none = reader(job(null));
-  assert.equal((await waitForSitePublication(job(null, { jobId: null }), none.read, 5, 1)).status, null);
+  assert.equal((await waitForSitePublication(first(job(null, { jobId: null })), none.read, 5, 1)).status, null);
   assert.equal(none.calls(), 0);
   const noWait = reader(job("succeeded"));
-  assert.equal((await waitForSitePublication(job("queued"), noWait.read, 0, 1)).status, "queued");
+  assert.equal((await waitForSitePublication(first(job("queued")), noWait.read, 0, 1)).status, "queued");
   assert.equal(noWait.calls(), 0);
 });
 
 test("returns the job still running when the wait runs out", async () => {
   const slow = reader(job("running"));
   const started = Date.now();
-  const result = await waitForSitePublication(job("queued"), slow.read, 0.05, 10);
+  const result = await waitForSitePublication(first(job("queued")), slow.read, 0.05, 10);
   assert.equal(result.status, "running");
   assert.ok(Date.now() - started < 500);
+});
+
+test("bounds every request by the wait and returns the last job when a read hangs", async () => {
+  const { SITE_PUBLICATION_MAX_WAIT_SECONDS, SITE_PUBLICATION_READ_GRACE_MS } =
+    await import("../build/constants/site.js");
+  const { mock } = await import("node:test");
+  mock.timers.enable({ apis: ["Date", "setTimeout"] });
+  try {
+    const timeouts = [];
+    const start = async (timeoutMs) => {
+      timeouts.push(timeoutMs);
+      return job("queued");
+    };
+    const read = (timeoutMs) => {
+      timeouts.push(timeoutMs);
+      // A hung API read: only its timeout ends it.
+      return new Promise((_, reject) => setTimeout(() => reject(new Error("timed out")), timeoutMs));
+    };
+    const started = Date.now();
+    let elapsed;
+    const waiting = waitForSitePublication(start, read, 45, 1_000).finally(() => (elapsed = Date.now() - started));
+    for (let tick = 0; tick < 120 && elapsed === undefined; tick++) {
+      await new Promise((resolve) => setImmediate(resolve));
+      mock.timers.tick(500);
+    }
+    const result = await waiting;
+    const budget = SITE_PUBLICATION_MAX_WAIT_SECONDS * 1000 + SITE_PUBLICATION_READ_GRACE_MS;
+    assert.equal(result.status, "queued");
+    assert.ok(elapsed <= budget, `took ${elapsed} ms`);
+    assert.ok(timeouts[0] <= budget, `start timeout ${timeouts[0]} ms`);
+    assert.ok(timeouts.length > 1);
+  } finally {
+    mock.timers.reset();
+  }
+});
+
+test("still reports an API error from a read that ends before the cutoff", async () => {
+  const read = async () => {
+    throw new Error("HTTP 500");
+  };
+  await assert.rejects(waitForSitePublication(first(job("queued")), read, 5, 1), { message: "HTTP 500" });
 });
 
 test("publish_post_to_site queues once, then follows the job to its pull request", async () => {

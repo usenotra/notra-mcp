@@ -307,7 +307,7 @@ Notra Sites are hosted blogs and changelogs built from a GitHub repository. Sett
 | `reply_to_post_comment`    | Answer a comment thread as the signed-in user                                                     |
 | `resolve_post_comments`    | Mark threads done after your edit addressed them                                                  |
 | `publish_post_to_site`     | Open or update a pull request that adds a post to the Site's repository; it goes live once merged |
-| `get_site_publication`     | Follow a `publish_post_to_site` job until it succeeded with the pull request, or failed           |
+| `get_site_publication`     | Read a `publish_post_to_site` job, waiting up to 20 s; call again while it is queued or running   |
 | `list_site_authors`        | List a site's blog.json authors, unpublished changes included, with post usage                    |
 | `upsert_site_author`       | Create or replace a site author, or rename one with `previousId`                                  |
 | `delete_site_author`       | Remove a site author                                                                              |
