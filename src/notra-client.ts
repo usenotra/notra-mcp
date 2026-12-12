@@ -61,6 +61,7 @@ import type {
   ListOutreachPitchesParams,
   LogOutreachContactRequest,
   RunAutopilotRequest,
+  RunAutopilotWorkflowRequest,
   UpdateAutopilotSettingsRequest,
   UpdateOutreachPitchDetailsRequest,
   StartAutopilotRunResponse,
@@ -199,6 +200,7 @@ import type {
 import type {
   GeoBingWebmasterResponse,
   GeoSearchConsoleAiPerformanceResponse,
+  GeoSearchConsoleParams,
   GeoSearchConsoleResponse,
 } from "./types/geo-search-engines.js";
 import type {
@@ -411,10 +413,14 @@ export class NotraClient {
     return this.request<StopAutopilotRunResponse>("POST", `/v1/autopilot/runs/${encodeURIComponent(runId)}/stop`);
   }
 
-  async startAutopilotWorkflowRun(workflowId: string): Promise<StartAutopilotWorkflowRunResponse> {
-    return this.request<StartAutopilotWorkflowRunResponse>(
+  async startAutopilotWorkflowRun(
+    workflowId: string,
+    body: RunAutopilotWorkflowRequest = {},
+  ): Promise<StartAutopilotWorkflowRunResponse> {
+    return this.request<StartAutopilotWorkflowRunResponse, RunAutopilotWorkflowRequest>(
       "POST",
       `/v1/autopilot/workflows/${encodeURIComponent(workflowId)}/run`,
+      body.input === undefined ? undefined : { body },
     );
   }
 
@@ -643,10 +649,11 @@ export class NotraClient {
     );
   }
 
-  async getSitePostPreview(siteId: string, postId: string): Promise<SitePostPreviewResponse> {
+  async getSitePostPreview(siteId: string, postId: string, timeoutMs = 30_000): Promise<SitePostPreviewResponse> {
     return this.request<SitePostPreviewResponse>(
       "GET",
       sitePath(siteId, `/post-previews/${encodeURIComponent(postId)}`),
+      { timeoutMs },
     );
   }
 
@@ -1671,8 +1678,8 @@ export class NotraClient {
     return this.request<GeoAnalyticsImportsResponse>("GET", this.geoPath(projectId, "/traffic/imports"));
   }
 
-  async getGeoSearchConsole(projectId: string): Promise<GeoSearchConsoleResponse> {
-    return this.request<GeoSearchConsoleResponse>("GET", this.geoPath(projectId, "/search-console"));
+  async getGeoSearchConsole(projectId: string, params?: GeoSearchConsoleParams): Promise<GeoSearchConsoleResponse> {
+    return this.request<GeoSearchConsoleResponse>("GET", this.geoPath(projectId, "/search-console"), { params });
   }
 
   async getGeoSearchConsoleAiPerformance(projectId: string): Promise<GeoSearchConsoleAiPerformanceResponse> {

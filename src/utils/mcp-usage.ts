@@ -68,17 +68,22 @@ async function track<T>(
   run: () => Promise<T>,
   toResult: (value: T) => unknown,
 ): Promise<T> {
-  const client = request.client ?? metaClient(request.params);
+  const session = resolveSession(
+    request.auth ?? (request.authInfo?.extra?.auth as AuthContext | undefined),
+    request.headers,
+    Date.now(),
+    request.client ?? metaClient(request.params),
+  );
+  const client = request.client ?? metaClient(request.params) ?? session?.client;
   const protocolVersion = request.headers?.get("mcp-protocol-version") ?? undefined;
   // Each request gets a fresh tracked transport, so without a session id the
-  // SDK would give every request its own random session.
+  // SDK would give every request its own random session. The SDK keeps each
+  // transport's batcher until the transport closes, so the sink has a `close`.
   const sink: McpTransportLike = {
-    sessionId: resolveSession(
-      request.auth ?? (request.authInfo?.extra?.auth as AuthContext | undefined),
-      request.headers,
-    ),
+    sessionId: session?.id,
     onmessage: () => {},
     send: async () => {},
+    close: async () => {},
   };
   const transport = trackMcpTransport(sink, {
     ...options,
@@ -104,6 +109,9 @@ async function track<T>(
       error: { code: -32603, message: error instanceof Error ? error.message : "Internal error" },
     });
     throw error;
+  } finally {
+    // Sends the event and releases the batcher without holding the response.
+    void transport.close?.();
   }
 }
 
@@ -141,6 +149,20 @@ export function instrumentMcpUsage(
       (result) => result,
     ),
   );
+  server.use("mcp:resources/read", async (ctx, next) =>
+    track(
+      options,
+      {
+        method: "resources/read",
+        params: ctx.params,
+        authInfo: ctx.auth,
+        headers: ctx.req?.raw.headers,
+        client: await bodyClient(ctx.req),
+      },
+      next,
+      (result) => result,
+    ),
+  );
 }
 
 export function trackInitialize(serverInfo: McpPeerInfo) {
@@ -153,14 +175,14 @@ export function trackInitialize(serverInfo: McpPeerInfo) {
       .catch(() => undefined);
     const message = body && typeof body === "object" ? (body as { method?: unknown; params?: unknown }) : undefined;
     if (message?.method !== "initialize") return next();
-    const params = (message.params ?? {}) as { protocolVersion?: unknown };
+    const params = (message.params ?? {}) as { protocolVersion?: unknown; clientInfo?: unknown };
     // `initialize` runs ahead of mcp-use's auth, so verify the token here. An
     // invalid one gets no session, and mcp-use refuses the request anyway.
     const token = parseBearerToken(c.req.header("authorization"));
     const auth = token ? await authenticateBearerToken(token, getOAuthConfig()).catch(() => undefined) : undefined;
     await track(
       options,
-      { method: "initialize", params, auth, headers: c.req.raw.headers },
+      { method: "initialize", params, auth, headers: c.req.raw.headers, client: readPeer(params.clientInfo) },
       async () => {
         await next();
         if (!c.res.ok) throw new Error(`HTTP ${c.res.status}`);
