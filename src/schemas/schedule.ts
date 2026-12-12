@@ -50,7 +50,7 @@ const outputTypeSchema = z
   .enum(GENERATABLE_CONTENT_TYPE_VALUES)
   .describe("Kind of post each run writes, such as a changelog or a LinkedIn post");
 const publishDestinationDescription =
-  "Deprecated and ignored. Auto-published content is only marked as published in Notra; publish to GitHub or a Notra site from the post instead.";
+  "Deprecated and ignored. To publish generated posts to a Notra Site, set outputConfig.site instead.";
 const publishDestinationSchema = z.enum(["webflow", "framer", "custom"]).describe(publishDestinationDescription);
 const lookbackWindowSchema = z
   .enum(["current_day", "yesterday", "last_7_days", "last_14_days", "last_30_days"])
@@ -88,6 +88,20 @@ export const schedulePayloadSchema = z.object({
         .describe(
           "Brand identity ID, from list_brand_identities, whose voice each run writes in. Omit to use the default brand identity.",
         ),
+      site: z
+        .object({
+          siteId: z.string().min(1).describe("Notra Site ID, from list_sites"),
+          autoMerge: z
+            .boolean()
+            .optional()
+            .describe(
+              "Merge each pull request without a person once every check passed, the Site preview built, only the post's files changed and the workspace is under its daily auto-merge limit; otherwise it stays open and the workspace is emailed. Defaults to false. Set true only when the user explicitly asked to publish without review.",
+            ),
+        })
+        .optional()
+        .describe(
+          "Open a pull request on this Notra Site's GitHub repository for each generated blog post or changelog; other output types are skipped. A person merges it; with autoMerge true, Notra merges it only once every auto-merge guard passes and otherwise leaves it open for a person. Works with or without autoPublish.",
+        ),
     })
     .optional()
     .describe("Optional publishing and voice settings"),
@@ -96,7 +110,7 @@ export const schedulePayloadSchema = z.object({
     .boolean()
     .optional()
     .describe(
-      "Save generated changelogs and blog posts as published in Notra instead of as drafts. Other output types stay drafts, and nothing is pushed to GitHub or a Notra Site. Defaults to false.",
+      "Mark generated changelogs and blog posts as published in Notra instead of saving them as drafts; other output types stay drafts. It publishes nothing outside Notra: to open a pull request on a Notra Site's repository, set outputConfig.site, which works with or without autoPublish. Defaults to false.",
     ),
   lookbackWindow: lookbackWindowSchema.optional(),
 });
@@ -148,6 +162,21 @@ export const updateScheduleSchema = z
           .describe(
             "Brand identity ID, from list_brand_identities, whose voice each run writes in. null switches to the default brand identity; omit to keep it.",
           ),
+        site: z
+          .object({
+            siteId: z.string().min(1).describe("Notra Site ID, from list_sites"),
+            autoMerge: z
+              .boolean()
+              .optional()
+              .describe(
+                "Merge each pull request without a person once every check passed, the Site preview built, only the post's files changed and the workspace is under its daily auto-merge limit; otherwise it stays open and the workspace is emailed. Defaults to false. Set true only when the user explicitly asked to publish without review.",
+              ),
+          })
+          .nullable()
+          .optional()
+          .describe(
+            "Open a pull request on this Notra Site's GitHub repository for each generated blog post or changelog; other output types are skipped. A person merges it; with autoMerge true, Notra merges it only once every auto-merge guard passes and otherwise leaves it open for a person. Works with or without autoPublish. null removes it; omit to keep it.",
+          ),
       })
       .nullable()
       .optional()
@@ -157,7 +186,7 @@ export const updateScheduleSchema = z
       .boolean()
       .optional()
       .describe(
-        "Save generated changelogs and blog posts as published in Notra instead of as drafts. Other output types stay drafts, and nothing is pushed to GitHub or a Notra Site. Omit to keep the current setting.",
+        "Mark generated changelogs and blog posts as published in Notra instead of saving them as drafts; other output types stay drafts. It publishes nothing outside Notra: to open a pull request on a Notra Site's repository, set outputConfig.site, which works with or without autoPublish. Omit to keep the current setting.",
       ),
     lookbackWindow: lookbackWindowSchema.optional(),
   })

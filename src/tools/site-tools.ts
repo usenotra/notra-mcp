@@ -14,7 +14,7 @@ import {
   getSitePostPreviewSchema,
   listSiteDeploymentsSchema,
   siteDeploymentSchema,
-  sitePostSchema,
+  publishSitePostSchema,
   siteSchema,
 } from "../schemas/site.js";
 import { shareJsonSchema } from "../utils/json-schema-cache.js";
@@ -283,7 +283,7 @@ export function registerSiteTools(server: ToolRegistry, client: NotraClient) {
     {
       name: "publish_post_to_site",
       description:
-        "Open a pull request that adds a saved blog post or changelog, with its images and frontmatter, to a Site's GitHub repository, or update the post's open pull request. The post goes live once someone merges the pull request; it is never committed straight to the production branch. Returns operation (whether the pull request was created or updated), branchName, path, pullRequestNumber, pullRequestUrl and the organization.",
+        "Open a pull request that adds a saved blog post or changelog, with its images and frontmatter, to a Site's GitHub repository, or update the post's open pull request. The post goes live once someone merges the pull request, or with autoMerge once Notra's guarded auto-merge does; it is never committed straight to the production branch. Returns operation (whether the pull request was created or updated), branchName, path, pullRequestNumber, pullRequestUrl, autoMerge and the organization.",
       annotations: {
         title: "Publish Post to Site",
         readOnlyHint: false,
@@ -291,9 +291,9 @@ export function registerSiteTools(server: ToolRegistry, client: NotraClient) {
         destructiveHint: false,
         idempotentHint: true,
       },
-      inputSchema: shareJsonSchema(sitePostSchema),
+      inputSchema: shareJsonSchema(publishSitePostSchema),
       outputSchema: shareJsonSchema(apiOutputSchema("publishPostToSite")),
     },
-    ({ siteId, postId }) => handleError(() => client.publishPostToSite(siteId, postId)),
+    ({ siteId, postId, autoMerge }) => handleError(() => client.publishPostToSite(siteId, postId, autoMerge)),
   );
 }

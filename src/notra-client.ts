@@ -88,6 +88,7 @@ import type {
   EventTriggerResponse,
   ListEventTriggersParams,
 } from "./types/event-trigger.js";
+import type { EventListResponse, ListEventsParams } from "./types/event.js";
 import type {
   ListWebhookDeliveriesParams,
   WebhookDeliveryListResponse,
@@ -247,7 +248,7 @@ import type {
   SitePostPreviewResponse,
   StartSiteDeploymentResponse,
 } from "./types/site.js";
-import type { WorkspaceContextResponse } from "./types/workspace.js";
+import type { CreditsResponse, WorkspaceContextResponse } from "./types/workspace.js";
 import { describeApiError, readApiErrorMessage } from "./utils/api-error.js";
 import { withoutHiddenReadinessChecks } from "./utils/geo-agent-readiness.js";
 import { appendQueryParams } from "./utils/query-params.js";
@@ -665,11 +666,15 @@ export class NotraClient {
     );
   }
 
-  async publishPostToSite(siteId: string, postId: string): Promise<PublishSitePostResponse> {
-    return this.request<PublishSitePostResponse, { postId: string }>("POST", sitePath(siteId, "/publications"), {
-      body: { postId },
-      timeoutMs: SITE_PUBLISH_TIMEOUT_MS,
-    });
+  async publishPostToSite(siteId: string, postId: string, autoMerge?: boolean): Promise<PublishSitePostResponse> {
+    return this.request<PublishSitePostResponse, { postId: string; autoMerge?: boolean }>(
+      "POST",
+      sitePath(siteId, "/publications"),
+      {
+        body: autoMerge === undefined ? { postId } : { postId, autoMerge },
+        timeoutMs: SITE_PUBLISH_TIMEOUT_MS,
+      },
+    );
   }
 
   async updatePost(postId: string, body: UpdatePostRequest): Promise<PostResponse> {
@@ -980,6 +985,10 @@ export class NotraClient {
     return this.request<WebhookIdResponse>("POST", `/v1/webhooks/deliveries/${encodeURIComponent(deliveryId)}/retry`);
   }
 
+  async listEvents(params?: ListEventsParams): Promise<EventListResponse> {
+    return this.request<EventListResponse>("GET", "/v1/events", { params });
+  }
+
   async listFeedback(params?: ListFeedbackParams): Promise<FeedbackListResponse> {
     return this.request<FeedbackListResponse>("GET", "/v1/feedback", { params });
   }
@@ -1014,6 +1023,10 @@ export class NotraClient {
       withoutOrganization,
       timeoutMs,
     });
+  }
+
+  async getCredits(): Promise<CreditsResponse> {
+    return this.request<CreditsResponse>("GET", "/v1/me/credits");
   }
 
   async createProject(body: CreateProjectRequest): Promise<ProjectResponse> {
