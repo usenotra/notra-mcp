@@ -186,7 +186,7 @@ export const createSitePostPreviewSchema = z.object({
     ),
 });
 
-export const sitePostSchema = z.object({ siteId: siteIdSchema, postId: postIdSchema });
+const sitePostSchema = z.object({ siteId: siteIdSchema, postId: postIdSchema });
 
 export const publishSitePostSchema = sitePostSchema.extend({
   autoMerge: z
