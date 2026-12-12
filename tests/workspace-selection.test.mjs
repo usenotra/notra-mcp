@@ -59,6 +59,17 @@ function serveNotraApi(req, res) {
   if (!selected && memberships.length > 1) {
     return json(res, 403, { error: SELECTION_REQUIRED });
   }
+  if (target.pathname === "/v1/me/credits") {
+    const credits = {
+      remaining: 1234.5,
+      granted: 2000,
+      used: 765.5,
+      unlimited: false,
+      overageAllowed: false,
+      nextResetAt: "2027-01-01T00:00:00.000Z",
+    };
+    return json(res, 200, { organization: selected ?? memberships[0], credits });
+  }
   return json(res, 404, { error: "Not found" });
 }
 
@@ -171,6 +182,28 @@ test("an organization key naming another workspace has no current workspace eith
     structuredContent.workspaces.map(({ slug, isCurrent }) => [slug, isCurrent]),
     [["brew", false]],
   );
+});
+
+test("get_credits returns the selected workspace's AI credit balance", async () => {
+  const result = await callTool("get_credits", { workspace: "brew" });
+  assert.notEqual(result.isError, true);
+  assert.deepEqual(result.structuredContent, {
+    organization: BREW,
+    credits: {
+      remaining: 1234.5,
+      granted: 2000,
+      used: 765.5,
+      unlimited: false,
+      overageAllowed: false,
+      nextResetAt: "2027-01-01T00:00:00.000Z",
+    },
+  });
+});
+
+test("get_credits needs a workspace selection like other workspace tools", async () => {
+  const result = await callTool("get_credits");
+  assert.equal(result.isError, true);
+  assert.match(result.content[0].text, /this account API key can act in 2 workspaces/);
 });
 
 test("a failure that says nothing about the selection is returned, not reported as a missing selection", async () => {
