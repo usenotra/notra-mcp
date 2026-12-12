@@ -124,3 +124,14 @@ test("still reports an API error from a read that ends after the deadline", asyn
     mock.timers.reset();
   }
 });
+
+test("cancellation during the polling delay prevents another preview read", async () => {
+  const { runInRequestScope } = await import("../build/utils/request-scope.js");
+  const controller = new AbortController();
+  const { read, calls } = reader(preview("building"), preview("ready", true));
+  const pending = runInRequestScope({ signal: controller.signal }, () => waitForPostPreview(read, 5, 500));
+  await new Promise((resolve) => setImmediate(resolve));
+  controller.abort();
+  await assert.rejects(pending, { name: "AbortError" });
+  assert.equal(calls(), 1);
+});

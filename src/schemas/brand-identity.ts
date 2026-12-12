@@ -10,7 +10,7 @@ export const getBrandIdentitySchema = z.object({
     .describe("ID of the brand identity to fetch, as returned by list_brand_identities"),
 });
 
-export const updateBrandIdentitySchema = z.object({
+const updateBrandIdentityInput = z.strictObject({
   brandIdentityId: z
     .string()
     .min(1)
@@ -72,6 +72,11 @@ export const updateBrandIdentitySchema = z.object({
     ),
 });
 
+export const updateBrandIdentitySchema = updateBrandIdentityInput.refine(
+  ({ brandIdentityId, ...changes }) => Object.values(changes).some((value) => value !== undefined),
+  { message: "Provide at least one field to update" },
+);
+
 export const deleteBrandIdentitySchema = z.object({
   brandIdentityId: z
     .string()
@@ -120,7 +125,7 @@ export const createBrandColorSchema = z.object({
   ...brandColorFields,
 });
 
-export const updateBrandColorSchema = z.object({
+const updateBrandColorInput = z.strictObject({
   brandIdentityId: z
     .string()
     .min(1)
@@ -131,6 +136,11 @@ export const updateBrandColorSchema = z.object({
     .describe("Color used in light mode, such as #13A0DC. Omit to keep the current value."),
   ...brandColorFields,
 });
+
+export const updateBrandColorSchema = updateBrandColorInput.refine(
+  ({ brandIdentityId, colorId, ...changes }) => Object.values(changes).some((value) => value !== undefined),
+  { message: "Provide at least one field to update" },
+);
 
 export const deleteBrandColorSchema = z.object({
   brandIdentityId: z

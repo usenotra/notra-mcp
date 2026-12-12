@@ -89,7 +89,7 @@ export const createPostSchema = z.object({
     ),
 });
 
-export const updatePostSchema = z.object({
+const updatePostInput = z.strictObject({
   postId: z.string().min(1).describe("ID of the post to change, as returned by list_posts or create_post."),
   title: z
     .string()
@@ -131,6 +131,11 @@ export const updatePostSchema = z.object({
       "Replace the credited authors of a blog post or changelog, in display order; [] clears them and omitting it keeps them. On a blog post that publishes to a Notra Site, credit the site's authors with their ref from list_site_authors, e.g. site:jane-doe. Keep a Notra author by passing the id get_post shows for it.",
     ),
 });
+
+export const updatePostSchema = updatePostInput.refine(
+  ({ postId, ...changes }) => Object.values(changes).some((value) => value !== undefined),
+  { message: "Provide at least one field to update" },
+);
 
 export const deletePostSchema = z.object({
   postId: z.string().min(1).describe("ID of the post to delete permanently, as returned by list_posts."),

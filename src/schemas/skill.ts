@@ -25,7 +25,7 @@ export const getSkillSchema = z.object({
   name: skillNameSchema.describe("Name of the skill to read, from list_skills"),
 });
 
-export const updateSkillSchema = z.object({
+const updateSkillInput = z.strictObject({
   currentName: skillNameSchema.describe("Existing name of the skill to change, from list_skills"),
   name: skillNameSchema
     .optional()
@@ -47,6 +47,11 @@ export const updateSkillSchema = z.object({
       "Replacement for the skill's full instructions; it overwrites the whole text. Omit to keep the current content.",
     ),
 });
+
+export const updateSkillSchema = updateSkillInput.refine(
+  ({ currentName, ...changes }) => Object.values(changes).some((value) => value !== undefined),
+  { message: "Provide at least one field to update" },
+);
 
 export const deleteSkillSchema = z.object({
   name: skillNameSchema.describe("Name of the skill to delete, from list_skills"),
