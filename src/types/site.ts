@@ -204,11 +204,11 @@ export interface CreateSitePostPreviewRequest {
   password?: string | null;
 }
 
-export interface PublishSitePostResponse {
+export interface SitePublicationResponse {
   organization: Organization;
-  jobId?: string | null;
-  status?: "queued" | "running" | "succeeded" | "failed" | null;
-  error?: string | null;
+  jobId: string | null;
+  status: "queued" | "running" | "succeeded" | "failed" | null;
+  error: string | null;
   operation: "created" | "updated" | null;
   branchName: string | null;
   path: string | null;

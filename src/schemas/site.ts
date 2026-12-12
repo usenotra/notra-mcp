@@ -2,6 +2,7 @@ import * as z from "zod";
 import {
   POST_PREVIEW_ACCEPTED_WAIT_SECONDS,
   POST_PREVIEW_MAX_WAIT_SECONDS,
+  SITE_PUBLICATION_MAX_WAIT_SECONDS,
   SITE_AUTHOR_AVATAR_PATTERN,
   SITE_AUTHOR_ID_PATTERN,
   SITE_AUTHOR_PAGE_LAYOUT_VALUES,
@@ -187,8 +188,16 @@ export const createSitePostPreviewSchema = z.object({
 });
 
 const sitePostSchema = z.object({ siteId: siteIdSchema, postId: postIdSchema });
-const publicationId = z.string().regex(/^[A-Za-z0-9_-]{1,100}$/);
-export const sitePublicationSchema = z.strictObject({ siteId: publicationId, postId: publicationId });
+
+const publicationWaitSchema = z
+  .number()
+  .int()
+  .min(0)
+  .max(SITE_PUBLICATION_MAX_WAIT_SECONDS)
+  .optional()
+  .describe(
+    `Wait up to this many seconds (max ${SITE_PUBLICATION_MAX_WAIT_SECONDS}) for the publication job to succeed or fail before returning. Defaults to ${SITE_PUBLICATION_MAX_WAIT_SECONDS}; pass 0 to return the queued job right away.`,
+  );
 
 export const publishSitePostSchema = sitePostSchema.extend({
   autoMerge: z
@@ -197,7 +206,10 @@ export const publishSitePostSchema = sitePostSchema.extend({
     .describe(
       "Merge the pull request without a person once every check passed, the Site preview built, only the post's files changed, nobody commented and the workspace is under its daily auto-merge limit; otherwise it stays open and the workspace is emailed. Defaults to false. Set true only when the user explicitly asked to publish without review.",
     ),
+  waitSeconds: publicationWaitSchema,
 });
+
+export const getSitePublicationSchema = sitePostSchema.extend({ waitSeconds: publicationWaitSchema });
 
 export const getSitePostPreviewSchema = sitePostSchema.extend({
   waitSeconds: z

@@ -49,7 +49,7 @@ export function registerPostTools(server: ToolRegistry, client: NotraClient) {
     {
       name: "get_post",
       description:
-        "Get a single post by its ID. Returns post (id, title, slug, contentType, status, timestamps; content holds rendered HTML for text posts or the image URL for image posts, markdown the source of text posts, htmlUrl and rawHtml the generated HTML of image posts, metadata the site metadata of blog posts and changelogs) and the organization. metadata.authors lists the credited authors; ids starting with site: are authors from the post's Notra Site (see list_site_authors).",
+        "Get a single post by its ID. Returns post (id, title, slug, contentType, status, timestamps; content holds rendered HTML for text posts or the image URL for image posts, markdown the source of text posts, htmlUrl and rawHtml the generated HTML of image posts, metadata the site metadata of blog posts and changelogs) and the organization. metadata.authors lists the credited authors; ids starting with site: are authors from the post's Notra Site (see list_site_authors). githubSync is the latest background sync of the post's edits to its GitHub pull request or branch (status queued, running, succeeded or failed, with error), or null.",
       annotations: {
         title: "Get Post",
         readOnlyHint: true,
@@ -109,7 +109,7 @@ export function registerPostTools(server: ToolRegistry, client: NotraClient) {
     {
       name: "update_post",
       description:
-        "Update a post's title, slug, markdown, publication status, or credited authors. Changes to title, slug, markdown, or authors also sync a post linked to GitHub: an open pull request gets a new commit, and a repository set to publish directly gets a direct commit when its live branch allows one. Otherwise, including closed or merged pull requests, GitHub is left as is and no new pull request is opened. Publishing can expose content on a hosted site and request a visibility rescan. A sync failure can occur after the post is saved; check the post and linked PR before retrying. Returns the updated post in the same shape as get_post, with the organization.",
+        "Update a post's title, slug, markdown, publication status, or credited authors. Changes to title, slug, markdown, or authors also sync a post linked to GitHub: an open pull request gets a new commit, and a repository set to publish directly gets a direct commit when its live branch allows one. Otherwise, including closed or merged pull requests, GitHub is left as is and no new pull request is opened. Publishing can expose content on a hosted site and request a visibility rescan. The GitHub sync runs in the background after the post is saved: the response's githubSync is the sync this update queued (queued or running), or the post's latest sync when the update queued none (null if it was never synced), and get_post shows how it ended (succeeded, or failed with error). Quick successive updates collapse into one sync of the newest version, and a sync GitHub turned away retries on its own at nextAttemptAt, so don't resend the update to retry it. Returns the updated post in the same shape as get_post, with githubSync and the organization.",
       annotations: {
         title: "Update Post",
         readOnlyHint: false,
