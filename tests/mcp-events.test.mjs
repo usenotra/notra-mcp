@@ -162,6 +162,13 @@ test("API errors map to the extension's JSON-RPC codes", async () => {
   }
 });
 
+test("an unusable workspace selection maps to Forbidden, not an internal error", async () => {
+  reply = () => [403, { error: "Workspace access revoked" }];
+  const { message } = await post("events/subscribe", subscribeParams, { "X-Notra-Organization-Id": "org_gone" });
+  assert.equal(message.error.code, -32024);
+  assert.match(message.error.message, /workspace/i);
+});
+
 test("routing headers must match, and Mcp-Name is required from 2026-07-28", async () => {
   const mismatch = await post("events/subscribe", subscribeParams, { "Mcp-Name": "geo.alert.triggered" });
   assert.equal(mismatch.status, 400);

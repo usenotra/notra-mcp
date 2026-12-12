@@ -10,7 +10,7 @@ import type { AuthContext } from "../types/auth.js";
 import type { McpEventsErrorCode, SubscribeEventsRequest, UnsubscribeEventsRequest } from "../types/mcp-events.js";
 import { NotraApiError } from "./api-error.js";
 import { authenticateBearerToken, parseBearerToken } from "./auth.js";
-import { selectRequestOrganization } from "./organization.js";
+import { InvalidWorkspaceSelectionError, selectRequestOrganization } from "./organization.js";
 import { getOAuthConfig } from "./oauth-config.js";
 import { getOrganizationScope, getRequestAuth, runInRequestScope } from "./request-scope.js";
 
@@ -136,6 +136,7 @@ function requestAuth(auth: AuthContext, headers: Headers): AuthContext {
 /** Maps a Notra API failure to the extension's JSON-RPC error. */
 function toFailure(error: unknown): McpEventsFailure {
   if (error instanceof McpEventsFailure) return error;
+  if (error instanceof InvalidWorkspaceSelectionError) return new McpEventsFailure("forbidden", error.message);
   if (!(error instanceof NotraApiError)) {
     return new McpEventsFailure("internal_error", error instanceof Error ? error.message : "Internal error");
   }
