@@ -269,24 +269,24 @@ before(
           organization,
         };
       } else if (path.endsWith("/sentiment/evidence")) {
+        const filter = requestUrl.searchParams.get("sentiment") ?? "negative";
+        const labels = filter === "all" ? ["positive", "negative", "neutral"] : [filter];
         data = {
           organization,
-          items: [
-            {
-              id: "check-1",
-              scanId: "scan-1",
-              promptId: "prompt-1",
-              prompt: "Compare tools",
-              engine: "openai",
-              language: "English",
-              capturedAt: "2026-10-01T10:00:00Z",
-              answer: "Example has a free plan.",
-              excerpt: "Example has a free plan.",
-              downside: null,
-              sentiment: requestUrl.searchParams.get("sentiment") ?? "negative",
-            },
-          ],
-          nextCursor: null,
+          items: labels.map((sentiment, index) => ({
+            id: `check-${index + 1}`,
+            scanId: "scan-1",
+            promptId: "prompt-1",
+            prompt: "Compare tools",
+            engine: "openai",
+            language: "English",
+            capturedAt: "2026-10-01T10:00:00Z",
+            answer: "Example has a free plan.",
+            excerpt: "Example has a free plan.",
+            downside: null,
+            sentiment: path.includes("/legacy/") ? undefined : path.includes("/invalid/") ? "all" : sentiment,
+          })),
+          nextCursor: requestUrl.searchParams.has("cursor") ? null : "next+/=",
         };
       } else if (path.endsWith("/visibility/content-citations")) {
         data = {
@@ -499,6 +499,41 @@ test("classification counts requests, including humans and unknowns, across the 
     unknownRequests: 0,
     classifiedShare: null,
   });
+});
+
+test("sentiment evidence accepts all only as a filter and keeps actual labels across pages", async () => {
+  const { tools } = await rpc("tools/list", {});
+  const tool = tools.find(({ name }) => name === "list_geo_sentiment_evidence");
+  assert.deepEqual(tool.inputSchema.properties.sentiment.enum, ["negative", "positive", "neutral", "all"]);
+  const row = tool.outputSchema.properties.items.items;
+  assert.ok(row.required.includes("sentiment"));
+  assert.deepEqual(row.properties.sentiment.enum, ["negative", "positive", "neutral"]);
+  const filters = { projectId: "active", from: "2026-10-01", to: "2026-10-31", sentiment: "all" };
+  const first = await rpc("tools/call", { name: tool.name, arguments: filters });
+  assert.deepEqual(
+    first.structuredContent.items.map((item) => item.sentiment),
+    ["positive", "negative", "neutral"],
+  );
+  const cursor = first.structuredContent.nextCursor;
+  assert.equal(cursor, "next+/=");
+  const second = await rpc("tools/call", { name: tool.name, arguments: { ...filters, cursor } });
+  assert.equal(second.structuredContent.nextCursor, null);
+  const request = apiRequests.findLast((url) => url.pathname.endsWith("/sentiment/evidence"));
+  assert.equal(request.pathname, "/v1/projects/active/geo/sentiment/evidence");
+  assert.deepEqual(Object.fromEntries(request.searchParams), {
+    from: filters.from,
+    to: filters.to,
+    sentiment: "all",
+    cursor,
+  });
+});
+
+test("legacy evidence is negative only and invalid row labels never reach callers", async () => {
+  const call = (projectId, sentiment) =>
+    rpc("tools/call", { name: "list_geo_sentiment_evidence", arguments: { projectId, sentiment } });
+  assert.equal((await call("legacy")).structuredContent.items[0].sentiment, "negative");
+  await assert.rejects(call("legacy", "positive"), /did not return valid labels/);
+  await assert.rejects(call("invalid", "all"), /did not return valid labels/);
 });
 
 test("sentiment evidence forwards the selected label and returns attributable answers", async () => {

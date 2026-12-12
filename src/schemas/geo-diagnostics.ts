@@ -1,5 +1,6 @@
 import * as z from "zod";
-import { apiResponsePropertySchema } from "../utils/output-schema.js";
+import { GEO_SENTIMENT_LABELS } from "../constants/geo.js";
+import { apiObjectOutputSchema, apiResponsePropertySchema } from "../utils/output-schema.js";
 import { trafficClassificationSchema } from "./geo-traffic.js";
 import { geoResourceIdSchema, geoWindowShape, projectIdSchema } from "./geo-fields.js";
 
@@ -22,19 +23,33 @@ export const getGeoPromptHistorySchema = z.object({
 
 export const getGeoSentimentSchema = z.object({
   projectId: projectIdSchema,
-  ...geoWindowShape,
+  days: geoWindowShape.days.describe("Days ending on to (default 30). Ignored when from is set."),
+  from: geoWindowShape.from.describe("First UTC day, inclusive. A fixed range can span up to 366 days."),
+  to: geoWindowShape.to.describe("Last UTC day, inclusive. Defaults to today, including when using days."),
 });
 
 export const getGeoSentimentAnalysisSchema = getGeoSentimentSchema;
 
-export const listGeoSentimentEvidenceSchema = z.object({
-  projectId: projectIdSchema,
-  ...geoWindowShape,
+export const listGeoSentimentEvidenceSchema = getGeoSentimentSchema.extend({
   sentiment: z
-    .enum(["negative", "positive", "neutral"])
+    .enum([...GEO_SENTIMENT_LABELS, "all"])
     .optional()
-    .describe("Saved brand sentiment. Defaults to negative. Keep the same sentiment and window across pages."),
+    .describe(
+      "Defaults to negative. Use all for every classified mention. Keep the same filter and window across pages.",
+    ),
   cursor: z.string().min(1).max(4096).optional().describe("Cursor returned by the previous page"),
+});
+
+const evidencePage = apiObjectOutputSchema("listGeoSentimentEvidence");
+const evidenceItems = evidencePage.shape.items;
+if (!(evidenceItems instanceof z.ZodArray && evidenceItems.element instanceof z.ZodObject)) {
+  throw new Error("Expected a list of sentiment evidence objects");
+}
+export const geoSentimentEvidenceOutputSchema = evidencePage.extend({
+  items: z
+    .array(evidenceItems.element.extend({ sentiment: z.enum(GEO_SENTIMENT_LABELS) }))
+    .describe("Newest first, 25 per page. Only the first brand mention in each conversation counts."),
+  nextCursor: z.string().nullable().describe("Reuse as cursor with the same window and sentiment, or null at the end."),
 });
 
 export const listGeoShelfSourcesSchema = z.object({

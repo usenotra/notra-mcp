@@ -14050,11 +14050,6 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
           type: "object",
           properties: {
             id: { type: "string", description: "Check id of the answer." },
-            sentiment: {
-              type: "string",
-              enum: ["negative", "positive", "neutral"],
-              description: "Saved sentiment toward the brand.",
-            },
             scanId: { type: "string", description: "Scan that captured the answer." },
             promptId: {
               type: "string",
@@ -14078,7 +14073,6 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
           },
           required: [
             "id",
-            "sentiment",
             "scanId",
             "promptId",
             "prompt",
@@ -14091,11 +14085,11 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
           ],
         },
         description:
-          "Answers matching the selected sentiment, newest first, 25 per page. Only the first brand mention in each conversation counts.",
+          "Answers that mentioned the brand negatively, newest first, 25 per page. Covers every tracked language, sequences and personas, with one answer per conversation: its first turn that mentions the brand.",
       },
       nextCursor: {
         type: ["string", "null"],
-        description: "Pass as `cursor` with the same window and sentiment, or `null` on the last page.",
+        description: "Pass as `cursor` with the same window to fetch the next page, or `null` on the last page.",
       },
       organization: {
         type: "object",
@@ -14113,7 +14107,7 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
       },
     },
     required: ["items", "nextCursor", "organization"],
-    description: "A page of brand mentions filtered by sentiment.",
+    description: "A page of answers that mentioned the brand negatively.",
   },
   listGeoSequences: {
     type: "object",

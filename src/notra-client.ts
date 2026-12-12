@@ -1,4 +1,4 @@
-import { GEO_LONG_RUNNING_TIMEOUT_MS } from "./constants/geo.js";
+import { GEO_LONG_RUNNING_TIMEOUT_MS, GEO_SENTIMENT_LABELS } from "./constants/geo.js";
 import { notificationSettings, type NotificationUpdate } from "./schemas/settings.js";
 import {
   ORGANIZATION_ID_HEADER,
@@ -1421,11 +1421,21 @@ export class NotraClient {
 
   async listGeoSentimentEvidence(
     projectId: string,
-    params?: GeoWindowParams & { cursor?: string; sentiment?: "negative" | "positive" | "neutral" },
+    params?: GeoWindowParams & { cursor?: string; sentiment?: (typeof GEO_SENTIMENT_LABELS)[number] | "all" },
   ): Promise<GeoSentimentEvidenceResponse> {
-    return this.request<GeoSentimentEvidenceResponse>("GET", this.geoPath(projectId, "/sentiment/evidence"), {
-      params,
-    });
+    const page = await this.request<GeoSentimentEvidenceResponse>(
+      "GET",
+      this.geoPath(projectId, "/sentiment/evidence"),
+      { params },
+    );
+    const filter = params?.sentiment ?? "negative";
+    for (const item of page.items) {
+      if (item.sentiment === undefined && filter === "negative") item.sentiment = "negative";
+      if (!GEO_SENTIMENT_LABELS.includes(item.sentiment) || (filter !== "all" && item.sentiment !== filter)) {
+        throw new Error("The API did not return valid labels for the requested sentiment filter.");
+      }
+    }
+    return page;
   }
 
   async listGeoShelfSources(
