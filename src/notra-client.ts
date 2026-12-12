@@ -214,7 +214,15 @@ import type {
   GeoVisibilityOverviewResponse,
   GeoVisibilityTimeseriesResponse,
 } from "./types/geo-visibility.js";
-import type { GeoCitedSourceScoresResponse, GeoShelfListResponse } from "./types/geo-shelf.js";
+import type {
+  CreateGeoShelfEntryInput,
+  GeoCitedSourceScoresResponse,
+  GeoShelfEntryListResponse,
+  GeoShelfEntryResponse,
+  GeoShelfListResponse,
+  ListGeoShelfInput,
+  UpdateGeoShelfEntryInput,
+} from "./types/geo-shelf.js";
 import type { GeoWhatsNextResponse } from "./types/geo-whats-next.js";
 import type {
   CreateProjectRequest,
@@ -1394,6 +1402,40 @@ export class NotraClient {
       params,
       ...options,
     });
+  }
+
+  async listGeoShelf(
+    projectId: string,
+    params: Omit<ListGeoShelfInput, "projectId">,
+  ): Promise<GeoShelfEntryListResponse> {
+    return this.request<GeoShelfEntryListResponse>("GET", this.geoPath(projectId, "/shelf"), { params });
+  }
+
+  async listGeoShelfNext(projectId: string, params: { limit?: number }): Promise<GeoShelfEntryListResponse> {
+    return this.request<GeoShelfEntryListResponse>("GET", this.geoPath(projectId, "/shelf/next"), { params });
+  }
+
+  async getGeoShelfEntry(projectId: string, entryId: string): Promise<GeoShelfEntryResponse> {
+    return this.request<GeoShelfEntryResponse>("GET", this.geoPath(projectId, `/shelf/${encodeURIComponent(entryId)}`));
+  }
+
+  async updateGeoShelfEntry(
+    projectId: string,
+    entryId: string,
+    body: Omit<UpdateGeoShelfEntryInput, "projectId" | "entryId">,
+  ): Promise<GeoShelfEntryResponse> {
+    return this.request<GeoShelfEntryResponse, typeof body>(
+      "PATCH",
+      this.geoPath(projectId, `/shelf/${encodeURIComponent(entryId)}`),
+      { body },
+    );
+  }
+
+  async createGeoShelfEntry(
+    projectId: string,
+    body: Omit<CreateGeoShelfEntryInput, "projectId">,
+  ): Promise<GeoShelfEntryResponse> {
+    return this.request<GeoShelfEntryResponse, typeof body>("POST", this.geoPath(projectId, "/shelf"), { body });
   }
 
   async listCitedSourceScores(
