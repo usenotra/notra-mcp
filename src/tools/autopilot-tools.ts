@@ -25,7 +25,7 @@ import { handleError } from "../utils/mcp.js";
 import { apiOutputSchema } from "../utils/output-schema.js";
 
 const READ =
-  "Requires autopilot.read. Works with organization API keys as well as OAuth and account API keys; an organization key sees canManage false.";
+  "Requires autopilot.read, through OAuth, an account API key with a selected workspace, or an organization API key; an organization key sees canManage false.";
 const WRITE =
   "Requires a workspace owner or admin, through OAuth or an account API key with a selected workspace, and autopilot.write; organization API keys are refused.";
 const RUN =
