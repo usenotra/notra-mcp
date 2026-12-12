@@ -247,7 +247,7 @@ Outreach pitch and mailbox tools are off by default. Set `NOTRA_MCP_ENABLE_OUTRE
 | `request_autopilot_changes`      | Ask Autopilot to change an open pull request                                                  |
 | `add_autopilot_rule`             | Add a standing rule                                                                           |
 | `delete_autopilot_rule`          | Delete a standing rule                                                                        |
-| `run_autopilot_workflow`         | Start a saved custom workflow                                                                 |
+| `run_autopilot_workflow`         | Start a saved custom workflow, optionally with an `input` object (8 KB) saying why            |
 | `set_autopilot_workflow_enabled` | Turn a custom workflow's schedule on or off                                                   |
 | `delete_autopilot_workflow`      | Delete a custom workflow                                                                      |
 | `list_outreach_pitches`          | List outreach pitches by status, stage or due follow-up                                       |
