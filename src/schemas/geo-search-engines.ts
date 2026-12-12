@@ -61,7 +61,7 @@ export const searchAnalyticsSchema = z
       .max(4)
       .optional()
       .describe(
-        "Group rows by these, in order. Defaults to [query]. [date] gives a daily trend; [query] with a page filter shows what one page ranks for. searchAppearance only works alone.",
+        "Group rows by these, in order. Defaults to [query]; Discover and googleNews need them set, without query. [date] gives a daily trend; [query] with a page filter shows what one page ranks for. searchAppearance only works alone.",
       ),
     type: searchType
       .optional()
@@ -77,7 +77,7 @@ export const searchAnalyticsSchema = z
       .enum(["none", ...comparison.options])
       .optional()
       .describe(
-        "Add each row's previous metrics from the period right before or the same days 52 weeks earlier. Up to 1000 rows; not with the date dimension.",
+        "none (default) adds nothing; previous_period adds each row's metrics from the period right before, previous_year from the same days 52 weeks earlier. A comparison allows up to 1000 rows and no date dimension.",
       ),
     filters: z
       .array(
