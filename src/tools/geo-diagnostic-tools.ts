@@ -12,7 +12,6 @@ import {
   listCitedSourceScoresSchema,
   listGeoSentimentEvidenceSchema,
   createGeoShelfEntrySchema,
-  geoWhatsNextOutputSchema,
   getGeoShelfEntrySchema,
   listGeoShelfNextSchema,
   listGeoShelfSchema,
@@ -57,7 +56,7 @@ export function registerGeoDiagnosticTools(server: ToolRegistry, client: NotraCl
         idempotentHint: true,
       },
       inputSchema: shareJsonSchema(listGeoWhatsNextSchema),
-      outputSchema: shareJsonSchema(geoWhatsNextOutputSchema),
+      outputSchema: shareJsonSchema(apiOutputSchema("listGeoWhatsNext")),
     },
     ({ projectId }) => handleError(() => client.listGeoWhatsNext(projectId)),
   );
