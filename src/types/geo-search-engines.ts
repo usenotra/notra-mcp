@@ -115,6 +115,7 @@ export interface GeoSearchConsoleDecliningPagesResponse {
   range: GscRange | null;
   comparisonRange: GscRange | null;
   totals: { current: GscMetrics; previous: GscMetrics } | null;
+  complete: boolean;
   pages: {
     page: string;
     current: GscMetrics;

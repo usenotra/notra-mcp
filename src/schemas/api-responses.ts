@@ -13730,6 +13730,11 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
         required: ["current", "previous"],
         description: "The whole property in both windows.",
       },
+      complete: {
+        type: "boolean",
+        description:
+          "False when the current window had too many pages to read in time, so some pages that lost clicks may be missing. Ask again with a shorter window or a higher minClicks.",
+      },
       pages: {
         type: "array",
         items: {
@@ -13791,7 +13796,7 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
         description: "Workspace the request ran in.",
       },
     },
-    required: ["siteUrl", "unavailable", "range", "comparisonRange", "totals", "pages", "organization"],
+    required: ["siteUrl", "unavailable", "range", "comparisonRange", "totals", "complete", "pages", "organization"],
   },
   listGeoSearchConsoleOpportunities: {
     type: "object",
@@ -17196,7 +17201,7 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
       comparisonComplete: {
         type: "boolean",
         description:
-          "False when Google was too slow to look up every row's earlier metrics in time, so some rows have `previous: null` without having been checked. Ask again with a smaller rowLimit.",
+          "False when some rows' earlier metrics weren't looked up, because Google was too slow or the earlier window had more matching rows than Notra reads. Those rows have `previous: null` without having been checked. Ask again with a smaller rowLimit or fewer dimensions.",
       },
       organization: {
         type: "object",

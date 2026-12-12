@@ -122,3 +122,24 @@ test("query_geo_search_console rejects more than five filters before calling the
   assert.ok(error || result?.isError);
   assert.equal(requests.length, 0);
 });
+
+test("declining pages and analytics outputs carry their completeness flags", async () => {
+  const { apiOutputSchema } = await import("../build/utils/output-schema.js");
+  const declining = {
+    siteUrl: "sc-domain:example.com",
+    unavailable: null,
+    range: null,
+    comparisonRange: null,
+    totals: null,
+    pages: [],
+    organization,
+  };
+  const decliningSchema = apiOutputSchema("listGeoSearchConsoleDecliningPages");
+  assert.equal(decliningSchema.safeParse({ ...declining, complete: false }).success, true);
+  assert.equal(decliningSchema.safeParse(declining).success, false);
+
+  const analyticsSchema = apiOutputSchema("queryGeoSearchConsoleAnalytics");
+  assert.equal(analyticsSchema.safeParse(analytics).success, true);
+  const { comparisonComplete: _, ...withoutFlag } = analytics;
+  assert.equal(analyticsSchema.safeParse(withoutFlag).success, false);
+});
