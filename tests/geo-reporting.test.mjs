@@ -136,6 +136,9 @@ before(
         };
       } else if (path.endsWith("/whats-next")) {
         const item = {
+          kind: "write_content",
+          why: "Nobody is writing about this yet.",
+          suggestedAction: "Write a page that answers it.",
           score: 1,
           detail: null,
           codingPrompt: null,

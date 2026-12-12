@@ -1,4 +1,44 @@
+import type * as z from "zod";
+import type {
+  createGeoShelfEntrySchema,
+  listGeoShelfSchema,
+  updateGeoShelfEntrySchema,
+} from "../schemas/geo-diagnostics.js";
 import type { Organization } from "./api.js";
+
+export type ListGeoShelfInput = z.infer<typeof listGeoShelfSchema>;
+export type UpdateGeoShelfEntryInput = z.infer<typeof updateGeoShelfEntrySchema>;
+export type CreateGeoShelfEntryInput = z.infer<typeof createGeoShelfEntrySchema>;
+
+/** A Shelf Space page led by its next step; see the API's GeoShelfEntry for every field. */
+interface GeoShelfEntry {
+  id: string;
+  url: string;
+  domain: string;
+  title: string | null;
+  kind: string;
+  nextStep: {
+    kind: string;
+    actionable: boolean;
+    priority: number;
+    why: string;
+    suggestedAction: string;
+  };
+  [field: string]: unknown;
+}
+
+export interface GeoShelfEntryListResponse {
+  entries: GeoShelfEntry[];
+  nextOffset: number | null;
+  totalCount: number;
+  filteredCount: number;
+  organization: Organization;
+}
+
+export interface GeoShelfEntryResponse {
+  entry: GeoShelfEntry;
+  organization: Organization;
+}
 
 export interface GeoShelfListResponse {
   sources: Array<{

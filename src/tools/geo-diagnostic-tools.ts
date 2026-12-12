@@ -11,8 +11,13 @@ import {
   geoSnapshotOutputSchema,
   listCitedSourceScoresSchema,
   listGeoSentimentEvidenceSchema,
+  createGeoShelfEntrySchema,
+  getGeoShelfEntrySchema,
+  listGeoShelfNextSchema,
+  listGeoShelfSchema,
   listGeoShelfSourcesSchema,
   listGeoWhatsNextSchema,
+  updateGeoShelfEntrySchema,
 } from "../schemas/geo-diagnostics.js";
 import { loadGeoSnapshot } from "../utils/geo-snapshot.js";
 import { handleError } from "../utils/mcp.js";
@@ -42,7 +47,7 @@ export function registerGeoDiagnosticTools(server: ToolRegistry, client: NotraCl
     {
       name: "list_geo_whats_next",
       description:
-        "List everything in a GEO project waiting on a person, ranked by what it returns for the time it takes, so the first items are the ones to do first: blockers, settings that clear a queue, Autopilot site fixes and drafts to review, failing readiness checks, other to-dos, content gaps and checks that only matter to API agents. Leaves out items dismissed in the dashboard. Returns items (per item: key, rank, featured, source, category, title, detail, url to act on it, codingPrompt for fixes in the site's code, and the matching todo, draft, readiness or gap details) and the organization. featured marks the few items the dashboard's What's next card shows.",
+        "List everything in a GEO project waiting on a person, ranked by what it returns for the time it takes, so the first items are the ones to do first: blockers, settings that clear a queue, Autopilot site fixes and drafts to review, failing readiness checks, other to-dos, content gaps and checks that only matter to API agents. Leaves out items dismissed in the dashboard. Returns items (per item: key, rank, featured, source, kind (machine-readable: a to-do kind, review_site_fix, review_post, fix_readiness_check or write_content), why (plain-language reason with evidence), suggestedAction (the first step), category, title, detail, url to act on it, codingPrompt for fixes in the site's code, and the matching todo, draft, readiness or gap details) and the organization. featured marks the few items the dashboard's What's next card shows.",
       annotations: {
         title: "List GEO What's Next",
         readOnlyHint: true,
@@ -168,6 +173,96 @@ export function registerGeoDiagnosticTools(server: ToolRegistry, client: NotraCl
       outputSchema: shareJsonSchema(apiOutputSchema("listGeoShelfSources")),
     },
     ({ projectId, ...params }) => handleError(() => client.listGeoShelfSources(projectId, params)),
+  );
+
+  const shelfSpace =
+    "Shelf Space is the list of pages AI answers cite for the project's prompts (listicles, review sites, community threads, competitors' pages) and whether the brand is on each. Getting listed on a page AI answers already cite is how a brand shows up in those answers.";
+  const shelfEntry =
+    "Each entry leads with nextStep: kind (get_listed: pitch the editor, add_link: ask for a link, join_thread: reply in the thread, counter_page: publish your own page, check_page: check by hand and record it with update_geo_shelf_entry onPage; keep_current, wait_for_read, monitor and closed need nobody), actionable, priority (comparable across entries), why and suggestedAction. Also evidence (30-day citations, prompt count, engines), your own row on the page, competitorsListed, ticket (status, assignee, due date) and dashboardUrl.";
+
+  server.tool(
+    {
+      name: "list_geo_shelf",
+      description: `${shelfSpace} List the project's Shelf Space entries, by default only pages with work to do and open tickets, worth most first. ${shelfEntry} Returns entries, nextOffset (null on the last page), totalCount, filteredCount and the organization. Get one entry for citing prompts, contact routes and outreach.`,
+      annotations: {
+        title: "List GEO Shelf Space",
+        readOnlyHint: true,
+        openWorldHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+      },
+      inputSchema: shareJsonSchema(listGeoShelfSchema),
+      outputSchema: shareJsonSchema(apiOutputSchema("listGeoShelf")),
+    },
+    ({ projectId, ...params }) => handleError(() => client.listGeoShelf(projectId, params)),
+  );
+
+  server.tool(
+    {
+      name: "list_geo_shelf_next",
+      description: `${shelfSpace} List the few Shelf Space pages worth the most work right now: start here to decide what to do. ${shelfEntry} Returns entries, nextOffset, totalCount, filteredCount and the organization.`,
+      annotations: {
+        title: "List Next GEO Shelf Space Pages",
+        readOnlyHint: true,
+        openWorldHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+      },
+      inputSchema: shareJsonSchema(listGeoShelfNextSchema),
+      outputSchema: shareJsonSchema(apiOutputSchema("listGeoShelfNext")),
+    },
+    ({ projectId, ...params }) => handleError(() => client.listGeoShelfNext(projectId, params)),
+  );
+
+  server.tool(
+    {
+      name: "get_geo_shelf_entry",
+      description: `${shelfSpace} Get one Shelf Space page with everything the list leaves out: evidence.prompts (tracked prompts whose answers cite it without naming the brand), every competitor checked on the page with the text around it, contacts found on the page itself (email, form, contact page; never guessed), and outreach (Autopilot's pitch for the page, if any). ${shelfEntry} Returns entry and the organization. To draft or send a pitch, use the Autopilot outreach tools; this tool never sends anything.`,
+      annotations: {
+        title: "Get GEO Shelf Space Page",
+        readOnlyHint: true,
+        openWorldHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+      },
+      inputSchema: shareJsonSchema(getGeoShelfEntrySchema),
+      outputSchema: shareJsonSchema(apiOutputSchema("getGeoShelfEntry")),
+    },
+    ({ projectId, entryId }) => handleError(() => client.getGeoShelfEntry(projectId, entryId)),
+  );
+
+  server.tool(
+    {
+      name: "update_geo_shelf_entry",
+      description: `${shelfSpace} Track work on a Shelf Space page as a teammate would in the dashboard: open or update its ticket (status, assigneeMemberId or me, dueAt, priority, notes), close it as won, lost or dismissed (dismissed drops a page nobody should work on), or record with onPage whether the brand and competitors are on it. Omitted fields keep their value. Returns the entry with its new next step and the organization. Nothing is sent to the page's owner.`,
+      annotations: {
+        title: "Update GEO Shelf Space Page",
+        readOnlyHint: false,
+        openWorldHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+      },
+      inputSchema: shareJsonSchema(updateGeoShelfEntrySchema),
+      outputSchema: shareJsonSchema(apiOutputSchema("updateGeoShelfEntry")),
+    },
+    ({ projectId, entryId, ...body }) => handleError(() => client.updateGeoShelfEntry(projectId, entryId, body)),
+  );
+
+  server.tool(
+    {
+      name: "add_geo_shelf_entry",
+      description: `${shelfSpace} Add a page to Shelf Space by hand, such as a listicle the brand should be on before AI answers cite it. Notra reads the page after the next scan to see which brands it lists. Fails when the page is already on the shelf. Returns the new entry with its next step and the organization.`,
+      annotations: {
+        title: "Add GEO Shelf Space Page",
+        readOnlyHint: false,
+        openWorldHint: false,
+        destructiveHint: false,
+        idempotentHint: false,
+      },
+      inputSchema: shareJsonSchema(createGeoShelfEntrySchema),
+      outputSchema: shareJsonSchema(apiOutputSchema("createGeoShelfEntry")),
+    },
+    ({ projectId, ...body }) => handleError(() => client.createGeoShelfEntry(projectId, body)),
   );
 
   server.tool(

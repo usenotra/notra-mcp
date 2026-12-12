@@ -45,6 +45,88 @@ export const listGeoShelfSourcesSchema = z.object({
   limit: z.number().int().min(1).max(100).default(20).describe("Number of sources per page"),
 });
 
+const shelfEntryIdSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(200)
+  .describe("Shelf entry ID: the id of an entry from list_geo_shelf or list_geo_shelf_next");
+
+export const listGeoShelfSchema = z.object({
+  projectId: projectIdSchema,
+  filter: z
+    .enum(["next_steps", "relevant", "opportunities", "on_shelf", "unknown", "all"])
+    .default("next_steps")
+    .describe(
+      "next_steps (default): pages with work to do and open tickets. relevant: cited twice in 30 days, ticketed or added by hand. opportunities: competitors on the page, you not. on_shelf: you are on it. unknown: not checked yet. all: everything.",
+    ),
+  ticket: z
+    .enum(["any", "open", "in_progress", "closed", "unassigned", "mine"])
+    .default("any")
+    .describe(
+      "Only entries whose ticket is in this state; mine is assigned to you. Any value but any lists closed tickets too.",
+    ),
+  search: z
+    .string()
+    .max(200)
+    .default("")
+    .describe("Match title, domain, URL, ticket notes, brands on the page or assignee names."),
+  sort: z
+    .enum(["priority", "citations", "title", "own", "ticket"])
+    .default("priority")
+    .describe("priority (default): what the next step is worth, highest first. citations: AI answers in 30 days."),
+  offset: z.number().int().min(0).max(100_000).default(0).describe("Pass nextOffset from the previous page."),
+  limit: z.number().int().min(1).max(50).default(10).describe("Entries per page, about 1.3 KB each."),
+});
+
+export const listGeoShelfNextSchema = z.object({
+  projectId: projectIdSchema,
+  limit: z.number().int().min(1).max(50).default(5).describe("How many entries to return, best first."),
+});
+
+export const getGeoShelfEntrySchema = z.object({ projectId: projectIdSchema, entryId: shelfEntryIdSchema });
+
+export const updateGeoShelfEntrySchema = z.object({
+  projectId: projectIdSchema,
+  entryId: shelfEntryIdSchema,
+  status: z
+    .enum(["open", "in_progress", "won", "lost", "dismissed"])
+    .optional()
+    .describe(
+      "Ticket status; opens a ticket when there is none. won: you got listed. lost: the editor said no. dismissed: nobody should work on this page.",
+    ),
+  assigneeMemberId: z
+    .string()
+    .min(1)
+    .nullable()
+    .optional()
+    .describe("Organization member ID to assign, me for yourself (OAuth or account key only), or null to unassign."),
+  dueAt: z.iso.datetime().nullable().optional().describe("Due date as ISO 8601, or null to clear it."),
+  priority: z.enum(["low", "medium", "high"]).nullable().optional(),
+  notes: z.string().max(2000).nullable().optional(),
+  onPage: z
+    .array(
+      z.object({
+        competitorId: z.string().min(1).nullable().describe("Tracked competitor ID, or null for your own brand"),
+        status: z.enum(["present", "absent", "unknown"]),
+      }),
+    )
+    .max(50)
+    .optional()
+    .describe("What you saw on the page, after check_page: whether your brand and each competitor is on it."),
+});
+
+export const createGeoShelfEntrySchema = z.object({
+  projectId: projectIdSchema,
+  url: z.url().max(2048).describe("Public page to track"),
+  title: z.string().trim().max(200).nullable().optional(),
+  kind: z
+    .enum(["listicle", "review_site", "community", "news", "docs", "video", "other"])
+    .optional()
+    .describe("Type of page; guessed from the domain when left out."),
+  openTicket: z.boolean().default(false).describe("Open a ticket assigned to you at once."),
+});
+
 const citedSourceClassSchema = z.enum([
   "owned",
   "competitor",
