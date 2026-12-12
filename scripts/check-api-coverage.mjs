@@ -63,17 +63,17 @@ const MANUAL_COVERAGE = {
 /** Client routes the production API has not shipped yet. Remove entries once they appear in the spec. */
 const PENDING_API_ROUTES = {
   "GET /v1/projects/{projectId}/geo/search-console/analytics":
-    "Search Console live routes ship in usenotra/notra feat/gsc-live-api; remove after the production deploy",
+    "Search Console live routes ship in usenotra/notra#3778; remove after the production deploy",
   "GET /v1/projects/{projectId}/geo/search-console/declining-pages":
-    "Search Console live routes ship in usenotra/notra feat/gsc-live-api; remove after the production deploy",
+    "Search Console live routes ship in usenotra/notra#3778; remove after the production deploy",
   "GET /v1/projects/{projectId}/geo/search-console/opportunities":
-    "Search Console live routes ship in usenotra/notra feat/gsc-live-api; remove after the production deploy",
+    "Search Console live routes ship in usenotra/notra#3778; remove after the production deploy",
   "GET /v1/projects/{projectId}/geo/search-console/inspect":
-    "Search Console live routes ship in usenotra/notra feat/gsc-live-api; remove after the production deploy",
+    "Search Console live routes ship in usenotra/notra#3778; remove after the production deploy",
   "GET /v1/projects/{projectId}/geo/search-console/sitemaps":
-    "Search Console live routes ship in usenotra/notra feat/gsc-live-api; remove after the production deploy",
+    "Search Console live routes ship in usenotra/notra#3778; remove after the production deploy",
   "GET /v1/projects/{projectId}/geo/search-console/sites":
-    "Search Console live routes ship in usenotra/notra feat/gsc-live-api; remove after the production deploy",
+    "Search Console live routes ship in usenotra/notra#3778; remove after the production deploy",
 };
 
 function normalizeSpecPath(specPath) {
