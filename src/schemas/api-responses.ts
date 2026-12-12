@@ -17193,6 +17193,11 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
         type: ["integer", "null"],
         description: "Pass as startRow for the next page. Null on the last page.",
       },
+      comparisonComplete: {
+        type: "boolean",
+        description:
+          "False when Google was too slow to look up every row's earlier metrics in time, so some rows have `previous: null` without having been checked. Ask again with a smaller rowLimit.",
+      },
       organization: {
         type: "object",
         properties: {
@@ -17216,6 +17221,7 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
       "firstIncompleteDate",
       "rows",
       "nextStartRow",
+      "comparisonComplete",
       "organization",
     ],
   },

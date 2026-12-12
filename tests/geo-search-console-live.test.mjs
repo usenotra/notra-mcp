@@ -21,6 +21,7 @@ const analytics = {
     },
   ],
   nextStartRow: null,
+  comparisonComplete: true,
   organization,
 };
 const requests = [];

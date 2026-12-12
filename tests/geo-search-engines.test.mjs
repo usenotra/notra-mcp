@@ -26,6 +26,9 @@ test("Search Console analytics needs both window dates or neither", () => {
   assert.equal(parse({ dimensions: ["date"], compare: "none" }), true);
   assert.equal(parse({ dimensions: ["searchAppearance", "page"] }), false);
   assert.equal(parse({ dimensions: ["searchAppearance"] }), true);
+  assert.equal(parse({ compare: "previous_year", rowLimit: 1001 }), false);
+  assert.equal(parse({ compare: "previous_year", rowLimit: 1000 }), true);
+  assert.equal(parse({ rowLimit: 5000 }), true);
   assert.equal(parse({ filters: [{ dimension: "page", operator: "contains", expression: "/blog/" }] }), true);
 });
 

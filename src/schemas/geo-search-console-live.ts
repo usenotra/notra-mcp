@@ -70,12 +70,22 @@ export const querySearchConsoleSchema = z
       .max(5)
       .optional()
       .describe("Up to 5 filters that all have to match, such as page contains /blog/."),
-    rowLimit: z.number().int().min(1).max(5000).optional().describe("Rows per page, up to 5000. Defaults to 100."),
+    rowLimit: z
+      .number()
+      .int()
+      .min(1)
+      .max(5000)
+      .optional()
+      .describe("Rows per page, up to 5000 (1000 with compare). Defaults to 100."),
     startRow: z.number().int().min(0).max(100_000).optional().describe("Pass the previous result's nextStartRow."),
   })
   .refine(({ startDate, endDate }) => Boolean(startDate) === Boolean(endDate), {
     message: "Set both startDate and endDate, or neither",
     path: ["startDate"],
+  })
+  .refine(({ compare, rowLimit }) => !compare || compare === "none" || (rowLimit ?? 100) <= 1000, {
+    message: "With compare, rowLimit can be at most 1000; page with startRow for more",
+    path: ["rowLimit"],
   })
   .refine(({ compare, dimensions }) => !compare || compare === "none" || !dimensions?.includes("date"), {
     message: "compare can't be used with the date dimension",

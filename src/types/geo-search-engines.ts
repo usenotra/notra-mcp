@@ -97,6 +97,7 @@ export interface GeoSearchConsoleAnalyticsResponse {
   firstIncompleteDate: string | null;
   rows: (GscMetrics & { keys: Partial<Record<GscDimension, string>>; previous: GscMetrics | null })[];
   nextStartRow: number | null;
+  comparisonComplete: boolean;
   organization: Organization;
 }
 
