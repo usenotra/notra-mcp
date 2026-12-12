@@ -90,6 +90,12 @@ import type {
 } from "./types/event-trigger.js";
 import type { EventListResponse, ListEventsParams } from "./types/event.js";
 import type {
+  EventCatalogResponse,
+  SubscribeEventsRequest,
+  SubscribeEventsResponse,
+  UnsubscribeEventsRequest,
+} from "./types/mcp-events.js";
+import type {
   ListWebhookDeliveriesParams,
   WebhookDeliveryListResponse,
   WebhookDeliveryResponse,
@@ -240,7 +246,7 @@ import type {
   StartSiteDeploymentResponse,
 } from "./types/site.js";
 import type { WorkspaceContextResponse } from "./types/workspace.js";
-import { describeApiError, readApiErrorMessage } from "./utils/api-error.js";
+import { describeApiError, NotraApiError, readApiErrorMessage } from "./utils/api-error.js";
 import { withoutHiddenReadinessChecks } from "./utils/geo-agent-readiness.js";
 import { appendQueryParams } from "./utils/query-params.js";
 import {
@@ -395,7 +401,7 @@ export class NotraClient {
       const apiMessage = readApiErrorMessage(data);
       throw apiMessage && isInvalidSelectionError(apiMessage, auth)
         ? new InvalidWorkspaceSelectionError(message)
-        : new Error(message);
+        : new NotraApiError(message, response.status, data);
     }
 
     return data as T;
@@ -974,6 +980,25 @@ export class NotraClient {
 
   async listEvents(params?: ListEventsParams): Promise<EventListResponse> {
     return this.request<EventListResponse>("GET", "/v1/events", { params });
+  }
+
+  async listEventTypes(): Promise<EventCatalogResponse> {
+    return this.request<EventCatalogResponse>("GET", "/v1/events/catalog");
+  }
+
+  async subscribeEvents(body: SubscribeEventsRequest): Promise<SubscribeEventsResponse> {
+    return this.request<SubscribeEventsResponse, SubscribeEventsRequest>("POST", "/v1/events/subscriptions", {
+      body,
+      timeoutMs: 15_000,
+    });
+  }
+
+  async unsubscribeEvents(body: UnsubscribeEventsRequest): Promise<Record<string, never>> {
+    return this.request<Record<string, never>, UnsubscribeEventsRequest>(
+      "POST",
+      "/v1/events/subscriptions/unsubscribe",
+      { body },
+    );
   }
 
   async listFeedback(params?: ListFeedbackParams): Promise<FeedbackListResponse> {

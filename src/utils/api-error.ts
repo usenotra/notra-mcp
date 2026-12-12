@@ -1,5 +1,18 @@
 import { apiErrorSchema } from "../schemas/api.js";
 
+/** A failed API call, with the status and body for callers that map them. */
+export class NotraApiError extends Error {
+  override name = "NotraApiError";
+
+  constructor(
+    message: string,
+    readonly status: number,
+    readonly body: unknown,
+  ) {
+    super(message);
+  }
+}
+
 /**
  * Builds the message an agent sees for a failed API call. Keeps the HTTP
  * status, the machine-readable `code`, the API's `recovery` hint and the

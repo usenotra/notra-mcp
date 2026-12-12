@@ -1,0 +1,228 @@
+import type { Context, Next } from "hono";
+import {
+  MCP_EVENTS_ERROR_CODES,
+  MCP_EVENTS_EXTENSION,
+  MCP_EVENTS_METHODS,
+  MCP_ROUTING_HEADERS_PROTOCOL_VERSION,
+} from "../constants/mcp-events.js";
+import { NotraClient } from "../notra-client.js";
+import type { AuthContext } from "../types/auth.js";
+import type { McpEventsErrorCode, SubscribeEventsRequest, UnsubscribeEventsRequest } from "../types/mcp-events.js";
+import { NotraApiError } from "./api-error.js";
+import { authenticateBearerToken, parseBearerToken } from "./auth.js";
+import { selectRequestOrganization } from "./organization.js";
+import { getOAuthConfig } from "./oauth-config.js";
+import { getOrganizationScope, getRequestAuth, runInRequestScope } from "./request-scope.js";
+
+type JsonRpcRequest = { jsonrpc?: unknown; id?: unknown; method?: unknown; params?: unknown };
+type EventsMethod = (typeof MCP_EVENTS_METHODS)[number];
+
+class McpEventsFailure extends Error {
+  constructor(
+    readonly code: McpEventsErrorCode,
+    message: string,
+    readonly data?: Record<string, unknown>,
+    readonly status = 200,
+  ) {
+    super(message);
+  }
+}
+
+function isEventsMethod(method: unknown): method is EventsMethod {
+  return (MCP_EVENTS_METHODS as readonly unknown[]).includes(method);
+}
+
+function isObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+/**
+ * Reads a JSON-RPC request without consuming the body mcp-use still needs.
+ * Register it after the body limit.
+ */
+async function peekRequest(c: Context): Promise<JsonRpcRequest | undefined> {
+  if (c.req.method !== "POST") return undefined;
+  const body: unknown = await c.req.raw
+    .clone()
+    .json()
+    .catch(() => undefined);
+  return isObject(body) ? body : undefined;
+}
+
+/** SEP-2243 header values: plain ASCII, or `=?base64?…?=` for anything else. */
+function decodeHeaderValue(value: string): string {
+  const match = /^=\?base64\?([A-Za-z0-9+/=]*)\?=$/i.exec(value);
+  return match ? Buffer.from(match[1], "base64").toString("utf8") : value;
+}
+
+/** Notra declares the extension both ways: `extensions` per the spec, `events` as ChatGPT reads it. */
+function withEventsCapability(message: unknown): unknown {
+  if (!isObject(message) || !isObject(message.result) || !isObject(message.result.capabilities)) return message;
+  const capabilities = message.result.capabilities;
+  return {
+    ...message,
+    result: {
+      ...message.result,
+      capabilities: {
+        ...capabilities,
+        events: {},
+        extensions: {
+          ...(isObject(capabilities.extensions) ? capabilities.extensions : {}),
+          [MCP_EVENTS_EXTENSION]: {},
+        },
+      },
+    },
+  };
+}
+
+async function advertiseCapability(response: Response): Promise<Response> {
+  if (!response.ok) return response;
+  const text = await response.text();
+  const isStream = response.headers.get("content-type")?.includes("text/event-stream") ?? false;
+  let body = text;
+  try {
+    body = isStream
+      ? text
+          .split("\n")
+          .map((line) =>
+            line.startsWith("data:")
+              ? `data: ${JSON.stringify(withEventsCapability(JSON.parse(line.slice(5))))}`
+              : line,
+          )
+          .join("\n")
+      : JSON.stringify(withEventsCapability(JSON.parse(text)));
+  } catch {
+    body = text;
+  }
+  const headers = new Headers(response.headers);
+  headers.delete("content-length");
+  return new Response(body, { status: response.status, statusText: response.statusText, headers });
+}
+
+/**
+ * The spec's routing headers. `Mcp-Name` is required from the protocol
+ * version that introduced it; older clients, such as ChatGPT today, may omit
+ * it, but a header that is sent must match.
+ */
+function checkRoutingHeaders(c: Context, method: EventsMethod, params: Record<string, unknown>) {
+  const mcpMethod = c.req.header("mcp-method");
+  if (mcpMethod !== undefined && mcpMethod !== method) {
+    throw new McpEventsFailure("header_mismatch", `Mcp-Method header does not match ${method}`, undefined, 400);
+  }
+  if (method === "events/list") return;
+  const header = c.req.header("mcp-name");
+  const version = c.req.header("mcp-protocol-version") ?? "";
+  if (header === undefined) {
+    if (version >= MCP_ROUTING_HEADERS_PROTOCOL_VERSION) {
+      throw new McpEventsFailure("header_mismatch", "Mcp-Name header is required", undefined, 400);
+    }
+    return;
+  }
+  if (decodeHeaderValue(header) !== params.name) {
+    throw new McpEventsFailure("header_mismatch", "Mcp-Name header does not match params.name", undefined, 400);
+  }
+}
+
+function requestAuth(auth: AuthContext, headers: Headers): AuthContext {
+  if (auth.kind !== "apiKey") return auth;
+  const organizationId = selectRequestOrganization(getOrganizationScope(), headers);
+  return organizationId ? { ...auth, organizationId } : auth;
+}
+
+/** Maps a Notra API failure to the extension's JSON-RPC error. */
+function toFailure(error: unknown): McpEventsFailure {
+  if (error instanceof McpEventsFailure) return error;
+  if (!(error instanceof NotraApiError)) {
+    return new McpEventsFailure("internal_error", error instanceof Error ? error.message : "Internal error");
+  }
+  const body = isObject(error.body) ? error.body : {};
+  const code = typeof body.code === "string" && body.code in MCP_EVENTS_ERROR_CODES ? body.code : undefined;
+  const reason = typeof body.reason === "string" ? body.reason : undefined;
+  switch (code) {
+    case "callback_endpoint_error":
+      return new McpEventsFailure("callback_endpoint_error", error.message, { reason });
+    case "not_found":
+      return new McpEventsFailure("not_found", error.message, reason ? { kind: reason } : undefined);
+    case "resource_exhausted":
+      return new McpEventsFailure("resource_exhausted", error.message, { limit: reason ?? "subscriptions" });
+    case "unsupported":
+      return new McpEventsFailure("unsupported", error.message, { feature: reason ?? "deliveryMode" });
+    case "invalid_params":
+    case "forbidden":
+      return new McpEventsFailure(code, error.message);
+  }
+  if (error.status === 401 || error.status === 403) return new McpEventsFailure("forbidden", error.message);
+  if (error.status === 400) return new McpEventsFailure("invalid_params", error.message);
+  return new McpEventsFailure("internal_error", error.message);
+}
+
+async function dispatch(client: NotraClient, method: EventsMethod, params: Record<string, unknown>) {
+  switch (method) {
+    case "events/list": {
+      const catalog = await client.listEventTypes();
+      return { resultType: "complete", events: catalog.events };
+    }
+    case "events/subscribe": {
+      const result = await client.subscribeEvents(params as unknown as SubscribeEventsRequest);
+      return { resultType: "complete", ...result };
+    }
+    case "events/unsubscribe": {
+      const { name, arguments: args, delivery } = params as unknown as UnsubscribeEventsRequest;
+      await client.unsubscribeEvents({ name, arguments: args, delivery: { url: delivery?.url } });
+      return { resultType: "complete" };
+    }
+  }
+}
+
+/**
+ * Serves the MCP Events extension ahead of mcp-use, which has no hook for
+ * custom methods or capabilities: answers `events/list`, `events/subscribe`
+ * and `events/unsubscribe` through the Notra API, and adds the extension to
+ * the `initialize` capabilities. Every other request passes through.
+ */
+export function mcpEvents() {
+  const client = new NotraClient(getRequestAuth);
+  return async (c: Context, next: Next) => {
+    const message = await peekRequest(c);
+    if (message?.method === "initialize") {
+      await next();
+      c.res = await advertiseCapability(c.res);
+      return;
+    }
+    if (!message || !isEventsMethod(message.method)) return next();
+
+    const token = parseBearerToken(c.req.header("authorization"));
+    const auth = token ? await authenticateBearerToken(token, getOAuthConfig()).catch(() => undefined) : undefined;
+    // Unauthenticated calls get mcp-use's 401 and its OAuth challenge.
+    if (!auth) return next();
+
+    const method = message.method;
+    const id = message.id ?? null;
+    try {
+      const params = message.params ?? {};
+      if (!isObject(params) || (method !== "events/list" && typeof params.name !== "string")) {
+        throw new McpEventsFailure("invalid_params", `${method} needs params with a name`);
+      }
+      checkRoutingHeaders(c, method, params);
+      const result = await runInRequestScope(
+        { auth: requestAuth(auth, c.req.raw.headers), signal: c.req.raw.signal },
+        () => dispatch(client, method, params),
+      );
+      return c.json({ jsonrpc: "2.0", id, result });
+    } catch (error) {
+      const failure = toFailure(error);
+      return c.json(
+        {
+          jsonrpc: "2.0",
+          id,
+          error: {
+            code: MCP_EVENTS_ERROR_CODES[failure.code],
+            message: failure.message,
+            ...(failure.data ? { data: failure.data } : {}),
+          },
+        },
+        failure.status as 200 | 400,
+      );
+    }
+  };
+}
