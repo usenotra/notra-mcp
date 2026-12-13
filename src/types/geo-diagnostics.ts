@@ -43,6 +43,7 @@ export interface GeoSentimentResponse {
 export interface GeoSentimentEvidenceResponse {
   items: Array<{
     id: string;
+    sentiment: "negative" | "positive" | "neutral";
     scanId: string;
     promptId: string;
     prompt: string;

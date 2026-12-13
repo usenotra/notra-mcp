@@ -119,7 +119,7 @@ Which tools answer common GEO questions. Start every project with \`list_project
 
 ## How do AI answers talk about us?
 
-- \`get_geo_sentiment\` for the score and mix, \`list_geo_sentiment_evidence\` for the negative answers, \`get_geo_sentiment_analysis\` for stored themes.
+- Use \`get_geo_sentiment\` for counts and score changes. With the same dates, call \`list_geo_sentiment_evidence\` with \`sentiment: "all"\` for all classified mentions or filter by \`"positive"\`, \`"negative"\` (default) or \`"neutral"\`. Cite each answer's actual sentiment, check ID (\`id\`), engine and date. Use \`get_geo_sentiment_analysis\` for stored themes, not prevalence.
 
 ## Which pages do engines rely on, and where should we get listed?
 
