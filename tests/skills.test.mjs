@@ -114,6 +114,28 @@ test("skill files match Notra's system skills and the notra://geo resources", ()
   assert.equal(check.status, 0, check.stderr);
 });
 
+test("skills only name tools this server lists", async () => {
+  const { tools } = await rpc("tools/list", {});
+  const publicTools = new Set(tools.map((tool) => tool.name));
+  const verbs = new Set([...publicTools].map((name) => name.split("_")[0]));
+  for (const name of SKILLS) {
+    const text = read(name);
+    const named = [...new Set(text.match(/\b[a-z]+(?:_[a-z0-9]+)+\b/g) ?? [])].filter((word) =>
+      verbs.has(word.split("_")[0]),
+    );
+    assert.deepEqual(
+      named.filter((tool) => !publicTools.has(tool)),
+      [],
+      `${name} names tools this server doesn't list`,
+    );
+    assert.doesNotMatch(
+      text,
+      /\b(?:get|list|create|update|view|search|delete|fetch|publish|generate)[A-Z]\w*\b|\bthe (?:skip|fail) tool\b/,
+      `${name} names a Notra writer-agent tool`,
+    );
+  }
+});
+
 test("the drift check fails on a hand-edited skill", () => {
   const copy = mkdtempSync(path.join(tmpdir(), "notra-skills-drift-"));
   try {

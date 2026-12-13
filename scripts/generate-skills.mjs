@@ -7,7 +7,8 @@
  *   resources (src/constants/geo-resources.ts, read from the build).
  * - every other skill: Notra's system skills, `buildSystemSkills()` in
  *   usenotra/notra packages/ai, the text `get_skill` returns. Read from a
- *   notra checkout at NOTRA_DIR (default ../notra) with Bun.
+ *   notra checkout at NOTRA_DIR (default ../notra) with Bun, with the writer
+ *   agent's tool names mapped to this server's tools (see `forMcp`).
  *
  * `--check` fails when a file differs from what would be generated. Without a
  * notra checkout it checks the writing skills against the hashes recorded in
@@ -31,6 +32,67 @@ const READ_SYSTEM_SKILLS = `
 const { buildSystemSkills } = await import("./packages/ai/src/skills/system-skills.ts");
 process.stdout.write(JSON.stringify(buildSystemSkills()));
 `;
+
+/**
+ * Notra's writer prompts name the writer agent's own tools. An agent reading
+ * them over MCP has this server's tools instead, so steps are reworded first
+ * (where the MCP server has no equivalent), then tool names are mapped.
+ */
+const BRAND_STEP =
+  "- Before writing, call get_brand_identity for the brand's tone, audience and instructions, and read a few published posts of the same kind with list_posts and get_post. Study them to match the brand's voice, vocabulary, and sentence patterns.";
+const STEP_REWRITES = [
+  [
+    /^- (?:Your very first tool call must be|Before gathering sources, call) (?:search|get)BrandReferences\..*$/gm,
+    BRAND_STEP,
+  ],
+  [/^- After reading the ranked references, you may call .*\n/gm, ""],
+  [
+    /^- Use getLinearIssues .*$/gm,
+    "- The Notra MCP server does not read Linear issues. Use Linear details only when the user provides them.",
+  ],
+  [
+    /call getSitemapPages with a query for the feature or "docs", and link only URLs it returns/g,
+    "link only URLs you have confirmed on the site, such as its sitemap or docs pages",
+  ],
+  [
+    /A docs link a pull request adds is only usable when getSitemapPages also returns it\./g,
+    "A docs link a pull request adds is only usable once you have confirmed it on the site.",
+  ],
+  [
+    /Call the skip tool instead with a concise reason explaining why no post should be generated\./g,
+    "Tell the user instead, with a concise reason, why no post should be generated.",
+  ],
+  [/Call the skip tool instead\./g, "Tell the user why instead."],
+  [/is never a valid skip or fail reason/g, "is never a valid reason to skip or fail"],
+  [/Reserve fail for/g, "Report a failure only for"],
+];
+const TOOL_NAMES = {
+  createPost: "create_post",
+  updatePost: "update_post",
+  viewPost: "get_post",
+  listMergedPullRequests: "list_github_activity",
+  getPullRequests: "list_github_activity (detail full)",
+  getCommitsByTimeframe: "list_github_activity (type commits)",
+  getReleaseByTag: "list_github_activity (type releases)",
+  startPage: "page",
+};
+const INTERNAL_TOOL =
+  /\b(?:get|list|create|update|view|search|delete|fetch|publish|generate)[A-Z]\w*\b|\bthe (?:skip|fail) tool\b/g;
+const MCP_NOTE =
+  "> Adapted from Notra's built-in writer for the Notra MCP server: tool names are this server's tools. create_post takes title, contentType, markdown and metadata (excerpt and tags go in metadata) and has no recommendations field, so give publishing recommendations in your reply. When the user only asks for a draft, give it in your reply instead of saving it.";
+
+function forMcp(name, content) {
+  let text = content;
+  for (const [pattern, replacement] of STEP_REWRITES) text = text.replace(pattern, replacement);
+  text = text.replace(/\b[a-zA-Z]+\b/g, (word) => TOOL_NAMES[word] ?? word);
+  const unmapped = [...new Set(text.match(INTERNAL_TOOL))];
+  if (unmapped.length > 0) {
+    throw new Error(
+      `${name} names tools the MCP server doesn't have: ${unmapped.join(", ")}. Map them in ${path.basename(fileURLToPath(import.meta.url))}.`,
+    );
+  }
+  return text === content ? content : `${MCP_NOTE}\n\n${text}`;
+}
 
 const sha256 = (text) => `sha256:${createHash("sha256").update(text).digest("hex")}`;
 
@@ -57,7 +119,12 @@ function readNotraSkills() {
   };
   const skills = JSON.parse(run("bun", ["-e", READ_SYSTEM_SKILLS]));
   const commit = run("git", ["rev-parse", "HEAD"]).trim();
-  return { commit, files: new Map(skills.map((skill) => [skill.name, renderSkill(skill)])) };
+  return {
+    commit,
+    files: new Map(
+      skills.map((skill) => [skill.name, renderSkill({ ...skill, content: forMcp(skill.name, skill.content) })]),
+    ),
+  };
 }
 
 async function readSkillFiles() {
