@@ -42,7 +42,7 @@ const BRAND_STEP =
   "- Before writing, call get_brand_identity for the brand's tone, audience and instructions, and read a few published posts of the same kind with list_posts and get_post. Study them to match the brand's voice, vocabulary, and sentence patterns.";
 const STEP_REWRITES = [
   [
-    /^- (?:Your very first tool call must be|Before gathering sources, call) (?:search|get)BrandReferences\..*$/gm,
+    /^- (?:Your very first tool call must be|Before gathering sources, call|Before drafting, call) (?:search|get)BrandReferences\b.*$/gm,
     BRAND_STEP,
   ],
   [/^- After reading the ranked references, you may call .*\n/gm, ""],
