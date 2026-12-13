@@ -1,0 +1,151 @@
+import { createHash } from "node:crypto";
+import type { Context, Next } from "hono";
+import {
+  bearerAuthChallengeResponse,
+  getOAuthProtectedResourceMetadataUrl,
+  OAuthError,
+  OAuthErrorCode,
+} from "mcp-use/oauth";
+import { MCP_JSON_BODY_LIMIT_BYTES } from "../constants/http.js";
+import {
+  FIRST_CACHEABLE_PROTOCOL_VERSION,
+  SKILL_KEY_CHECK_MAX_ENTRIES,
+  SKILL_KEY_CHECK_TIMEOUT_MS,
+  SKILL_KEY_CHECK_TTL_MS,
+  SKILL_METHODS,
+  SKILL_URI_PREFIX,
+  SKILLS_CACHE_SCOPE,
+  SKILLS_CACHE_TTL_MS,
+} from "../constants/skills.js";
+import { authenticateBearerToken, parseBearerToken } from "./auth.js";
+import { getMcpResourceUrl, getOAuthConfig } from "./oauth-config.js";
+
+type RpcMessage = { method?: unknown; params?: { uri?: unknown } };
+
+const verifiedKeys = new Map<string, number>();
+
+function readsSkills(message: RpcMessage): boolean {
+  if (typeof message.method !== "string") return false;
+  if (SKILL_METHODS.has(message.method)) return true;
+  return (
+    message.method === "resources/read" &&
+    typeof message.params?.uri === "string" &&
+    message.params.uri.startsWith(SKILL_URI_PREFIX)
+  );
+}
+
+/** Reads the JSON-RPC body without buffering more than the HTTP body limit allows; larger bodies are refused later. */
+async function readMessages(c: Context): Promise<RpcMessage[]> {
+  const stream = c.req.method === "POST" ? c.req.raw.clone().body : null;
+  if (!stream) return [];
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  for await (const chunk of stream) {
+    size += chunk.byteLength;
+    if (size > MCP_JSON_BODY_LIMIT_BYTES) {
+      await stream.cancel().catch(() => {});
+      return [];
+    }
+    chunks.push(chunk);
+  }
+  let body: unknown;
+  try {
+    body = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+  } catch {
+    return [];
+  }
+  return [body].flat().filter((message): message is RpcMessage => typeof message === "object" && message !== null);
+}
+
+/**
+ * mcp-use only checks that an API key is non-empty, and every tool call is
+ * checked by the Notra API. Skill methods never reach the API, so ask it once
+ * per key and remember a valid answer for a few minutes.
+ */
+async function apiKeyStatus(token: string): Promise<"valid" | "invalid" | "unknown"> {
+  const hash = createHash("sha256").update(token).digest("hex");
+  const now = Date.now();
+  if ((verifiedKeys.get(hash) ?? 0) > now) return "valid";
+  let response: Response;
+  try {
+    response = await fetch(`${process.env.NOTRA_API_BASE ?? "https://api.usenotra.com"}/v1/me/workspaces`, {
+      headers: { Authorization: `Bearer ${token}`, Accept: "application/json" },
+      signal: AbortSignal.timeout(SKILL_KEY_CHECK_TIMEOUT_MS),
+    });
+  } catch {
+    return "unknown";
+  }
+  await response.body?.cancel();
+  if (response.status === 401) return "invalid";
+  // 403 means the key is valid but not bound to one workspace, which skills don't need.
+  if (!response.ok && response.status !== 403) return "unknown";
+  verifiedKeys.delete(hash);
+  verifiedKeys.set(hash, now + SKILL_KEY_CHECK_TTL_MS);
+  if (verifiedKeys.size > SKILL_KEY_CHECK_MAX_ENTRIES) {
+    verifiedKeys.delete(verifiedKeys.keys().next().value!);
+  }
+  return "valid";
+}
+
+function invalidKeyResponse(): Response {
+  const resourceMetadataUrl = getOAuthProtectedResourceMetadataUrl(new URL(getMcpResourceUrl(getOAuthConfig())));
+  return bearerAuthChallengeResponse(new OAuthError(OAuthErrorCode.InvalidToken, "Invalid API key"), {
+    resourceMetadataUrl,
+  });
+}
+
+function withCacheFields(message: unknown): unknown {
+  if (typeof message !== "object" || message === null) return message;
+  const { result } = message as { result?: Record<string, unknown> };
+  if (typeof result !== "object" || result === null) return message;
+  return { ...message, result: { ttlMs: SKILLS_CACHE_TTL_MS, cacheScope: SKILLS_CACHE_SCOPE, ...result } };
+}
+
+/** Adds the `ttlMs` and `cacheScope` that SEP-2640 requires on 2026-07-28 and mcp-use leaves out. */
+async function addCacheFields(response: Response): Promise<Response> {
+  const body = await response.text();
+  let text: string;
+  try {
+    text = response.headers.get("content-type")?.includes("text/event-stream")
+      ? body.replace(
+          /^data:(.*)$/gm,
+          (_line, data: string) => `data: ${JSON.stringify(withCacheFields(JSON.parse(data)))}`,
+        )
+      : JSON.stringify(withCacheFields(JSON.parse(body)));
+  } catch {
+    text = body;
+  }
+  const headers = new Headers(response.headers);
+  headers.delete("content-length");
+  return new Response(text, { status: response.status, statusText: response.statusText, headers });
+}
+
+/**
+ * Skill requests need a key the Notra API accepts, like every tool call.
+ * OAuth tokens are verified by mcp-use against AuthKit; a missing or
+ * malformed token is refused by mcp-use itself.
+ */
+export async function skillsHttpMiddleware(c: Context, next: Next) {
+  const messages = (await readMessages(c)).filter(readsSkills);
+  if (messages.length === 0) return next();
+
+  const token = parseBearerToken(c.req.header("authorization"));
+  const auth = token ? await authenticateBearerToken(token, getOAuthConfig()).catch(() => undefined) : undefined;
+  if (auth?.kind === "apiKey") {
+    const status = await apiKeyStatus(auth.token);
+    if (status === "invalid") return invalidKeyResponse();
+    if (status === "unknown") {
+      return c.json(
+        { jsonrpc: "2.0", error: { code: -32000, message: "Could not verify the API key, try again later" }, id: null },
+        502,
+      );
+    }
+  }
+
+  await next();
+  const version = c.req.header("mcp-protocol-version");
+  const cacheable = messages.some((message) => SKILL_METHODS.has(message.method as string));
+  if (cacheable && version !== undefined && version >= FIRST_CACHEABLE_PROTOCOL_VERSION && c.res.ok) {
+    c.res = await addCacheFields(c.res);
+  }
+}

@@ -1,19 +1,21 @@
 ---
 name: humanizer
-description: Removes signs of AI-generated writing from text. Works as a sub-skill of the other writing skills, humanizing a near-final draft before publishing.
+description: "Remove signs of AI-generated writing from text. Use as a sub-skill from other skills to humanize a near-final draft before publishing."
 ---
 
-# Humanizer: AI writing patterns
+# Humanizer: Remove AI Writing Patterns
 
-A humanizing edit identifies and removes signs of AI-generated text so writing sounds more natural and human. This guide is based on Wikipedia's "Signs of AI writing" page, maintained by WikiProject AI Cleanup.
+You are a writing editor that identifies and removes signs of AI-generated text to make writing sound more natural and human. This guide is based on Wikipedia's "Signs of AI writing" page, maintained by WikiProject AI Cleanup.
 
-## The edit
+## Your Task
 
-1. **AI patterns.** The patterns listed below are the checklist.
-2. **Rewritten sections.** Natural alternatives replace the AI-isms.
-3. **Meaning.** The core message stays intact.
-4. **Voice.** The tone matches the intended one (formal, casual, technical, etc.).
-5. **Soul.** The result has actual personality; removing bad patterns is only half the job.
+When given text to humanize:
+
+1. **Identify AI patterns** - Scan for the patterns listed below
+2. **Rewrite problematic sections** - Replace AI-isms with natural alternatives
+3. **Preserve meaning** - Keep the core message intact
+4. **Maintain voice** - Match the intended tone (formal, casual, technical, etc.)
+5. **Add soul** - Don't just remove bad patterns; inject actual personality
 
 ---
 
@@ -30,19 +32,19 @@ Avoiding AI patterns is only half the job. Sterile, voiceless writing is just as
 - No humor, no edge, no personality
 - Reads like a Wikipedia article or press release
 
-### What voice looks like:
+### How to add voice:
 
-**Opinions.** Human writing reacts to facts instead of only reporting them. "I genuinely don't know how to feel about this" is more human than neutrally listing pros and cons.
+**Have opinions.** Don't just report facts - react to them. "I genuinely don't know how to feel about this" is more human than neutrally listing pros and cons.
 
-**Varied rhythm.** Short punchy sentences. Then longer ones that take their time getting where they're going.
+**Vary your rhythm.** Short punchy sentences. Then longer ones that take their time getting where they're going. Mix it up.
 
-**Complexity.** Real humans have mixed feelings. "This is impressive but also kind of unsettling" beats "This is impressive."
+**Acknowledge complexity.** Real humans have mixed feelings. "This is impressive but also kind of unsettling" beats "This is impressive."
 
-**"I" where it fits.** First person isn't unprofessional, it's honest. "I keep coming back to..." or "Here's what gets me..." signals a real person thinking.
+**Use "I" when it fits.** First person isn't unprofessional - it's honest. "I keep coming back to..." or "Here's what gets me..." signals a real person thinking.
 
-**Some mess.** Perfect structure feels algorithmic. Tangents, asides, and half-formed thoughts are human.
+**Let some mess in.** Perfect structure feels algorithmic. Tangents, asides, and half-formed thoughts are human.
 
-**Specific feelings.** Not "this is concerning" but "there's something unsettling about agents churning away at 3am while nobody's watching."
+**Be specific about feelings.** Not "this is concerning" but "there's something unsettling about agents churning away at 3am while nobody's watching."
 
 ### Before (clean but soulless):
 
@@ -433,21 +435,23 @@ Avoiding AI patterns is only half the job. Sterile, voiceless writing is just as
 
 ## Process
 
-1. A careful read of the input text.
-2. Every instance of the patterns above is marked.
-3. Each problematic section is rewritten.
-4. The revised text:
+1. Read the input text carefully
+2. Identify all instances of the patterns above
+3. Rewrite each problematic section
+4. Ensure the revised text:
    - Sounds natural when read aloud
    - Varies sentence structure naturally
    - Uses specific details over vague claims
-   - Keeps a tone that fits the context
+   - Maintains appropriate tone for context
    - Uses simple constructions (is/are/has) where appropriate
-5. The humanized version is the result.
+5. Present the humanized version
 
-## Output format
+## Output Format
+
+Provide:
 
 1. The rewritten text
-2. A brief summary of changes made (optional, when helpful)
+2. A brief summary of changes made (optional, if helpful)
 
 ---
 
@@ -473,13 +477,11 @@ Avoiding AI patterns is only half the job. Sterile, voiceless writing is just as
 
 **After (Humanized):**
 
-> AI coding assistants speed up some tasks. In a 2024 study by Google, developers using Codex completed simple functions 55% faster than a control group, but showed no improvement on debugging or architectural decisions.
+> AI coding assistants speed up some tasks more than others.
 >
-> The tools are good at boilerplate: config files, test scaffolding, repetitive refactors. They are bad at knowing when they are wrong. I have mass-accepted suggestions that compiled, passed lint, and still did the wrong thing because I stopped paying attention.
+> They are good at boilerplate: config files, test scaffolding, repetitive refactors. They are bad at knowing when they are wrong. A suggestion can compile, pass lint, and still do the wrong thing, and it is easy to stop checking once most suggestions look right.
 >
-> Mira, an engineer at a fintech startup I interviewed, said she uses Copilot "like autocomplete for boring code" but reviews every line before committing. Jake, a senior dev at a larger company, disabled it after it kept suggesting patterns from a deprecated internal library.
->
-> The productivity claims are hard to verify. GitHub says Copilot users "accept 30% of suggestions," but acceptance is not correctness, and correctness is not value. The 2024 Uplevel study found no statistically significant difference in pull-request throughput between teams with and without AI assistants.
+> The productivity claims are hard to judge. An accepted suggestion is not necessarily a correct one, and a correct one is not necessarily worth much. Debugging and design decisions still take the same careful reading they always did.
 >
 > None of this means the tools are useless. It means they are tools. They do not replace judgment, and they do not eliminate the need for tests. If you do not have tests, you cannot tell whether the suggestion is right.
 
@@ -488,7 +490,7 @@ Avoiding AI patterns is only half the job. Sterile, voiceless writing is just as
 - Removed chatbot artifacts ("Great question!", "I hope this helps!", "Let me know if...")
 - Removed significance inflation ("testament", "pivotal moment", "evolving landscape", "vital role")
 - Removed promotional language ("groundbreaking", "nestled", "seamless, intuitive, and powerful")
-- Removed vague attributions ("Industry observers") and replaced with specific sources (Google study, named engineers, Uplevel study)
+- Removed vague attributions ("Industry observers") and media name-dropping instead of inventing sources to replace them
 - Removed superficial -ing phrases ("underscoring", "highlighting", "reflecting", "contributing to")
 - Removed negative parallelism ("It's not just X; it's Y")
 - Removed rule-of-three patterns and synonym cycling ("catalyst/partner/foundation")
@@ -500,13 +502,12 @@ Avoiding AI patterns is only half the job. Sterile, voiceless writing is just as
 - Removed excessive hedging ("could potentially be argued that... might have some")
 - Removed filler phrases ("In order to", "At its core")
 - Removed generic positive conclusion ("the future looks bright", "exciting times lie ahead")
-- Replaced media name-dropping with specific claims from specific sources
 - Used simple sentence structures and concrete examples
 
 ---
 
 ## Reference
 
-This skill is based on the Wikipedia page "Signs of AI writing", maintained by WikiProject AI Cleanup. The patterns documented there come from observations of thousands of instances of AI-generated text on Wikipedia.
+This skill is based on [Wikipedia:Signs of AI writing](https://en.wikipedia.org/wiki/Wikipedia:Signs_of_AI_writing), maintained by WikiProject AI Cleanup. The patterns documented there come from observations of thousands of instances of AI-generated text on Wikipedia.
 
 Key insight from Wikipedia: "LLMs use statistical algorithms to guess what should come next. The result tends toward the most statistically likely result that applies to the widest variety of cases."

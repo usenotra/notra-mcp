@@ -1,6 +1,7 @@
 import "zod/compile";
+import { fileURLToPath } from "node:url";
 import type { HonoRequest } from "hono";
-import { MCPServer, registerViews } from "mcp-use";
+import { MCPServer, registerSkills, registerViews } from "mcp-use";
 import type { OAuthAuthInfo } from "mcp-use/oauth";
 import { MCP_BASE_PATH } from "./constants/http.js";
 import {
@@ -55,6 +56,8 @@ import { getOAuthConfig } from "./utils/oauth-config.js";
 import { createOAuthProvider } from "./utils/oauth-provider.js";
 import { selectRequestOrganization } from "./utils/organization.js";
 import { getOrganizationScope, getRequestAuth, runInRequestScope } from "./utils/request-scope.js";
+import { loadSkills } from "./utils/skills.js";
+import { skillsHttpMiddleware } from "./utils/skills-http.js";
 import { loadViewsManifest } from "./utils/views.js";
 
 export const SERVER_VERSION = "1.6.0";
@@ -150,8 +153,9 @@ export function createServer(options: CreateServerOptions = {}): NotraMcpServer 
     oauth: createOAuthProvider(getOAuthConfig(), options.authorizationServerMetadata),
     publicLandingPage: true,
     logging: { enabled: false },
-    skills: true,
   });
+  server[registerSkills](loadSkills(fileURLToPath(new URL("..", import.meta.url))));
+  server.use(MCP_BASE_PATH, skillsHttpMiddleware);
 
   const client = new NotraClient(getRequestAuth);
   const toolOwners = new Map<string, Toolset | undefined>();

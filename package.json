@@ -20,6 +20,8 @@
     "check:api-coverage": "pnpm run build && node scripts/check-api-coverage.mjs",
     "generate:output-schemas": "node scripts/generate-output-schemas.mjs",
     "check:output-schemas": "node scripts/generate-output-schemas.mjs --check",
+    "generate:skills": "pnpm run build:server && node scripts/generate-skills.mjs",
+    "check:skills": "pnpm run build:server && node scripts/generate-skills.mjs --check",
     "build:server": "tsc",
     "sync:ui": "node scripts/sync-ui.mjs"
   },
@@ -47,6 +49,7 @@
     "node": ">=20"
   },
   "dependencies": {
+    "@mcp-use/cli": "5.0.0",
     "@usenotra/geo": "^0.8.1",
     "dotenv": "^17.3.1",
     "hono": "^4.13.17",

@@ -1,0 +1,117 @@
+#!/usr/bin/env node
+/**
+ * Writes `skills/<name>/SKILL.md` from the content Notra already serves, so
+ * the MCP skills never become a second, hand-kept copy:
+ *
+ * - geo-reporting: the `notra://geo/reporting-guide` and `notra://geo/glossary`
+ *   resources (src/constants/geo-resources.ts, read from the build).
+ * - every other skill: Notra's system skills, `buildSystemSkills()` in
+ *   usenotra/notra packages/ai, the text `get_skill` returns. Read from a
+ *   notra checkout at NOTRA_DIR (default ../notra) with Bun.
+ *
+ * `--check` fails when a file differs from what would be generated. Without a
+ * notra checkout it checks the writing skills against the hashes recorded in
+ * scripts/skills-source.json instead, which still catches hand edits.
+ */
+import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { existsSync } from "node:fs";
+import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const SKILLS_DIR = path.join(ROOT, "skills");
+const SOURCE_FILE = path.join(ROOT, "scripts", "skills-source.json");
+const NOTRA_DIR = path.resolve(ROOT, process.env.NOTRA_DIR ?? "../notra");
+const GEO_SKILL = "geo-reporting";
+const GEO_DESCRIPTION =
+  "How Notra measures brand visibility in AI answers (GEO) and which Notra MCP tools answer common reporting questions about visibility, competitors, sentiment, cited sources, ChatGPT Shopping and AI traffic, with every metric's definition and each tool's default reporting window.";
+const READ_SYSTEM_SKILLS = `
+const { buildSystemSkills } = await import("./packages/ai/src/skills/system-skills.ts");
+process.stdout.write(JSON.stringify(buildSystemSkills()));
+`;
+
+const sha256 = (text) => `sha256:${createHash("sha256").update(text).digest("hex")}`;
+
+function renderSkill({ name, description, content }) {
+  const body = content.endsWith("\n") ? content : `${content}\n`;
+  return `---\nname: ${name}\ndescription: ${JSON.stringify(description)}\n---\n\n${body}`;
+}
+
+async function geoSkill() {
+  const { GEO_GLOSSARY, GEO_REPORTING_GUIDE } = await import("../build/constants/geo-resources.js");
+  return renderSkill({
+    name: GEO_SKILL,
+    description: GEO_DESCRIPTION,
+    content: `${GEO_REPORTING_GUIDE}\n${GEO_GLOSSARY}`,
+  });
+}
+
+function readNotraSkills() {
+  if (!existsSync(path.join(NOTRA_DIR, "packages/ai/src/skills/system-skills.ts"))) return undefined;
+  const run = (command, args) => {
+    const result = spawnSync(command, args, { cwd: NOTRA_DIR, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
+    if (result.status !== 0) throw new Error(`${command} ${args.join(" ")} failed in ${NOTRA_DIR}:\n${result.stderr}`);
+    return result.stdout;
+  };
+  const skills = JSON.parse(run("bun", ["-e", READ_SYSTEM_SKILLS]));
+  const commit = run("git", ["rev-parse", "HEAD"]).trim();
+  return { commit, files: new Map(skills.map((skill) => [skill.name, renderSkill(skill)])) };
+}
+
+async function readSkillFiles() {
+  const names = existsSync(SKILLS_DIR) ? await readdir(SKILLS_DIR) : [];
+  const entries = await Promise.all(
+    names.map(async (name) => [name, await readFile(path.join(SKILLS_DIR, name, "SKILL.md"), "utf8").catch(() => "")]),
+  );
+  return new Map(entries);
+}
+
+async function check() {
+  const source = JSON.parse(await readFile(SOURCE_FILE, "utf8"));
+  const notra = readNotraSkills();
+  const expected = new Map([[GEO_SKILL, await geoSkill()]]);
+  const actual = await readSkillFiles();
+  const problems = [];
+  if (notra) {
+    for (const [name, text] of notra.files) expected.set(name, text);
+  } else {
+    console.warn(`No notra checkout at ${NOTRA_DIR}; checking writing skills against ${path.basename(SOURCE_FILE)}.`);
+    for (const [name, digest] of Object.entries(source.skills)) {
+      if (sha256(actual.get(name) ?? "") !== digest) problems.push(`${name}: edited by hand`);
+    }
+  }
+  for (const [name, text] of expected) {
+    if (actual.get(name) !== text) problems.push(`${name}: differs from its source`);
+  }
+  const known = new Set([...expected.keys(), ...Object.keys(source.skills)]);
+  for (const name of actual.keys()) if (!known.has(name)) problems.push(`${name}: has no source`);
+  if (problems.length > 0) {
+    console.error(`Skills are out of date. Run \`pnpm run generate:skills\`.\n- ${problems.join("\n- ")}`);
+    process.exit(1);
+  }
+  console.log(
+    `skills/ matches its sources (${known.size} skills${notra ? `, notra ${notra.commit}` : ", recorded hashes"}).`,
+  );
+}
+
+async function generate() {
+  const notra = readNotraSkills();
+  if (!notra) throw new Error(`Set NOTRA_DIR to a usenotra/notra checkout (looked in ${NOTRA_DIR}).`);
+  const files = new Map([...notra.files, [GEO_SKILL, await geoSkill()]]);
+  for (const name of (await readSkillFiles()).keys()) {
+    if (!files.has(name)) await rm(path.join(SKILLS_DIR, name), { recursive: true });
+  }
+  for (const [name, text] of files) {
+    await mkdir(path.join(SKILLS_DIR, name), { recursive: true });
+    await writeFile(path.join(SKILLS_DIR, name, "SKILL.md"), text);
+  }
+  const skills = Object.fromEntries([...notra.files].sort().map(([name, text]) => [name, sha256(text)]));
+  await writeFile(SOURCE_FILE, `${JSON.stringify({ notraCommit: notra.commit, skills }, null, 2)}\n`);
+  console.log(`Wrote ${files.size} skills from notra ${notra.commit}.`);
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  await (process.argv.includes("--check") ? check() : generate());
+}
