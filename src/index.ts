@@ -3,8 +3,10 @@
 import "zod/compile";
 
 import "dotenv/config";
+import { MCP_BASE_PATH } from "./constants/http.js";
 import { ORGANIZATION_ID_HEADER } from "./constants/organization.js";
 import { createServer } from "./server.js";
+import { mcpEvents } from "./utils/mcp-events.js";
 import { readOrganizationIdEnv } from "./utils/organization.js";
 import { serveStdio } from "./utils/stdio.js";
 import { parseToolsets } from "./utils/toolsets.js";
@@ -20,7 +22,10 @@ parseToolsets(process.env.NOTRA_MCP_TOOLSETS);
 // Account API keys work in every workspace their user belongs to; this pins the one to act on.
 const organizationId = readOrganizationIdEnv();
 
-serveStdio(createServer(), {
+const server = createServer();
+server.use(MCP_BASE_PATH, mcpEvents());
+
+serveStdio(server, {
   Authorization: `Bearer ${apiKey}`,
   ...(organizationId ? { [ORGANIZATION_ID_HEADER]: organizationId } : {}),
 });

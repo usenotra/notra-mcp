@@ -5,9 +5,12 @@ import type { NotraMcpServer } from "../types/server.js";
 type JsonRpcMessage = {
   id?: string | number | null;
   method?: string;
-  params?: { requestId?: string | number };
+  params?: { requestId?: string | number; name?: unknown; _meta?: Record<string, unknown> };
   result?: { protocolVersion?: unknown };
 };
+
+/** Where 2026-07-28 clients name their protocol version on every request, instead of in `initialize`. */
+const PROTOCOL_VERSION_META_KEY = "io.modelcontextprotocol/protocolVersion";
 
 async function readMessages(response: Response): Promise<JsonRpcMessage[]> {
   const body = await response.text();
@@ -22,6 +25,18 @@ async function readMessages(response: Response): Promise<JsonRpcMessage[]> {
   }
   const parsed = JSON.parse(body) as JsonRpcMessage | JsonRpcMessage[];
   return [parsed].flat();
+}
+
+/** The SEP-2243 headers an HTTP client would send, since stdio has none. */
+function routingHeaders(message: JsonRpcMessage): Record<string, string> {
+  if (typeof message.method !== "string") return {};
+  const name = message.params?.name;
+  if (typeof name !== "string") return { "Mcp-Method": message.method };
+  const plain = /^[\x20-\x7e]*$/.test(name) && name.trim() === name;
+  return {
+    "Mcp-Method": message.method,
+    "Mcp-Name": plain ? name : `=?base64?${Buffer.from(name).toString("base64")}?=`,
+  };
 }
 
 export function serveStdio(server: NotraMcpServer, headers: Record<string, string>): void {
@@ -54,6 +69,8 @@ export function serveStdio(server: NotraMcpServer, headers: Record<string, strin
     const id = message.id ?? undefined;
     const controller = new AbortController();
     if (id !== undefined) inFlight.set(id, controller);
+    const claimed = message.params?._meta?.[PROTOCOL_VERSION_META_KEY];
+    const version = typeof claimed === "string" ? claimed : protocolVersion;
     try {
       const response = await server.fetch(
         new Request(MCP_STDIO_URL, {
@@ -62,7 +79,8 @@ export function serveStdio(server: NotraMcpServer, headers: Record<string, strin
             ...headers,
             "Content-Type": "application/json",
             Accept: "application/json, text/event-stream",
-            ...(protocolVersion ? { "MCP-Protocol-Version": protocolVersion } : {}),
+            ...(version ? { "MCP-Protocol-Version": version } : {}),
+            ...routingHeaders(message),
           },
           body: line,
           signal: controller.signal,
