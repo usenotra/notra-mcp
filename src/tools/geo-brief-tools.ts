@@ -23,7 +23,7 @@ export function registerGeoBriefTools(server: ToolRegistry, client: NotraClient)
     {
       name: "list_geo_content_gaps",
       description:
-        "List GEO content gaps: prompts where competitors are mentioned but this brand is not, plus Search Console queries with no tracked prompt. Returns promptGaps (tracked prompts with engines, competitors, ownMentionRate, engineCoverage and opportunity), searchGaps (Search Console queries with impressions, clicks, position and a recommendation), aiSearchGaps (web searches AI engines ran without mentioning the brand or citing its site), hasScanData (false until the project has a scan result), snapshotReady (false while the gaps snapshot is being prepared) and the organization. Each gap carries the brief already written for it in brief, when there is one.",
+        "List GEO content gaps: promptGaps (tracked prompts where competitors appear but the brand does not), searchGaps (untracked queries with impressions, clicks, position and a recommendation; engine is google or bing, absent means Google), aiSearchGaps (web searches AI engines ran without mentioning the brand or citing its site), hasScanData, snapshotReady and the organization. Each gap includes its existing brief if any. Use sourceKind search_console and the search gap id to plan a brief for either engine.",
       annotations: {
         title: "List GEO Content Gaps",
         readOnlyHint: true,

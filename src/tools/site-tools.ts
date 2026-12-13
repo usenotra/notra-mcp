@@ -94,7 +94,7 @@ export function registerSiteTools(server: ToolRegistry, client: NotraClient) {
   server.tool(
     {
       name: "delete_site_author",
-      description: `Remove an author from a Notra Site's blog.json. Deleting an author that is live or credited on posts fails with SITE_AUTHOR_IN_USE until force is true; ask the user first, since those posts then show the id as a plain name. Returns the site, its remaining authors, authorPage and hasUnpublishedChanges. ${STAGED}`,
+      description: `Confirm the workspace and target with the user first. Remove an author from a Notra Site's blog.json. Deleting an author that is live or credited on posts fails with SITE_AUTHOR_IN_USE until force is true; ask the user first, since those posts then show the id as a plain name. Returns the site, its remaining authors, authorPage and hasUnpublishedChanges. ${STAGED}`,
       annotations: {
         title: "Delete Site Author",
         readOnlyHint: false,

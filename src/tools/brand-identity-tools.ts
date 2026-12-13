@@ -185,7 +185,7 @@ export function registerBrandIdentityTools(server: ToolRegistry, client: NotraCl
     {
       name: "delete_brand_color",
       description:
-        "Permanently remove one color from a brand identity's guidelines. It cannot be restored; recreate it with create_brand_color if needed. Returns id, the deleted color's ID, and the organization.",
+        "Confirm the workspace and target with the user first. Permanently remove one color from a brand identity's guidelines. It cannot be restored; recreate it with create_brand_color if needed. Returns id, the deleted color's ID, and the organization.",
       annotations: {
         title: "Delete Brand Color",
         readOnlyHint: false,

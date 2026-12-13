@@ -72,7 +72,7 @@ export function registerScheduleTools(server: ToolRegistry, client: NotraClient)
     {
       name: "delete_schedule",
       description:
-        "Permanently delete a content generation schedule so it no longer runs; it cannot be restored. To stop it temporarily, set enabled to false with update_schedule instead. Returns the deleted schedule's id and the organization it belonged to.",
+        "Confirm the workspace and target with the user first. Permanently delete a content generation schedule so it no longer runs; it cannot be restored. To stop it temporarily, set enabled to false with update_schedule instead. Returns the deleted schedule's id and the organization it belonged to.",
       annotations: {
         title: "Delete Schedule",
         readOnlyHint: false,

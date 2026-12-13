@@ -1,5 +1,7 @@
 import {
   listPostsSchema,
+  listPostAuthorsSchema,
+  postAuthorListOutputSchema,
   getPostSchema,
   getPostAgentReachSchema,
   createPostSchema,
@@ -43,6 +45,24 @@ export function registerPostTools(server: ToolRegistry, client: NotraClient) {
       handleError(async () =>
         toPostSummaryList(await client.listPosts({ ...params, status: status ?? [...POST_STATUS_VALUES] })),
       ),
+  );
+
+  server.tool(
+    {
+      name: "list_post_authors",
+      description:
+        "List workspace authors by name. Pass their ids in metadata.authorIds on create_post or update_post for a blog post or changelog. For authors defined on a hosted site instead, use list_site_authors and its site: refs. Create workspace authors in the dashboard.",
+      annotations: {
+        title: "List Post Authors",
+        readOnlyHint: true,
+        openWorldHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+      },
+      inputSchema: shareJsonSchema(listPostAuthorsSchema),
+      outputSchema: shareJsonSchema(postAuthorListOutputSchema),
+    },
+    () => handleError(async () => postAuthorListOutputSchema.parse(await client.listPostAuthors())),
   );
 
   server.tool(
@@ -102,7 +122,7 @@ export function registerPostTools(server: ToolRegistry, client: NotraClient) {
       inputSchema: shareJsonSchema(createPostSchema),
       outputSchema: shareJsonSchema(apiOutputSchema("createPost")),
     },
-    (body) => handleError(() => client.createPost(body)),
+    ({ idempotencyKey, ...body }) => handleError(() => client.createPost(body, idempotencyKey)),
   );
 
   server.tool(
@@ -162,7 +182,7 @@ export function registerPostTools(server: ToolRegistry, client: NotraClient) {
       inputSchema: shareJsonSchema(generatePostSchema),
       outputSchema: shareJsonSchema(apiOutputSchema("createPostGeneration")),
     },
-    (params) => handleError(() => client.generatePost(params)),
+    ({ idempotencyKey, ...params }) => handleError(() => client.generatePost(params, idempotencyKey)),
   );
 
   server.tool(

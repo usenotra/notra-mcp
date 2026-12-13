@@ -5,9 +5,41 @@ import type { NotraMcpServer } from "../types/server.js";
 type JsonRpcMessage = {
   id?: string | number | null;
   method?: string;
-  params?: { requestId?: string | number };
+  params?: {
+    requestId?: string | number;
+    _meta?: Record<string, unknown>;
+    name?: unknown;
+    uri?: unknown;
+    taskId?: unknown;
+  };
   result?: { protocolVersion?: unknown };
 };
+
+function protocolHeaders(message: JsonRpcMessage, negotiated?: string): Record<string, string> {
+  const version = message.params?._meta?.["io.modelcontextprotocol/protocolVersion"];
+  if (typeof version !== "string" || typeof message.method !== "string" || message.id == null) {
+    return negotiated ? { "MCP-Protocol-Version": negotiated } : {};
+  }
+  const headers: Record<string, string> = { "MCP-Protocol-Version": version, "MCP-Method": message.method };
+  const { method, params } = message;
+  const name =
+    method === "resources/read"
+      ? params?.uri
+      : method === "tools/call" || method === "prompts/get"
+        ? params?.name
+        : ["tasks/get", "tasks/update", "tasks/cancel"].includes(method)
+          ? params?.taskId
+          : undefined;
+  if (typeof name === "string") {
+    const encode =
+      !name ||
+      name.trim() !== name ||
+      /[^\t\x20-\x7e]/.test(name) ||
+      (name.startsWith("=?base64?") && name.endsWith("?="));
+    headers["MCP-Name"] = encode ? `=?base64?${Buffer.from(name).toString("base64")}?=` : name;
+  }
+  return headers;
+}
 
 async function readMessages(response: Response): Promise<JsonRpcMessage[]> {
   const body = await response.text();
@@ -62,7 +94,7 @@ export function serveStdio(server: NotraMcpServer, headers: Record<string, strin
             ...headers,
             "Content-Type": "application/json",
             Accept: "application/json, text/event-stream",
-            ...(protocolVersion ? { "MCP-Protocol-Version": protocolVersion } : {}),
+            ...protocolHeaders(message, protocolVersion),
           },
           body: line,
           signal: controller.signal,

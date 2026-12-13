@@ -4,6 +4,10 @@ import type { RequestScope } from "../types/request.js";
 
 const requestScope = new AsyncLocalStorage<RequestScope>();
 
+export function getRequestToolsets() {
+  return requestScope.getStore()?.toolsets;
+}
+
 export function isToolVisible(name: string): boolean {
   return requestScope.getStore()?.isToolVisible?.(name) ?? false;
 }
