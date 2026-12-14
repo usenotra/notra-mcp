@@ -55,7 +55,7 @@ import { getOAuthConfig } from "./utils/oauth-config.js";
 import { createOAuthProvider } from "./utils/oauth-provider.js";
 import { selectRequestOrganization } from "./utils/organization.js";
 import { getOrganizationScope, getRequestAuth, getRequestToolsets, runInRequestScope } from "./utils/request-scope.js";
-import { loadViewsManifest } from "./utils/views.js";
+import { loadViewsManifest, withWidgetDomain } from "./utils/views.js";
 import { acceptSnakeCaseInput } from "./utils/snake-case-input.js";
 
 export const SERVER_VERSION = "1.6.0";
@@ -207,6 +207,14 @@ export function createServer(options: CreateServerOptions = {}): NotraMcpServer 
   if (options.trackUsage) {
     instrumentMcpUsage(server, { name: "notra", version: SERVER_VERSION }, (name) => toolOwners.has(name));
   }
+
+  server.use("mcp:resources/list", async (_ctx, next) => (await next()).map(withWidgetDomain));
+
+  server.use("mcp:resources/read", async (_ctx, next) => {
+    const result = await next();
+    if (!Array.isArray(result.contents)) return result;
+    return { ...result, contents: result.contents.map(withWidgetDomain) };
+  });
 
   server.use("mcp:tools/list", async (ctx, next) => {
     const enabled = getRequestToolsets() ?? requestToolsets(ctx.req);
