@@ -89,7 +89,7 @@ export function registerGeoTrafficTools(server: ToolRegistry, client: NotraClien
     {
       name: "get_geo_traffic_journey",
       description:
-        "Get every event in one AI traffic journey within the reporting window (without days or from, the last 30 days). Returns configured, events (per request: capturedAt, path, host, method, referer, country, agent and category) and the organization.",
+        "Get every request in one AI traffic journey: the pages one AI agent or AI-referred visitor fetched in a row, oldest first, within the reporting window (without days or from, the last 30 days). Find journeys with list_geo_traffic_journeys. Returns configured (false when AI traffic tracking is not set up), events (per request: capturedAt, path, host, method, referer, country, agent and category) and the organization.",
       annotations: {
         title: "Get AI Traffic Journey",
         readOnlyHint: true,

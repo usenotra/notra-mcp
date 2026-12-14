@@ -1,6 +1,6 @@
 # Notra MCP Server
 
-An MCP (Model Context Protocol) server for the [Notra API](https://www.usenotra.com/docs). It manages posts, brand identities, integrations, schedules, Autopilot runs, GEO visibility scans, competitors, content briefs, and AI traffic analytics.
+Connect your agent to Notra over MCP to track what ChatGPT, Claude and Gemini say about you, find the prompts you're missing and write content to fix it. The server covers the [Notra API](https://www.usenotra.com/docs): GEO visibility scans, competitors, content briefs, AI traffic analytics, Autopilot runs, posts, brand identities, integrations and schedules.
 
 ## Install from a directory
 

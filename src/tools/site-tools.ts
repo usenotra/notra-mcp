@@ -237,7 +237,7 @@ export function registerSiteTools(server: ToolRegistry, client: NotraClient) {
       description:
         "Build the same commit as an existing deployment again, for example to retry a failed build. A production deployment older than the live one cannot be rebuilt this way; that is a rollback, done in the dashboard. Returns the new deployment (id, kind, trigger, status, branch, commitSha, url, timestamps) and the organization; poll get_site_deployment until its status is final.",
       annotations: {
-        title: "Redeploy Site Deployment",
+        title: "Rebuild Deployment",
         readOnlyHint: false,
         openWorldHint: true,
         destructiveHint: true,

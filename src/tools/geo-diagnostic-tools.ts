@@ -32,7 +32,7 @@ export function registerGeoDiagnosticTools(server: ToolRegistry, client: NotraCl
       description:
         "Get a compact GEO diagnosis across visibility, sentiment, scan changes, competitors, content gaps, shelf sources, readiness and AI traffic. Without days or from, the visibility and competitor sections cover all stored history, while sentiment and traffic cover the last 30 days; days or from puts those four sections on the same window. Content gaps (last 30 days), scan changes (two latest scans), shelf sources and readiness keep their own scope. Returns generatedAt, the window, visibility totals, sections for sentiment, changes, competitors, contentGaps, shelf, agentReadiness and traffic (each null when it could not be loaded, with a matching entry in warnings), recommendedNextActions and the organization. Each recommended next action has a priority, action, reason, and names the tool and arguments to call, or tool null when it needs the Notra dashboard; confirm with the user before actions with usesCredits.",
       annotations: {
-        title: "Get GEO Snapshot",
+        title: "Get AI Search Diagnosis",
         readOnlyHint: true,
         openWorldHint: false,
         destructiveHint: false,
@@ -271,7 +271,7 @@ export function registerGeoDiagnosticTools(server: ToolRegistry, client: NotraCl
       name: "add_geo_shelf_entry",
       description: `${shelfSpace} Add a page to Shelf Space by hand, such as a listicle the brand should be on before AI answers cite it. Notra reads the page after the next scan to see which brands it lists. Fails when the page is already on the shelf. Returns the new entry with its next step and the organization.`,
       annotations: {
-        title: "Add GEO Shelf Space Page",
+        title: "Add Shelf Space Page",
         readOnlyHint: false,
         openWorldHint: false,
         destructiveHint: false,

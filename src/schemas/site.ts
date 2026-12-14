@@ -187,7 +187,7 @@ const publicationWaitSchema = z
   .max(SITE_PUBLICATION_MAX_WAIT_SECONDS)
   .optional()
   .describe(
-    `Wait up to this many seconds (max ${SITE_PUBLICATION_MAX_WAIT_SECONDS}) for the publication job to succeed or fail before returning. Defaults to ${SITE_PUBLICATION_MAX_WAIT_SECONDS}; pass 0 to return the queued job right away.`,
+    `Wait up to this many seconds for the publication job to succeed or fail before returning. Defaults to ${SITE_PUBLICATION_MAX_WAIT_SECONDS}; pass 0 to return the queued job right away.`,
   );
 
 export const publishSitePostSchema = sitePostSchema.extend({

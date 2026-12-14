@@ -67,7 +67,7 @@ export function registerGeoSearchEngineTools(server: ToolRegistry, client: Notra
     {
       name: "get_geo_search_console_sitemaps",
       description:
-        "Read the project's submitted Google sitemaps, errors and warnings. Submit or remove sitemaps in Search Console.",
+        "List the sitemaps submitted to Google Search Console for the project's property, read live from Google. Returns siteUrl, unavailable (why nothing could be read, such as no connection, else null), health (status, summary, totals of sitemaps with errors, warnings, pending or stale, and per sitemap its path, type, last submitted and downloaded times, error and warning counts and issues) and the organization. This tool only reads; submit or remove sitemaps in Google Search Console.",
       annotations: { title: "Get Search Console Sitemaps", ...LIVE },
       inputSchema: shareJsonSchema(geoProjectOnlySchema),
       outputSchema: shareJsonSchema(apiOutputSchema("getGeoSearchConsoleSitemaps")),
@@ -78,7 +78,7 @@ export function registerGeoSearchEngineTools(server: ToolRegistry, client: Notra
     {
       name: "list_geo_search_console_sites",
       description:
-        "List properties the connected Google account can read, not just the selected property. Only use when the user requests property discovery. Change the project's property in the dashboard.",
+        "List every Search Console property the connected Google account can read, not just the one the project uses. Only use when the user asks which properties are available. Returns unavailable (why nothing could be read, else null), selectedSiteUrl, sites (siteUrl, permissionLevel, selected) and the organization. Change the project's property in the Notra dashboard.",
       annotations: { title: "List Search Console Properties", ...LIVE },
       inputSchema: shareJsonSchema(geoProjectOnlySchema),
       outputSchema: shareJsonSchema(apiOutputSchema("listGeoSearchConsoleSites")),

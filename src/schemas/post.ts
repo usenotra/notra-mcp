@@ -50,7 +50,16 @@ export const listPostAuthorsSchema = z.object({});
 
 export const postAuthorListOutputSchema = z.object({
   organization: apiResponsePropertySchema("listPostAuthors", "organization"),
-  authors: z.array(z.object({ id: z.string(), name: z.string(), slug: z.string(), title: z.string().nullable() })),
+  authors: z
+    .array(
+      z.object({
+        id: z.string().describe("Author ID to pass in authorIds on create_post or update_post."),
+        name: z.string().describe("Author's display name."),
+        slug: z.string().describe("Stable author handle; hosted Sites list the author's posts at /author/{slug}."),
+        title: z.string().nullable().describe("Job title shown next to the name, or null when not set."),
+      }),
+    )
+    .describe("Every author in the workspace, sorted by name."),
 });
 
 export const getPostSchema = z.object({
@@ -94,7 +103,9 @@ const postMetadataSchema = z.strictObject({
     .array(z.string().max(40))
     .max(12)
     .optional()
-    .describe("Replaces all tags, up to 12; duplicates are dropped case-insensitively. [] clears them."),
+    .describe(
+      "Topic tags shown with the post on its Site. Replaces all current tags; duplicates are dropped case-insensitively. [] clears them.",
+    ),
   excerpt: z
     .string()
     .max(300)

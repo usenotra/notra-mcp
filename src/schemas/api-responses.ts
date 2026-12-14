@@ -2331,36 +2331,25 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
     type: "object",
     properties: {
       skill: {
-        allOf: [
-          {
-            type: "object",
-            properties: {
-              id: { type: "string", description: "The skill's ID." },
-              name: {
-                type: "string",
-                description: "Unique within the organization. Use it as {name} in /v1/skills/{name}.",
-              },
-              description: { type: "string", description: "Short description of when the skill should be used." },
-              isSystem: {
-                type: "boolean",
-                description:
-                  "True for built-in skills provided by Notra. System skills can be edited but not renamed or deleted.",
-              },
-              updatedAt: { type: "string", description: "When the skill was last changed, as an ISO 8601 timestamp." },
-            },
-            required: ["id", "name", "description", "isSystem", "updatedAt"],
-            description: "A skill without its instructions.",
-          },
-          {
-            type: "object",
-            properties: {
-              content: { type: "string", description: "Full skill instructions, typically Markdown." },
-              createdAt: { type: "string", description: "When the skill was created, as an ISO 8601 timestamp." },
-            },
-            required: ["content", "createdAt"],
-          },
-        ],
         description: "A reusable set of instructions for Notra's AI agents.",
+        type: "object",
+        properties: {
+          id: { type: "string", description: "The skill's ID." },
+          name: {
+            type: "string",
+            description: "Unique within the organization. Use it as {name} in /v1/skills/{name}.",
+          },
+          description: { type: "string", description: "Short description of when the skill should be used." },
+          isSystem: {
+            type: "boolean",
+            description:
+              "True for built-in skills provided by Notra. System skills can be edited but not renamed or deleted.",
+          },
+          updatedAt: { type: "string", description: "When the skill was last changed, as an ISO 8601 timestamp." },
+          content: { type: "string", description: "Full skill instructions, typically Markdown." },
+          createdAt: { type: "string", description: "When the skill was created, as an ISO 8601 timestamp." },
+        },
+        required: ["id", "name", "description", "isSystem", "updatedAt", "content", "createdAt"],
       },
     },
     required: ["skill"],
@@ -10714,36 +10703,25 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
     type: "object",
     properties: {
       skill: {
-        allOf: [
-          {
-            type: "object",
-            properties: {
-              id: { type: "string", description: "The skill's ID." },
-              name: {
-                type: "string",
-                description: "Unique within the organization. Use it as {name} in /v1/skills/{name}.",
-              },
-              description: { type: "string", description: "Short description of when the skill should be used." },
-              isSystem: {
-                type: "boolean",
-                description:
-                  "True for built-in skills provided by Notra. System skills can be edited but not renamed or deleted.",
-              },
-              updatedAt: { type: "string", description: "When the skill was last changed, as an ISO 8601 timestamp." },
-            },
-            required: ["id", "name", "description", "isSystem", "updatedAt"],
-            description: "A skill without its instructions.",
-          },
-          {
-            type: "object",
-            properties: {
-              content: { type: "string", description: "Full skill instructions, typically Markdown." },
-              createdAt: { type: "string", description: "When the skill was created, as an ISO 8601 timestamp." },
-            },
-            required: ["content", "createdAt"],
-          },
-        ],
         description: "A reusable set of instructions for Notra's AI agents.",
+        type: "object",
+        properties: {
+          id: { type: "string", description: "The skill's ID." },
+          name: {
+            type: "string",
+            description: "Unique within the organization. Use it as {name} in /v1/skills/{name}.",
+          },
+          description: { type: "string", description: "Short description of when the skill should be used." },
+          isSystem: {
+            type: "boolean",
+            description:
+              "True for built-in skills provided by Notra. System skills can be edited but not renamed or deleted.",
+          },
+          updatedAt: { type: "string", description: "When the skill was last changed, as an ISO 8601 timestamp." },
+          content: { type: "string", description: "Full skill instructions, typically Markdown." },
+          createdAt: { type: "string", description: "When the skill was created, as an ISO 8601 timestamp." },
+        },
+        required: ["id", "name", "description", "isSystem", "updatedAt", "content", "createdAt"],
       },
     },
     required: ["skill"],
@@ -17678,36 +17656,25 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
     type: "object",
     properties: {
       skill: {
-        allOf: [
-          {
-            type: "object",
-            properties: {
-              id: { type: "string", description: "The skill's ID." },
-              name: {
-                type: "string",
-                description: "Unique within the organization. Use it as {name} in /v1/skills/{name}.",
-              },
-              description: { type: "string", description: "Short description of when the skill should be used." },
-              isSystem: {
-                type: "boolean",
-                description:
-                  "True for built-in skills provided by Notra. System skills can be edited but not renamed or deleted.",
-              },
-              updatedAt: { type: "string", description: "When the skill was last changed, as an ISO 8601 timestamp." },
-            },
-            required: ["id", "name", "description", "isSystem", "updatedAt"],
-            description: "A skill without its instructions.",
-          },
-          {
-            type: "object",
-            properties: {
-              content: { type: "string", description: "Full skill instructions, typically Markdown." },
-              createdAt: { type: "string", description: "When the skill was created, as an ISO 8601 timestamp." },
-            },
-            required: ["content", "createdAt"],
-          },
-        ],
         description: "A reusable set of instructions for Notra's AI agents.",
+        type: "object",
+        properties: {
+          id: { type: "string", description: "The skill's ID." },
+          name: {
+            type: "string",
+            description: "Unique within the organization. Use it as {name} in /v1/skills/{name}.",
+          },
+          description: { type: "string", description: "Short description of when the skill should be used." },
+          isSystem: {
+            type: "boolean",
+            description:
+              "True for built-in skills provided by Notra. System skills can be edited but not renamed or deleted.",
+          },
+          updatedAt: { type: "string", description: "When the skill was last changed, as an ISO 8601 timestamp." },
+          content: { type: "string", description: "Full skill instructions, typically Markdown." },
+          createdAt: { type: "string", description: "When the skill was created, as an ISO 8601 timestamp." },
+        },
+        required: ["id", "name", "description", "isSystem", "updatedAt", "content", "createdAt"],
       },
     },
     required: ["skill"],

@@ -36,7 +36,7 @@ export function registerGeoNameCollisionTools(server: ToolRegistry, client: Notr
       description:
         "Add a same-named product on another domain to the not-confused-with list, so answers about it stop counting as brand mentions from the next scan on. Past results are not recomputed. Matches on domain: a pending suggestion or dismissed entry for it is accepted. Undo with dismiss_geo_name_collision. Returns the full list.",
       annotations: {
-        title: "Add GEO Name Collision",
+        title: "Exclude Same-Named Product",
         readOnlyHint: false,
         openWorldHint: false,
         destructiveHint: false,
@@ -70,7 +70,7 @@ export function registerGeoNameCollisionTools(server: ToolRegistry, client: Notr
     {
       name: "dismiss_geo_name_collision",
       description:
-        "Dismiss a suggested name collision or remove an accepted one. Answers about that product count as brand mentions again from the next scan on, and scans won't suggest the domain again. Re-add it with add_geo_name_collision. Returns the full list.",
+        "Dismiss a suggested name collision or remove an accepted one. Answers about that product count as brand mentions again from the next scan on, and scans won't suggest the domain again. Re-add it with add_geo_name_collision. Returns the full list: notConfusedWith (accepted entries) and suggestions (pending ones), each with id, name, domain, status, source, evidenceUrl and createdAt, and the organization.",
       annotations: {
         title: "Dismiss GEO Name Collision",
         readOnlyHint: false,

@@ -41,7 +41,7 @@ export const geoDailySeriesWindowShape = {
     .max(GEO_DAILY_SERIES_MAX_DAYS)
     .optional()
     .describe(
-      `Rolling reporting window in days, up to ${GEO_DAILY_SERIES_MAX_DAYS}. Ignored when from is set. Defaults to ${GEO_DAILY_SERIES_DEFAULT_DAYS} when days and from are both left out.`,
+      `Rolling reporting window in days, ending today. Ignored when from is set. Defaults to ${GEO_DAILY_SERIES_DEFAULT_DAYS} when days and from are both left out.`,
     ),
   from: geoDaySchema
     .optional()

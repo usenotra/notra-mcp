@@ -15,7 +15,9 @@ export const runAutopilotSchema = z.strictObject({
   kind: z
     .enum(["readiness", "keywords", "commits", "refresh", "comparisons", "rendering", "links", "landing"])
     .optional()
-    .describe("Run only this built-in automation. Omit for a full run."),
+    .describe(
+      "Run only this built-in automation instead of all enabled ones; omit for a full run. readiness: Agent Readiness fixes. keywords: posts for AI search gaps. commits: posts about shipped releases. refresh: updates stale pages. comparisons: comparison pages. rendering: makes pages readable by AI crawlers. links: internal links. landing: landing page copy.",
+    ),
 });
 
 export const stopAutopilotRunSchema = z.strictObject({
@@ -98,14 +100,28 @@ export const updateAutopilotSettingsSchema = z
       .min(0)
       .max(23)
       .optional()
-      .describe("Hour of day (0-23) the daily run and brief happen."),
-    timezone: z.string().trim().min(1).max(64).optional().describe("IANA timezone such as Europe/Berlin."),
+      .describe("Hour of the day, in the workspace timezone, when the daily run and brief happen."),
+    timezone: z
+      .string()
+      .trim()
+      .min(1)
+      .max(64)
+      .optional()
+      .describe("IANA timezone, such as Europe/Berlin, that briefHour and the brief date follow."),
     jobs: autopilotJobsSchema(true),
     approvals: z
       .strictObject({
-        posts: approvalModeSchema.optional().describe("New posts."),
-        updates: approvalModeSchema.optional().describe("Updates to existing pages."),
-        fixes: approvalModeSchema.optional().describe("Technical fixes."),
+        posts: approvalModeSchema.optional().describe("New blog posts and pages Autopilot writes."),
+        updates: approvalModeSchema
+          .optional()
+          .describe(
+            "Changes Autopilot makes to pages that already exist, such as refreshing stale content or adding internal links.",
+          ),
+        fixes: approvalModeSchema
+          .optional()
+          .describe(
+            "Technical changes such as Agent Readiness and rendering fixes that make the site readable by AI crawlers.",
+          ),
       })
       .optional()
       .describe(
@@ -115,7 +131,9 @@ export const updateAutopilotSettingsSchema = z
       .union([z.literal(7), z.literal(14), z.literal(30)])
       .nullable()
       .optional()
-      .describe("Days before an untouched draft pull request is closed; null never closes it."),
+      .describe(
+        "How many days a draft pull request Autopilot opened may sit without activity before Autopilot closes it; null keeps it open until a person acts.",
+      ),
     contentPath: z
       .string()
       .trim()
@@ -182,13 +200,15 @@ export const listAutopilotFindingsSchema = z.strictObject({
     .enum(["suggested", "open", "proposed", "merged", "dismissed", "expired", "failed"])
     .optional()
     .describe(
-      "suggested: an idea not written yet. open: being written. proposed: a pull request waits for review. merged, dismissed, expired, failed.",
+      "suggested: an idea not written yet. open: being written. proposed: a pull request waits for review. merged: its pull request was merged. dismissed: a person turned it down. expired: closed after it went stale. failed: Autopilot could not finish it.",
     ),
   kind: z
     .enum(JOB_KINDS.filter((kind) => kind !== "outreach") as [string, ...string[]])
     .optional()
-    .describe("Only this automation's findings."),
-  limit: z.number().int().min(1).max(100).optional().describe("Newest first; default 25, at most 100."),
+    .describe(
+      `Only findings from this automation. ${JOB_KIND_DESCRIPTION} competitors: suggests competitors to track.`,
+    ),
+  limit: z.number().int().min(1).max(100).optional().describe("How many to return, newest first. Defaults to 25."),
 });
 
 export const autopilotFindingSchema = z.strictObject({
@@ -205,7 +225,12 @@ export const dismissAutopilotFindingSchema = autopilotFindingSchema.extend({
 });
 
 export const mergeAutopilotFindingSchema = autopilotFindingSchema.extend({
-  method: z.enum(["squash", "merge", "rebase"]).optional().describe("Omit for the first method the repository allows."),
+  method: z
+    .enum(["squash", "merge", "rebase"])
+    .optional()
+    .describe(
+      "How GitHub merges the pull request: squash into one commit, merge with a merge commit, or rebase its commits. Omit to use the first method the repository allows.",
+    ),
   headSha: z
     .string()
     .trim()
@@ -244,7 +269,7 @@ export const setAutopilotWorkflowEnabledSchema = deleteAutopilotWorkflowSchema.e
 });
 
 export const listAutopilotRunsSchema = z.strictObject({
-  limit: z.number().int().min(1).max(50).optional().describe("Newest first; default 10, at most 50."),
+  limit: z.number().int().min(1).max(50).optional().describe("How many runs to return, newest first. Defaults to 10."),
 });
 
 export const getAutopilotRunSchema = z.strictObject({
@@ -255,7 +280,7 @@ export const getAutopilotBriefSchema = z.strictObject({
   date: z.iso
     .date()
     .optional()
-    .describe("A day (YYYY-MM-DD) in the workspace's timezone for that day's latest brief. Omit for today."),
+    .describe("A day in the workspace's timezone for that day's latest brief. Omit for today."),
 });
 
 const APPROVAL_ACTIONS = ["merge", "write", "publish", "open_pull_request", "send"] as const;
@@ -269,7 +294,7 @@ function approvalActionSchema(outreachEnabled: boolean) {
 }
 
 export const listAutopilotApprovalsSchema = z.strictObject({
-  limit: z.number().int().min(1).max(100).optional().describe("Newest first; default 25, at most 100."),
+  limit: z.number().int().min(1).max(100).optional().describe("How many to return, newest first. Defaults to 25."),
 });
 
 function approvalItemSchema(outreachEnabled: boolean) {

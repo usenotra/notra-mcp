@@ -165,7 +165,7 @@ export function registerGeoPersonaTools(server: ToolRegistry, client: NotraClien
       description:
         "Start AI persona generation in the background. Uses billed AI credits. With only projectId it creates a full set from the project's brand, prompts and competitors; brief adds one persona; personaId regenerates that persona in place, replacing its details (with promptsOnly, only its conversation prompts). One job runs per project; while one runs, it is returned instead. Returns job (id, status, personaId, startedAt, error), or null when none ran recently, and the organization. Poll get_geo_persona_generation_status until completed or failed, then call list_geo_personas.",
       annotations: {
-        title: "Generate AI Search Personas",
+        title: "Generate Personas",
         readOnlyHint: false,
         openWorldHint: true,
         destructiveHint: true,
