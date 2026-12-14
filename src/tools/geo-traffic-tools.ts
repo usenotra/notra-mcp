@@ -71,7 +71,7 @@ export function registerGeoTrafficTools(server: ToolRegistry, client: NotraClien
     {
       name: "list_geo_traffic_journeys",
       description:
-        "List AI traffic journeys: sessions grouped by agent. Without days or from, covers the last 30 days. Returns configured, journeys (per journey: journeyId, source, visitorType, pages read, distinctPaths, firstSeenAt, lastSeenAt, entryPath and samplePaths) and the organization. Pass a journeyId to get_geo_traffic_journey for every event.",
+        "List AI traffic journeys: sessions grouped by agent. Without days or from, covers the last 30 days. Returns configured, journeys (per journey: journeyId, source, visitorType, pages read, distinctPaths, firstSeenAt, lastSeenAt, entryPath and samplePaths) and the organization. Pass a journeyId to get_geo_traffic_journey for the journey's events, up to the first 200.",
       annotations: {
         title: "List AI Traffic Journeys",
         readOnlyHint: true,
