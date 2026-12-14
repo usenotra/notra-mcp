@@ -176,15 +176,6 @@ export const createSitePostPreviewSchema = z.object({
     .describe(
       "How long the preview stays available. Leave out to keep the current preview's lifetime when rebuilding, or 1d for a first preview.",
     ),
-  password: z
-    .string()
-    .min(8)
-    .max(128)
-    .nullable()
-    .optional()
-    .describe(
-      "Only when the user wants to share the preview outside the workspace: people with the password can read it but not comment. null removes the password. Leave out to keep the current protection.",
-    ),
 });
 
 const sitePostSchema = z.object({ siteId: siteIdSchema, postId: postIdSchema });

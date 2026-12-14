@@ -19,6 +19,7 @@ import { handleError, handleViewResult } from "../utils/mcp.js";
 import { GEO_SHARE_OF_VOICE_CHECKS_TIMEOUT_MS } from "../constants/geo.js";
 import { shareOfVoiceViewMeta } from "../utils/geo-share-of-voice-view.js";
 import { chartView } from "../utils/views.js";
+import { withDailySeriesDefault } from "../utils/geo-window.js";
 import { apiOutputSchema } from "../utils/output-schema.js";
 
 export function registerGeoVisibilityTools(server: ToolRegistry, client: NotraClient) {
@@ -50,7 +51,7 @@ export function registerGeoVisibilityTools(server: ToolRegistry, client: NotraCl
     {
       name: "get_geo_visibility_timeseries",
       description:
-        "Get daily GEO visibility per answer engine. Without days or from, covers all stored history. Returns configured, points (one per day and engine with day, engine, checks, mentions, citations, visibility and avgPosition) and the organization.",
+        "Get daily GEO visibility per answer engine, at most 90 days per call. Without days or from, covers the last 30 days; page back through older history with consecutive from and to windows. Returns configured, points (one per day and engine with day, engine, checks, mentions, citations, visibility and avgPosition) and the organization.",
       annotations: {
         title: "Get GEO Visibility Timeseries",
         readOnlyHint: true,
@@ -67,7 +68,8 @@ export function registerGeoVisibilityTools(server: ToolRegistry, client: NotraCl
         "Visibility trend ready",
       ),
     },
-    ({ projectId, ...params }) => handleError(() => client.getGeoVisibilityTimeseries(projectId, params)),
+    ({ projectId, ...params }) =>
+      handleError(() => client.getGeoVisibilityTimeseries(projectId, withDailySeriesDefault(params))),
   );
 
   server.tool(
@@ -162,7 +164,7 @@ export function registerGeoVisibilityTools(server: ToolRegistry, client: NotraCl
     {
       name: "get_geo_language_share",
       description:
-        "Get GEO visibility broken down by tracked language. Only tracked prompts count, not sequences or personas. Without days or from, covers all stored history. Returns configured, points (per language: language, checks, mentions, mentionRate, citations, visibility, visibilityRate, avgPosition and a daily trend) and the organization.",
+        "Get GEO visibility broken down by tracked language. Only tracked prompts count, not sequences or personas. Covers at most 90 days per call; without days or from, the last 30 days. Read older history with an earlier from and to window. Returns configured, points (per language: language, checks, mentions, mentionRate, citations, visibility, visibilityRate, avgPosition and a daily trend) and the organization.",
       annotations: {
         title: "Get GEO Language Share",
         readOnlyHint: true,
@@ -174,7 +176,8 @@ export function registerGeoVisibilityTools(server: ToolRegistry, client: NotraCl
       outputSchema: shareJsonSchema(apiOutputSchema("getGeoVisibilityLanguageShare")),
       ...chartView("geo-language-share", "Mention rate per prompt language", "Loading languages", "Languages ready"),
     },
-    ({ projectId, ...params }) => handleError(() => client.getGeoVisibilityLanguageShare(projectId, params)),
+    ({ projectId, ...params }) =>
+      handleError(() => client.getGeoVisibilityLanguageShare(projectId, withDailySeriesDefault(params))),
   );
 
   server.tool(

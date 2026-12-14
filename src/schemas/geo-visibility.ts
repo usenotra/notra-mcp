@@ -5,7 +5,14 @@ import {
   GEO_MAX_COMPETITORS,
 } from "../constants/geo.js";
 import { apiResponsePropertySchema } from "../utils/output-schema.js";
-import { geoResourceIdSchema, geoShortTextSchema, geoWindowShape, projectIdSchema } from "./geo-fields.js";
+import {
+  checkDailySeriesWindow,
+  geoDailySeriesWindowShape,
+  geoResourceIdSchema,
+  geoShortTextSchema,
+  geoWindowShape,
+  projectIdSchema,
+} from "./geo-fields.js";
 
 const geoScanFilter = {
   scanId: geoResourceIdSchema
@@ -21,10 +28,12 @@ export const getGeoVisibilityOverviewSchema = z.object({
   ...geoScanFilter,
 });
 
-export const getGeoVisibilityTimeseriesSchema = z.object({
-  projectId: projectIdSchema,
-  ...geoWindowShape,
-});
+export const getGeoVisibilityTimeseriesSchema = z
+  .object({
+    projectId: projectIdSchema,
+    ...geoDailySeriesWindowShape,
+  })
+  .superRefine(checkDailySeriesWindow);
 
 export const getGeoContentCitationsSchema = z.object({
   projectId: projectIdSchema,
@@ -105,10 +114,12 @@ export const geoCompetitorShareOutputSchema = z.object({
   organization: apiResponsePropertySchema("getGeoVisibilityCompetitorShare", "organization"),
 });
 
-export const getGeoLanguageShareSchema = z.object({
-  projectId: projectIdSchema,
-  ...geoWindowShape,
-});
+export const getGeoLanguageShareSchema = z
+  .object({
+    projectId: projectIdSchema,
+    ...geoDailySeriesWindowShape,
+  })
+  .superRefine(checkDailySeriesWindow);
 
 export const getGeoCompetitorDetailSchema = z.object({
   projectId: projectIdSchema,
