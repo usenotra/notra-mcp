@@ -1,4 +1,5 @@
 import * as z from "zod";
+import { idempotencyKeySchema } from "./api.js";
 
 const autopilotIdSchema = z
   .string()
@@ -10,6 +11,7 @@ const autopilotIdSchema = z
 export const getAutopilotStatusSchema = z.strictObject({});
 
 export const runAutopilotSchema = z.strictObject({
+  idempotencyKey: idempotencyKeySchema,
   kind: z
     .enum(["readiness", "keywords", "commits", "refresh", "comparisons", "rendering", "links", "landing"])
     .optional()
@@ -27,6 +29,7 @@ const workflowIdSchema = z.strictObject({
 const AUTOPILOT_WORKFLOW_INPUT_MAX_BYTES = 8192;
 
 export const runAutopilotWorkflowSchema = workflowIdSchema.extend({
+  idempotencyKey: idempotencyKeySchema,
   input: z
     .record(z.string().max(64), z.unknown())
     .refine(

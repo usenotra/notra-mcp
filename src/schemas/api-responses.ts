@@ -3232,6 +3232,12 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
             type: "string",
             enum: ["suggested", "open", "proposed", "merged", "dismissed", "expired", "failed"],
           },
+          state: {
+            type: "string",
+            enum: ["idea", "writing", "in_review", "published", "verified", "not_moving", "closed", "failed"],
+            description:
+              "What it means for you, as the dashboard's review list shows it. idea: not written yet. writing. in_review: an open pull request or a draft waiting in Notra. published: merged or published, not measured yet. verified: merged and it earned citations or clicks. not_moving: merged and it didn't. closed. failed",
+          },
           title: { type: "string" },
           pullRequestUrl: { type: ["string", "null"] },
           publishAt: {
@@ -3265,6 +3271,7 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
           "id",
           "kind",
           "status",
+          "state",
           "title",
           "pullRequestUrl",
           "publishAt",
@@ -11385,6 +11392,12 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
               type: "string",
               enum: ["suggested", "open", "proposed", "merged", "dismissed", "expired", "failed"],
             },
+            state: {
+              type: "string",
+              enum: ["idea", "writing", "in_review", "published", "verified", "not_moving", "closed", "failed"],
+              description:
+                "What it means for you, as the dashboard's review list shows it. idea: not written yet. writing. in_review: an open pull request or a draft waiting in Notra. published: merged or published, not measured yet. verified: merged and it earned citations or clicks. not_moving: merged and it didn't. closed. failed",
+            },
             title: { type: "string" },
             pullRequestUrl: { type: ["string", "null"] },
             publishAt: {
@@ -11395,7 +11408,7 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
             createdAt: { type: "string", format: "date-time" },
             updatedAt: { type: "string", format: "date-time" },
           },
-          required: ["id", "kind", "status", "title", "pullRequestUrl", "publishAt", "createdAt", "updatedAt"],
+          required: ["id", "kind", "status", "state", "title", "pullRequestUrl", "publishAt", "createdAt", "updatedAt"],
         },
       },
     },
@@ -12863,7 +12876,12 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
             id: {
               type: "string",
               description:
-                "Search Console prompt suggestion id. Use as sourceId with sourceKind search_console when planning a brief.",
+                "Search suggestion id. Use as sourceId with sourceKind search_console for either engine when planning a brief.",
+            },
+            engine: {
+              type: "string",
+              enum: ["google", "bing"],
+              description: "Source of the query metrics. Older snapshots without an engine are Google gaps.",
             },
             prompt: { type: "string", description: "Suggested prompt." },
             title: {
@@ -12872,33 +12890,33 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
             },
             impressions: {
               type: ["number", "null"],
-              description: "Google impressions summed across the queries. Null when no query data is stored.",
+              description: "Impressions summed across the queries. Null when no query data is stored.",
             },
             clicks: {
               type: ["number", "null"],
-              description: "Google clicks summed across the queries. Null when no query data is stored.",
+              description: "Clicks summed across the queries. Null when no query data is stored.",
             },
             position: {
               type: ["number", "null"],
               description:
-                "Impression-weighted average Google position across the queries, rounded to one decimal. Null when no query data is stored.",
+                "Impression-weighted average position across the queries, rounded to one decimal. Null when no query data is stored.",
             },
             queries: {
               type: "array",
               items: {
                 type: "object",
                 properties: {
-                  query: { type: "string", description: "Google search query from Search Console." },
-                  clicks: { type: "number", description: "Google clicks for this query." },
-                  impressions: { type: "number", description: "Google impressions for this query." },
-                  position: { type: "number", description: "Average Google position for this query." },
+                  query: { type: "string", description: "Search query reported by the engine." },
+                  clicks: { type: "number", description: "Clicks for this query." },
+                  impressions: { type: "number", description: "Impressions for this query." },
+                  position: { type: "number", description: "Average position for this query." },
                   page: { type: "string", description: "Page Google showed most for this query." },
                   pagePosition: { type: "number", description: "Google position of that page for this query." },
                   pageImpressions: { type: "number", description: "Impressions of that page for this query." },
                 },
                 required: ["query", "clicks", "impressions", "position"],
               },
-              description: "Search Console queries the suggestion was derived from.",
+              description: "Search queries the suggestion was derived from.",
             },
             brief: {
               type: ["object", "null"],
@@ -13017,7 +13035,7 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
           ],
         },
         description:
-          "Pending prompt suggestions from Google Search Console queries. Clicks, impressions and positions are from the Search Console data covering 31 to 3 days before the suggestion was generated, and are not refreshed later.",
+          "Pending suggestions from Google Search Console or Bing Webmaster Tools. Metrics are captured at generation time: 31 to 3 days earlier for Google or the latest four reported weeks for Bing.",
       },
       aiSearchGaps: {
         type: "array",
@@ -14050,6 +14068,11 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
           type: "object",
           properties: {
             id: { type: "string", description: "Check id of the answer." },
+            sentiment: {
+              type: "string",
+              enum: ["negative", "positive", "neutral"],
+              description: "Saved sentiment toward the brand.",
+            },
             scanId: { type: "string", description: "Scan that captured the answer." },
             promptId: {
               type: "string",
@@ -14073,6 +14096,7 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
           },
           required: [
             "id",
+            "sentiment",
             "scanId",
             "promptId",
             "prompt",
@@ -14085,11 +14109,11 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
           ],
         },
         description:
-          "Answers that mentioned the brand negatively, newest first, 25 per page. Covers every tracked language, sequences and personas, with one answer per conversation: its first turn that mentions the brand.",
+          "Answers matching the selected sentiment, newest first, 25 per page. Only the first brand mention in each conversation counts.",
       },
       nextCursor: {
         type: ["string", "null"],
-        description: "Pass as `cursor` with the same window to fetch the next page, or `null` on the last page.",
+        description: "Pass as `cursor` with the same window and sentiment, or `null` on the last page.",
       },
       organization: {
         type: "object",
@@ -14107,7 +14131,7 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
       },
     },
     required: ["items", "nextCursor", "organization"],
-    description: "A page of answers that mentioned the brand negatively.",
+    description: "A page of brand mentions filtered by sentiment.",
   },
   listGeoSequences: {
     type: "object",

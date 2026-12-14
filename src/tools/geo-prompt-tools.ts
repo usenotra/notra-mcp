@@ -78,7 +78,7 @@ export function registerGeoPromptTools(server: ToolRegistry, client: NotraClient
     {
       name: "delete_geo_prompt",
       description:
-        "Permanently stop tracking a GEO prompt and remove it from the project. This cannot be undone; adding the same text again creates a new prompt. To pause a prompt instead, use update_geo_prompt with enabled false. Get prompt IDs from list_geo_prompts. Returns the deleted prompt's id and the organization.",
+        "Confirm the workspace and target with the user first. Permanently stop tracking a GEO prompt and remove it from the project. This cannot be undone; adding the same text again creates a new prompt. To pause a prompt instead, use update_geo_prompt with enabled false. Get prompt IDs from list_geo_prompts. Returns the deleted prompt's id and the organization.",
       annotations: {
         title: "Delete GEO Prompt",
         readOnlyHint: false,
@@ -171,7 +171,7 @@ export function registerGeoPromptTools(server: ToolRegistry, client: NotraClient
     {
       name: "dismiss_geo_prompt_suggestion",
       description:
-        "Dismiss a suggested prompt without tracking it, hiding it from list_geo_prompt_suggestions. This is permanent: dismissed suggestions cannot be brought back. Tracked prompts are not affected. Returns the suggestion id, the dismissed flag and the organization.",
+        "Confirm the workspace and target with the user first. Dismiss a suggested prompt without tracking it, hiding it from list_geo_prompt_suggestions. This is permanent: dismissed suggestions cannot be brought back. Tracked prompts are not affected. Returns the suggestion id, the dismissed flag and the organization.",
       annotations: {
         title: "Dismiss GEO Prompt Suggestion",
         readOnlyHint: false,

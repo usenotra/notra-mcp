@@ -34,7 +34,7 @@ export function registerWebhookTools(server: ToolRegistry, client: NotraClient) 
     {
       name: "delete_webhook_endpoint",
       description:
-        "Permanently remove a webhook endpoint so it stops receiving Notra events, and cancel its deliveries that have not been sent yet. It cannot be restored. Returns the deleted endpoint's id.",
+        "Confirm the workspace and target with the user first. Permanently remove a webhook endpoint so it stops receiving Notra events, and cancel its deliveries that have not been sent yet. It cannot be restored. Returns the deleted endpoint's id.",
       annotations: {
         title: "Delete Webhook Endpoint",
         readOnlyHint: false,

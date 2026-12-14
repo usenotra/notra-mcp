@@ -29,6 +29,7 @@ const finding = {
   id: "finding-1",
   kind: "links",
   status: "proposed",
+  state: "in_review",
   title: "Broken link",
   pullRequestUrl: "https://github.com/example/docs/pull/1",
   publishAt: null,

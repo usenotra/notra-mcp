@@ -63,7 +63,7 @@ export function registerAutopilotTools(server: ToolRegistry, client: NotraClient
       inputSchema: shareJsonSchema(runAutopilotSchema),
       outputSchema: shareJsonSchema(apiOutputSchema("startAutopilotRun")),
     },
-    (body) => handleError(() => client.startAutopilotRun(body)),
+    ({ idempotencyKey, ...body }) => handleError(() => client.startAutopilotRun(body, idempotencyKey)),
   );
 
   server.tool(
@@ -97,7 +97,8 @@ export function registerAutopilotTools(server: ToolRegistry, client: NotraClient
       inputSchema: shareJsonSchema(runAutopilotWorkflowSchema),
       outputSchema: shareJsonSchema(apiOutputSchema("startAutopilotWorkflowRun")),
     },
-    ({ workflowId, input }) => handleError(() => client.startAutopilotWorkflowRun(workflowId, { input })),
+    ({ workflowId, input, idempotencyKey }) =>
+      handleError(() => client.startAutopilotWorkflowRun(workflowId, { input }, idempotencyKey)),
   );
 
   const readOnly = {
@@ -129,7 +130,7 @@ export function registerAutopilotTools(server: ToolRegistry, client: NotraClient
   server.tool(
     {
       name: "list_autopilot_findings",
-      description: `List what Autopilot found and made, newest first: ideas waiting to be written (suggested), drafts being written (open), pull requests waiting for review (proposed), and merged, dismissed, expired or failed ones. Filter by status or automation. ${READ}`,
+      description: `List what Autopilot found and made, newest first. Filter by status (suggested, open, proposed, merged, dismissed, expired or failed) or automation. Read state for the dashboard outcome, including in_review, published, verified or not_moving. ${READ}`,
       annotations: { title: "List Autopilot Findings", ...readOnly },
       inputSchema: shareJsonSchema(listAutopilotFindingsSchema),
       outputSchema: shareJsonSchema(apiOutputSchema("listAutopilotFindings")),

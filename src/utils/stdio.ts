@@ -5,23 +5,66 @@ import type { NotraMcpServer } from "../types/server.js";
 type JsonRpcMessage = {
   id?: string | number | null;
   method?: string;
-  params?: { requestId?: string | number };
+  params?: {
+    requestId?: string | number;
+    _meta?: Record<string, unknown>;
+    name?: unknown;
+    uri?: unknown;
+    taskId?: unknown;
+  };
   result?: { protocolVersion?: unknown };
 };
 
-async function readMessages(response: Response): Promise<JsonRpcMessage[]> {
+function protocolHeaders(message: JsonRpcMessage, negotiated?: string): Record<string, string> {
+  const version = message.params?._meta?.["io.modelcontextprotocol/protocolVersion"];
+  if (typeof version !== "string" || typeof message.method !== "string" || message.id == null) {
+    return negotiated ? { "MCP-Protocol-Version": negotiated } : {};
+  }
+  const headers: Record<string, string> = { "MCP-Protocol-Version": version, "MCP-Method": message.method };
+  const { method, params } = message;
+  const name =
+    method === "resources/read"
+      ? params?.uri
+      : method === "tools/call" || method === "prompts/get"
+        ? params?.name
+        : ["tasks/get", "tasks/update", "tasks/cancel"].includes(method)
+          ? params?.taskId
+          : undefined;
+  if (typeof name === "string") {
+    const encode =
+      !name ||
+      name.trim() !== name ||
+      /[^\t\x20-\x7e]/.test(name) ||
+      (name.startsWith("=?base64?") && name.endsWith("?="));
+    headers["MCP-Name"] = encode ? `=?base64?${Buffer.from(name).toString("base64")}?=` : name;
+  }
+  return headers;
+}
+
+async function* readMessages(response: Response, signal: AbortSignal): AsyncGenerator<JsonRpcMessage> {
+  if (response.body && response.headers.get("content-type")?.includes("text/event-stream")) {
+    let buffer = "";
+    for await (const chunk of response.body.pipeThrough(new TextDecoderStream(), { signal })) {
+      buffer += chunk;
+      const events = buffer.split(/\r?\n\r?\n/);
+      buffer = events.pop() ?? "";
+      for (const event of events) {
+        const data = event
+          .split(/\r?\n/)
+          .filter((line) => line.startsWith("data:"))
+          .map((line) => line.slice(5))
+          .join("\n");
+        if (data.trim()) yield JSON.parse(data) as JsonRpcMessage;
+      }
+    }
+    return;
+  }
   const body = await response.text();
   if (!body.trim()) {
-    return [];
-  }
-  if (response.headers.get("content-type")?.includes("text/event-stream")) {
-    return body
-      .split("\n")
-      .filter((line) => line.startsWith("data:"))
-      .map((line) => JSON.parse(line.slice(5)) as JsonRpcMessage);
+    return;
   }
   const parsed = JSON.parse(body) as JsonRpcMessage | JsonRpcMessage[];
-  return [parsed].flat();
+  yield* [parsed].flat();
 }
 
 export function serveStdio(server: NotraMcpServer, headers: Record<string, string>): void {
@@ -62,13 +105,13 @@ export function serveStdio(server: NotraMcpServer, headers: Record<string, strin
             ...headers,
             "Content-Type": "application/json",
             Accept: "application/json, text/event-stream",
-            ...(protocolVersion ? { "MCP-Protocol-Version": protocolVersion } : {}),
+            ...protocolHeaders(message, protocolVersion),
           },
           body: line,
           signal: controller.signal,
         }),
       );
-      for (const reply of await readMessages(response)) {
+      for await (const reply of readMessages(response, controller.signal)) {
         if (controller.signal.aborted) return;
         if (message.method === "initialize" && typeof reply.result?.protocolVersion === "string") {
           protocolVersion = reply.result.protocolVersion;

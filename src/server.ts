@@ -4,15 +4,14 @@ import { MCPServer, registerViews } from "mcp-use";
 import type { OAuthAuthInfo } from "mcp-use/oauth";
 import { MCP_BASE_PATH } from "./constants/http.js";
 import {
-  OUTREACH_INSTRUCTIONS,
+  serverInstructions,
   SERVER_DESCRIPTION,
   SERVER_FAVICON_URL,
   SERVER_ICONS,
-  SERVER_INSTRUCTIONS,
   SERVER_TITLE,
   SERVER_WEBSITE_URL,
 } from "./constants/server.js";
-import { NotraClient } from "./notra-client.js";
+import { NOTRA_API_BASE, NotraClient } from "./notra-client.js";
 import { registerAutopilotOutreachTools } from "./tools/autopilot-outreach-tools.js";
 import { registerAutopilotTools } from "./tools/autopilot-tools.js";
 import { registerBrandIdentityTools } from "./tools/brand-identity-tools.js";
@@ -54,7 +53,7 @@ import { instrumentMcpUsage } from "./utils/mcp-usage.js";
 import { getOAuthConfig } from "./utils/oauth-config.js";
 import { createOAuthProvider } from "./utils/oauth-provider.js";
 import { selectRequestOrganization } from "./utils/organization.js";
-import { getOrganizationScope, getRequestAuth, runInRequestScope } from "./utils/request-scope.js";
+import { getOrganizationScope, getRequestAuth, getRequestToolsets, runInRequestScope } from "./utils/request-scope.js";
 import { loadViewsManifest } from "./utils/views.js";
 
 export const SERVER_VERSION = "1.6.0";
@@ -106,7 +105,7 @@ const SHARED_REGISTRARS: readonly Registrar[] = [
     registerFeedbackTools(
       server,
       {
-        url: "https://api.usenotra.com/v1/feedback/notra",
+        url: `${NOTRA_API_BASE}/v1/feedback/notra`,
         productName: "Notra",
         description:
           "Send feedback to the Notra team. Only call this when the user explicitly asks to send feedback, and only include content the user wants shared. Do not call it proactively after errors or unsupported requests. Notra sees which workspace sent it, and which user when signed in with OAuth. Returns the recorded entry's id and deduplicated, which is true when the same feedback was already sent in the last 10 minutes. If a call fails or times out, retry it with the same input within those 10 minutes: the repeat is not filed twice.",
@@ -145,11 +144,28 @@ export function createServer(options: CreateServerOptions = {}): NotraMcpServer 
     websiteUrl: SERVER_WEBSITE_URL,
     icons: SERVER_ICONS,
     favicon: SERVER_FAVICON_URL,
-    instructions: outreachEnabled ? `${SERVER_INSTRUCTIONS}\n\n${OUTREACH_INSTRUCTIONS}` : SERVER_INSTRUCTIONS,
+    get instructions() {
+      return serverInstructions(
+        getRequestToolsets() ?? requestToolsets(undefined),
+        outreachEnabled,
+        getOrganizationScope() !== undefined,
+      );
+    },
     basePath: MCP_BASE_PATH,
     oauth: createOAuthProvider(getOAuthConfig(), options.authorizationServerMetadata),
     publicLandingPage: true,
     logging: { enabled: false },
+  });
+
+  server.use(MCP_BASE_PATH, async (c, next) => {
+    let toolsets: ReadonlySet<Toolset>;
+    try {
+      toolsets = requestToolsets(c.req);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Invalid toolsets";
+      return c.json({ jsonrpc: "2.0", error: { code: -32602, message }, id: null }, 400);
+    }
+    return runInRequestScope({ toolsets }, next);
   });
 
   const client = new NotraClient(getRequestAuth);
@@ -190,12 +206,12 @@ export function createServer(options: CreateServerOptions = {}): NotraMcpServer 
   }
 
   server.use("mcp:tools/list", async (ctx, next) => {
-    const enabled = requestToolsets(ctx.req);
+    const enabled = getRequestToolsets() ?? requestToolsets(ctx.req);
     return (await next()).filter((tool) => isVisible(tool.name, enabled));
   });
 
   server.use("mcp:tools/call", async (ctx, next) => {
-    const enabled = requestToolsets(ctx.req);
+    const enabled = getRequestToolsets() ?? requestToolsets(ctx.req);
     if (!isVisible(ctx.params.name, enabled)) {
       return { isError: true, content: [{ type: "text", text: `Tool ${ctx.params.name} not found` }] };
     }

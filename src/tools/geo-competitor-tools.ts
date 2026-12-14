@@ -77,7 +77,7 @@ export function registerGeoCompetitorTools(server: ToolRegistry, client: NotraCl
     {
       name: "delete_geo_competitor",
       description:
-        "Stop tracking a GEO competitor so it no longer counts in share-of-voice reporting. The name is matched case-insensitively. To undo, add it again with upsert_geo_competitor, re-entering its domain, synonyms, kind and color. Returns the removed name and the remaining competitor count.",
+        "Confirm the workspace and target with the user first. Stop tracking a GEO competitor so it no longer counts in share-of-voice reporting. The name is matched case-insensitively. To undo, add it again with upsert_geo_competitor, re-entering its domain, synonyms, kind and color. Returns the removed name and the remaining competitor count.",
       annotations: {
         title: "Delete GEO Competitor",
         readOnlyHint: false,

@@ -21,16 +21,25 @@ export const getGeoPromptHistorySchema = z.object({
     .describe("Limit the history to checks from this scan, from list_geo_scans. Omit to include every scan."),
 });
 
-export const getGeoSentimentSchema = z.object({
+const sentimentWindow = z.object({
   projectId: projectIdSchema,
   days: geoWindowShape.days.describe("Days ending on to (default 30). Ignored when from is set."),
   from: geoWindowShape.from.describe("First UTC day, inclusive. A fixed range can span up to 366 days."),
   to: geoWindowShape.to.describe("Last UTC day, inclusive. Defaults to today, including when using days."),
 });
 
-export const getGeoSentimentAnalysisSchema = getGeoSentimentSchema;
+export const getGeoSentimentSchema = sentimentWindow.extend({
+  includeDaily: z
+    .boolean()
+    .optional()
+    .describe(
+      "Include daily points for both periods in the text reply. Defaults to summaries and engine splits. Structured data and the chart always include the daily series.",
+    ),
+});
 
-export const listGeoSentimentEvidenceSchema = getGeoSentimentSchema.extend({
+export const getGeoSentimentAnalysisSchema = sentimentWindow;
+
+export const listGeoSentimentEvidenceSchema = sentimentWindow.extend({
   sentiment: z
     .enum([...GEO_SENTIMENT_LABELS, "all"])
     .optional()

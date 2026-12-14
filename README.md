@@ -217,6 +217,10 @@ https://mcp.usenotra.com/mcp?toolsets=geo
 
 ## Tools
 
+### Retrying writes
+
+`create_post`, `generate_post`, `create_geo_scan`, `rescan_geo_prompt`, `run_autopilot` and `run_autopilot_workflow` accept an optional `idempotencyKey`. Choose a new unique value (for example, a UUID) before the first request. Retry the same operation with the same arguments, key, workspace and credential. The API can replay a stored success for 24 hours. A different request using the same key fails; a request still in progress needs time to finish. Storage is best effort, so check the result before retrying an uncertain write.
+
 ### Workspace
 
 | Tool              | Description                                                                 |
@@ -281,6 +285,7 @@ Use OAuth, an account API key with a selected workspace, or an organization API 
 | Tool                         | Description                                                                                                 |
 | ---------------------------- | ----------------------------------------------------------------------------------------------------------- |
 | `list_posts`                 | List post summaries with optional filters for sorting, pagination, status, content type, and brand identity |
+| `list_post_authors`          | Look up workspace author IDs to credit in `metadata.authorIds` on a blog post or changelog                  |
 | `get_post`                   | Get a single post by ID                                                                                     |
 | `get_post_agent_reach`       | AI crawler, citation and referral visits to a post's live page on its Notra Site                            |
 | `create_post`                | Create a post from your own title and markdown                                                              |
@@ -476,34 +481,34 @@ GEO features are scoped to a project. Most GEO tools take a `projectId`; call `l
 
 ### GEO scans and visibility
 
-| Tool                               | Description                                                 |
-| ---------------------------------- | ----------------------------------------------------------- |
-| `create_geo_scan`                  | Trigger an async visibility scan (uses AI credits)          |
-| `rescan_geo_prompt`                | Scan a single prompt again (uses AI credits)                |
-| `list_geo_scans`                   | List scans with pagination                                  |
-| `get_geo_scan`                     | Get a scan and its status                                   |
-| `get_geo_snapshot`                 | Compact cross-signal diagnosis and recommended next actions |
-| `list_geo_whats_next`              | Everything waiting on a person, ranked by what to do first  |
-| `list_geo_shelf`                   | Shelf Space pages with their next step, why and action      |
-| `list_geo_shelf_next`              | The few Shelf Space pages worth the most work right now     |
-| `get_geo_shelf_entry`              | One page: citing prompts, contacts on the page, outreach    |
-| `update_geo_shelf_entry`           | Open, assign, schedule or close a Shelf Space ticket        |
-| `add_geo_shelf_entry`              | Add a page to Shelf Space by hand                           |
-| `get_geo_changes`                  | Changes between the two latest scans                        |
-| `get_geo_visibility_overview`      | Mention rates per answer engine                             |
-| `get_geo_visibility_timeseries`    | Daily mention counts per engine                             |
-| `get_geo_content_citations`        | Published posts, their first AI citation and prompt lift    |
-| `list_geo_prompt_result_summaries` | Filtered, paginated results without full answers or URLs    |
-| `get_geo_prompt_result_detail`     | Full answer and sources for one check                       |
-| `get_geo_prompt_history`           | Compact historical checks for one prompt                    |
-| `get_geo_sentiment`                | Sentiment metrics and previous-period comparison            |
-| `get_geo_sentiment_analysis`       | Stored thematic sentiment analysis                          |
-| `list_geo_sentiment_evidence`      | Negative (default), positive, neutral or all mentions       |
-| `list_geo_shelf_sources`           | Paginated citation shelf and opportunity state              |
-| `list_cited_source_scores`         | Cited domains scored and ranked, with outreach targets      |
-| `get_geo_competitor_share`         | Top brands by share of voice, with brand filter and limit   |
-| `get_geo_language_share`           | Mention rates per tracked language                          |
-| `get_geo_competitor_detail`        | One competitor's mention history and the prompts driving it |
+| Tool                               | Description                                                                                                         |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `create_geo_scan`                  | Trigger a billed scan; use `oneShot: true` while paused or `includeSequences: false` to skip sequences              |
+| `rescan_geo_prompt`                | Scan a single prompt again (uses AI credits)                                                                        |
+| `list_geo_scans`                   | List scans with pagination                                                                                          |
+| `get_geo_scan`                     | Get a scan and its status                                                                                           |
+| `get_geo_snapshot`                 | Compact cross-signal diagnosis and recommended next actions                                                         |
+| `list_geo_whats_next`              | Everything waiting on a person, ranked by what to do first                                                          |
+| `list_geo_shelf`                   | Shelf Space pages with their next step, why and action                                                              |
+| `list_geo_shelf_next`              | The few Shelf Space pages worth the most work right now                                                             |
+| `get_geo_shelf_entry`              | One page: citing prompts, contacts on the page, outreach                                                            |
+| `update_geo_shelf_entry`           | Open, assign, schedule or close a Shelf Space ticket                                                                |
+| `add_geo_shelf_entry`              | Add a page to Shelf Space by hand                                                                                   |
+| `get_geo_changes`                  | Changes between the two latest scans                                                                                |
+| `get_geo_visibility_overview`      | Mention rates per answer engine                                                                                     |
+| `get_geo_visibility_timeseries`    | Daily mention counts per engine                                                                                     |
+| `get_geo_content_citations`        | Published posts, their first AI citation and prompt lift                                                            |
+| `list_geo_prompt_result_summaries` | Filtered, paginated results without full answers or URLs                                                            |
+| `get_geo_prompt_result_detail`     | Full answer and sources for one check                                                                               |
+| `get_geo_prompt_history`           | Compact historical checks for one prompt                                                                            |
+| `get_geo_sentiment`                | Sentiment and period comparison. `includeDaily: true` adds daily rows to text; structured data always includes them |
+| `get_geo_sentiment_analysis`       | Stored thematic sentiment analysis                                                                                  |
+| `list_geo_sentiment_evidence`      | Negative (default), positive, neutral or all mentions                                                               |
+| `list_geo_shelf_sources`           | Paginated citation shelf and opportunity state                                                                      |
+| `list_cited_source_scores`         | Cited domains scored and ranked, with outreach targets                                                              |
+| `get_geo_competitor_share`         | Top brands by share of voice, with brand filter and limit                                                           |
+| `get_geo_language_share`           | Mention rates per tracked language                                                                                  |
+| `get_geo_competitor_detail`        | One competitor's mention history and the prompts driving it                                                         |
 
 Use `list_geo_sentiment_evidence` with `{"projectId":"active","sentiment":"all","days":14}` for all classified mentions. Each answer retains its `positive`, `neutral` or `negative` label. Pass `nextCursor` as `cursor` without changing the project, window or sentiment; stop when it is `null`.
 
@@ -565,6 +570,8 @@ Page views and outbound link clicks from the notra.js script, plus history impor
 
 ### Search engines
 
+Use `list_geo_content_gaps` for search gaps from Google and Bing. `engine` identifies the source; older rows without it are Google. To send one page to Autopilot for a refresh, open the workspace's **Search Console** page in the dashboard and select the project. `run_autopilot` does not target an individual page.
+
 Queries from Google Search Console and Bing Webmaster Tools, plus Google AI Overview performance. Connect accounts and turn Google data on or off in the dashboard.
 
 | Tool                                      | Description                                                                                                                      |
@@ -613,6 +620,8 @@ All supported operations are listed upfront by `tools/list`. General-purpose age
 Tool inputs are for task-specific business content. Do not send health records, biometric data, government identifiers, payment card information, credentials, or unrelated conversation history. Authenticate through OAuth or local configuration, never through tool arguments. Feedback accepts only the user-approved message, optional title, and feedback kind.
 
 ## Development
+
+For local testing, set `NOTRA_API_BASE` to the local API origin before starting the server. All API calls, including `submit_feedback` to `/v1/feedback/notra`, use that base. Use synthetic data only and seed a local `notra` workspace to receive feedback. Endpoint overrides alone do not isolate external services: stub providers and restrict outbound traffic to loopback.
 
 Use Node 24 and the pnpm version pinned in `package.json`:
 

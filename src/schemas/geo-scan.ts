@@ -1,4 +1,5 @@
 import * as z from "zod";
+import { idempotencyKeySchema } from "./api.js";
 import { GEO_MAX_ENGINES } from "../constants/geo.js";
 import { geoResourceIdSchema, geoShortTextSchema, projectIdSchema } from "./geo-fields.js";
 
@@ -11,9 +12,26 @@ const scanEnginesSchema = z
     'Run only these answer engine IDs from list_geo_engines, for example ["openai/chatgpt"] for a single engine. An engine the project does not track can be tried once. Omit to run every tracked engine.',
   );
 
-export const createGeoScanSchema = z.object({
+const scanOptions = {
+  idempotencyKey: idempotencyKeySchema,
   projectId: projectIdSchema,
   engines: scanEnginesSchema,
+  oneShot: z
+    .boolean()
+    .optional()
+    .describe(
+      "Run once even when brand tracking is paused, without enabling or moving the schedule or automatically retrying. Omit for a normal scan.",
+    ),
+};
+
+export const createGeoScanSchema = z.object({
+  ...scanOptions,
+  includeSequences: z
+    .boolean()
+    .optional()
+    .describe(
+      "Include multi-turn sequences (default true). Set false to skip them for this scan only. Persona checks are unaffected.",
+    ),
 });
 
 export const listGeoScansSchema = z.object({
@@ -35,13 +53,6 @@ export const getGeoScanSchema = z.object({
 });
 
 export const rescanGeoPromptSchema = z.object({
-  projectId: projectIdSchema,
+  ...scanOptions,
   promptId: geoResourceIdSchema.describe("ID of an enabled tracked prompt, from list_geo_prompts"),
-  engines: scanEnginesSchema,
-  oneShot: z
-    .boolean()
-    .optional()
-    .describe(
-      "Run once even when brand tracking is paused, without turning on or moving the scan schedule and without automatic retries. Omit for a normal rescan.",
-    ),
 });

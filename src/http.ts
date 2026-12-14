@@ -1,6 +1,6 @@
 import "zod/compile";
 import "dotenv/config";
-import type { Context, Next } from "hono";
+import type { Context } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { MCP_BASE_PATH, MCP_JSON_BODY_LIMIT_BYTES } from "./constants/http.js";
 import { OAUTH_AUTHORIZATION_SERVER_METADATA_PATH, OAUTH_PROTECTED_RESOURCE_METADATA_PATH } from "./constants/oauth.js";
@@ -16,7 +16,6 @@ import { fetchAuthorizationServerMetadata } from "./utils/oauth-provider.js";
 import { oauthTokenMatchesScope } from "./utils/oauth-scope.js";
 import { runInRequestScope } from "./utils/request-scope.js";
 import { getAiCatalog, getServerCard } from "./utils/server-card.js";
-import { parseToolsets } from "./utils/toolsets.js";
 
 const oauthConfig = getOAuthConfig();
 const authorizationServerMetadata = await fetchAuthorizationServerMetadata(oauthConfig);
@@ -24,17 +23,6 @@ const server = createServer({ trackUsage: true, authorizationServerMetadata });
 
 function jsonRpcError(c: Context, status: 400 | 403 | 404 | 413 | 502, code: number, message: string) {
   return c.json({ jsonrpc: "2.0", error: { code, message }, id: null }, status);
-}
-
-/** Reads `?toolsets=content,geo` (or repeated keys), falling back to `NOTRA_MCP_TOOLSETS`. */
-async function validateToolsets(c: Context, next: Next) {
-  const query = c.req.queries("toolsets");
-  try {
-    parseToolsets(query === undefined ? process.env.NOTRA_MCP_TOOLSETS : query.join(","));
-  } catch (error) {
-    return jsonRpcError(c, 400, -32602, error instanceof Error ? error.message : "Invalid toolsets");
-  }
-  await next();
 }
 
 const limitBody = bodyLimit({
@@ -68,7 +56,7 @@ server.get("/.well-known/ai-catalog.json", (c) =>
 );
 
 for (const path of [MCP_BASE_PATH, `${MCP_BASE_PATH}/*`] as const) {
-  server.use(path, limitBody, validateToolsets);
+  server.use(path, limitBody);
 }
 server.use(MCP_BASE_PATH, async (c, next) => {
   await next();

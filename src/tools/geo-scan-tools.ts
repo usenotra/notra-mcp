@@ -28,7 +28,8 @@ export function registerGeoScanTools(server: ToolRegistry, client: NotraClient) 
       inputSchema: shareJsonSchema(createGeoScanSchema),
       outputSchema: shareJsonSchema(apiOutputSchema("createGeoScan")),
     },
-    ({ projectId, engines }) => handleError(() => client.createGeoScan(projectId, engines)),
+    ({ projectId, idempotencyKey, ...options }) =>
+      handleError(() => client.createGeoScan(projectId, options, idempotencyKey)),
   );
 
   server.tool(
@@ -46,8 +47,8 @@ export function registerGeoScanTools(server: ToolRegistry, client: NotraClient) 
       inputSchema: shareJsonSchema(rescanGeoPromptSchema),
       outputSchema: shareJsonSchema(apiOutputSchema("createGeoPromptScan")),
     },
-    ({ projectId, promptId, engines, oneShot }) =>
-      handleError(() => client.rescanGeoPrompt(projectId, promptId, { engines, oneShot })),
+    ({ projectId, promptId, engines, oneShot, idempotencyKey }) =>
+      handleError(() => client.rescanGeoPrompt(projectId, promptId, { engines, oneShot }, idempotencyKey)),
   );
 
   server.tool(

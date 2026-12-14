@@ -10,8 +10,11 @@ import type {
   updateOutreachPitchDetailsSchema,
 } from "../schemas/autopilot.js";
 
-export type RunAutopilotRequest = Infer<typeof runAutopilotSchema>;
-export type RunAutopilotWorkflowRequest = Omit<Infer<typeof runAutopilotWorkflowSchema>, "workflowId">;
+export type RunAutopilotRequest = Omit<Infer<typeof runAutopilotSchema>, "idempotencyKey">;
+export type RunAutopilotWorkflowRequest = Omit<
+  Infer<typeof runAutopilotWorkflowSchema>,
+  "workflowId" | "idempotencyKey"
+>;
 export type UpdateAutopilotSettingsRequest = Infer<typeof updateAutopilotSettingsSchema>;
 export type ListAutopilotFindingsParams = Infer<typeof listAutopilotFindingsSchema>;
 export type ListOutreachPitchesParams = Infer<typeof listOutreachPitchesSchema>;

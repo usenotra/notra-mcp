@@ -102,7 +102,7 @@ export function registerGeoDiagnosticTools(server: ToolRegistry, client: NotraCl
     {
       name: "get_geo_sentiment",
       description:
-        "Get aggregate GEO sentiment. Without days or from, covers the last 30 days. Returns positive, neutral and negative mention counts, shares and score (0-100), the same figures per engine and per day, and a comparison with the previous period of the same length, plus a configured flag and the organization. Metric definitions: notra://geo/glossary.",
+        "Get aggregate GEO sentiment. Without days or from, covers the last 30 days. Returns positive, neutral and negative mention counts, shares and score (0-100), engine splits, previous-period comparison, configured flag and organization. Set includeDaily for daily rows in text. Metric definitions: notra://geo/glossary.",
       annotations: {
         title: "Get GEO Sentiment",
         readOnlyHint: true,
@@ -119,7 +119,17 @@ export function registerGeoDiagnosticTools(server: ToolRegistry, client: NotraCl
         "Sentiment ready",
       ),
     },
-    ({ projectId, ...window }) => handleError(() => client.getGeoSentiment(projectId, window)),
+    ({ projectId, includeDaily, ...window }) =>
+      handleError(
+        () => client.getGeoSentiment(projectId, window),
+        includeDaily
+          ? undefined
+          : ({ comparison, ...data }) => ({
+              ...data,
+              points: undefined,
+              comparison: comparison ? { ...comparison, points: undefined } : comparison,
+            }),
+      ),
   );
 
   server.tool(

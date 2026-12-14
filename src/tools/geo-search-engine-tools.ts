@@ -14,6 +14,8 @@ import { apiOutputSchema } from "../utils/output-schema.js";
 
 const READ_ONLY = { readOnlyHint: true, openWorldHint: false, destructiveHint: false, idempotentHint: true } as const;
 const LIVE = { ...READ_ONLY, openWorldHint: true };
+const REFRESH_HANDOFF =
+  "To suggest a specific page to Autopilot, open https://app.usenotra.com/<slug>/geo/search-console using organization.slug and select the same project. This dashboard action is not a full Autopilot run.";
 
 export function registerGeoSearchEngineTools(server: ToolRegistry, client: NotraClient) {
   server.tool(
@@ -33,8 +35,7 @@ export function registerGeoSearchEngineTools(server: ToolRegistry, client: Notra
   server.tool(
     {
       name: "list_geo_search_console_declining_pages",
-      description:
-        "Find pages losing Google clicks against the previous period or year, to pick pages worth refreshing. Defaults to 28 days, 10 minimum clicks and 25 pages. Falling impressions mean less demand or lost rankings; fewer clicks at steady impressions point at the title, snippet or an AI Overview. complete false means some pages could not be checked. Use query_geo_search_console_analytics with a page filter to see which queries fell.",
+      description: `Find pages losing Google clicks against the previous period or year. Defaults to 28 days, 10 minimum clicks and 25 pages. Falling impressions mean less demand or lost rankings; fewer clicks at steady impressions point at the title, snippet or an AI Overview. complete false means some pages could not be checked. Use query_geo_search_console_analytics with a page filter to see which queries fell. ${REFRESH_HANDOFF}`,
       annotations: { title: "List Declining Search Pages", ...LIVE },
       inputSchema: shareJsonSchema(decliningPagesSchema),
       outputSchema: shareJsonSchema(apiOutputSchema("listGeoSearchConsoleDecliningPages")),
@@ -44,8 +45,7 @@ export function registerGeoSearchEngineTools(server: ToolRegistry, client: Notra
   server.tool(
     {
       name: "list_geo_search_console_opportunities",
-      description:
-        "Find Google query and page pairs near page one with many impressions: the cheapest SEO wins. Improve the page that already ranks (answer the query directly, tighten the title and headings, add internal links) rather than writing a new one. Defaults to positions 5–15 over 28 days. Check complete before assuming all pairs were analyzed.",
+      description: `Find Google query and page pairs near page one with many impressions. Improve the page that already ranks rather than writing a new one. Defaults to positions 5–15 over 28 days. Check complete before assuming all pairs were analyzed. ${REFRESH_HANDOFF}`,
       annotations: { title: "List Search Console Opportunities", ...LIVE },
       inputSchema: shareJsonSchema(opportunitiesSchema),
       outputSchema: shareJsonSchema(apiOutputSchema("listGeoSearchConsoleOpportunities")),
