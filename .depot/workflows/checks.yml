@@ -23,6 +23,7 @@ jobs:
       - run: pnpm run typecheck
       - run: pnpm run format:check
       - run: pnpm run knip
+      - run: pnpm run check:skills
       - run: pnpm test
   api-coverage:
     runs-on: depot-ubuntu-24.04
