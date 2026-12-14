@@ -21,6 +21,7 @@ import { registerFeedbackInboxTools, registerFeedbackTools } from "./tools/feedb
 import { registerGeoAgentReadinessTools } from "./tools/geo-agent-readiness-tools.js";
 import { registerGeoBriefTools } from "./tools/geo-brief-tools.js";
 import { registerGeoCompetitorTools } from "./tools/geo-competitor-tools.js";
+import { registerGeoKeywordTools } from "./tools/geo-keyword-tools.js";
 import { registerGeoNameCollisionTools } from "./tools/geo-name-collision-tools.js";
 import { registerGeoDiagnosticTools } from "./tools/geo-diagnostic-tools.js";
 import { registerGeoPersonaTools } from "./tools/geo-persona-tools.js";
@@ -85,6 +86,7 @@ const GEO_REGISTRARS: readonly Registrar[] = [
   registerGeoPersonaTools,
   registerGeoCompetitorTools,
   registerGeoNameCollisionTools,
+  registerGeoKeywordTools,
   registerGeoDiagnosticTools,
   registerGeoScanTools,
   registerGeoVisibilityTools,

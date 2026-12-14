@@ -135,6 +135,11 @@ import type {
   SuggestGeoCompetitorsResponse,
   UpsertGeoCompetitorRequest,
 } from "./types/geo-competitor.js";
+import type {
+  GeoKeywordAutopilotResponse,
+  GeoKeywordClusterResponse,
+  GeoKeywordsResponse,
+} from "./types/geo-keywords.js";
 import type { AddGeoNameCollisionRequest, GeoNameCollisionListResponse } from "./types/geo-name-collision.js";
 import type {
   GenerateGeoPersonasRequest,
@@ -1304,6 +1309,30 @@ export class NotraClient {
     return this.request<GeoNameCollisionListResponse>(
       "POST",
       this.geoPath(projectId, `/name-collisions/${encodeURIComponent(collisionId)}/dismiss`),
+    );
+  }
+
+  async listGeoKeywords(projectId: string): Promise<GeoKeywordsResponse> {
+    return this.request<GeoKeywordsResponse>("GET", this.geoPath(projectId, "/keywords"));
+  }
+
+  async getGeoKeywordCluster(projectId: string, clusterId: string): Promise<GeoKeywordClusterResponse> {
+    return this.request<GeoKeywordClusterResponse>(
+      "GET",
+      this.geoPath(projectId, `/keywords/${encodeURIComponent(clusterId)}`),
+    );
+  }
+
+  async refreshGeoKeywords(projectId: string): Promise<GeoKeywordsResponse> {
+    return this.request<GeoKeywordsResponse>("POST", this.geoPath(projectId, "/keywords/refresh"), {
+      timeoutMs: GEO_LONG_RUNNING_TIMEOUT_MS,
+    });
+  }
+
+  async queueGeoKeywordAutopilot(projectId: string, clusterId: string): Promise<GeoKeywordAutopilotResponse> {
+    return this.request<GeoKeywordAutopilotResponse>(
+      "POST",
+      this.geoPath(projectId, `/keywords/${encodeURIComponent(clusterId)}/autopilot`),
     );
   }
 
