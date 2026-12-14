@@ -17,6 +17,7 @@ import {
   SKILLS_CACHE_SCOPE,
   SKILLS_CACHE_TTL_MS,
 } from "../constants/skills.js";
+import { NOTRA_API_BASE } from "../notra-client.js";
 import { authenticateBearerToken, parseBearerToken } from "./auth.js";
 import { getMcpResourceUrl, getOAuthConfig } from "./oauth-config.js";
 
@@ -68,7 +69,7 @@ async function apiKeyStatus(token: string): Promise<"valid" | "invalid" | "unkno
   if ((verifiedKeys.get(hash) ?? 0) > now) return "valid";
   let response: Response;
   try {
-    response = await fetch(`${process.env.NOTRA_API_BASE ?? "https://api.usenotra.com"}/v1/me/workspaces`, {
+    response = await fetch(`${NOTRA_API_BASE}/v1/me/workspaces`, {
       headers: { Authorization: `Bearer ${token}`, Accept: "application/json" },
       signal: AbortSignal.timeout(SKILL_KEY_CHECK_TIMEOUT_MS),
     });
