@@ -79,6 +79,7 @@ Needs `shoppingTracking` on (`get_geo_settings`). Read `triggerRate` first: it s
 - State only what the tool results show. Do not add claims about an engine's reach, a market or a cause that no tool returned, and say which numbers you calculated yourself.
 - Write whole sentences in plain words. Use no em or en dashes, emoji or check marks, and write "none" or "not mentioned" in an empty table cell.
 - Never write staccato. Do not stack clipped short sentences or verbless fragments for rhythm, like "Fast. Simple. Done." or "A pivot. A join. A slide.", and join related points into one sentence instead.
+- Before you finish, check the draft against every rule in the unslop skill and fix what it flags, most often figurative verbs, feeling words in place of facts, adverbs, generic closing lines and colons used as connectors.
 
 # Notra GEO glossary
 

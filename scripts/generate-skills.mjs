@@ -42,6 +42,8 @@ const BRAND_STEP =
   "- Before writing, call list_brand_identities and use the identity the user names, or the one with isDefault, for the brand's tone, audience, language and instructions. Then read a few published posts of the same kind with list_posts and get_post, and match the brand's voice, vocabulary and sentence patterns.";
 const NO_STACCATO =
   '- Never write staccato. Do not stack clipped short sentences or verbless fragments for rhythm, like "Fast. Simple. Done." or "A pivot. A join. A slide.", and join related points into one sentence instead.';
+const UNSLOP_CHECK =
+  "- Before you finish, check the draft against every rule in the unslop skill and fix what it flags, most often figurative verbs, feeling words in place of facts, adverbs, generic closing lines and colons used as connectors.";
 const SKILL_PREAMBLES = {
   "blog-post": [
     "- Before writing, call list_brand_identities and use the identity the user names, or the one with isDefault, for the brand's tone, audience, language and instructions. Then read a few published blog posts with list_posts and get_post, and match the brand's voice.",
@@ -51,6 +53,7 @@ const SKILL_PREAMBLES = {
     "- Say a change is live, available or released only when a published release from list_github_activity (type releases) contains it. When no release contains a merged change, say it was merged or is coming in the next release, and do not tell readers to rely on it yet.",
     "- When the user wants it saved, call create_post with content_type blog_post. Otherwise give the draft in your reply.",
     NO_STACCATO,
+    UNSLOP_CHECK,
   ].join("\n"),
 };
 const STEP_REWRITES = [
@@ -98,7 +101,7 @@ const STEP_REWRITES = [
     "Shorter and more direct than LinkedIn, with no filler words.",
   ],
   [/^- Be punchy and direct$/gm, "- Be direct, in whole sentences"],
-  [/^<rules>\n/gm, `<rules>\n${NO_STACCATO}\n`],
+  [/^<rules>\n/gm, `<rules>\n${NO_STACCATO}\n${UNSLOP_CHECK}\n`],
   [
     /^\*\*Vary your rhythm\.\*\* Short punchy sentences\. Then longer ones that take their time getting where they're going\. Mix it up\.$/gm,
     "**Vary your rhythm.** Mix short sentences with longer ones that take their time, and write each one as a whole sentence, never as a clipped fragment stacked for effect.",
@@ -205,6 +208,7 @@ const GEO_WRITING = `## Writing the report
 - State only what the tool results show. Do not add claims about an engine's reach, a market or a cause that no tool returned, and say which numbers you calculated yourself.
 - Write whole sentences in plain words. Use no em or en dashes, emoji or check marks, and write "none" or "not mentioned" in an empty table cell.
 ${NO_STACCATO}
+${UNSLOP_CHECK}
 `;
 
 async function geoSkill() {

@@ -12,6 +12,7 @@ description: "Write a long-form blog post from GitHub and Linear data. Produces 
 - Say a change is live, available or released only when a published release from list_github_activity (type releases) contains it. When no release contains a merged change, say it was merged or is coming in the next release, and do not tell readers to rely on it yet.
 - When the user wants it saved, call create_post with content_type blog_post. Otherwise give the draft in your reply.
 - Never write staccato. Do not stack clipped short sentences or verbless fragments for rhythm, like "Fast. Simple. Done." or "A pivot. A join. A slide.", and join related points into one sentence instead.
+- Before you finish, check the draft against every rule in the unslop skill and fix what it flags, most often figurative verbs, feeling words in place of facts, adverbs, generic closing lines and colons used as connectors.
 
 Write a blog post in the language, voice, and format requested by the current task. Follow the agent's own instructions for tools, source selection, fact checking, length, and saving. This skill guides the writing, not the workflow.
 
