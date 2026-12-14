@@ -65,10 +65,10 @@ test("tool discovery names confirmations, author lookup and the Search Console h
   }
   assert.equal(byName("list_post_authors").annotations.readOnlyHint, true);
   assert.match(
-    byName("create_post").inputSchema.properties.metadata.properties.authorIds.description,
+    byName("create_post").inputSchema.properties.metadata.properties.author_ids.description,
     /list_post_authors/,
   );
-  assert.match(byName("update_post").inputSchema.properties.authorIds.description, /list_post_authors/);
+  assert.match(byName("update_post").inputSchema.properties.author_ids.description, /list_post_authors/);
   assert.match(byName("list_geo_content_gaps").description, /google or bing/);
   assert.match(byName("list_geo_content_gaps").description, /at least half.*without competitors.*won gaps/);
   assert.match(byName("list_geo_content_gaps").description, /page fields.*Google-only/);

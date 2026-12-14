@@ -704,7 +704,7 @@ test("workflow edits accept longer IDs than workflow runs", async () => {
   const {
     result: { tools },
   } = await rpc("tools/list", undefined, { toolsets: "autopilot" });
-  const maxLength = (name) => tools.find((tool) => tool.name === name).inputSchema.properties.workflowId.maxLength;
+  const maxLength = (name) => tools.find((tool) => tool.name === name).inputSchema.properties.workflow_id.maxLength;
   assert.equal(maxLength("set_autopilot_workflow_enabled"), 128);
   assert.equal(maxLength("delete_autopilot_workflow"), 128);
   assert.equal(maxLength("run_autopilot_workflow"), 64);

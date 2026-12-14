@@ -56,7 +56,7 @@ import { createOAuthProvider } from "./utils/oauth-provider.js";
 import { selectRequestOrganization } from "./utils/organization.js";
 import { getOrganizationScope, getRequestAuth, getRequestToolsets, runInRequestScope } from "./utils/request-scope.js";
 import { loadViewsManifest, withWidgetDomain } from "./utils/views.js";
-import { acceptSnakeCaseInput } from "./utils/snake-case-input.js";
+import { inputNames, snakeCaseTool } from "./utils/snake-case-input.js";
 
 export const SERVER_VERSION = "1.6.0";
 
@@ -173,22 +173,32 @@ export function createServer(options: CreateServerOptions = {}): NotraMcpServer 
 
   const client = new NotraClient(getRequestAuth);
   const toolOwners = new Map<string, Toolset | undefined>();
-  const register = (registrars: readonly Registrar[], toolset?: Toolset) => {
+  const toolsets: [readonly Registrar[], Toolset | undefined][] = [
+    [CONTENT_REGISTRARS, "content"],
+    [GEO_REGISTRARS, "geo"],
+    [[registerNotificationTools], "settings"],
+    [[(registry, client) => registerAutopilotTools(registry, client, outreachEnabled)], "autopilot"],
+    ...(outreachEnabled ? [[[registerAutopilotOutreachTools], "autopilot"] as [readonly Registrar[], Toolset]] : []),
+    [SHARED_REGISTRARS, undefined],
+  ];
+
+  const allInputNames = new Set<string>();
+  const collector = {
+    tool: (definition: Parameters<ToolRegistry["tool"]>[0]) => {
+      for (const name of inputNames(definition)) allInputNames.add(name);
+    },
+  } as unknown as ToolRegistry;
+  for (const [registrars] of toolsets) for (const registrar of registrars) registrar(collector, client);
+
+  for (const [registrars, toolset] of toolsets) {
     const registry: ToolRegistry = {
       tool: (definition, callback) => {
         toolOwners.set(definition.name, toolset);
-        return server.tool({ ...definition, inputSchema: acceptSnakeCaseInput(definition.inputSchema) }, callback);
+        return server.tool(snakeCaseTool(definition, allInputNames), callback);
       },
     };
     for (const registrar of registrars) registrar(registry, client);
-  };
-
-  register(CONTENT_REGISTRARS, "content");
-  register(GEO_REGISTRARS, "geo");
-  register([registerNotificationTools], "settings");
-  register([(registry, client) => registerAutopilotTools(registry, client, outreachEnabled)], "autopilot");
-  if (outreachEnabled) register([registerAutopilotOutreachTools], "autopilot");
-  register(SHARED_REGISTRARS);
+  }
 
   registerGeoResources(server);
 
