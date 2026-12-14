@@ -48,7 +48,7 @@ How Notra counts every GEO number the tools return. Rates are fractions from 0 t
 ## Content and shelf
 
 - **Content gap** (\`list_geo_content_gaps\`): a tracked prompt where at least half of the engines whose latest first-turn answer from the last 30 days left the brand out. **ownMentionRate** = engines that mentioned the brand / engines with an answer (**engineCoverage**). **opportunity** = (1 − ownMentionRate) × engineCoverage × (1 + min(competitors named, 4)); gaps are sorted by it and a won gap scores 0.
-- **Search gap**: a query cluster with no tracked prompt. Read \`engine\` for the source of clicks, impressions and position: Google Search Console or Bing Webmaster Tools (older rows without it are Google). Both use \`sourceKind: search_console\` for briefs. **AI search gap**: a web search an engine ran without then mentioning the brand or citing its site.
+- **Search gap**: a query cluster with no tracked prompt. Read \`engine\` for the source of clicks, impressions and position: Google Search Console or Bing Webmaster Tools (older rows without it are Google). Both take \`source_kind: search_console\` when you plan a brief from one. **AI search gap**: a web search an engine ran without then mentioning the brand or citing its site.
 - **Shelf source** (\`list_geo_shelf_sources\`): a page AI answers cited, or one a teammate added. **ownership** is \`own\`, \`competitor\` (a tracked competitor's domain) or \`third_party\`. **placements** say whether each brand is \`present\`, \`absent\` or \`unknown\` on the page, with its position and link. \`citations.windowCount\` covers the 30 days before the last citation sync.
 - **Consistency score** (\`list_cited_source_scores\`, 0 to 100): how reliably engines cite a domain or page, from engine coverage (Google AI Overview, AI Mode and Gemini count as 1.5 engines together), distinct prompts, citations (log scaled) and recency (70% age of the last citation, 30% trend).
 - **trend**: citations against the window of the same length before. \`rising\` = at least 25% more, \`falling\` = at least 20% fewer, \`new\` = none before.
@@ -102,18 +102,18 @@ Which tools answer common GEO questions. Start every project with \`list_project
 - Per engine: \`get_geo_visibility_overview\` (mention rate, visibility rate, avgPosition).
 - Over time: \`get_geo_visibility_timeseries\`.
 - Per language: \`get_geo_language_share\`.
-- Only the latest scan: \`list_geo_scans\` for its ID, then \`get_geo_visibility_overview\` and \`list_geo_prompt_result_summaries\` with \`scanId\`.
+- Only the latest scan: \`list_geo_scans\` for its ID, then \`get_geo_visibility_overview\` and \`list_geo_prompt_result_summaries\` with \`scan_id\`.
 - What changed since the last scan: \`get_geo_changes\`.
 
 ## Why does a prompt win or lose?
 
 1. \`list_geo_prompt_result_summaries\` filtered by \`engine\`, \`mentioned: false\` or \`query\`.
-2. \`get_geo_prompt_result_detail\` with a row's \`checkId\` for the full answer, its searches and sources.
+2. \`get_geo_prompt_result_detail\` with a row's \`checkId\` as \`check_id\` for the full answer, its searches and sources.
 3. \`get_geo_prompt_history\` for the same prompt across scans.
 
 ## How do we compare with competitors?
 
-- Share of voice: \`get_geo_competitor_share\` (set \`includeTrends\` for daily lines).
+- Share of voice: \`get_geo_competitor_share\` (set \`include_trends\` for daily lines).
 - One competitor: \`get_geo_competitor_detail\` with a brand name from the share result.
 - Prompts competitors win and we don't: \`list_geo_content_gaps\`.
 
@@ -137,7 +137,7 @@ Needs \`shoppingTracking\` on (\`get_geo_settings\`). Read \`triggerRate\` first
 
 ## What should we write next, and did it work?
 
-1. \`list_geo_content_gaps\`, then \`plan_geo_content_brief\` with \`sourceKind: "gap"\`, the gap row's \`id\` as \`sourceId\` and its prompt as \`topic\` (uses credits; confirm first).
+1. \`list_geo_content_gaps\`, then \`plan_geo_content_brief\` with \`source_kind: "gap"\`, the gap row's \`id\` as \`source_id\` and its prompt as \`topic\` (uses credits; confirm first).
 2. After publishing: \`get_geo_content_citations\` for first citations and lift, and \`rescan_geo_prompt\` to re-check the targeted prompt.
 
 ## Do AI crawlers and assistants visit the site?
@@ -155,5 +155,5 @@ Needs \`shoppingTracking\` on (\`get_geo_settings\`). Read \`triggerRate\` first
 
 - Use the same window on every tool you compare; defaults differ (see the glossary).
 - Report the denominator with every rate: checks for visibility, runs for shopping, classified mentions for the sentiment score and shares, all mentions for classificationCoverage.
-- Scans, sequence and persona runs, persona generation and content briefs use billed AI credits; confirm with the user first.
+- Scans, sequence and persona runs, persona generation and content briefs use billed AI credits. Before each one, tell the user what you will run and that it uses credits, and wait for a yes, even when their request already asked for it.
 `;

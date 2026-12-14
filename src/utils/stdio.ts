@@ -13,7 +13,16 @@ type JsonRpcMessage = {
     taskId?: unknown;
   };
   result?: { protocolVersion?: unknown };
+  error?: unknown;
+  error_description?: unknown;
 };
+
+function refusalMessage(reply: JsonRpcMessage | undefined, status: number): string {
+  if (typeof reply?.error_description === "string") return reply.error_description;
+  const error = reply?.error as { message?: unknown } | undefined;
+  if (typeof error?.message === "string") return error.message;
+  return `Request failed with HTTP ${status}`;
+}
 
 function protocolHeaders(message: JsonRpcMessage, negotiated?: string): Record<string, string> {
   const version = message.params?._meta?.["io.modelcontextprotocol/protocolVersion"];
@@ -111,6 +120,19 @@ export function serveStdio(server: NotraMcpServer, headers: Record<string, strin
           signal: controller.signal,
         }),
       );
+      if (!response.ok) {
+        const replies: JsonRpcMessage[] = [];
+        try {
+          for await (const reply of readMessages(response, controller.signal)) replies.push(reply);
+        } catch {}
+        if (!replies.some((reply) => id !== undefined && reply.id === id)) {
+          if (id !== undefined) throw new Error(refusalMessage(replies[0], response.status));
+          console.error("MCP stdio notification refused:", refusalMessage(replies[0], response.status));
+          return;
+        }
+        for (const reply of replies) write(reply);
+        return;
+      }
       for await (const reply of readMessages(response, controller.signal)) {
         if (controller.signal.aborted) return;
         if (message.method === "initialize" && typeof reply.result?.protocolVersion === "string") {
