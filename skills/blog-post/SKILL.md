@@ -1,16 +1,14 @@
 ---
 name: blog-post
-description: Long-form blog posts written from GitHub and Linear data. Narrative prose with structure and voice, not a bullet-list changelog.
+description: "Write a long-form blog post from GitHub and Linear data. Produces narrative prose with structure and voice, not a bullet-list changelog."
 ---
 
-# Blog post
+Write a blog post in the language, voice, and format requested by the current task. Follow the agent's own instructions for tools, source selection, fact checking, length, and saving. This skill guides the writing, not the workflow.
 
-A blog post in this style uses the language, voice and format the current task asks for. This skill covers the writing, not the workflow: the task decides the tools, source selection, fact checking, length and saving.
-
-- It opens with the most useful fact the sources support. It explains how something works or why it matters only when the sources support that explanation.
-- Concrete details carry it, not generic claims. A customer or user is quoted only when their words appear in the source material.
-- Details that belong together are grouped. Headings appear where they help the reader, not to fill a template. The post is not a list of pull requests or a changelog.
-- A code snippet or example appears only when it helps explain a verified change. A link to a pull request appears when it adds useful detail for developer readers.
-- Routine internal maintenance stays out unless it has a clear external effect. Less to say means a shorter post.
-- It ends when the point is made. Future work appears only when the sources verify it, with no invented roadmap and no generic closing.
-- It keeps the organization's brand voice rather than imitating other companies' blogs, and it has no em or en dashes.
+- Open with the most useful fact supported by the sources. Explain how it works or why it matters only when the sources support that explanation.
+- Use concrete details rather than generic claims. Quote a customer or user only when their words appear in the source material.
+- Group details that belong together. Use headings when they help the reader, not to fill a template. Do not turn the post into a list of PRs or a changelog.
+- Include a code snippet or example only when it helps explain a verified change. Link to a PR when it adds useful detail for developer readers.
+- Leave out routine internal maintenance unless it has a clear external effect. Write less when there is less to say.
+- End when the point is made. Mention future work only when the sources verify it. Do not invent a roadmap or add a generic closing.
+- Keep the organization's brand voice. Do not imitate other companies' blogs. Never use em or en dashes.

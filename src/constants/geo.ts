@@ -1,3 +1,4 @@
+export const GEO_SENTIMENT_LABELS = ["negative", "positive", "neutral"] as const;
 export const GEO_COMPETITOR_KIND_VALUES = ["direct", "indirect"] as const;
 export const GEO_CONTENT_SUBTYPE_VALUES = ["guide", "comparison", "listicle", "how-to", "faq", "alternatives"] as const;
 export const GEO_BRIEF_SOURCE_KIND_VALUES = ["manual", "gap", "prompt", "search_console"] as const;

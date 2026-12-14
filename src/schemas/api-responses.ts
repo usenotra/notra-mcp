@@ -14,10 +14,12 @@ export type ApiOperationId =
   | "createBrandColor"
   | "createBrandIdentity"
   | "createEventTrigger"
+  | "createGeoHandoff"
   | "createGeoPrompt"
   | "createGeoPromptScan"
   | "createGeoScan"
   | "createGeoSequence"
+  | "createGeoShelfEntry"
   | "createGitHubIntegration"
   | "createPost"
   | "createPostGeneration"
@@ -57,12 +59,14 @@ export type ApiOperationId =
   | "getBrandIdentityGeneration"
   | "getChat"
   | "getChatByExternalChannel"
+  | "getCredits"
   | "getEventTrigger"
   | "getFeedback"
   | "getGeoAgentReadiness"
   | "getGeoBingWebmaster"
   | "getGeoContentBrief"
   | "getGeoContentCitations"
+  | "getGeoHandoff"
   | "getGeoIngestSetup"
   | "getGeoMcpAnalytics"
   | "getGeoMcpToolDetail"
@@ -74,9 +78,11 @@ export type ApiOperationId =
   | "getGeoScan"
   | "getGeoSearchConsole"
   | "getGeoSearchConsoleAiPerformance"
+  | "getGeoSearchConsoleSitemaps"
   | "getGeoSentiment"
   | "getGeoSentimentAnalysis"
   | "getGeoSettings"
+  | "getGeoShelfEntry"
   | "getGeoShoppingBrands"
   | "getGeoShoppingIssues"
   | "getGeoShoppingMerchants"
@@ -95,6 +101,7 @@ export type ApiOperationId =
   | "getGeoWebAnalyticsBreakdowns"
   | "getGeoWebAnalyticsUtm"
   | "getGitHubActivity"
+  | "getNotificationSettings"
   | "getOutreachMailbox"
   | "getOutreachPitch"
   | "getPost"
@@ -107,6 +114,7 @@ export type ApiOperationId =
   | "getSite"
   | "getSiteDeployment"
   | "getSitePostPreview"
+  | "getSitePublication"
   | "getSkill"
   | "getWebhookDelivery"
   | "getWorkspaces"
@@ -114,6 +122,7 @@ export type ApiOperationId =
   | "importGeoCompetitors"
   | "importGeoPrompts"
   | "importSiteAuthors"
+  | "inspectGeoSearchConsoleUrl"
   | "issueGeoIngestToken"
   | "laterOutreachPitch"
   | "listAgentChats"
@@ -124,6 +133,7 @@ export type ApiOperationId =
   | "listChats"
   | "listCitedSourceScores"
   | "listCommentedPosts"
+  | "listEvents"
   | "listEventTriggers"
   | "listFeedback"
   | "listGeoAnalyticsImports"
@@ -138,8 +148,13 @@ export type ApiOperationId =
   | "listGeoPrompts"
   | "listGeoPromptSuggestions"
   | "listGeoScans"
+  | "listGeoSearchConsoleDecliningPages"
+  | "listGeoSearchConsoleOpportunities"
+  | "listGeoSearchConsoleSites"
   | "listGeoSentimentEvidence"
   | "listGeoSequences"
+  | "listGeoShelf"
+  | "listGeoShelfNext"
   | "listGeoShelfSources"
   | "listGeoTrafficJourneys"
   | "listGeoTrafficPages"
@@ -166,8 +181,10 @@ export type ApiOperationId =
   | "planGeoContentBrief"
   | "publishPostToSite"
   | "publishSite"
+  | "queryGeoSearchConsoleAnalytics"
   | "redeploySiteDeployment"
   | "releaseGeoContentClaim"
+  | "replaceGeoHandoffClaim"
   | "replyToPostComment"
   | "reportGeoContentAgentFailure"
   | "requestAutopilotChanges"
@@ -202,6 +219,8 @@ export type ApiOperationId =
   | "updateGeoPrompt"
   | "updateGeoSequence"
   | "updateGeoSettings"
+  | "updateGeoShelfEntry"
+  | "updateNotificationSettings"
   | "updateOutreachPitchDetails"
   | "updatePost"
   | "updateProject"
@@ -327,9 +346,48 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
             type: ["string", "null"],
             description: "When the custom prompt was added. `null` for auto prompts.",
           },
+          wording: {
+            type: ["string", "null"],
+            enum: ["category", "buyer", null],
+            description:
+              "`category` when the prompt uses the category's own words, `buyer` when it describes the problem in a buyer's words. `null` when untagged.",
+          },
+          branded: {
+            type: "boolean",
+            description:
+              "Whether the prompt names your brand by its name, an alias, a domain or a domain label, or was marked branded.",
+          },
+          scored: {
+            type: "boolean",
+            description:
+              "Whether the prompt counts toward visibility, mention, share of voice and citation metrics. Unscored prompts are still scanned and keep their answers and history.",
+          },
+          unscoredReason: {
+            type: ["string", "null"],
+            enum: ["brand", "competitor", null],
+            description:
+              "Why the prompt is unscored: `brand` when it names or was marked as your brand, `competitor` when it names a tracked competitor. `null` when scored. Reclassified whenever the brand settings or competitors change.",
+          },
         },
-        required: ["id", "prompt", "enabled", "source", "tags", "createdAt"],
+        required: [
+          "id",
+          "prompt",
+          "enabled",
+          "source",
+          "tags",
+          "createdAt",
+          "wording",
+          "branded",
+          "scored",
+          "unscoredReason",
+        ],
         description: "A prompt tracked in the project's scans.",
+      },
+      warnings: {
+        type: "array",
+        items: { type: "string" },
+        description:
+          "Returned when a prompt is created: one entry when the new prompt names your brand or a tracked competitor and won't count toward visibility metrics, otherwise empty.",
       },
       organization: {
         type: "object",
@@ -929,10 +987,35 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
                     description: "Post to the organization's Slack notification channel after a successful run.",
                   },
                   email: { type: "boolean", description: "Email the workspace owners after a successful run." },
+                  slackFullText: {
+                    type: "boolean",
+                    description:
+                      "Include the generated text in the Slack message, not only a link to it. Off when absent; the dashboard turns it on for new automations.",
+                  },
                 },
                 required: ["slack", "email"],
                 description:
                   "Where to announce new content after a successful run: Slack posts to the organization's notification channel, email goes to the workspace owners.",
+              },
+              site: {
+                type: "object",
+                properties: {
+                  siteId: {
+                    type: "string",
+                    minLength: 1,
+                    description:
+                      "Notra Site each generated blog post or changelog is published to, through a pull request on the Site's repository.",
+                  },
+                  autoMerge: {
+                    type: "boolean",
+                    default: false,
+                    description:
+                      "Merge the pull request without a person once every check passed, the Site preview built, only the post's files changed and the workspace is under its daily auto-merge limit. Otherwise it stays open and the workspace is emailed. Off by default: a person merges it.",
+                  },
+                },
+                required: ["siteId"],
+                description:
+                  "Publish each generated blog post or changelog to this Notra Site through a pull request. A person merges it unless autoMerge is true; then Notra merges it once checks pass, the Site preview built and only the post's files changed. Other output types ignore it.",
               },
             },
             description:
@@ -983,6 +1066,128 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
     required: ["eventTrigger", "organization"],
     description: "The event trigger.",
   },
+  createGeoHandoff: {
+    type: "object",
+    properties: {
+      handoffId: { type: "string" },
+      status: { type: "string", enum: ["pending", "approved", "denied", "expired"] },
+      stage: { type: "string", enum: ["awaiting_review", "awaiting_payment", "applying", "awaiting_code", "complete"] },
+      reviewUrl: { type: "string", format: "uri" },
+      expiresAt: { type: "string" },
+      intervalSeconds: { type: "integer" },
+      codeReady: {
+        type: "boolean",
+        description:
+          "True once the review page shows the person a code. While the stage is awaiting_code and this is false, the claim attempt expired: mint a new one and send it to the claim endpoint.",
+      },
+      humanMessage: { type: "string", description: "What to tell the person next, when they need to act." },
+      summary: {
+        type: "object",
+        properties: {
+          brand: { type: "string" },
+          prompts: { type: "integer" },
+          brandedPrompts: { type: "integer" },
+          competitors: { type: "integer" },
+          nameCollisions: { type: "integer" },
+          engines: { type: "array", items: { type: "string" } },
+          languages: { type: "array", items: { type: "string" } },
+          scanIntervalHours: { type: "integer" },
+        },
+        required: [
+          "brand",
+          "prompts",
+          "brandedPrompts",
+          "competitors",
+          "nameCollisions",
+          "engines",
+          "languages",
+          "scanIntervalHours",
+        ],
+      },
+      estimate: {
+        type: "object",
+        properties: {
+          answersPerScan: { type: "integer" },
+          answersPerMonth: { type: "integer" },
+          recommendedPlan: { type: ["string", "null"] },
+        },
+        required: ["answersPerScan", "answersPerMonth", "recommendedPlan"],
+        description: "AI answers the setup uses, from the same estimate as GET /v1/pricing.",
+      },
+      warnings: {
+        type: "array",
+        items: {
+          type: "object",
+          properties: { code: { type: "string" }, message: { type: "string" }, path: { type: "string" } },
+          required: ["code", "message"],
+        },
+      },
+      organization: {
+        type: ["object", "null"],
+        properties: { id: { type: "string" }, slug: { type: "string" }, name: { type: "string" } },
+        required: ["id", "slug", "name"],
+      },
+      project: {
+        type: ["object", "null"],
+        properties: { id: { type: "string" }, name: { type: "string" }, url: { type: "string", format: "uri" } },
+        required: ["id", "name", "url"],
+      },
+      applied: {
+        type: ["object", "null"],
+        properties: {
+          competitors: { type: "integer" },
+          nameCollisions: { type: "integer" },
+          prompts: { type: "integer" },
+          promptIds: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: { ref: { type: "string" }, id: { type: "string" } },
+              required: ["ref", "id"],
+            },
+          },
+        },
+        required: ["competitors", "nameCollisions", "prompts", "promptIds"],
+      },
+      scan: {
+        type: ["object", "null"],
+        properties: { id: { type: ["string", "null"] }, error: { type: ["string", "null"] } },
+        required: ["id", "error"],
+      },
+      mcp: {
+        type: ["object", "null"],
+        properties: {
+          url: { type: "string", format: "uri" },
+          clients: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: { name: { type: "string" }, instructions: { type: "string" }, command: { type: "string" } },
+              required: ["name", "instructions"],
+            },
+          },
+        },
+        required: ["url", "clients"],
+      },
+    },
+    required: [
+      "handoffId",
+      "status",
+      "stage",
+      "reviewUrl",
+      "expiresAt",
+      "intervalSeconds",
+      "codeReady",
+      "summary",
+      "estimate",
+      "warnings",
+      "organization",
+      "project",
+      "applied",
+      "scan",
+      "mcp",
+    ],
+  },
   createGeoPrompt: {
     type: "object",
     properties: {
@@ -1012,9 +1217,48 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
             type: ["string", "null"],
             description: "When the custom prompt was added. `null` for auto prompts.",
           },
+          wording: {
+            type: ["string", "null"],
+            enum: ["category", "buyer", null],
+            description:
+              "`category` when the prompt uses the category's own words, `buyer` when it describes the problem in a buyer's words. `null` when untagged.",
+          },
+          branded: {
+            type: "boolean",
+            description:
+              "Whether the prompt names your brand by its name, an alias, a domain or a domain label, or was marked branded.",
+          },
+          scored: {
+            type: "boolean",
+            description:
+              "Whether the prompt counts toward visibility, mention, share of voice and citation metrics. Unscored prompts are still scanned and keep their answers and history.",
+          },
+          unscoredReason: {
+            type: ["string", "null"],
+            enum: ["brand", "competitor", null],
+            description:
+              "Why the prompt is unscored: `brand` when it names or was marked as your brand, `competitor` when it names a tracked competitor. `null` when scored. Reclassified whenever the brand settings or competitors change.",
+          },
         },
-        required: ["id", "prompt", "enabled", "source", "tags", "createdAt"],
+        required: [
+          "id",
+          "prompt",
+          "enabled",
+          "source",
+          "tags",
+          "createdAt",
+          "wording",
+          "branded",
+          "scored",
+          "unscoredReason",
+        ],
         description: "A prompt tracked in the project's scans.",
+      },
+      warnings: {
+        type: "array",
+        items: { type: "string" },
+        description:
+          "Returned when a prompt is created: one entry when the new prompt names your brand or a tracked competitor and won't count toward visibility metrics, otherwise empty.",
       },
       organization: {
         type: "object",
@@ -1132,6 +1376,243 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
     },
     required: ["sequence", "organization"],
     description: "The created or updated sequence and the workspace it belongs to.",
+  },
+  createGeoShelfEntry: {
+    type: "object",
+    properties: {
+      entry: {
+        type: "object",
+        properties: {
+          id: { type: "string" },
+          url: { type: "string" },
+          domain: { type: "string" },
+          title: { type: ["string", "null"] },
+          kind: {
+            type: "string",
+            enum: ["listicle", "review_site", "community", "news", "docs", "video", "other"],
+            description: "Type of page: listicle, review_site, community, news, docs, video or other.",
+          },
+          ownership: { type: "string", enum: ["third_party", "own", "competitor"] },
+          origin: { type: "string", enum: ["scan", "manual"] },
+          readStatus: {
+            type: "string",
+            enum: ["pending", "ok", "blocked", "failed"],
+            description: "Whether Notra could read the page.",
+          },
+          nextStep: {
+            type: "object",
+            properties: {
+              kind: {
+                type: "string",
+                enum: [
+                  "get_listed",
+                  "add_link",
+                  "join_thread",
+                  "counter_page",
+                  "check_page",
+                  "keep_current",
+                  "wait_for_read",
+                  "monitor",
+                  "closed",
+                ],
+                description:
+                  "What to do. get_listed: the page lists products like yours, or competitors, and not you; pitch its editor. add_link: it names you without a link. join_thread: a community thread AI answers cite; reply. counter_page: a competitor's page AI answers keep citing; publish your own. check_page: Notra could not read the page; check it by hand. keep_current: your own page. wait_for_read: Notra reads it after the next scan. monitor: nothing to do now. closed: the ticket is closed.",
+              },
+              actionable: {
+                type: "boolean",
+                description:
+                  "Whether the step is work for someone: get_listed, add_link, join_thread, counter_page or check_page.",
+              },
+              priority: {
+                type: "integer",
+                minimum: 0,
+                description:
+                  "What doing it is worth: step weight × (30-day citations + 2 × prompts + 5 × competitors listed, at most 4). 0 for steps that need nobody. Comparable across entries.",
+              },
+              why: {
+                type: "string",
+                description:
+                  "One sentence on why, from what the page shows: who it lists instead of you, or what kept Notra from telling.",
+              },
+              suggestedAction: { type: "string", description: "What to do first, in one or two sentences." },
+            },
+            required: ["kind", "actionable", "priority", "why", "suggestedAction"],
+          },
+          evidence: {
+            type: "object",
+            properties: {
+              citations30d: {
+                type: "integer",
+                minimum: 0,
+                description: "AI answers in the last 30 days that cited the page.",
+              },
+              citationsTotal: { type: "integer", minimum: 0 },
+              promptCount: {
+                type: "integer",
+                minimum: 0,
+                description: "Distinct tracked prompts whose answers cited the page.",
+              },
+              prompts: {
+                type: "array",
+                items: { type: "string" },
+                description:
+                  "Tracked prompts whose answers cited the page in the last 30 days without naming you, at most 10. Empty in the list; filled on a single entry.",
+              },
+              engines: { type: "array", items: { type: "string" }, description: "Engines that cited the page." },
+              lastCitedAt: { type: ["string", "null"] },
+            },
+            required: ["citations30d", "citationsTotal", "promptCount", "prompts", "engines", "lastCitedAt"],
+          },
+          onPage: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: {
+                competitorId: {
+                  type: ["string", "null"],
+                  description: "Tracked competitor ID, null for your own brand. Pass it in onPage to update the page.",
+                },
+                name: { type: "string" },
+                domain: { type: ["string", "null"] },
+                isYou: { type: "boolean" },
+                status: { type: "string", enum: ["present", "absent", "unknown"] },
+                position: {
+                  type: ["integer", "null"],
+                  exclusiveMinimum: 0,
+                  description: "1-based position on the page when known.",
+                },
+                hasLink: { type: "boolean" },
+                excerpt: {
+                  type: ["string", "null"],
+                  description: "Text around the brand on the page. Null in the list.",
+                },
+                checkedBy: {
+                  type: "string",
+                  enum: ["fetch", "manual"],
+                  description: "fetch: Notra read the page. manual: a teammate set it in the dashboard.",
+                },
+              },
+              required: [
+                "competitorId",
+                "name",
+                "domain",
+                "isYou",
+                "status",
+                "position",
+                "hasLink",
+                "excerpt",
+                "checkedBy",
+              ],
+            },
+            description:
+              "Your brand on the page, and on a single entry every tracked competitor checked, with the text around each. The list keeps only your own row to stay small; `competitorsListed` names the competitors.",
+          },
+          competitorsListed: {
+            type: "array",
+            items: { type: "string" },
+            description: "Tracked competitors on the page, in page order.",
+          },
+          contacts: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: {
+                type: {
+                  type: "string",
+                  enum: ["email", "submit_form", "contact_page", "github_pr", "author_profile", "forum_reply"],
+                },
+                value: { type: "string" },
+                foundOn: {
+                  type: "string",
+                  enum: ["page", "contact_page", "person"],
+                  description:
+                    "page: on the cited page itself. contact_page: the site's contact page. person: logged by a teammate.",
+                },
+              },
+              required: ["type", "value", "foundOn"],
+            },
+            description:
+              "How to reach the page's editor: addresses on the page's own domain, and routes Autopilot outreach found. Only routes the page or a teammate showed. Empty in the list; filled on a single entry.",
+          },
+          ticket: {
+            type: ["object", "null"],
+            properties: {
+              status: { type: "string", enum: ["open", "in_progress", "won", "lost", "dismissed"] },
+              priority: { type: ["string", "null"], enum: ["low", "medium", "high", null] },
+              assignee: {
+                type: ["object", "null"],
+                properties: { memberId: { type: "string" }, name: { type: "string" } },
+                required: ["memberId", "name"],
+                description: "Organization member working on it.",
+              },
+              dueAt: { type: ["string", "null"] },
+              notes: { type: ["string", "null"] },
+              openedAt: { type: "string" },
+              resolvedAt: { type: ["string", "null"] },
+            },
+            required: ["status", "priority", "assignee", "dueAt", "notes", "openedAt", "resolvedAt"],
+            description: "The team's ticket for this page. Null when none.",
+          },
+          outreach: {
+            type: ["object", "null"],
+            properties: {
+              findingId: { type: "string", description: "Autopilot outreach finding ID, for the Autopilot tools." },
+              status: {
+                type: "string",
+                description:
+                  "Where Autopilot outreach stands: reading, ready, sent, listed, unanswered, skipped, closed or failed.",
+              },
+              mailStatus: {
+                type: ["string", "null"],
+                description:
+                  "Where the pitch email stands: draft, scheduled, sent, replied, listed, bounced, complained, failed or unanswered. Null without a pitch.",
+              },
+              subject: { type: ["string", "null"] },
+              skipReason: { type: ["string", "null"] },
+            },
+            required: ["findingId", "status", "mailStatus", "subject", "skipReason"],
+            description:
+              "What Autopilot outreach did with the page. Null when it has not touched it or outreach is off.",
+          },
+          dashboardUrl: { type: "string", description: "The Shelf Space page in the Notra dashboard." },
+          updatedAt: { type: "string" },
+        },
+        required: [
+          "id",
+          "url",
+          "domain",
+          "title",
+          "kind",
+          "ownership",
+          "origin",
+          "readStatus",
+          "nextStep",
+          "evidence",
+          "onPage",
+          "competitorsListed",
+          "contacts",
+          "ticket",
+          "outreach",
+          "dashboardUrl",
+          "updatedAt",
+        ],
+      },
+      organization: {
+        type: "object",
+        properties: {
+          id: {
+            type: "string",
+            description: "Workspace ID. Account API keys can send it, or the slug, as X-Notra-Organization-Id.",
+          },
+          slug: { type: "string", description: "URL-safe workspace handle, unique across Notra." },
+          name: { type: "string", description: "Workspace display name." },
+          logo: { type: ["string", "null"], description: "Workspace logo image URL. Null when none is set." },
+        },
+        required: ["id", "slug", "name", "logo"],
+        description: "Workspace the request ran in.",
+      },
+    },
+    required: ["entry", "organization"],
   },
   createGitHubIntegration: {
     type: "object",
@@ -1316,7 +1797,7 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
                   ],
                 },
                 description:
-                  "Credited authors in display order. Authors deleted since they were assigned are omitted. On blog posts that publish to a Notra Sites site, authors whose id starts with site: come from the site's blog.json, unpublished Design changes included.",
+                  "Credited authors in display order. Authors deleted since they were assigned are omitted. On blog posts that publish to a Notra Sites site, authors whose id starts with site: come from the site's blog.json, unpublished Design changes included. Until the post is published to a site, refs that site's blog.json doesn't have are listed with their bare id as name.",
               },
               featured: { type: "boolean", description: "Pinned to the top of the blog index on hosted sites." },
               noindex: {
@@ -1656,10 +2137,35 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
                     description: "Post to the organization's Slack notification channel after a successful run.",
                   },
                   email: { type: "boolean", description: "Email the workspace owners after a successful run." },
+                  slackFullText: {
+                    type: "boolean",
+                    description:
+                      "Include the generated text in the Slack message, not only a link to it. Off when absent; the dashboard turns it on for new automations.",
+                  },
                 },
                 required: ["slack", "email"],
                 description:
                   "Where to announce new content after a successful run: Slack posts to the organization's notification channel, email goes to the workspace owners.",
+              },
+              site: {
+                type: "object",
+                properties: {
+                  siteId: {
+                    type: "string",
+                    minLength: 1,
+                    description:
+                      "Notra Site each generated blog post or changelog is published to, through a pull request on the Site's repository.",
+                  },
+                  autoMerge: {
+                    type: "boolean",
+                    default: false,
+                    description:
+                      "Merge the pull request without a person once every check passed, the Site preview built, only the post's files changed and the workspace is under its daily auto-merge limit. Otherwise it stays open and the workspace is emailed. Off by default: a person merges it.",
+                  },
+                },
+                required: ["siteId"],
+                description:
+                  "Publish each generated blog post or changelog to this Notra Site through a pull request. A person merges it unless autoMerge is true; then Notra merges it once checks pass, the Site preview built and only the post's files changed. Other output types ignore it.",
               },
             },
             description:
@@ -1861,6 +2367,9 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
                 "geo.scan.failed",
                 "geo.alert.triggered",
                 "autopilot.run.finished",
+                "autopilot.finding.proposed",
+                "autopilot.brief.ready",
+                "feedback.received",
               ],
             },
             description: "Event types delivered to this endpoint.",
@@ -2322,8 +2831,13 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
         description:
           "blog.json has staged Design changes that are not live yet. Publish them with POST /v1/sites/{siteId}/publish or from the dashboard.",
       },
+      defaultAuthorId: {
+        type: ["string", "null"],
+        description:
+          "The author written into published blog posts that credit none, set in the dashboard under Design → Authors. Null when there is none or it is no longer in blog.json. Read-only here.",
+      },
     },
-    required: ["site", "authors", "authorPage", "hasUnpublishedChanges"],
+    required: ["site", "authors", "authorPage", "hasUnpublishedChanges", "defaultAuthorId"],
     description:
       "The Site's authors and author page layout in blog.json after the request, including unpublished changes.",
   },
@@ -3223,6 +3737,54 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
     required: ["chatId", "title", "createdAt", "updatedAt", "pinnedAt"],
     description: "A chat session without its messages.",
   },
+  getCredits: {
+    type: "object",
+    properties: {
+      organization: {
+        type: "object",
+        properties: {
+          id: {
+            type: "string",
+            description: "Workspace ID. Account API keys can send it, or the slug, as X-Notra-Organization-Id.",
+          },
+          slug: { type: "string", description: "URL-safe workspace handle, unique across Notra." },
+          name: { type: "string", description: "Workspace display name." },
+          logo: { type: ["string", "null"], description: "Workspace logo image URL. Null when none is set." },
+        },
+        required: ["id", "slug", "name", "logo"],
+        description: "Workspace the request ran in.",
+      },
+      credits: {
+        type: ["object", "null"],
+        properties: {
+          remaining: {
+            type: "number",
+            description: "AI credits left, in US cents. Can go below zero when overage is allowed.",
+          },
+          granted: {
+            type: "number",
+            description: "AI credits granted this period from the plan and top-ups, in US cents.",
+          },
+          used: { type: "number", description: "AI credits used this period, in US cents." },
+          unlimited: { type: "boolean", description: "True when the workspace's AI credits have no limit." },
+          overageAllowed: {
+            type: "boolean",
+            description: "True when AI work continues past the balance and is billed as overage.",
+          },
+          nextResetAt: {
+            type: ["string", "null"],
+            format: "date-time",
+            description: "When the included credits reset, as an ISO timestamp. Null when they don't reset.",
+          },
+        },
+        required: ["remaining", "granted", "used", "unlimited", "overageAllowed", "nextResetAt"],
+        description:
+          "Null when the workspace has no AI credits, for example on a plan that includes AI usage, or when billing is off in local development.",
+      },
+    },
+    required: ["organization", "credits"],
+    description: "The workspace's AI credit balance, read-only.",
+  },
   getEventTrigger: {
     type: "object",
     properties: {
@@ -3313,10 +3875,35 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
                     description: "Post to the organization's Slack notification channel after a successful run.",
                   },
                   email: { type: "boolean", description: "Email the workspace owners after a successful run." },
+                  slackFullText: {
+                    type: "boolean",
+                    description:
+                      "Include the generated text in the Slack message, not only a link to it. Off when absent; the dashboard turns it on for new automations.",
+                  },
                 },
                 required: ["slack", "email"],
                 description:
                   "Where to announce new content after a successful run: Slack posts to the organization's notification channel, email goes to the workspace owners.",
+              },
+              site: {
+                type: "object",
+                properties: {
+                  siteId: {
+                    type: "string",
+                    minLength: 1,
+                    description:
+                      "Notra Site each generated blog post or changelog is published to, through a pull request on the Site's repository.",
+                  },
+                  autoMerge: {
+                    type: "boolean",
+                    default: false,
+                    description:
+                      "Merge the pull request without a person once every check passed, the Site preview built, only the post's files changed and the workspace is under its daily auto-merge limit. Otherwise it stays open and the workspace is emailed. Off by default: a person merges it.",
+                  },
+                },
+                required: ["siteId"],
+                description:
+                  "Publish each generated blog post or changelog to this Notra Site through a pull request. A person merges it unless autoMerge is true; then Notra merges it once checks pass, the Site preview built and only the post's files changed. Other output types ignore it.",
               },
             },
             description:
@@ -3379,6 +3966,12 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
             description: "Project the feedback is filed under, or null for none.",
           },
           source: { type: "string", enum: ["mcp", "api", "sdk"], description: "Channel the feedback arrived through." },
+          channel: {
+            type: ["string", "null"],
+            enum: ["public_url", "authenticated", null],
+            description:
+              "How it reached Notra: public_url when posted anonymously to the public feedback URL, authenticated with an ingest token or API key. Null for feedback received before this was recorded.",
+          },
           kind: {
             type: "string",
             enum: ["bug", "feature", "praise", "question", "other"],
@@ -3391,7 +3984,11 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
             description:
               "Overall sentiment, as submitted or classified by Notra. Null when it could not be classified.",
           },
-          status: { type: "string", enum: ["new", "triaged", "resolved", "archived"], description: "Triage status." },
+          status: {
+            type: "string",
+            enum: ["new", "triaged", "resolved", "archived", "spam"],
+            description: "Triage status.",
+          },
           title: {
             type: ["string", "null"],
             description: "Short summary, as submitted or written by Notra. Null when none could be written.",
@@ -3439,6 +4036,7 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
           "id",
           "projectId",
           "source",
+          "channel",
           "kind",
           "sentiment",
           "status",
@@ -4303,6 +4901,128 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
     ],
     description:
       "Content published for the project and whether AI answers cite it: the green dots on the visibility chart.",
+  },
+  getGeoHandoff: {
+    type: "object",
+    properties: {
+      handoffId: { type: "string" },
+      status: { type: "string", enum: ["pending", "approved", "denied", "expired"] },
+      stage: { type: "string", enum: ["awaiting_review", "awaiting_payment", "applying", "awaiting_code", "complete"] },
+      reviewUrl: { type: "string", format: "uri" },
+      expiresAt: { type: "string" },
+      intervalSeconds: { type: "integer" },
+      codeReady: {
+        type: "boolean",
+        description:
+          "True once the review page shows the person a code. While the stage is awaiting_code and this is false, the claim attempt expired: mint a new one and send it to the claim endpoint.",
+      },
+      humanMessage: { type: "string", description: "What to tell the person next, when they need to act." },
+      summary: {
+        type: "object",
+        properties: {
+          brand: { type: "string" },
+          prompts: { type: "integer" },
+          brandedPrompts: { type: "integer" },
+          competitors: { type: "integer" },
+          nameCollisions: { type: "integer" },
+          engines: { type: "array", items: { type: "string" } },
+          languages: { type: "array", items: { type: "string" } },
+          scanIntervalHours: { type: "integer" },
+        },
+        required: [
+          "brand",
+          "prompts",
+          "brandedPrompts",
+          "competitors",
+          "nameCollisions",
+          "engines",
+          "languages",
+          "scanIntervalHours",
+        ],
+      },
+      estimate: {
+        type: "object",
+        properties: {
+          answersPerScan: { type: "integer" },
+          answersPerMonth: { type: "integer" },
+          recommendedPlan: { type: ["string", "null"] },
+        },
+        required: ["answersPerScan", "answersPerMonth", "recommendedPlan"],
+        description: "AI answers the setup uses, from the same estimate as GET /v1/pricing.",
+      },
+      warnings: {
+        type: "array",
+        items: {
+          type: "object",
+          properties: { code: { type: "string" }, message: { type: "string" }, path: { type: "string" } },
+          required: ["code", "message"],
+        },
+      },
+      organization: {
+        type: ["object", "null"],
+        properties: { id: { type: "string" }, slug: { type: "string" }, name: { type: "string" } },
+        required: ["id", "slug", "name"],
+      },
+      project: {
+        type: ["object", "null"],
+        properties: { id: { type: "string" }, name: { type: "string" }, url: { type: "string", format: "uri" } },
+        required: ["id", "name", "url"],
+      },
+      applied: {
+        type: ["object", "null"],
+        properties: {
+          competitors: { type: "integer" },
+          nameCollisions: { type: "integer" },
+          prompts: { type: "integer" },
+          promptIds: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: { ref: { type: "string" }, id: { type: "string" } },
+              required: ["ref", "id"],
+            },
+          },
+        },
+        required: ["competitors", "nameCollisions", "prompts", "promptIds"],
+      },
+      scan: {
+        type: ["object", "null"],
+        properties: { id: { type: ["string", "null"] }, error: { type: ["string", "null"] } },
+        required: ["id", "error"],
+      },
+      mcp: {
+        type: ["object", "null"],
+        properties: {
+          url: { type: "string", format: "uri" },
+          clients: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: { name: { type: "string" }, instructions: { type: "string" }, command: { type: "string" } },
+              required: ["name", "instructions"],
+            },
+          },
+        },
+        required: ["url", "clients"],
+      },
+    },
+    required: [
+      "handoffId",
+      "status",
+      "stage",
+      "reviewUrl",
+      "expiresAt",
+      "intervalSeconds",
+      "codeReady",
+      "summary",
+      "estimate",
+      "warnings",
+      "organization",
+      "project",
+      "applied",
+      "scan",
+      "mcp",
+    ],
   },
   getGeoIngestSetup: {
     type: "object",
@@ -5422,6 +6142,93 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
     },
     required: ["performance", "organization"],
   },
+  getGeoSearchConsoleSitemaps: {
+    type: "object",
+    properties: {
+      siteUrl: {
+        type: ["string", "null"],
+        description: "The Search Console property read, such as `sc-domain:example.com` or `https://example.com/`.",
+      },
+      unavailable: {
+        type: ["string", "null"],
+        enum: ["not_connected", "reauth_required", "no_property", "data_disabled", null],
+        description:
+          "Why there is no data: `not_connected`, `reauth_required` (an owner has to reconnect in the dashboard), `no_property` (no Search Console property picked for this project) or `data_disabled` (the project turned Google Search data off). Null when the data is there.",
+      },
+      health: {
+        type: ["object", "null"],
+        properties: {
+          status: { type: "string", enum: ["ok", "warning", "error", "none"] },
+          summary: { type: "string" },
+          totals: {
+            type: "object",
+            properties: {
+              sitemaps: { type: "integer" },
+              withErrors: { type: "integer" },
+              withWarnings: { type: "integer" },
+              pending: { type: "integer" },
+              stale: { type: "integer" },
+              submittedUrls: { type: "integer" },
+            },
+            required: ["sitemaps", "withErrors", "withWarnings", "pending", "stale", "submittedUrls"],
+          },
+          sitemaps: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: {
+                path: { type: "string" },
+                type: { type: ["string", "null"] },
+                isIndex: { type: "boolean" },
+                isPending: { type: "boolean" },
+                lastSubmitted: { type: ["string", "null"] },
+                lastDownloaded: { type: ["string", "null"] },
+                errors: { type: "integer" },
+                warnings: { type: "integer" },
+                contents: {
+                  type: "array",
+                  items: {
+                    type: "object",
+                    properties: { type: { type: "string" }, submitted: { type: "integer" } },
+                    required: ["type", "submitted"],
+                  },
+                },
+                issues: { type: "array", items: { type: "string" } },
+              },
+              required: [
+                "path",
+                "type",
+                "isIndex",
+                "isPending",
+                "lastSubmitted",
+                "lastDownloaded",
+                "errors",
+                "warnings",
+                "contents",
+                "issues",
+              ],
+            },
+          },
+        },
+        required: ["status", "summary", "totals", "sitemaps"],
+      },
+      organization: {
+        type: "object",
+        properties: {
+          id: {
+            type: "string",
+            description: "Workspace ID. Account API keys can send it, or the slug, as X-Notra-Organization-Id.",
+          },
+          slug: { type: "string", description: "URL-safe workspace handle, unique across Notra." },
+          name: { type: "string", description: "Workspace display name." },
+          logo: { type: ["string", "null"], description: "Workspace logo image URL. Null when none is set." },
+        },
+        required: ["id", "slug", "name", "logo"],
+        description: "Workspace the request ran in.",
+      },
+    },
+    required: ["siteUrl", "unavailable", "health", "organization"],
+  },
   getGeoSentiment: {
     type: "object",
     properties: {
@@ -6163,6 +6970,243 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
     },
     required: ["configured", "settings", "organization"],
     description: "The project's GEO settings and the workspace they belong to.",
+  },
+  getGeoShelfEntry: {
+    type: "object",
+    properties: {
+      entry: {
+        type: "object",
+        properties: {
+          id: { type: "string" },
+          url: { type: "string" },
+          domain: { type: "string" },
+          title: { type: ["string", "null"] },
+          kind: {
+            type: "string",
+            enum: ["listicle", "review_site", "community", "news", "docs", "video", "other"],
+            description: "Type of page: listicle, review_site, community, news, docs, video or other.",
+          },
+          ownership: { type: "string", enum: ["third_party", "own", "competitor"] },
+          origin: { type: "string", enum: ["scan", "manual"] },
+          readStatus: {
+            type: "string",
+            enum: ["pending", "ok", "blocked", "failed"],
+            description: "Whether Notra could read the page.",
+          },
+          nextStep: {
+            type: "object",
+            properties: {
+              kind: {
+                type: "string",
+                enum: [
+                  "get_listed",
+                  "add_link",
+                  "join_thread",
+                  "counter_page",
+                  "check_page",
+                  "keep_current",
+                  "wait_for_read",
+                  "monitor",
+                  "closed",
+                ],
+                description:
+                  "What to do. get_listed: the page lists products like yours, or competitors, and not you; pitch its editor. add_link: it names you without a link. join_thread: a community thread AI answers cite; reply. counter_page: a competitor's page AI answers keep citing; publish your own. check_page: Notra could not read the page; check it by hand. keep_current: your own page. wait_for_read: Notra reads it after the next scan. monitor: nothing to do now. closed: the ticket is closed.",
+              },
+              actionable: {
+                type: "boolean",
+                description:
+                  "Whether the step is work for someone: get_listed, add_link, join_thread, counter_page or check_page.",
+              },
+              priority: {
+                type: "integer",
+                minimum: 0,
+                description:
+                  "What doing it is worth: step weight × (30-day citations + 2 × prompts + 5 × competitors listed, at most 4). 0 for steps that need nobody. Comparable across entries.",
+              },
+              why: {
+                type: "string",
+                description:
+                  "One sentence on why, from what the page shows: who it lists instead of you, or what kept Notra from telling.",
+              },
+              suggestedAction: { type: "string", description: "What to do first, in one or two sentences." },
+            },
+            required: ["kind", "actionable", "priority", "why", "suggestedAction"],
+          },
+          evidence: {
+            type: "object",
+            properties: {
+              citations30d: {
+                type: "integer",
+                minimum: 0,
+                description: "AI answers in the last 30 days that cited the page.",
+              },
+              citationsTotal: { type: "integer", minimum: 0 },
+              promptCount: {
+                type: "integer",
+                minimum: 0,
+                description: "Distinct tracked prompts whose answers cited the page.",
+              },
+              prompts: {
+                type: "array",
+                items: { type: "string" },
+                description:
+                  "Tracked prompts whose answers cited the page in the last 30 days without naming you, at most 10. Empty in the list; filled on a single entry.",
+              },
+              engines: { type: "array", items: { type: "string" }, description: "Engines that cited the page." },
+              lastCitedAt: { type: ["string", "null"] },
+            },
+            required: ["citations30d", "citationsTotal", "promptCount", "prompts", "engines", "lastCitedAt"],
+          },
+          onPage: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: {
+                competitorId: {
+                  type: ["string", "null"],
+                  description: "Tracked competitor ID, null for your own brand. Pass it in onPage to update the page.",
+                },
+                name: { type: "string" },
+                domain: { type: ["string", "null"] },
+                isYou: { type: "boolean" },
+                status: { type: "string", enum: ["present", "absent", "unknown"] },
+                position: {
+                  type: ["integer", "null"],
+                  exclusiveMinimum: 0,
+                  description: "1-based position on the page when known.",
+                },
+                hasLink: { type: "boolean" },
+                excerpt: {
+                  type: ["string", "null"],
+                  description: "Text around the brand on the page. Null in the list.",
+                },
+                checkedBy: {
+                  type: "string",
+                  enum: ["fetch", "manual"],
+                  description: "fetch: Notra read the page. manual: a teammate set it in the dashboard.",
+                },
+              },
+              required: [
+                "competitorId",
+                "name",
+                "domain",
+                "isYou",
+                "status",
+                "position",
+                "hasLink",
+                "excerpt",
+                "checkedBy",
+              ],
+            },
+            description:
+              "Your brand on the page, and on a single entry every tracked competitor checked, with the text around each. The list keeps only your own row to stay small; `competitorsListed` names the competitors.",
+          },
+          competitorsListed: {
+            type: "array",
+            items: { type: "string" },
+            description: "Tracked competitors on the page, in page order.",
+          },
+          contacts: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: {
+                type: {
+                  type: "string",
+                  enum: ["email", "submit_form", "contact_page", "github_pr", "author_profile", "forum_reply"],
+                },
+                value: { type: "string" },
+                foundOn: {
+                  type: "string",
+                  enum: ["page", "contact_page", "person"],
+                  description:
+                    "page: on the cited page itself. contact_page: the site's contact page. person: logged by a teammate.",
+                },
+              },
+              required: ["type", "value", "foundOn"],
+            },
+            description:
+              "How to reach the page's editor: addresses on the page's own domain, and routes Autopilot outreach found. Only routes the page or a teammate showed. Empty in the list; filled on a single entry.",
+          },
+          ticket: {
+            type: ["object", "null"],
+            properties: {
+              status: { type: "string", enum: ["open", "in_progress", "won", "lost", "dismissed"] },
+              priority: { type: ["string", "null"], enum: ["low", "medium", "high", null] },
+              assignee: {
+                type: ["object", "null"],
+                properties: { memberId: { type: "string" }, name: { type: "string" } },
+                required: ["memberId", "name"],
+                description: "Organization member working on it.",
+              },
+              dueAt: { type: ["string", "null"] },
+              notes: { type: ["string", "null"] },
+              openedAt: { type: "string" },
+              resolvedAt: { type: ["string", "null"] },
+            },
+            required: ["status", "priority", "assignee", "dueAt", "notes", "openedAt", "resolvedAt"],
+            description: "The team's ticket for this page. Null when none.",
+          },
+          outreach: {
+            type: ["object", "null"],
+            properties: {
+              findingId: { type: "string", description: "Autopilot outreach finding ID, for the Autopilot tools." },
+              status: {
+                type: "string",
+                description:
+                  "Where Autopilot outreach stands: reading, ready, sent, listed, unanswered, skipped, closed or failed.",
+              },
+              mailStatus: {
+                type: ["string", "null"],
+                description:
+                  "Where the pitch email stands: draft, scheduled, sent, replied, listed, bounced, complained, failed or unanswered. Null without a pitch.",
+              },
+              subject: { type: ["string", "null"] },
+              skipReason: { type: ["string", "null"] },
+            },
+            required: ["findingId", "status", "mailStatus", "subject", "skipReason"],
+            description:
+              "What Autopilot outreach did with the page. Null when it has not touched it or outreach is off.",
+          },
+          dashboardUrl: { type: "string", description: "The Shelf Space page in the Notra dashboard." },
+          updatedAt: { type: "string" },
+        },
+        required: [
+          "id",
+          "url",
+          "domain",
+          "title",
+          "kind",
+          "ownership",
+          "origin",
+          "readStatus",
+          "nextStep",
+          "evidence",
+          "onPage",
+          "competitorsListed",
+          "contacts",
+          "ticket",
+          "outreach",
+          "dashboardUrl",
+          "updatedAt",
+        ],
+      },
+      organization: {
+        type: "object",
+        properties: {
+          id: {
+            type: "string",
+            description: "Workspace ID. Account API keys can send it, or the slug, as X-Notra-Organization-Id.",
+          },
+          slug: { type: "string", description: "URL-safe workspace handle, unique across Notra." },
+          name: { type: "string", description: "Workspace display name." },
+          logo: { type: ["string", "null"], description: "Workspace logo image URL. Null when none is set." },
+        },
+        required: ["id", "slug", "name", "logo"],
+        description: "Workspace the request ran in.",
+      },
+    },
+    required: ["entry", "organization"],
   },
   getGeoShoppingBrands: {
     type: "object",
@@ -7786,7 +8830,12 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
             body: {
               type: ["string", "null"],
               description:
-                "Pull request description, rest of the commit message after the first line, or release notes. Null when empty.",
+                "Pull request description, rest of the commit message after the first line, or release notes. With detail=summary, a short excerpt ending in … when it was cut. Null when empty.",
+            },
+            labels: {
+              type: "array",
+              items: { type: "string" },
+              description: "Label names of the pull request. Empty for commits and releases.",
             },
             author: {
               type: ["string", "null"],
@@ -7796,7 +8845,7 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
             url: { type: "string", description: "Link to the pull request, commit or release on GitHub." },
             occurredAt: { type: "string", description: "Merge, commit or publish time (ISO 8601)." },
           },
-          required: ["ref", "title", "body", "author", "url", "occurredAt"],
+          required: ["ref", "title", "body", "labels", "author", "url", "occurredAt"],
         },
         description: "Pull requests, commits or releases in the window on this page.",
       },
@@ -7830,6 +8879,25 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
     },
     required: ["integration", "type", "since", "until", "items", "pagination", "organization"],
     description: "One page of GitHub activity for a connected repository.",
+  },
+  getNotificationSettings: {
+    type: "object",
+    properties: {
+      scheduledContentCreation: { type: "boolean" },
+      scheduledContentFailed: { type: "boolean" },
+      scheduledContentSkipped: { type: "boolean" },
+      dailySummary: { type: "boolean" },
+      autopilotDrafts: { type: "boolean" },
+      autopilotUsage: { type: "boolean" },
+    },
+    required: [
+      "scheduledContentCreation",
+      "scheduledContentFailed",
+      "scheduledContentSkipped",
+      "dailySummary",
+      "autopilotDrafts",
+      "autopilotUsage",
+    ],
   },
   getOutreachMailbox: {
     type: "object",
@@ -8135,7 +9203,7 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
                   ],
                 },
                 description:
-                  "Credited authors in display order. Authors deleted since they were assigned are omitted. On blog posts that publish to a Notra Sites site, authors whose id starts with site: come from the site's blog.json, unpublished Design changes included.",
+                  "Credited authors in display order. Authors deleted since they were assigned are omitted. On blog posts that publish to a Notra Sites site, authors whose id starts with site: come from the site's blog.json, unpublished Design changes included. Until the post is published to a site, refs that site's blog.json doesn't have are listed with their bare id as name.",
               },
               featured: { type: "boolean", description: "Pinned to the top of the blog index on hosted sites." },
               noindex: {
@@ -8182,8 +9250,56 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
         ],
         description: "Null when no post with this ID exists in the organization; the response is still 200.",
       },
+      githubSync: {
+        type: ["object", "null"],
+        properties: {
+          jobId: { type: "string", description: "The sync job." },
+          status: {
+            type: "string",
+            enum: ["queued", "running", "succeeded", "failed"],
+            description:
+              "queued or running while the sync runs in the background, then succeeded or failed. Read the post again with GET /v1/posts/{postId} to follow it.",
+          },
+          error: {
+            type: ["string", "null"],
+            description:
+              "Why the sync failed. A queued sync that GitHub turned away keeps the reason here while it waits to retry.",
+          },
+          skipped: {
+            type: "boolean",
+            description:
+              "The sync succeeded without changing GitHub, for example because the pull request was closed or merged.",
+          },
+          pullRequestNumber: {
+            type: ["integer", "null"],
+            description: "The pull request the sync updated, once it succeeded.",
+          },
+          pullRequestUrl: { type: ["string", "null"], description: "URL of that pull request." },
+          nextAttemptAt: {
+            type: ["string", "null"],
+            description:
+              "When a queued sync runs next, as an ISO 8601 timestamp, for example after a rate limit resets.",
+          },
+          updatedAt: {
+            type: "string",
+            description: "When the job was queued, or when it finished, as an ISO 8601 timestamp.",
+          },
+        },
+        required: [
+          "jobId",
+          "status",
+          "error",
+          "skipped",
+          "pullRequestNumber",
+          "pullRequestUrl",
+          "nextAttemptAt",
+          "updatedAt",
+        ],
+        description:
+          "The latest sync of the post's edits to GitHub. Null when the post was never synced through the API.",
+      },
     },
-    required: ["organization", "post"],
+    required: ["organization", "post", "githubSync"],
     description: "The requested post, or null when it does not exist.",
   },
   getPostAgentReach: {
@@ -8521,6 +9637,12 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
                               description:
                                 "Whether the pull request is merged at the scheduled time. When false, it is only opened or updated.",
                             },
+                            guarded: {
+                              type: "boolean",
+                              description:
+                                "The merge waits for green checks and a built Site preview, touches only the post's files and counts toward the daily auto-merge limit. If a check fails, the pull request stays open for a person.",
+                            },
+                            siteId: { type: "string", description: "Notra Site the pull request publishes to." },
                           },
                           required: ["destination", "repositoryId", "merge"],
                         },
@@ -9189,6 +10311,79 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
     required: ["preview", "organization"],
     description: "The post's private preview on the Site.",
   },
+  getSitePublication: {
+    type: "object",
+    properties: {
+      jobId: {
+        type: ["string", "null"],
+        description:
+          "The publication job. Null from GET when the post was never published to this Site through this endpoint.",
+      },
+      status: {
+        type: ["string", "null"],
+        enum: ["queued", "running", "succeeded", "failed", null],
+        description:
+          "queued or running while the job publishes in the background, then succeeded or failed. Poll GET /v1/sites/{siteId}/publications/{postId} until it is no longer queued or running. Null when there is no job.",
+      },
+      error: {
+        type: ["string", "null"],
+        description:
+          "Why the job failed. A queued job that GitHub turned away keeps the reason here while it waits to retry.",
+      },
+      operation: {
+        type: ["string", "null"],
+        enum: ["created", "updated", null],
+        description:
+          "created when a new pull request was opened, updated when the post's open pull request was updated. Null until the job succeeds.",
+      },
+      branchName: {
+        type: ["string", "null"],
+        description:
+          "Branch the pull request merges from, once known. A queued update of an open pull request reports its branch right away.",
+      },
+      path: { type: ["string", "null"], description: "Path of the post's file in the repository, once known." },
+      pullRequestNumber: {
+        type: ["integer", "null"],
+        description:
+          "Number of the publishing pull request on GitHub, once known. A post that already has an open pull request reports it right away; retries update it and never open a second one.",
+      },
+      pullRequestUrl: {
+        type: ["string", "null"],
+        description: "URL of the publishing pull request on GitHub, once known.",
+      },
+      autoMerge: {
+        type: "boolean",
+        description: "Whether Notra merges the pull request once every guard passes. False means a person merges it.",
+      },
+      organization: {
+        type: "object",
+        properties: {
+          id: {
+            type: "string",
+            description: "Workspace ID. Account API keys can send it, or the slug, as X-Notra-Organization-Id.",
+          },
+          slug: { type: "string", description: "URL-safe workspace handle, unique across Notra." },
+          name: { type: "string", description: "Workspace display name." },
+          logo: { type: ["string", "null"], description: "Workspace logo image URL. Null when none is set." },
+        },
+        required: ["id", "slug", "name", "logo"],
+        description: "Workspace the request ran in.",
+      },
+    },
+    required: [
+      "jobId",
+      "status",
+      "error",
+      "operation",
+      "branchName",
+      "path",
+      "pullRequestNumber",
+      "pullRequestUrl",
+      "autoMerge",
+      "organization",
+    ],
+    description: "The job that publishes the post to the Site's repository, with its pull request once known.",
+  },
   getSkill: {
     type: "object",
     properties: {
@@ -9259,6 +10454,9 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
               "geo.scan.failed",
               "geo.alert.triggered",
               "autopilot.run.finished",
+              "autopilot.finding.proposed",
+              "autopilot.brief.ready",
+              "feedback.received",
             ],
             description: "Type of event the delivery carries.",
           },
@@ -9531,6 +10729,12 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
         description:
           "Rows not added because the prompt was blank or already tracked, or repeated in the import. Compared case-insensitively.",
       },
+      warnings: {
+        type: "array",
+        items: { type: "string" },
+        description:
+          "One entry per imported prompt that names your brand or a tracked competitor. Those prompts are tracked but don't count toward visibility metrics.",
+      },
       issues: {
         type: "array",
         items: {
@@ -9558,7 +10762,7 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
         description: "Workspace the request ran in.",
       },
     },
-    required: ["imported", "updated", "skipped", "issues", "organization"],
+    required: ["imported", "updated", "skipped", "warnings", "issues", "organization"],
     description: "Counts of imported, skipped and rejected prompt rows.",
   },
   importSiteAuthors: {
@@ -9669,6 +10873,11 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
         description:
           "blog.json has staged Design changes that are not live yet. Publish them with POST /v1/sites/{siteId}/publish or from the dashboard.",
       },
+      defaultAuthorId: {
+        type: ["string", "null"],
+        description:
+          "The author written into published blog posts that credit none, set in the dashboard under Design → Authors. Null when there is none or it is no longer in blog.json. Read-only here.",
+      },
       imported: { type: "array", items: { type: "string" }, description: "Ids written to blog.json." },
       avatarsSkipped: {
         type: "array",
@@ -9677,9 +10886,189 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
           "Ids whose avatar was a dashboard upload, which only the dashboard import can copy into the site. Set their avatar with PUT afterwards.",
       },
     },
-    required: ["site", "authors", "authorPage", "hasUnpublishedChanges", "imported", "avatarsSkipped"],
+    required: [
+      "site",
+      "authors",
+      "authorPage",
+      "hasUnpublishedChanges",
+      "defaultAuthorId",
+      "imported",
+      "avatarsSkipped",
+    ],
     description:
       "The Site's authors after the import, with the ids that were written and those whose avatar was skipped.",
+  },
+  inspectGeoSearchConsoleUrl: {
+    type: "object",
+    properties: {
+      siteUrl: {
+        type: ["string", "null"],
+        description: "The Search Console property read, such as `sc-domain:example.com` or `https://example.com/`.",
+      },
+      unavailable: {
+        type: ["string", "null"],
+        enum: ["not_connected", "reauth_required", "no_property", "data_disabled", null],
+        description:
+          "Why there is no data: `not_connected`, `reauth_required` (an owner has to reconnect in the dashboard), `no_property` (no Search Console property picked for this project) or `data_disabled` (the project turned Google Search data off). Null when the data is there.",
+      },
+      url: { type: "string" },
+      inspectedAt: { type: ["string", "null"] },
+      cached: { type: "boolean", description: "True when the answer comes from the last 12 hours' cache." },
+      inspection: {
+        type: ["object", "null"],
+        properties: {
+          verdict: { type: "string", description: "PASS when indexed; FAIL or NEUTRAL (excluded) otherwise." },
+          coverageState: {
+            type: ["string", "null"],
+            description: "Google's words, such as `Crawled - currently not indexed`.",
+          },
+          lastCrawlAt: { type: ["string", "null"] },
+          robotsTxtState: { type: ["string", "null"] },
+          indexingState: { type: ["string", "null"] },
+          pageFetchState: { type: ["string", "null"] },
+          googleCanonical: { type: ["string", "null"] },
+          userCanonical: { type: ["string", "null"] },
+          crawledAs: { type: ["string", "null"] },
+          sitemaps: { type: "array", items: { type: "string" } },
+          referringUrls: {
+            type: "array",
+            items: { type: "string" },
+            description: "Pages Google found linking here. Empty for a page nothing links to.",
+          },
+          inspectionResultLink: { type: ["string", "null"] },
+          mobileUsability: {
+            type: ["object", "null"],
+            properties: {
+              verdict: { type: ["string", "null"] },
+              issues: {
+                type: "array",
+                items: {
+                  type: "object",
+                  properties: { message: { type: "string" }, severity: { type: ["string", "null"] } },
+                  required: ["message", "severity"],
+                },
+              },
+            },
+            required: ["verdict", "issues"],
+            description: "Google deprecated this check; usually null.",
+          },
+          amp: {
+            type: ["object", "null"],
+            properties: {
+              verdict: { type: ["string", "null"] },
+              issues: {
+                type: "array",
+                items: {
+                  type: "object",
+                  properties: { message: { type: "string" }, severity: { type: ["string", "null"] } },
+                  required: ["message", "severity"],
+                },
+              },
+              ampUrl: { type: ["string", "null"] },
+            },
+            required: ["verdict", "issues", "ampUrl"],
+          },
+          richResults: {
+            type: ["object", "null"],
+            properties: {
+              verdict: { type: ["string", "null"] },
+              items: {
+                type: "array",
+                items: {
+                  type: "object",
+                  properties: {
+                    type: { type: "string" },
+                    name: { type: ["string", "null"] },
+                    issues: {
+                      type: "array",
+                      items: {
+                        type: "object",
+                        properties: { message: { type: "string" }, severity: { type: ["string", "null"] } },
+                        required: ["message", "severity"],
+                      },
+                    },
+                  },
+                  required: ["type", "name", "issues"],
+                },
+              },
+            },
+            required: ["verdict", "items"],
+          },
+          diagnosis: {
+            type: "object",
+            properties: {
+              indexed: { type: "boolean" },
+              cause: {
+                type: "string",
+                enum: [
+                  "indexed",
+                  "noindex",
+                  "robots_blocked",
+                  "not_found",
+                  "soft_404",
+                  "server_error",
+                  "redirect",
+                  "access_denied",
+                  "canonical_elsewhere",
+                  "discovered_not_crawled",
+                  "crawled_not_indexed",
+                  "unknown_to_google",
+                  "other",
+                ],
+              },
+              summary: { type: "string" },
+              fix: { type: ["string", "null"] },
+              fixInSiteCode: {
+                type: "boolean",
+                description:
+                  "True when the fix is a change to the site (noindex, robots.txt, a 404, redirects, canonicals), not waiting or asking Google.",
+              },
+            },
+            required: ["indexed", "cause", "summary", "fix", "fixInSiteCode"],
+          },
+        },
+        required: [
+          "verdict",
+          "coverageState",
+          "lastCrawlAt",
+          "robotsTxtState",
+          "indexingState",
+          "pageFetchState",
+          "googleCanonical",
+          "userCanonical",
+          "crawledAs",
+          "sitemaps",
+          "referringUrls",
+          "inspectionResultLink",
+          "mobileUsability",
+          "amp",
+          "richResults",
+          "diagnosis",
+        ],
+      },
+      budget: {
+        type: ["object", "null"],
+        properties: { used: { type: "integer" }, limit: { type: "integer" } },
+        required: ["used", "limit"],
+        description:
+          "Fresh inspections the API spent today for this property, out of its daily share of Google's 2,000.",
+      },
+      organization: {
+        type: "object",
+        properties: {
+          id: {
+            type: "string",
+            description: "Workspace ID. Account API keys can send it, or the slug, as X-Notra-Organization-Id.",
+          },
+          slug: { type: "string", description: "URL-safe workspace handle, unique across Notra." },
+          name: { type: "string", description: "Workspace display name." },
+          logo: { type: ["string", "null"], description: "Workspace logo image URL. Null when none is set." },
+        },
+        required: ["id", "slug", "name", "logo"],
+        description: "Workspace the request ran in.",
+      },
+    },
+    required: ["siteUrl", "unavailable", "url", "inspectedAt", "cached", "inspection", "budget", "organization"],
   },
   issueGeoIngestToken: {
     type: "object",
@@ -10508,6 +11897,71 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
     },
     required: ["posts", "hasMore", "total", "organization"],
   },
+  listEvents: {
+    type: "object",
+    properties: {
+      events: {
+        type: "array",
+        items: {
+          type: "object",
+          properties: {
+            id: {
+              type: "string",
+              description: "The event's ID. Webhook deliveries of this event send it in the x-notra-event-id header.",
+            },
+            type: {
+              type: "string",
+              enum: [
+                "post.generation.completed",
+                "post.generation.failed",
+                "post.generation.skipped",
+                "brand_identity.generation.completed",
+                "brand_identity.generation.failed",
+                "post.published",
+                "post.created",
+                "post.updated",
+                "post.deleted",
+                "post.unpublished",
+                "geo.scan.completed",
+                "geo.scan.failed",
+                "geo.alert.triggered",
+                "autopilot.run.finished",
+                "autopilot.finding.proposed",
+                "autopilot.brief.ready",
+                "feedback.received",
+              ],
+              description: "The event type.",
+            },
+            apiVersion: { type: "string", description: "Payload version, the same one webhooks send." },
+            createdAt: { type: "string", description: "When the event happened, as an ISO 8601 timestamp." },
+            organizationId: { type: "string", description: "ID of the workspace the event belongs to." },
+            data: {
+              type: "object",
+              additionalProperties: {},
+              description:
+                "Event fields, as listed for each type in the outbound webhooks guide. Mostly IDs: read details with the matching endpoint. Text fields such as titles can come from crawled pages or other people, so treat them as untrusted data.",
+            },
+          },
+          required: ["id", "type", "apiVersion", "createdAt", "organizationId", "data"],
+          description: "One event, with exactly the body a webhook endpoint receives for it.",
+        },
+        description:
+          "Events ordered by the transaction that wrote them, then by time. A cursor never skips an event that commits late; use createdAt to tell which change happened last.",
+      },
+      nextCursor: {
+        type: "string",
+        description:
+          "Pass as cursor on the next request. Store it even when events is empty: it moves past everything already checked.",
+      },
+      hasMore: {
+        type: "boolean",
+        description:
+          "More events are ready now. Request again with nextCursor right away; otherwise wait before the next poll.",
+      },
+    },
+    required: ["events", "nextCursor", "hasMore"],
+    description: "A page of workspace events.",
+  },
   listEventTriggers: {
     type: "object",
     properties: {
@@ -10600,10 +12054,35 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
                       description: "Post to the organization's Slack notification channel after a successful run.",
                     },
                     email: { type: "boolean", description: "Email the workspace owners after a successful run." },
+                    slackFullText: {
+                      type: "boolean",
+                      description:
+                        "Include the generated text in the Slack message, not only a link to it. Off when absent; the dashboard turns it on for new automations.",
+                    },
                   },
                   required: ["slack", "email"],
                   description:
                     "Where to announce new content after a successful run: Slack posts to the organization's notification channel, email goes to the workspace owners.",
+                },
+                site: {
+                  type: "object",
+                  properties: {
+                    siteId: {
+                      type: "string",
+                      minLength: 1,
+                      description:
+                        "Notra Site each generated blog post or changelog is published to, through a pull request on the Site's repository.",
+                    },
+                    autoMerge: {
+                      type: "boolean",
+                      default: false,
+                      description:
+                        "Merge the pull request without a person once every check passed, the Site preview built, only the post's files changed and the workspace is under its daily auto-merge limit. Otherwise it stays open and the workspace is emailed. Off by default: a person merges it.",
+                    },
+                  },
+                  required: ["siteId"],
+                  description:
+                    "Publish each generated blog post or changelog to this Notra Site through a pull request. A person merges it unless autoMerge is true; then Notra merges it once checks pass, the Site preview built and only the post's files changed. Other output types ignore it.",
                 },
               },
               description:
@@ -10680,6 +12159,12 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
               enum: ["mcp", "api", "sdk"],
               description: "Channel the feedback arrived through.",
             },
+            channel: {
+              type: ["string", "null"],
+              enum: ["public_url", "authenticated", null],
+              description:
+                "How it reached Notra: public_url when posted anonymously to the public feedback URL, authenticated with an ingest token or API key. Null for feedback received before this was recorded.",
+            },
             kind: {
               type: "string",
               enum: ["bug", "feature", "praise", "question", "other"],
@@ -10692,7 +12177,11 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
               description:
                 "Overall sentiment, as submitted or classified by Notra. Null when it could not be classified.",
             },
-            status: { type: "string", enum: ["new", "triaged", "resolved", "archived"], description: "Triage status." },
+            status: {
+              type: "string",
+              enum: ["new", "triaged", "resolved", "archived", "spam"],
+              description: "Triage status.",
+            },
             title: {
               type: ["string", "null"],
               description: "Short summary, as submitted or written by Notra. Null when none could be written.",
@@ -10740,6 +12229,7 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
             "id",
             "projectId",
             "source",
+            "channel",
             "kind",
             "sentiment",
             "status",
@@ -12036,8 +13526,41 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
               type: ["string", "null"],
               description: "When the custom prompt was added. `null` for auto prompts.",
             },
+            wording: {
+              type: ["string", "null"],
+              enum: ["category", "buyer", null],
+              description:
+                "`category` when the prompt uses the category's own words, `buyer` when it describes the problem in a buyer's words. `null` when untagged.",
+            },
+            branded: {
+              type: "boolean",
+              description:
+                "Whether the prompt names your brand by its name, an alias, a domain or a domain label, or was marked branded.",
+            },
+            scored: {
+              type: "boolean",
+              description:
+                "Whether the prompt counts toward visibility, mention, share of voice and citation metrics. Unscored prompts are still scanned and keep their answers and history.",
+            },
+            unscoredReason: {
+              type: ["string", "null"],
+              enum: ["brand", "competitor", null],
+              description:
+                "Why the prompt is unscored: `brand` when it names or was marked as your brand, `competitor` when it names a tracked competitor. `null` when scored. Reclassified whenever the brand settings or competitors change.",
+            },
           },
-          required: ["id", "prompt", "enabled", "source", "tags", "createdAt"],
+          required: [
+            "id",
+            "prompt",
+            "enabled",
+            "source",
+            "tags",
+            "createdAt",
+            "wording",
+            "branded",
+            "scored",
+            "unscoredReason",
+          ],
           description: "A prompt tracked in the project's scans.",
         },
         description:
@@ -12300,6 +13823,224 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
     required: ["scans", "pagination", "organization"],
     description: "One page of the project's scans and the workspace they belong to.",
   },
+  listGeoSearchConsoleDecliningPages: {
+    type: "object",
+    properties: {
+      siteUrl: {
+        type: ["string", "null"],
+        description: "The Search Console property read, such as `sc-domain:example.com` or `https://example.com/`.",
+      },
+      unavailable: {
+        type: ["string", "null"],
+        enum: ["not_connected", "reauth_required", "no_property", "data_disabled", null],
+        description:
+          "Why there is no data: `not_connected`, `reauth_required` (an owner has to reconnect in the dashboard), `no_property` (no Search Console property picked for this project) or `data_disabled` (the project turned Google Search data off). Null when the data is there.",
+      },
+      range: {
+        type: ["object", "null"],
+        properties: { startDate: { type: "string" }, endDate: { type: "string" } },
+        required: ["startDate", "endDate"],
+      },
+      comparisonRange: {
+        type: ["object", "null"],
+        properties: { startDate: { type: "string" }, endDate: { type: "string" } },
+        required: ["startDate", "endDate"],
+      },
+      totals: {
+        type: ["object", "null"],
+        properties: {
+          current: {
+            type: "object",
+            properties: {
+              clicks: { type: "number" },
+              impressions: { type: "number" },
+              ctr: { type: "number", description: "Click-through rate from 0 to 1." },
+              position: { type: "number", description: "Average position, weighted by impressions. 0 when unknown." },
+            },
+            required: ["clicks", "impressions", "ctr", "position"],
+          },
+          previous: {
+            type: "object",
+            properties: {
+              clicks: { type: "number" },
+              impressions: { type: "number" },
+              ctr: { type: "number", description: "Click-through rate from 0 to 1." },
+              position: { type: "number", description: "Average position, weighted by impressions. 0 when unknown." },
+            },
+            required: ["clicks", "impressions", "ctr", "position"],
+          },
+        },
+        required: ["current", "previous"],
+        description: "The whole property in both windows.",
+      },
+      complete: {
+        type: "boolean",
+        description:
+          "False when the current window had too many pages to read in time, so some pages that lost clicks may be missing. Ask again with a shorter window or a higher minClicks.",
+      },
+      pages: {
+        type: "array",
+        items: {
+          type: "object",
+          properties: {
+            page: { type: "string" },
+            current: {
+              type: "object",
+              properties: {
+                clicks: { type: "number" },
+                impressions: { type: "number" },
+                ctr: { type: "number", description: "Click-through rate from 0 to 1." },
+                position: { type: "number", description: "Average position, weighted by impressions. 0 when unknown." },
+              },
+              required: ["clicks", "impressions", "ctr", "position"],
+            },
+            previous: {
+              type: "object",
+              properties: {
+                clicks: { type: "number" },
+                impressions: { type: "number" },
+                ctr: { type: "number", description: "Click-through rate from 0 to 1." },
+                position: { type: "number", description: "Average position, weighted by impressions. 0 when unknown." },
+              },
+              required: ["clicks", "impressions", "ctr", "position"],
+            },
+            clicksLost: { type: "number" },
+            clicksChange: { type: "number", description: "Share of clicks lost, from -1 (all) to 0." },
+            impressionsChange: {
+              type: "number",
+              description:
+                "Relative change in impressions. Falling impressions mean less demand or lost rankings; steady impressions with fewer clicks point at the snippet or AI answers taking the click.",
+            },
+            positionChange: { type: "number", description: "Positive when the page ranks lower than before." },
+          },
+          required: [
+            "page",
+            "current",
+            "previous",
+            "clicksLost",
+            "clicksChange",
+            "impressionsChange",
+            "positionChange",
+          ],
+        },
+      },
+      organization: {
+        type: "object",
+        properties: {
+          id: {
+            type: "string",
+            description: "Workspace ID. Account API keys can send it, or the slug, as X-Notra-Organization-Id.",
+          },
+          slug: { type: "string", description: "URL-safe workspace handle, unique across Notra." },
+          name: { type: "string", description: "Workspace display name." },
+          logo: { type: ["string", "null"], description: "Workspace logo image URL. Null when none is set." },
+        },
+        required: ["id", "slug", "name", "logo"],
+        description: "Workspace the request ran in.",
+      },
+    },
+    required: ["siteUrl", "unavailable", "range", "comparisonRange", "totals", "complete", "pages", "organization"],
+  },
+  listGeoSearchConsoleOpportunities: {
+    type: "object",
+    properties: {
+      siteUrl: {
+        type: ["string", "null"],
+        description: "The Search Console property read, such as `sc-domain:example.com` or `https://example.com/`.",
+      },
+      unavailable: {
+        type: ["string", "null"],
+        enum: ["not_connected", "reauth_required", "no_property", "data_disabled", null],
+        description:
+          "Why there is no data: `not_connected`, `reauth_required` (an owner has to reconnect in the dashboard), `no_property` (no Search Console property picked for this project) or `data_disabled` (the project turned Google Search data off). Null when the data is there.",
+      },
+      range: {
+        type: ["object", "null"],
+        properties: { startDate: { type: "string" }, endDate: { type: "string" } },
+        required: ["startDate", "endDate"],
+      },
+      complete: {
+        type: "boolean",
+        description:
+          "False when the property has more than 50,000 query and page pairs in the window, so pairs past that were not checked. Google returns pairs by clicks, so the unchecked ones get the fewest clicks.",
+      },
+      opportunities: {
+        type: "array",
+        items: {
+          type: "object",
+          properties: {
+            clicks: { type: "number" },
+            impressions: { type: "number" },
+            ctr: { type: "number", description: "Click-through rate from 0 to 1." },
+            position: { type: "number", description: "Average position, weighted by impressions. 0 when unknown." },
+            query: { type: "string" },
+            page: { type: "string", description: "The page Google ranks for the query." },
+          },
+          required: ["clicks", "impressions", "ctr", "position", "query", "page"],
+        },
+      },
+      organization: {
+        type: "object",
+        properties: {
+          id: {
+            type: "string",
+            description: "Workspace ID. Account API keys can send it, or the slug, as X-Notra-Organization-Id.",
+          },
+          slug: { type: "string", description: "URL-safe workspace handle, unique across Notra." },
+          name: { type: "string", description: "Workspace display name." },
+          logo: { type: ["string", "null"], description: "Workspace logo image URL. Null when none is set." },
+        },
+        required: ["id", "slug", "name", "logo"],
+        description: "Workspace the request ran in.",
+      },
+    },
+    required: ["siteUrl", "unavailable", "range", "complete", "opportunities", "organization"],
+  },
+  listGeoSearchConsoleSites: {
+    type: "object",
+    properties: {
+      unavailable: {
+        type: ["string", "null"],
+        enum: ["not_connected", "reauth_required", "no_property", "data_disabled", null],
+        description:
+          "Why there is no data: `not_connected`, `reauth_required` (an owner has to reconnect in the dashboard), `no_property` (no Search Console property picked for this project) or `data_disabled` (the project turned Google Search data off). Null when the data is there.",
+      },
+      selectedSiteUrl: {
+        type: ["string", "null"],
+        description: "The Search Console property read, such as `sc-domain:example.com` or `https://example.com/`.",
+      },
+      sites: {
+        type: "array",
+        items: {
+          type: "object",
+          properties: {
+            siteUrl: { type: "string" },
+            permissionLevel: {
+              type: ["string", "null"],
+              description: "siteOwner, siteFullUser or siteRestrictedUser. Unverified properties are left out.",
+            },
+            selected: { type: "boolean", description: "Whether this project reads this property." },
+          },
+          required: ["siteUrl", "permissionLevel", "selected"],
+        },
+      },
+      organization: {
+        type: "object",
+        properties: {
+          id: {
+            type: "string",
+            description: "Workspace ID. Account API keys can send it, or the slug, as X-Notra-Organization-Id.",
+          },
+          slug: { type: "string", description: "URL-safe workspace handle, unique across Notra." },
+          name: { type: "string", description: "Workspace display name." },
+          logo: { type: ["string", "null"], description: "Workspace logo image URL. Null when none is set." },
+        },
+        required: ["id", "slug", "name", "logo"],
+        description: "Workspace the request ran in.",
+      },
+    },
+    required: ["unavailable", "selectedSiteUrl", "sites", "organization"],
+  },
   listGeoSentimentEvidence: {
     type: "object",
     properties: {
@@ -12408,6 +14149,496 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
     },
     required: ["sequences", "organization"],
     description: "The project's multi-turn sequences and the workspace they belong to.",
+  },
+  listGeoShelf: {
+    type: "object",
+    properties: {
+      entries: {
+        type: "array",
+        items: {
+          type: "object",
+          properties: {
+            id: { type: "string" },
+            url: { type: "string" },
+            domain: { type: "string" },
+            title: { type: ["string", "null"] },
+            kind: {
+              type: "string",
+              enum: ["listicle", "review_site", "community", "news", "docs", "video", "other"],
+              description: "Type of page: listicle, review_site, community, news, docs, video or other.",
+            },
+            ownership: { type: "string", enum: ["third_party", "own", "competitor"] },
+            origin: { type: "string", enum: ["scan", "manual"] },
+            readStatus: {
+              type: "string",
+              enum: ["pending", "ok", "blocked", "failed"],
+              description: "Whether Notra could read the page.",
+            },
+            nextStep: {
+              type: "object",
+              properties: {
+                kind: {
+                  type: "string",
+                  enum: [
+                    "get_listed",
+                    "add_link",
+                    "join_thread",
+                    "counter_page",
+                    "check_page",
+                    "keep_current",
+                    "wait_for_read",
+                    "monitor",
+                    "closed",
+                  ],
+                  description:
+                    "What to do. get_listed: the page lists products like yours, or competitors, and not you; pitch its editor. add_link: it names you without a link. join_thread: a community thread AI answers cite; reply. counter_page: a competitor's page AI answers keep citing; publish your own. check_page: Notra could not read the page; check it by hand. keep_current: your own page. wait_for_read: Notra reads it after the next scan. monitor: nothing to do now. closed: the ticket is closed.",
+                },
+                actionable: {
+                  type: "boolean",
+                  description:
+                    "Whether the step is work for someone: get_listed, add_link, join_thread, counter_page or check_page.",
+                },
+                priority: {
+                  type: "integer",
+                  minimum: 0,
+                  description:
+                    "What doing it is worth: step weight × (30-day citations + 2 × prompts + 5 × competitors listed, at most 4). 0 for steps that need nobody. Comparable across entries.",
+                },
+                why: {
+                  type: "string",
+                  description:
+                    "One sentence on why, from what the page shows: who it lists instead of you, or what kept Notra from telling.",
+                },
+                suggestedAction: { type: "string", description: "What to do first, in one or two sentences." },
+              },
+              required: ["kind", "actionable", "priority", "why", "suggestedAction"],
+            },
+            evidence: {
+              type: "object",
+              properties: {
+                citations30d: {
+                  type: "integer",
+                  minimum: 0,
+                  description: "AI answers in the last 30 days that cited the page.",
+                },
+                citationsTotal: { type: "integer", minimum: 0 },
+                promptCount: {
+                  type: "integer",
+                  minimum: 0,
+                  description: "Distinct tracked prompts whose answers cited the page.",
+                },
+                prompts: {
+                  type: "array",
+                  items: { type: "string" },
+                  description:
+                    "Tracked prompts whose answers cited the page in the last 30 days without naming you, at most 10. Empty in the list; filled on a single entry.",
+                },
+                engines: { type: "array", items: { type: "string" }, description: "Engines that cited the page." },
+                lastCitedAt: { type: ["string", "null"] },
+              },
+              required: ["citations30d", "citationsTotal", "promptCount", "prompts", "engines", "lastCitedAt"],
+            },
+            onPage: {
+              type: "array",
+              items: {
+                type: "object",
+                properties: {
+                  competitorId: {
+                    type: ["string", "null"],
+                    description:
+                      "Tracked competitor ID, null for your own brand. Pass it in onPage to update the page.",
+                  },
+                  name: { type: "string" },
+                  domain: { type: ["string", "null"] },
+                  isYou: { type: "boolean" },
+                  status: { type: "string", enum: ["present", "absent", "unknown"] },
+                  position: {
+                    type: ["integer", "null"],
+                    exclusiveMinimum: 0,
+                    description: "1-based position on the page when known.",
+                  },
+                  hasLink: { type: "boolean" },
+                  excerpt: {
+                    type: ["string", "null"],
+                    description: "Text around the brand on the page. Null in the list.",
+                  },
+                  checkedBy: {
+                    type: "string",
+                    enum: ["fetch", "manual"],
+                    description: "fetch: Notra read the page. manual: a teammate set it in the dashboard.",
+                  },
+                },
+                required: [
+                  "competitorId",
+                  "name",
+                  "domain",
+                  "isYou",
+                  "status",
+                  "position",
+                  "hasLink",
+                  "excerpt",
+                  "checkedBy",
+                ],
+              },
+              description:
+                "Your brand on the page, and on a single entry every tracked competitor checked, with the text around each. The list keeps only your own row to stay small; `competitorsListed` names the competitors.",
+            },
+            competitorsListed: {
+              type: "array",
+              items: { type: "string" },
+              description: "Tracked competitors on the page, in page order.",
+            },
+            contacts: {
+              type: "array",
+              items: {
+                type: "object",
+                properties: {
+                  type: {
+                    type: "string",
+                    enum: ["email", "submit_form", "contact_page", "github_pr", "author_profile", "forum_reply"],
+                  },
+                  value: { type: "string" },
+                  foundOn: {
+                    type: "string",
+                    enum: ["page", "contact_page", "person"],
+                    description:
+                      "page: on the cited page itself. contact_page: the site's contact page. person: logged by a teammate.",
+                  },
+                },
+                required: ["type", "value", "foundOn"],
+              },
+              description:
+                "How to reach the page's editor: addresses on the page's own domain, and routes Autopilot outreach found. Only routes the page or a teammate showed. Empty in the list; filled on a single entry.",
+            },
+            ticket: {
+              type: ["object", "null"],
+              properties: {
+                status: { type: "string", enum: ["open", "in_progress", "won", "lost", "dismissed"] },
+                priority: { type: ["string", "null"], enum: ["low", "medium", "high", null] },
+                assignee: {
+                  type: ["object", "null"],
+                  properties: { memberId: { type: "string" }, name: { type: "string" } },
+                  required: ["memberId", "name"],
+                  description: "Organization member working on it.",
+                },
+                dueAt: { type: ["string", "null"] },
+                notes: { type: ["string", "null"] },
+                openedAt: { type: "string" },
+                resolvedAt: { type: ["string", "null"] },
+              },
+              required: ["status", "priority", "assignee", "dueAt", "notes", "openedAt", "resolvedAt"],
+              description: "The team's ticket for this page. Null when none.",
+            },
+            outreach: {
+              type: ["object", "null"],
+              properties: {
+                findingId: { type: "string", description: "Autopilot outreach finding ID, for the Autopilot tools." },
+                status: {
+                  type: "string",
+                  description:
+                    "Where Autopilot outreach stands: reading, ready, sent, listed, unanswered, skipped, closed or failed.",
+                },
+                mailStatus: {
+                  type: ["string", "null"],
+                  description:
+                    "Where the pitch email stands: draft, scheduled, sent, replied, listed, bounced, complained, failed or unanswered. Null without a pitch.",
+                },
+                subject: { type: ["string", "null"] },
+                skipReason: { type: ["string", "null"] },
+              },
+              required: ["findingId", "status", "mailStatus", "subject", "skipReason"],
+              description:
+                "What Autopilot outreach did with the page. Null when it has not touched it or outreach is off.",
+            },
+            dashboardUrl: { type: "string", description: "The Shelf Space page in the Notra dashboard." },
+            updatedAt: { type: "string" },
+          },
+          required: [
+            "id",
+            "url",
+            "domain",
+            "title",
+            "kind",
+            "ownership",
+            "origin",
+            "readStatus",
+            "nextStep",
+            "evidence",
+            "onPage",
+            "competitorsListed",
+            "contacts",
+            "ticket",
+            "outreach",
+            "dashboardUrl",
+            "updatedAt",
+          ],
+        },
+      },
+      nextOffset: { type: ["integer", "null"], minimum: 0 },
+      totalCount: { type: "integer", minimum: 0 },
+      filteredCount: { type: "integer", minimum: 0 },
+      organization: {
+        type: "object",
+        properties: {
+          id: {
+            type: "string",
+            description: "Workspace ID. Account API keys can send it, or the slug, as X-Notra-Organization-Id.",
+          },
+          slug: { type: "string", description: "URL-safe workspace handle, unique across Notra." },
+          name: { type: "string", description: "Workspace display name." },
+          logo: { type: ["string", "null"], description: "Workspace logo image URL. Null when none is set." },
+        },
+        required: ["id", "slug", "name", "logo"],
+        description: "Workspace the request ran in.",
+      },
+    },
+    required: ["entries", "nextOffset", "totalCount", "filteredCount", "organization"],
+    description: "Shelf Space entries with their next step, why and what to do, best first.",
+  },
+  listGeoShelfNext: {
+    type: "object",
+    properties: {
+      entries: {
+        type: "array",
+        items: {
+          type: "object",
+          properties: {
+            id: { type: "string" },
+            url: { type: "string" },
+            domain: { type: "string" },
+            title: { type: ["string", "null"] },
+            kind: {
+              type: "string",
+              enum: ["listicle", "review_site", "community", "news", "docs", "video", "other"],
+              description: "Type of page: listicle, review_site, community, news, docs, video or other.",
+            },
+            ownership: { type: "string", enum: ["third_party", "own", "competitor"] },
+            origin: { type: "string", enum: ["scan", "manual"] },
+            readStatus: {
+              type: "string",
+              enum: ["pending", "ok", "blocked", "failed"],
+              description: "Whether Notra could read the page.",
+            },
+            nextStep: {
+              type: "object",
+              properties: {
+                kind: {
+                  type: "string",
+                  enum: [
+                    "get_listed",
+                    "add_link",
+                    "join_thread",
+                    "counter_page",
+                    "check_page",
+                    "keep_current",
+                    "wait_for_read",
+                    "monitor",
+                    "closed",
+                  ],
+                  description:
+                    "What to do. get_listed: the page lists products like yours, or competitors, and not you; pitch its editor. add_link: it names you without a link. join_thread: a community thread AI answers cite; reply. counter_page: a competitor's page AI answers keep citing; publish your own. check_page: Notra could not read the page; check it by hand. keep_current: your own page. wait_for_read: Notra reads it after the next scan. monitor: nothing to do now. closed: the ticket is closed.",
+                },
+                actionable: {
+                  type: "boolean",
+                  description:
+                    "Whether the step is work for someone: get_listed, add_link, join_thread, counter_page or check_page.",
+                },
+                priority: {
+                  type: "integer",
+                  minimum: 0,
+                  description:
+                    "What doing it is worth: step weight × (30-day citations + 2 × prompts + 5 × competitors listed, at most 4). 0 for steps that need nobody. Comparable across entries.",
+                },
+                why: {
+                  type: "string",
+                  description:
+                    "One sentence on why, from what the page shows: who it lists instead of you, or what kept Notra from telling.",
+                },
+                suggestedAction: { type: "string", description: "What to do first, in one or two sentences." },
+              },
+              required: ["kind", "actionable", "priority", "why", "suggestedAction"],
+            },
+            evidence: {
+              type: "object",
+              properties: {
+                citations30d: {
+                  type: "integer",
+                  minimum: 0,
+                  description: "AI answers in the last 30 days that cited the page.",
+                },
+                citationsTotal: { type: "integer", minimum: 0 },
+                promptCount: {
+                  type: "integer",
+                  minimum: 0,
+                  description: "Distinct tracked prompts whose answers cited the page.",
+                },
+                prompts: {
+                  type: "array",
+                  items: { type: "string" },
+                  description:
+                    "Tracked prompts whose answers cited the page in the last 30 days without naming you, at most 10. Empty in the list; filled on a single entry.",
+                },
+                engines: { type: "array", items: { type: "string" }, description: "Engines that cited the page." },
+                lastCitedAt: { type: ["string", "null"] },
+              },
+              required: ["citations30d", "citationsTotal", "promptCount", "prompts", "engines", "lastCitedAt"],
+            },
+            onPage: {
+              type: "array",
+              items: {
+                type: "object",
+                properties: {
+                  competitorId: {
+                    type: ["string", "null"],
+                    description:
+                      "Tracked competitor ID, null for your own brand. Pass it in onPage to update the page.",
+                  },
+                  name: { type: "string" },
+                  domain: { type: ["string", "null"] },
+                  isYou: { type: "boolean" },
+                  status: { type: "string", enum: ["present", "absent", "unknown"] },
+                  position: {
+                    type: ["integer", "null"],
+                    exclusiveMinimum: 0,
+                    description: "1-based position on the page when known.",
+                  },
+                  hasLink: { type: "boolean" },
+                  excerpt: {
+                    type: ["string", "null"],
+                    description: "Text around the brand on the page. Null in the list.",
+                  },
+                  checkedBy: {
+                    type: "string",
+                    enum: ["fetch", "manual"],
+                    description: "fetch: Notra read the page. manual: a teammate set it in the dashboard.",
+                  },
+                },
+                required: [
+                  "competitorId",
+                  "name",
+                  "domain",
+                  "isYou",
+                  "status",
+                  "position",
+                  "hasLink",
+                  "excerpt",
+                  "checkedBy",
+                ],
+              },
+              description:
+                "Your brand on the page, and on a single entry every tracked competitor checked, with the text around each. The list keeps only your own row to stay small; `competitorsListed` names the competitors.",
+            },
+            competitorsListed: {
+              type: "array",
+              items: { type: "string" },
+              description: "Tracked competitors on the page, in page order.",
+            },
+            contacts: {
+              type: "array",
+              items: {
+                type: "object",
+                properties: {
+                  type: {
+                    type: "string",
+                    enum: ["email", "submit_form", "contact_page", "github_pr", "author_profile", "forum_reply"],
+                  },
+                  value: { type: "string" },
+                  foundOn: {
+                    type: "string",
+                    enum: ["page", "contact_page", "person"],
+                    description:
+                      "page: on the cited page itself. contact_page: the site's contact page. person: logged by a teammate.",
+                  },
+                },
+                required: ["type", "value", "foundOn"],
+              },
+              description:
+                "How to reach the page's editor: addresses on the page's own domain, and routes Autopilot outreach found. Only routes the page or a teammate showed. Empty in the list; filled on a single entry.",
+            },
+            ticket: {
+              type: ["object", "null"],
+              properties: {
+                status: { type: "string", enum: ["open", "in_progress", "won", "lost", "dismissed"] },
+                priority: { type: ["string", "null"], enum: ["low", "medium", "high", null] },
+                assignee: {
+                  type: ["object", "null"],
+                  properties: { memberId: { type: "string" }, name: { type: "string" } },
+                  required: ["memberId", "name"],
+                  description: "Organization member working on it.",
+                },
+                dueAt: { type: ["string", "null"] },
+                notes: { type: ["string", "null"] },
+                openedAt: { type: "string" },
+                resolvedAt: { type: ["string", "null"] },
+              },
+              required: ["status", "priority", "assignee", "dueAt", "notes", "openedAt", "resolvedAt"],
+              description: "The team's ticket for this page. Null when none.",
+            },
+            outreach: {
+              type: ["object", "null"],
+              properties: {
+                findingId: { type: "string", description: "Autopilot outreach finding ID, for the Autopilot tools." },
+                status: {
+                  type: "string",
+                  description:
+                    "Where Autopilot outreach stands: reading, ready, sent, listed, unanswered, skipped, closed or failed.",
+                },
+                mailStatus: {
+                  type: ["string", "null"],
+                  description:
+                    "Where the pitch email stands: draft, scheduled, sent, replied, listed, bounced, complained, failed or unanswered. Null without a pitch.",
+                },
+                subject: { type: ["string", "null"] },
+                skipReason: { type: ["string", "null"] },
+              },
+              required: ["findingId", "status", "mailStatus", "subject", "skipReason"],
+              description:
+                "What Autopilot outreach did with the page. Null when it has not touched it or outreach is off.",
+            },
+            dashboardUrl: { type: "string", description: "The Shelf Space page in the Notra dashboard." },
+            updatedAt: { type: "string" },
+          },
+          required: [
+            "id",
+            "url",
+            "domain",
+            "title",
+            "kind",
+            "ownership",
+            "origin",
+            "readStatus",
+            "nextStep",
+            "evidence",
+            "onPage",
+            "competitorsListed",
+            "contacts",
+            "ticket",
+            "outreach",
+            "dashboardUrl",
+            "updatedAt",
+          ],
+        },
+      },
+      nextOffset: { type: ["integer", "null"], minimum: 0 },
+      totalCount: { type: "integer", minimum: 0 },
+      filteredCount: { type: "integer", minimum: 0 },
+      organization: {
+        type: "object",
+        properties: {
+          id: {
+            type: "string",
+            description: "Workspace ID. Account API keys can send it, or the slug, as X-Notra-Organization-Id.",
+          },
+          slug: { type: "string", description: "URL-safe workspace handle, unique across Notra." },
+          name: { type: "string", description: "Workspace display name." },
+          logo: { type: ["string", "null"], description: "Workspace logo image URL. Null when none is set." },
+        },
+        required: ["id", "slug", "name", "logo"],
+        description: "Workspace the request ran in.",
+      },
+    },
+    required: ["entries", "nextOffset", "totalCount", "filteredCount", "organization"],
+    description: "Shelf Space entries with their next step, why and what to do, best first.",
   },
   listGeoShelfSources: {
     type: "object",
@@ -12831,6 +15062,16 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
               description:
                 "`todo`: a problem only a person can fix. `draft`: an Autopilot draft waiting for review. `readiness`: a failing agent readiness check. `gap`: a content gap nobody is writing.",
             },
+            kind: {
+              type: "string",
+              description:
+                "What to do, machine-readable. A to-do's kind (`crawlers_blocked`, `page_not_indexed`, …), `review_site_fix`, `review_post`, `fix_readiness_check`, `write_content`. Shelf Space pages have their own list, `listGeoShelfNext`.",
+            },
+            why: {
+              type: "string",
+              description: "Why it is worth doing, in plain language, with the evidence Notra has.",
+            },
+            suggestedAction: { type: "string", description: "What to do first, in one or two sentences." },
             category: {
               type: "string",
               enum: [
@@ -12964,6 +15205,9 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
             "rank",
             "featured",
             "source",
+            "kind",
+            "why",
+            "suggestedAction",
             "category",
             "score",
             "title",
@@ -13452,7 +15696,7 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
                     ],
                   },
                   description:
-                    "Credited authors in display order. Authors deleted since they were assigned are omitted. On blog posts that publish to a Notra Sites site, authors whose id starts with site: come from the site's blog.json, unpublished Design changes included.",
+                    "Credited authors in display order. Authors deleted since they were assigned are omitted. On blog posts that publish to a Notra Sites site, authors whose id starts with site: come from the site's blog.json, unpublished Design changes included. Until the post is published to a site, refs that site's blog.json doesn't have are listed with their bare id as name.",
                 },
                 featured: { type: "boolean", description: "Pinned to the top of the blog index on hosted sites." },
                 noindex: {
@@ -13734,10 +15978,35 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
                       description: "Post to the organization's Slack notification channel after a successful run.",
                     },
                     email: { type: "boolean", description: "Email the workspace owners after a successful run." },
+                    slackFullText: {
+                      type: "boolean",
+                      description:
+                        "Include the generated text in the Slack message, not only a link to it. Off when absent; the dashboard turns it on for new automations.",
+                    },
                   },
                   required: ["slack", "email"],
                   description:
                     "Where to announce new content after a successful run: Slack posts to the organization's notification channel, email goes to the workspace owners.",
+                },
+                site: {
+                  type: "object",
+                  properties: {
+                    siteId: {
+                      type: "string",
+                      minLength: 1,
+                      description:
+                        "Notra Site each generated blog post or changelog is published to, through a pull request on the Site's repository.",
+                    },
+                    autoMerge: {
+                      type: "boolean",
+                      default: false,
+                      description:
+                        "Merge the pull request without a person once every check passed, the Site preview built, only the post's files changed and the workspace is under its daily auto-merge limit. Otherwise it stays open and the workspace is emailed. Off by default: a person merges it.",
+                    },
+                  },
+                  required: ["siteId"],
+                  description:
+                    "Publish each generated blog post or changelog to this Notra Site through a pull request. A person merges it unless autoMerge is true; then Notra merges it once checks pass, the Site preview built and only the post's files changed. Other output types ignore it.",
                 },
               },
               description:
@@ -13910,8 +16179,13 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
         description:
           "blog.json has staged Design changes that are not live yet. Publish them with POST /v1/sites/{siteId}/publish or from the dashboard.",
       },
+      defaultAuthorId: {
+        type: ["string", "null"],
+        description:
+          "The author written into published blog posts that credit none, set in the dashboard under Design → Authors. Null when there is none or it is no longer in blog.json. Read-only here.",
+      },
     },
-    required: ["site", "authors", "authorPage", "hasUnpublishedChanges"],
+    required: ["site", "authors", "authorPage", "hasUnpublishedChanges", "defaultAuthorId"],
     description:
       "The Site's authors and author page layout in blog.json after the request, including unpublished changes.",
   },
@@ -14168,6 +16442,9 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
                 "geo.scan.failed",
                 "geo.alert.triggered",
                 "autopilot.run.finished",
+                "autopilot.finding.proposed",
+                "autopilot.brief.ready",
+                "feedback.received",
               ],
               description: "Type of event the delivery carries.",
             },
@@ -14248,6 +16525,9 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
                   "geo.scan.failed",
                   "geo.alert.triggered",
                   "autopilot.run.finished",
+                  "autopilot.finding.proposed",
+                  "autopilot.brief.ready",
+                  "feedback.received",
                 ],
               },
               description: "Event types delivered to this endpoint.",
@@ -14947,16 +17227,47 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
   publishPostToSite: {
     type: "object",
     properties: {
-      operation: {
-        type: "string",
-        enum: ["created", "updated"],
+      jobId: {
+        type: ["string", "null"],
         description:
-          "created when a new pull request was opened, updated when the post's open pull request was updated.",
+          "The publication job. Null from GET when the post was never published to this Site through this endpoint.",
       },
-      branchName: { type: "string", description: "Branch the pull request merges from." },
-      path: { type: "string", description: "Path of the post's file in the repository." },
-      pullRequestNumber: { type: "integer", description: "Number of the publishing pull request on GitHub." },
-      pullRequestUrl: { type: "string", description: "URL of the publishing pull request on GitHub." },
+      status: {
+        type: ["string", "null"],
+        enum: ["queued", "running", "succeeded", "failed", null],
+        description:
+          "queued or running while the job publishes in the background, then succeeded or failed. Poll GET /v1/sites/{siteId}/publications/{postId} until it is no longer queued or running. Null when there is no job.",
+      },
+      error: {
+        type: ["string", "null"],
+        description:
+          "Why the job failed. A queued job that GitHub turned away keeps the reason here while it waits to retry.",
+      },
+      operation: {
+        type: ["string", "null"],
+        enum: ["created", "updated", null],
+        description:
+          "created when a new pull request was opened, updated when the post's open pull request was updated. Null until the job succeeds.",
+      },
+      branchName: {
+        type: ["string", "null"],
+        description:
+          "Branch the pull request merges from, once known. A queued update of an open pull request reports its branch right away.",
+      },
+      path: { type: ["string", "null"], description: "Path of the post's file in the repository, once known." },
+      pullRequestNumber: {
+        type: ["integer", "null"],
+        description:
+          "Number of the publishing pull request on GitHub, once known. A post that already has an open pull request reports it right away; retries update it and never open a second one.",
+      },
+      pullRequestUrl: {
+        type: ["string", "null"],
+        description: "URL of the publishing pull request on GitHub, once known.",
+      },
+      autoMerge: {
+        type: "boolean",
+        description: "Whether Notra merges the pull request once every guard passes. False means a person merges it.",
+      },
       organization: {
         type: "object",
         properties: {
@@ -14972,8 +17283,19 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
         description: "Workspace the request ran in.",
       },
     },
-    required: ["operation", "branchName", "path", "pullRequestNumber", "pullRequestUrl", "organization"],
-    description: "The pull request that publishes the post to the Site's repository.",
+    required: [
+      "jobId",
+      "status",
+      "error",
+      "operation",
+      "branchName",
+      "path",
+      "pullRequestNumber",
+      "pullRequestUrl",
+      "autoMerge",
+      "organization",
+    ],
+    description: "The job that publishes the post to the Site's repository, with its pull request once known.",
   },
   publishSite: {
     type: "object",
@@ -14988,6 +17310,106 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
     },
     required: ["published", "commitSha", "deploymentQueued"],
     description: "Whether the Site's unpublished blog.json changes were committed and a production deployment queued.",
+  },
+  queryGeoSearchConsoleAnalytics: {
+    type: "object",
+    properties: {
+      siteUrl: {
+        type: ["string", "null"],
+        description: "The Search Console property read, such as `sc-domain:example.com` or `https://example.com/`.",
+      },
+      unavailable: {
+        type: ["string", "null"],
+        enum: ["not_connected", "reauth_required", "no_property", "data_disabled", null],
+        description:
+          "Why there is no data: `not_connected`, `reauth_required` (an owner has to reconnect in the dashboard), `no_property` (no Search Console property picked for this project) or `data_disabled` (the project turned Google Search data off). Null when the data is there.",
+      },
+      range: {
+        type: ["object", "null"],
+        properties: { startDate: { type: "string" }, endDate: { type: "string" } },
+        required: ["startDate", "endDate"],
+      },
+      comparisonRange: {
+        type: ["object", "null"],
+        properties: { startDate: { type: "string" }, endDate: { type: "string" } },
+        required: ["startDate", "endDate"],
+      },
+      firstIncompleteDate: {
+        type: ["string", "null"],
+        description: "With dataState all, days from this date on are still being filled in.",
+      },
+      rows: {
+        type: "array",
+        items: {
+          type: "object",
+          properties: {
+            clicks: { type: "number" },
+            impressions: { type: "number" },
+            ctr: { type: "number", description: "Click-through rate from 0 to 1." },
+            position: { type: "number", description: "Average position, weighted by impressions. 0 when unknown." },
+            keys: {
+              type: "object",
+              properties: {
+                query: { type: "string" },
+                page: { type: "string" },
+                country: { type: "string" },
+                device: { type: "string" },
+                searchAppearance: { type: "string" },
+                date: { type: "string" },
+              },
+              description: "One value per requested dimension.",
+            },
+            previous: {
+              type: ["object", "null"],
+              properties: {
+                clicks: { type: "number" },
+                impressions: { type: "number" },
+                ctr: { type: "number", description: "Click-through rate from 0 to 1." },
+                position: { type: "number", description: "Average position, weighted by impressions. 0 when unknown." },
+              },
+              required: ["clicks", "impressions", "ctr", "position"],
+              description:
+                "The same keys in the comparison window. Null without compare, or when Google had no row for them then.",
+            },
+          },
+          required: ["clicks", "impressions", "ctr", "position", "keys", "previous"],
+        },
+      },
+      nextStartRow: {
+        type: ["integer", "null"],
+        description: "Pass as startRow for the next page. Null on the last page.",
+      },
+      comparisonComplete: {
+        type: "boolean",
+        description:
+          "False when some rows' earlier metrics weren't looked up, because Google was too slow or the earlier window had more matching rows than Notra reads. Those rows have `previous: null` without having been checked. Ask again with a smaller rowLimit or fewer dimensions.",
+      },
+      organization: {
+        type: "object",
+        properties: {
+          id: {
+            type: "string",
+            description: "Workspace ID. Account API keys can send it, or the slug, as X-Notra-Organization-Id.",
+          },
+          slug: { type: "string", description: "URL-safe workspace handle, unique across Notra." },
+          name: { type: "string", description: "Workspace display name." },
+          logo: { type: ["string", "null"], description: "Workspace logo image URL. Null when none is set." },
+        },
+        required: ["id", "slug", "name", "logo"],
+        description: "Workspace the request ran in.",
+      },
+    },
+    required: [
+      "siteUrl",
+      "unavailable",
+      "range",
+      "comparisonRange",
+      "firstIncompleteDate",
+      "rows",
+      "nextStartRow",
+      "comparisonComplete",
+      "organization",
+    ],
   },
   redeploySiteDeployment: {
     type: "object",
@@ -15175,6 +17597,128 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
       },
     },
     required: ["sourceKind", "sourceId", "released", "organization"],
+  },
+  replaceGeoHandoffClaim: {
+    type: "object",
+    properties: {
+      handoffId: { type: "string" },
+      status: { type: "string", enum: ["pending", "approved", "denied", "expired"] },
+      stage: { type: "string", enum: ["awaiting_review", "awaiting_payment", "applying", "awaiting_code", "complete"] },
+      reviewUrl: { type: "string", format: "uri" },
+      expiresAt: { type: "string" },
+      intervalSeconds: { type: "integer" },
+      codeReady: {
+        type: "boolean",
+        description:
+          "True once the review page shows the person a code. While the stage is awaiting_code and this is false, the claim attempt expired: mint a new one and send it to the claim endpoint.",
+      },
+      humanMessage: { type: "string", description: "What to tell the person next, when they need to act." },
+      summary: {
+        type: "object",
+        properties: {
+          brand: { type: "string" },
+          prompts: { type: "integer" },
+          brandedPrompts: { type: "integer" },
+          competitors: { type: "integer" },
+          nameCollisions: { type: "integer" },
+          engines: { type: "array", items: { type: "string" } },
+          languages: { type: "array", items: { type: "string" } },
+          scanIntervalHours: { type: "integer" },
+        },
+        required: [
+          "brand",
+          "prompts",
+          "brandedPrompts",
+          "competitors",
+          "nameCollisions",
+          "engines",
+          "languages",
+          "scanIntervalHours",
+        ],
+      },
+      estimate: {
+        type: "object",
+        properties: {
+          answersPerScan: { type: "integer" },
+          answersPerMonth: { type: "integer" },
+          recommendedPlan: { type: ["string", "null"] },
+        },
+        required: ["answersPerScan", "answersPerMonth", "recommendedPlan"],
+        description: "AI answers the setup uses, from the same estimate as GET /v1/pricing.",
+      },
+      warnings: {
+        type: "array",
+        items: {
+          type: "object",
+          properties: { code: { type: "string" }, message: { type: "string" }, path: { type: "string" } },
+          required: ["code", "message"],
+        },
+      },
+      organization: {
+        type: ["object", "null"],
+        properties: { id: { type: "string" }, slug: { type: "string" }, name: { type: "string" } },
+        required: ["id", "slug", "name"],
+      },
+      project: {
+        type: ["object", "null"],
+        properties: { id: { type: "string" }, name: { type: "string" }, url: { type: "string", format: "uri" } },
+        required: ["id", "name", "url"],
+      },
+      applied: {
+        type: ["object", "null"],
+        properties: {
+          competitors: { type: "integer" },
+          nameCollisions: { type: "integer" },
+          prompts: { type: "integer" },
+          promptIds: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: { ref: { type: "string" }, id: { type: "string" } },
+              required: ["ref", "id"],
+            },
+          },
+        },
+        required: ["competitors", "nameCollisions", "prompts", "promptIds"],
+      },
+      scan: {
+        type: ["object", "null"],
+        properties: { id: { type: ["string", "null"] }, error: { type: ["string", "null"] } },
+        required: ["id", "error"],
+      },
+      mcp: {
+        type: ["object", "null"],
+        properties: {
+          url: { type: "string", format: "uri" },
+          clients: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: { name: { type: "string" }, instructions: { type: "string" }, command: { type: "string" } },
+              required: ["name", "instructions"],
+            },
+          },
+        },
+        required: ["url", "clients"],
+      },
+    },
+    required: [
+      "handoffId",
+      "status",
+      "stage",
+      "reviewUrl",
+      "expiresAt",
+      "intervalSeconds",
+      "codeReady",
+      "summary",
+      "estimate",
+      "warnings",
+      "organization",
+      "project",
+      "applied",
+      "scan",
+      "mcp",
+    ],
   },
   replyToPostComment: { type: "object", properties: { id: { type: "string" } }, required: ["id"] },
   reportGeoContentAgentFailure: {
@@ -15636,6 +18180,12 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
                               description:
                                 "Whether the pull request is merged at the scheduled time. When false, it is only opened or updated.",
                             },
+                            guarded: {
+                              type: "boolean",
+                              description:
+                                "The merge waits for green checks and a built Site preview, touches only the post's files and counts toward the daily auto-merge limit. If a check fails, the pull request stays open for a person.",
+                            },
+                            siteId: { type: "string", description: "Notra Site the pull request publishes to." },
                           },
                           required: ["destination", "repositoryId", "merge"],
                         },
@@ -16088,6 +18638,12 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
             description: "Project the feedback is filed under, or null for none.",
           },
           source: { type: "string", enum: ["mcp", "api", "sdk"], description: "Channel the feedback arrived through." },
+          channel: {
+            type: ["string", "null"],
+            enum: ["public_url", "authenticated", null],
+            description:
+              "How it reached Notra: public_url when posted anonymously to the public feedback URL, authenticated with an ingest token or API key. Null for feedback received before this was recorded.",
+          },
           kind: {
             type: "string",
             enum: ["bug", "feature", "praise", "question", "other"],
@@ -16100,7 +18656,11 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
             description:
               "Overall sentiment, as submitted or classified by Notra. Null when it could not be classified.",
           },
-          status: { type: "string", enum: ["new", "triaged", "resolved", "archived"], description: "Triage status." },
+          status: {
+            type: "string",
+            enum: ["new", "triaged", "resolved", "archived", "spam"],
+            description: "Triage status.",
+          },
           title: {
             type: ["string", "null"],
             description: "Short summary, as submitted or written by Notra. Null when none could be written.",
@@ -16148,6 +18708,7 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
           "id",
           "projectId",
           "source",
+          "channel",
           "kind",
           "sentiment",
           "status",
@@ -16170,7 +18731,7 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
       deduplicated: {
         type: "boolean",
         description:
-          "True when the same submission was acknowledged again instead of creating a new entry. The response does not show later triage changes.",
+          "True when the same submission was acknowledged again instead of creating a new entry. The response does not show later triage changes, and its status is always new, even for submissions filed as spam.",
       },
     },
     required: ["feedback", "deduplicated"],
@@ -16188,6 +18749,12 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
             description: "Project the feedback is filed under, or null for none.",
           },
           source: { type: "string", enum: ["mcp", "api", "sdk"], description: "Channel the feedback arrived through." },
+          channel: {
+            type: ["string", "null"],
+            enum: ["public_url", "authenticated", null],
+            description:
+              "How it reached Notra: public_url when posted anonymously to the public feedback URL, authenticated with an ingest token or API key. Null for feedback received before this was recorded.",
+          },
           kind: {
             type: "string",
             enum: ["bug", "feature", "praise", "question", "other"],
@@ -16200,7 +18767,11 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
             description:
               "Overall sentiment, as submitted or classified by Notra. Null when it could not be classified.",
           },
-          status: { type: "string", enum: ["new", "triaged", "resolved", "archived"], description: "Triage status." },
+          status: {
+            type: "string",
+            enum: ["new", "triaged", "resolved", "archived", "spam"],
+            description: "Triage status.",
+          },
           title: {
             type: ["string", "null"],
             description: "Short summary, as submitted or written by Notra. Null when none could be written.",
@@ -16248,6 +18819,7 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
           "id",
           "projectId",
           "source",
+          "channel",
           "kind",
           "sentiment",
           "status",
@@ -16270,7 +18842,7 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
       deduplicated: {
         type: "boolean",
         description:
-          "True when the same submission was acknowledged again instead of creating a new entry. The response does not show later triage changes.",
+          "True when the same submission was acknowledged again instead of creating a new entry. The response does not show later triage changes, and its status is always new, even for submissions filed as spam.",
       },
     },
     required: ["feedback", "deduplicated"],
@@ -16698,10 +19270,35 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
                     description: "Post to the organization's Slack notification channel after a successful run.",
                   },
                   email: { type: "boolean", description: "Email the workspace owners after a successful run." },
+                  slackFullText: {
+                    type: "boolean",
+                    description:
+                      "Include the generated text in the Slack message, not only a link to it. Off when absent; the dashboard turns it on for new automations.",
+                  },
                 },
                 required: ["slack", "email"],
                 description:
                   "Where to announce new content after a successful run: Slack posts to the organization's notification channel, email goes to the workspace owners.",
+              },
+              site: {
+                type: "object",
+                properties: {
+                  siteId: {
+                    type: "string",
+                    minLength: 1,
+                    description:
+                      "Notra Site each generated blog post or changelog is published to, through a pull request on the Site's repository.",
+                  },
+                  autoMerge: {
+                    type: "boolean",
+                    default: false,
+                    description:
+                      "Merge the pull request without a person once every check passed, the Site preview built, only the post's files changed and the workspace is under its daily auto-merge limit. Otherwise it stays open and the workspace is emailed. Off by default: a person merges it.",
+                  },
+                },
+                required: ["siteId"],
+                description:
+                  "Publish each generated blog post or changelog to this Notra Site through a pull request. A person merges it unless autoMerge is true; then Notra merges it once checks pass, the Site preview built and only the post's files changed. Other output types ignore it.",
               },
             },
             description:
@@ -16764,6 +19361,12 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
             description: "Project the feedback is filed under, or null for none.",
           },
           source: { type: "string", enum: ["mcp", "api", "sdk"], description: "Channel the feedback arrived through." },
+          channel: {
+            type: ["string", "null"],
+            enum: ["public_url", "authenticated", null],
+            description:
+              "How it reached Notra: public_url when posted anonymously to the public feedback URL, authenticated with an ingest token or API key. Null for feedback received before this was recorded.",
+          },
           kind: {
             type: "string",
             enum: ["bug", "feature", "praise", "question", "other"],
@@ -16776,7 +19379,11 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
             description:
               "Overall sentiment, as submitted or classified by Notra. Null when it could not be classified.",
           },
-          status: { type: "string", enum: ["new", "triaged", "resolved", "archived"], description: "Triage status." },
+          status: {
+            type: "string",
+            enum: ["new", "triaged", "resolved", "archived", "spam"],
+            description: "Triage status.",
+          },
           title: {
             type: ["string", "null"],
             description: "Short summary, as submitted or written by Notra. Null when none could be written.",
@@ -16824,6 +19431,7 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
           "id",
           "projectId",
           "source",
+          "channel",
           "kind",
           "sentiment",
           "status",
@@ -17246,9 +19854,48 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
             type: ["string", "null"],
             description: "When the custom prompt was added. `null` for auto prompts.",
           },
+          wording: {
+            type: ["string", "null"],
+            enum: ["category", "buyer", null],
+            description:
+              "`category` when the prompt uses the category's own words, `buyer` when it describes the problem in a buyer's words. `null` when untagged.",
+          },
+          branded: {
+            type: "boolean",
+            description:
+              "Whether the prompt names your brand by its name, an alias, a domain or a domain label, or was marked branded.",
+          },
+          scored: {
+            type: "boolean",
+            description:
+              "Whether the prompt counts toward visibility, mention, share of voice and citation metrics. Unscored prompts are still scanned and keep their answers and history.",
+          },
+          unscoredReason: {
+            type: ["string", "null"],
+            enum: ["brand", "competitor", null],
+            description:
+              "Why the prompt is unscored: `brand` when it names or was marked as your brand, `competitor` when it names a tracked competitor. `null` when scored. Reclassified whenever the brand settings or competitors change.",
+          },
         },
-        required: ["id", "prompt", "enabled", "source", "tags", "createdAt"],
+        required: [
+          "id",
+          "prompt",
+          "enabled",
+          "source",
+          "tags",
+          "createdAt",
+          "wording",
+          "branded",
+          "scored",
+          "unscoredReason",
+        ],
         description: "A prompt tracked in the project's scans.",
+      },
+      warnings: {
+        type: "array",
+        items: { type: "string" },
+        description:
+          "Returned when a prompt is created: one entry when the new prompt names your brand or a tracked competitor and won't count toward visibility metrics, otherwise empty.",
       },
       organization: {
         type: "object",
@@ -17468,6 +20115,262 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
     },
     required: ["configured", "settings", "organization"],
     description: "The project's GEO settings and the workspace they belong to.",
+  },
+  updateGeoShelfEntry: {
+    type: "object",
+    properties: {
+      entry: {
+        type: "object",
+        properties: {
+          id: { type: "string" },
+          url: { type: "string" },
+          domain: { type: "string" },
+          title: { type: ["string", "null"] },
+          kind: {
+            type: "string",
+            enum: ["listicle", "review_site", "community", "news", "docs", "video", "other"],
+            description: "Type of page: listicle, review_site, community, news, docs, video or other.",
+          },
+          ownership: { type: "string", enum: ["third_party", "own", "competitor"] },
+          origin: { type: "string", enum: ["scan", "manual"] },
+          readStatus: {
+            type: "string",
+            enum: ["pending", "ok", "blocked", "failed"],
+            description: "Whether Notra could read the page.",
+          },
+          nextStep: {
+            type: "object",
+            properties: {
+              kind: {
+                type: "string",
+                enum: [
+                  "get_listed",
+                  "add_link",
+                  "join_thread",
+                  "counter_page",
+                  "check_page",
+                  "keep_current",
+                  "wait_for_read",
+                  "monitor",
+                  "closed",
+                ],
+                description:
+                  "What to do. get_listed: the page lists products like yours, or competitors, and not you; pitch its editor. add_link: it names you without a link. join_thread: a community thread AI answers cite; reply. counter_page: a competitor's page AI answers keep citing; publish your own. check_page: Notra could not read the page; check it by hand. keep_current: your own page. wait_for_read: Notra reads it after the next scan. monitor: nothing to do now. closed: the ticket is closed.",
+              },
+              actionable: {
+                type: "boolean",
+                description:
+                  "Whether the step is work for someone: get_listed, add_link, join_thread, counter_page or check_page.",
+              },
+              priority: {
+                type: "integer",
+                minimum: 0,
+                description:
+                  "What doing it is worth: step weight × (30-day citations + 2 × prompts + 5 × competitors listed, at most 4). 0 for steps that need nobody. Comparable across entries.",
+              },
+              why: {
+                type: "string",
+                description:
+                  "One sentence on why, from what the page shows: who it lists instead of you, or what kept Notra from telling.",
+              },
+              suggestedAction: { type: "string", description: "What to do first, in one or two sentences." },
+            },
+            required: ["kind", "actionable", "priority", "why", "suggestedAction"],
+          },
+          evidence: {
+            type: "object",
+            properties: {
+              citations30d: {
+                type: "integer",
+                minimum: 0,
+                description: "AI answers in the last 30 days that cited the page.",
+              },
+              citationsTotal: { type: "integer", minimum: 0 },
+              promptCount: {
+                type: "integer",
+                minimum: 0,
+                description: "Distinct tracked prompts whose answers cited the page.",
+              },
+              prompts: {
+                type: "array",
+                items: { type: "string" },
+                description:
+                  "Tracked prompts whose answers cited the page in the last 30 days without naming you, at most 10. Empty in the list; filled on a single entry.",
+              },
+              engines: { type: "array", items: { type: "string" }, description: "Engines that cited the page." },
+              lastCitedAt: { type: ["string", "null"] },
+            },
+            required: ["citations30d", "citationsTotal", "promptCount", "prompts", "engines", "lastCitedAt"],
+          },
+          onPage: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: {
+                competitorId: {
+                  type: ["string", "null"],
+                  description: "Tracked competitor ID, null for your own brand. Pass it in onPage to update the page.",
+                },
+                name: { type: "string" },
+                domain: { type: ["string", "null"] },
+                isYou: { type: "boolean" },
+                status: { type: "string", enum: ["present", "absent", "unknown"] },
+                position: {
+                  type: ["integer", "null"],
+                  exclusiveMinimum: 0,
+                  description: "1-based position on the page when known.",
+                },
+                hasLink: { type: "boolean" },
+                excerpt: {
+                  type: ["string", "null"],
+                  description: "Text around the brand on the page. Null in the list.",
+                },
+                checkedBy: {
+                  type: "string",
+                  enum: ["fetch", "manual"],
+                  description: "fetch: Notra read the page. manual: a teammate set it in the dashboard.",
+                },
+              },
+              required: [
+                "competitorId",
+                "name",
+                "domain",
+                "isYou",
+                "status",
+                "position",
+                "hasLink",
+                "excerpt",
+                "checkedBy",
+              ],
+            },
+            description:
+              "Your brand on the page, and on a single entry every tracked competitor checked, with the text around each. The list keeps only your own row to stay small; `competitorsListed` names the competitors.",
+          },
+          competitorsListed: {
+            type: "array",
+            items: { type: "string" },
+            description: "Tracked competitors on the page, in page order.",
+          },
+          contacts: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: {
+                type: {
+                  type: "string",
+                  enum: ["email", "submit_form", "contact_page", "github_pr", "author_profile", "forum_reply"],
+                },
+                value: { type: "string" },
+                foundOn: {
+                  type: "string",
+                  enum: ["page", "contact_page", "person"],
+                  description:
+                    "page: on the cited page itself. contact_page: the site's contact page. person: logged by a teammate.",
+                },
+              },
+              required: ["type", "value", "foundOn"],
+            },
+            description:
+              "How to reach the page's editor: addresses on the page's own domain, and routes Autopilot outreach found. Only routes the page or a teammate showed. Empty in the list; filled on a single entry.",
+          },
+          ticket: {
+            type: ["object", "null"],
+            properties: {
+              status: { type: "string", enum: ["open", "in_progress", "won", "lost", "dismissed"] },
+              priority: { type: ["string", "null"], enum: ["low", "medium", "high", null] },
+              assignee: {
+                type: ["object", "null"],
+                properties: { memberId: { type: "string" }, name: { type: "string" } },
+                required: ["memberId", "name"],
+                description: "Organization member working on it.",
+              },
+              dueAt: { type: ["string", "null"] },
+              notes: { type: ["string", "null"] },
+              openedAt: { type: "string" },
+              resolvedAt: { type: ["string", "null"] },
+            },
+            required: ["status", "priority", "assignee", "dueAt", "notes", "openedAt", "resolvedAt"],
+            description: "The team's ticket for this page. Null when none.",
+          },
+          outreach: {
+            type: ["object", "null"],
+            properties: {
+              findingId: { type: "string", description: "Autopilot outreach finding ID, for the Autopilot tools." },
+              status: {
+                type: "string",
+                description:
+                  "Where Autopilot outreach stands: reading, ready, sent, listed, unanswered, skipped, closed or failed.",
+              },
+              mailStatus: {
+                type: ["string", "null"],
+                description:
+                  "Where the pitch email stands: draft, scheduled, sent, replied, listed, bounced, complained, failed or unanswered. Null without a pitch.",
+              },
+              subject: { type: ["string", "null"] },
+              skipReason: { type: ["string", "null"] },
+            },
+            required: ["findingId", "status", "mailStatus", "subject", "skipReason"],
+            description:
+              "What Autopilot outreach did with the page. Null when it has not touched it or outreach is off.",
+          },
+          dashboardUrl: { type: "string", description: "The Shelf Space page in the Notra dashboard." },
+          updatedAt: { type: "string" },
+        },
+        required: [
+          "id",
+          "url",
+          "domain",
+          "title",
+          "kind",
+          "ownership",
+          "origin",
+          "readStatus",
+          "nextStep",
+          "evidence",
+          "onPage",
+          "competitorsListed",
+          "contacts",
+          "ticket",
+          "outreach",
+          "dashboardUrl",
+          "updatedAt",
+        ],
+      },
+      organization: {
+        type: "object",
+        properties: {
+          id: {
+            type: "string",
+            description: "Workspace ID. Account API keys can send it, or the slug, as X-Notra-Organization-Id.",
+          },
+          slug: { type: "string", description: "URL-safe workspace handle, unique across Notra." },
+          name: { type: "string", description: "Workspace display name." },
+          logo: { type: ["string", "null"], description: "Workspace logo image URL. Null when none is set." },
+        },
+        required: ["id", "slug", "name", "logo"],
+        description: "Workspace the request ran in.",
+      },
+    },
+    required: ["entry", "organization"],
+  },
+  updateNotificationSettings: {
+    type: "object",
+    properties: {
+      scheduledContentCreation: { type: "boolean" },
+      scheduledContentFailed: { type: "boolean" },
+      scheduledContentSkipped: { type: "boolean" },
+      dailySummary: { type: "boolean" },
+      autopilotDrafts: { type: "boolean" },
+      autopilotUsage: { type: "boolean" },
+    },
+    required: [
+      "scheduledContentCreation",
+      "scheduledContentFailed",
+      "scheduledContentSkipped",
+      "dailySummary",
+      "autopilotDrafts",
+      "autopilotUsage",
+    ],
   },
   updateOutreachPitchDetails: {
     type: "object",
@@ -17748,7 +20651,7 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
                   ],
                 },
                 description:
-                  "Credited authors in display order. Authors deleted since they were assigned are omitted. On blog posts that publish to a Notra Sites site, authors whose id starts with site: come from the site's blog.json, unpublished Design changes included.",
+                  "Credited authors in display order. Authors deleted since they were assigned are omitted. On blog posts that publish to a Notra Sites site, authors whose id starts with site: come from the site's blog.json, unpublished Design changes included. Until the post is published to a site, refs that site's blog.json doesn't have are listed with their bare id as name.",
               },
               featured: { type: "boolean", description: "Pinned to the top of the blog index on hosted sites." },
               noindex: {
@@ -17795,8 +20698,64 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
         ],
         description: "The post after the update was saved.",
       },
+      githubSync: {
+        allOf: [
+          {
+            type: ["object", "null"],
+            properties: {
+              jobId: { type: "string", description: "The sync job." },
+              status: {
+                type: "string",
+                enum: ["queued", "running", "succeeded", "failed"],
+                description:
+                  "queued or running while the sync runs in the background, then succeeded or failed. Read the post again with GET /v1/posts/{postId} to follow it.",
+              },
+              error: {
+                type: ["string", "null"],
+                description:
+                  "Why the sync failed. A queued sync that GitHub turned away keeps the reason here while it waits to retry.",
+              },
+              skipped: {
+                type: "boolean",
+                description:
+                  "The sync succeeded without changing GitHub, for example because the pull request was closed or merged.",
+              },
+              pullRequestNumber: {
+                type: ["integer", "null"],
+                description: "The pull request the sync updated, once it succeeded.",
+              },
+              pullRequestUrl: { type: ["string", "null"], description: "URL of that pull request." },
+              nextAttemptAt: {
+                type: ["string", "null"],
+                description:
+                  "When a queued sync runs next, as an ISO 8601 timestamp, for example after a rate limit resets.",
+              },
+              updatedAt: {
+                type: "string",
+                description: "When the job was queued, or when it finished, as an ISO 8601 timestamp.",
+              },
+            },
+            required: [
+              "jobId",
+              "status",
+              "error",
+              "skipped",
+              "pullRequestNumber",
+              "pullRequestUrl",
+              "nextAttemptAt",
+              "updatedAt",
+            ],
+            description:
+              "The latest sync of the post's edits to GitHub. Null when the post was never synced through the API.",
+          },
+          {
+            description:
+              "The GitHub sync this update queued, or the post's latest one when it queued none. Null when the post was never synced. The sync runs after the response; follow it with GET /v1/posts/{postId}.",
+          },
+        ],
+      },
     },
-    required: ["organization", "post"],
+    required: ["organization", "post", "githubSync"],
     description: "The updated post.",
   },
   updateProject: {
@@ -17954,10 +20913,35 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
                     description: "Post to the organization's Slack notification channel after a successful run.",
                   },
                   email: { type: "boolean", description: "Email the workspace owners after a successful run." },
+                  slackFullText: {
+                    type: "boolean",
+                    description:
+                      "Include the generated text in the Slack message, not only a link to it. Off when absent; the dashboard turns it on for new automations.",
+                  },
                 },
                 required: ["slack", "email"],
                 description:
                   "Where to announce new content after a successful run: Slack posts to the organization's notification channel, email goes to the workspace owners.",
+              },
+              site: {
+                type: "object",
+                properties: {
+                  siteId: {
+                    type: "string",
+                    minLength: 1,
+                    description:
+                      "Notra Site each generated blog post or changelog is published to, through a pull request on the Site's repository.",
+                  },
+                  autoMerge: {
+                    type: "boolean",
+                    default: false,
+                    description:
+                      "Merge the pull request without a person once every check passed, the Site preview built, only the post's files changed and the workspace is under its daily auto-merge limit. Otherwise it stays open and the workspace is emailed. Off by default: a person merges it.",
+                  },
+                },
+                required: ["siteId"],
+                description:
+                  "Publish each generated blog post or changelog to this Notra Site through a pull request. A person merges it unless autoMerge is true; then Notra merges it once checks pass, the Site preview built and only the post's files changed. Other output types ignore it.",
               },
             },
             description:
@@ -18122,8 +21106,13 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
         description:
           "blog.json has staged Design changes that are not live yet. Publish them with POST /v1/sites/{siteId}/publish or from the dashboard.",
       },
+      defaultAuthorId: {
+        type: ["string", "null"],
+        description:
+          "The author written into published blog posts that credit none, set in the dashboard under Design → Authors. Null when there is none or it is no longer in blog.json. Read-only here.",
+      },
     },
-    required: ["site", "authors", "authorPage", "hasUnpublishedChanges"],
+    required: ["site", "authors", "authorPage", "hasUnpublishedChanges", "defaultAuthorId"],
     description:
       "The Site's authors and author page layout in blog.json after the request, including unpublished changes.",
   },
@@ -18336,8 +21325,13 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
         description:
           "blog.json has staged Design changes that are not live yet. Publish them with POST /v1/sites/{siteId}/publish or from the dashboard.",
       },
+      defaultAuthorId: {
+        type: ["string", "null"],
+        description:
+          "The author written into published blog posts that credit none, set in the dashboard under Design → Authors. Null when there is none or it is no longer in blog.json. Read-only here.",
+      },
     },
-    required: ["site", "authors", "authorPage", "hasUnpublishedChanges"],
+    required: ["site", "authors", "authorPage", "hasUnpublishedChanges", "defaultAuthorId"],
     description:
       "The Site's authors and author page layout in blog.json after the request, including unpublished changes.",
   },

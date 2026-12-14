@@ -1,6 +1,7 @@
 import "zod/compile";
+import { fileURLToPath } from "node:url";
 import type { HonoRequest } from "hono";
-import { MCPServer, registerViews } from "mcp-use";
+import { MCPServer, registerSkills, registerViews } from "mcp-use";
 import type { OAuthAuthInfo } from "mcp-use/oauth";
 import { MCP_BASE_PATH } from "./constants/http.js";
 import {
@@ -16,6 +17,7 @@ import { NotraClient } from "./notra-client.js";
 import { registerAutopilotOutreachTools } from "./tools/autopilot-outreach-tools.js";
 import { registerAutopilotTools } from "./tools/autopilot-tools.js";
 import { registerBrandIdentityTools } from "./tools/brand-identity-tools.js";
+import { registerEventTools } from "./tools/event-tools.js";
 import { registerEventTriggerTools } from "./tools/event-trigger-tools.js";
 import { registerFeedbackInboxTools, registerFeedbackTools } from "./tools/feedback-tools.js";
 import { registerGeoAgentReadinessTools } from "./tools/geo-agent-readiness-tools.js";
@@ -42,7 +44,8 @@ import { registerScheduleTools } from "./tools/schedule-tools.js";
 import { registerSiteTools } from "./tools/site-tools.js";
 import { registerSkillTools } from "./tools/skill-tools.js";
 import { registerWebhookTools } from "./tools/webhook-tools.js";
-import { registerListWorkspacesTool, registerWhoAmITool } from "./tools/workspace-tools.js";
+import { registerGetCreditsTool, registerListWorkspacesTool, registerWhoAmITool } from "./tools/workspace-tools.js";
+import { registerSettingsDirectory, registerNotificationTools } from "./tools/settings-tools.js";
 import type { AuthContext } from "./types/auth.js";
 import type { CreateServerOptions, NotraMcpServer, ToolRegistry } from "./types/server.js";
 import type { Toolset } from "./types/toolset.js";
@@ -53,6 +56,8 @@ import { getOAuthConfig } from "./utils/oauth-config.js";
 import { createOAuthProvider } from "./utils/oauth-provider.js";
 import { selectRequestOrganization } from "./utils/organization.js";
 import { getOrganizationScope, getRequestAuth, runInRequestScope } from "./utils/request-scope.js";
+import { loadSkills } from "./utils/skills.js";
+import { skillsHttpMiddleware } from "./utils/skills-http.js";
 import { loadViewsManifest } from "./utils/views.js";
 
 export const SERVER_VERSION = "1.6.0";
@@ -71,6 +76,7 @@ const CONTENT_REGISTRARS: readonly Registrar[] = [
   registerScheduleTools,
   registerEventTriggerTools,
   registerWebhookTools,
+  registerEventTools,
   registerSkillTools,
   registerFeedbackInboxTools,
 ];
@@ -95,8 +101,10 @@ const GEO_REGISTRARS: readonly Registrar[] = [
 ];
 
 const SHARED_REGISTRARS: readonly Registrar[] = [
+  registerSettingsDirectory,
   registerWhoAmITool,
   registerListWorkspacesTool,
+  registerGetCreditsTool,
   (server, client) =>
     registerFeedbackTools(
       server,
@@ -145,8 +153,9 @@ export function createServer(options: CreateServerOptions = {}): NotraMcpServer 
     oauth: createOAuthProvider(getOAuthConfig(), options.authorizationServerMetadata),
     publicLandingPage: true,
     logging: { enabled: false },
-    skills: true,
   });
+  server[registerSkills](loadSkills(fileURLToPath(new URL("..", import.meta.url))));
+  server.use(MCP_BASE_PATH, skillsHttpMiddleware);
 
   const client = new NotraClient(getRequestAuth);
   const toolOwners = new Map<string, Toolset | undefined>();
@@ -162,6 +171,7 @@ export function createServer(options: CreateServerOptions = {}): NotraMcpServer 
 
   register(CONTENT_REGISTRARS, "content");
   register(GEO_REGISTRARS, "geo");
+  register([registerNotificationTools], "settings");
   register([(registry, client) => registerAutopilotTools(registry, client, outreachEnabled)], "autopilot");
   if (outreachEnabled) register([registerAutopilotOutreachTools], "autopilot");
   register(SHARED_REGISTRARS);
@@ -190,10 +200,18 @@ export function createServer(options: CreateServerOptions = {}): NotraMcpServer 
   });
 
   server.use("mcp:tools/call", async (ctx, next) => {
-    if (!isVisible(ctx.params.name, requestToolsets(ctx.req))) {
+    const enabled = requestToolsets(ctx.req);
+    if (!isVisible(ctx.params.name, enabled)) {
       return { isError: true, content: [{ type: "text", text: `Tool ${ctx.params.name} not found` }] };
     }
-    return runInRequestScope({ auth: requestAuth(ctx.auth, ctx.req?.raw.headers), signal: ctx.req?.raw.signal }, next);
+    return runInRequestScope(
+      {
+        auth: requestAuth(ctx.auth, ctx.req?.raw.headers),
+        signal: ctx.req?.raw.signal,
+        isToolVisible: (name) => toolOwners.has(name) && isVisible(name, enabled),
+      },
+      next,
+    );
   });
 
   return server;

@@ -1,6 +1,8 @@
 import * as z from "zod";
 import {
+  POST_PREVIEW_ACCEPTED_WAIT_SECONDS,
   POST_PREVIEW_MAX_WAIT_SECONDS,
+  SITE_PUBLICATION_MAX_WAIT_SECONDS,
   SITE_AUTHOR_AVATAR_PATTERN,
   SITE_AUTHOR_ID_PATTERN,
   SITE_AUTHOR_PAGE_LAYOUT_VALUES,
@@ -117,7 +119,7 @@ export const setSiteAuthorPageSchema = z.object({
     .describe("inline puts the avatar beside the name and title; stacked puts it above them"),
 });
 
-export const updateSiteSectionsSchema = z.object({
+export const updateSiteSectionsSchema = z.strictObject({
   siteId: siteIdSchema,
   blog: z
     .string()
@@ -185,16 +187,44 @@ export const createSitePostPreviewSchema = z.object({
     ),
 });
 
-export const sitePostSchema = z.object({ siteId: siteIdSchema, postId: postIdSchema });
+const sitePostSchema = z.object({ siteId: siteIdSchema, postId: postIdSchema });
+
+const publicationWaitSchema = z
+  .number()
+  .int()
+  .min(0)
+  .max(SITE_PUBLICATION_MAX_WAIT_SECONDS)
+  .optional()
+  .describe(
+    `Wait up to this many seconds (max ${SITE_PUBLICATION_MAX_WAIT_SECONDS}) for the publication job to succeed or fail before returning. Defaults to ${SITE_PUBLICATION_MAX_WAIT_SECONDS}; pass 0 to return the queued job right away.`,
+  );
+
+export const publishSitePostSchema = sitePostSchema.extend({
+  autoMerge: z
+    .boolean()
+    .optional()
+    .describe(
+      "Merge the pull request without a person once every check passed, the Site preview built, only the post's files changed, nobody commented and the workspace is under its daily auto-merge limit; otherwise it stays open and the workspace is emailed. Defaults to false. Set true only when the user explicitly asked to publish without review.",
+    ),
+  updateExisting: z
+    .boolean()
+    .optional()
+    .describe(
+      "Replace a file the Site's repository already has at the post's path (for example a hand-written blog/<slug>.mdx) with this post. The file keeps its path, extension and any frontmatter keys Notra doesn't manage, the change always goes through a pull request, and the post is linked to the file afterwards so later edits sync to it. It still fails when another Notra post is published to that file. Defaults to false: the job fails, with the reason in error, when a file Notra didn't publish for this post is at the path. Set true only when the user confirmed the existing file should be replaced.",
+    ),
+  waitSeconds: publicationWaitSchema,
+});
+
+export const getSitePublicationSchema = sitePostSchema.extend({ waitSeconds: publicationWaitSchema });
 
 export const getSitePostPreviewSchema = sitePostSchema.extend({
   waitSeconds: z
     .number()
     .int()
     .min(0)
-    .max(POST_PREVIEW_MAX_WAIT_SECONDS)
+    .max(POST_PREVIEW_ACCEPTED_WAIT_SECONDS)
     .optional()
     .describe(
-      `Wait up to this many seconds (max ${POST_PREVIEW_MAX_WAIT_SECONDS}) for the build to go live or fail before returning. Use 45 right after preview_post_on_site; builds usually take under a minute.`,
+      `Wait up to this many seconds for the build to go live or fail before returning. Larger values are cut to ${POST_PREVIEW_MAX_WAIT_SECONDS}, which keeps the call under MCP client timeouts. Use ${POST_PREVIEW_MAX_WAIT_SECONDS} right after preview_post_on_site; builds usually take 1 to 2 minutes, so call again while it is still building.`,
     ),
 });

@@ -5,11 +5,13 @@ import type {
   listOutreachPitchesSchema,
   logOutreachContactSchema,
   runAutopilotSchema,
+  runAutopilotWorkflowSchema,
   updateAutopilotSettingsSchema,
   updateOutreachPitchDetailsSchema,
 } from "../schemas/autopilot.js";
 
 export type RunAutopilotRequest = Infer<typeof runAutopilotSchema>;
+export type RunAutopilotWorkflowRequest = Omit<Infer<typeof runAutopilotWorkflowSchema>, "workflowId">;
 export type UpdateAutopilotSettingsRequest = Infer<typeof updateAutopilotSettingsSchema>;
 export type ListAutopilotFindingsParams = Infer<typeof listAutopilotFindingsSchema>;
 export type ListOutreachPitchesParams = Infer<typeof listOutreachPitchesSchema>;

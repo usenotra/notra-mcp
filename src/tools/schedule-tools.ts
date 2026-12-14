@@ -36,7 +36,7 @@ export function registerScheduleTools(server: ToolRegistry, client: NotraClient)
     {
       name: "create_schedule",
       description:
-        "Create a content generation schedule using a cron-style daily, weekly, or monthly trigger. It reads from GitHub repositories (targets.repositoryIds), Linear integrations (targets.linearIntegrationIds), or both; get IDs from list_integrations. Generation uses AI credits. When autoPublish is true, generated content is marked as published in Notra. An enabled schedule keeps running until it is paused with update_schedule or deleted. Returns the created schedule (id, name, sourceConfig, targets, outputType, outputConfig, enabled, autoPublish, lookbackWindow and timestamps) and the organization it belongs to.",
+        "Create a content generation schedule using a cron-style daily, weekly, or monthly trigger. It reads from GitHub repositories (targets.repositoryIds), Linear integrations (targets.linearIntegrationIds), or both; get IDs from list_integrations. Generation uses AI credits. When autoPublish is true, generated content is only marked as published in Notra. With outputConfig.site set, each generated blog post or changelog opens a pull request on that Site's repository, with or without autoPublish. An enabled schedule keeps running until it is paused with update_schedule or deleted. Returns the created schedule (id, name, sourceConfig, targets, outputType, outputConfig, enabled, autoPublish, lookbackWindow and timestamps) and the organization it belongs to.",
       annotations: {
         title: "Create Schedule",
         readOnlyHint: false,
@@ -54,7 +54,7 @@ export function registerScheduleTools(server: ToolRegistry, client: NotraClient)
     {
       name: "update_schedule",
       description:
-        "Update an existing content generation schedule. Only the fields you pass change, and fields you leave out stay as they are; for example { scheduleId, enabled: false } pauses it. targets and outputConfig merge field by field, sourceConfig replaces the cron as a whole, and null clears an outputConfig field. When autoPublish is true, future generated content is marked as published in Notra. Returns the updated schedule, with the same fields as create_schedule, and the organization it belongs to.",
+        "Update an existing content generation schedule. Only the fields you pass change, and fields you leave out stay as they are; for example { scheduleId, enabled: false } pauses it. targets and outputConfig merge field by field, sourceConfig replaces the cron as a whole, and null clears an outputConfig field. When autoPublish is true, future generated content is only marked as published in Notra. With outputConfig.site set, each generated blog post or changelog opens a pull request on that Site's repository, with or without autoPublish. Returns the updated schedule, with the same fields as create_schedule, and the organization it belongs to.",
       annotations: {
         title: "Update Schedule",
         readOnlyHint: false,

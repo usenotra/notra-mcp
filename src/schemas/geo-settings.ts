@@ -22,7 +22,7 @@ export const listGeoEnginesSchema = z.object({
   projectId: projectIdSchema,
 });
 
-export const updateGeoSettingsSchema = z.object({
+const updateGeoSettingsInput = z.strictObject({
   projectId: projectIdSchema,
   companyName: geoShortTextSchema.optional().describe("Brand name Notra looks for in AI answers to count a mention"),
   aliases: z
@@ -98,3 +98,8 @@ export const updateGeoSettingsSchema = z.object({
       `How often recurring scans run, in hours. Common values: ${GEO_SCAN_INTERVAL_HOURS.join(", ")} (daily to monthly)`,
     ),
 });
+
+export const updateGeoSettingsSchema = updateGeoSettingsInput.refine(
+  ({ projectId, ...changes }) => Object.values(changes).some((value) => value !== undefined),
+  { message: "Provide at least one field to update" },
+);

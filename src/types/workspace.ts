@@ -32,6 +32,18 @@ export interface WorkspaceListResponse {
   authentication: AuthenticationIdentity;
 }
 
+export interface CreditsResponse {
+  organization: Organization;
+  credits: {
+    remaining: number;
+    granted: number;
+    used: number;
+    unlimited: boolean;
+    overageAllowed: boolean;
+    nextResetAt: string | null;
+  } | null;
+}
+
 export interface WhoAmIResponse {
   workspace: Organization | null;
   selectionRequired: boolean;

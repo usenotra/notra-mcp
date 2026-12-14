@@ -7,7 +7,17 @@ type JsonRpcMessage = {
   method?: string;
   params?: { requestId?: string | number };
   result?: { protocolVersion?: unknown };
+  error?: unknown;
+  error_description?: unknown;
 };
+
+/** Names why the HTTP handler refused a request, from a JSON-RPC error or an OAuth challenge body. */
+function refusalMessage(reply: JsonRpcMessage | undefined, status: number): string {
+  if (typeof reply?.error_description === "string") return reply.error_description;
+  const error = reply?.error as { message?: unknown } | undefined;
+  if (typeof error?.message === "string") return error.message;
+  return `Request failed with HTTP ${status}`;
+}
 
 async function readMessages(response: Response): Promise<JsonRpcMessage[]> {
   const body = await response.text();
@@ -68,7 +78,15 @@ export function serveStdio(server: NotraMcpServer, headers: Record<string, strin
           signal: controller.signal,
         }),
       );
-      for (const reply of await readMessages(response)) {
+      const replies = response.ok ? await readMessages(response) : await readMessages(response).catch(() => []);
+      // A refusal without this request's ID (an auth challenge, id: null) would leave the client waiting.
+      if (!response.ok && !replies.some((reply) => id !== undefined && reply.id === id)) {
+        if (id !== undefined) throw new Error(refusalMessage(replies[0], response.status));
+        console.error("MCP stdio notification refused:", refusalMessage(replies[0], response.status));
+        return;
+      }
+      for (const reply of replies) {
+        if (controller.signal.aborted) return;
         if (message.method === "initialize" && typeof reply.result?.protocolVersion === "string") {
           protocolVersion = reply.result.protocolVersion;
         }
@@ -83,16 +101,15 @@ export function serveStdio(server: NotraMcpServer, headers: Record<string, strin
         });
       }
     } finally {
-      if (id !== undefined) inFlight.delete(id);
+      if (id !== undefined && inFlight.get(id) === controller) inFlight.delete(id);
     }
   };
 
-  createInterface({ input: process.stdin, crlfDelay: Infinity })
-    .on("line", (line) => {
-      if (!line.trim()) return;
-      forward(line).catch((error: unknown) => {
-        console.error("MCP stdio error:", error);
-      });
-    })
-    .on("close", () => process.exit(0));
+  // Let Node drain pending replies and stdout on EOF. Forcing exit truncates large tool lists.
+  createInterface({ input: process.stdin, crlfDelay: Infinity }).on("line", (line) => {
+    if (!line.trim()) return;
+    forward(line).catch((error: unknown) => {
+      console.error("MCP stdio error:", error);
+    });
+  });
 }
