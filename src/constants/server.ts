@@ -30,7 +30,7 @@ export const SERVER_INSTRUCTIONS = serverInstructions(new Set(TOOLSET_VALUES), f
 
 export const SERVER_TITLE = "Notra";
 export const SERVER_DESCRIPTION =
-  "Turn shipped work into blog posts, changelogs and social posts, publish them to hosted Notra Sites, and track how ChatGPT, Claude, Perplexity and Gemini mention your brand, competitors and content gaps.";
+  "Track what ChatGPT, Claude and Gemini say about you, find the prompts you're missing and write content to fix it.";
 export const SERVER_WEBSITE_URL = "https://www.usenotra.com";
 export const SERVER_DOCUMENTATION_URL = "https://www.usenotra.com/docs";
 export const SERVER_ICON_SVG_URL = "https://www.usenotra.com/favicon.svg";
@@ -43,7 +43,7 @@ export const SERVER_ICONS = [
 
 export const SERVER_REGISTRY_NAME = "io.github.usenotra/notra";
 export const SERVER_CARD_DESCRIPTION =
-  "Write and publish content from shipped work, and track your brand's AI search visibility.";
+  "Track what ChatGPT, Claude and Gemini say about you, find the prompts you're missing and write content to fix it.";
 export const SERVER_REPOSITORY_URL = "https://github.com/usenotra/notra-mcp";
 export const SERVER_CARD_SCHEMA_URL = "https://static.modelcontextprotocol.io/schemas/v1/server-card.schema.json";
 export const SERVER_CARD_CONTENT_TYPE = "application/mcp-server-card+json";
