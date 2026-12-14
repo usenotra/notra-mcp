@@ -1,8 +1,8 @@
 import type { Organization } from "./api.js";
 
-export type GeoKeywordNextAction = "fix_page" | "write_page" | "track_prompt" | "covered";
+type GeoKeywordNextAction = "fix_page" | "write_page" | "track_prompt" | "covered";
 
-export interface GeoKeywordSeoMetrics {
+interface GeoKeywordSeoMetrics {
   searchVolume: number | null;
   difficulty: number | null;
   cpc: number | null;
@@ -10,7 +10,7 @@ export interface GeoKeywordSeoMetrics {
   serpFeatures: string[];
 }
 
-export interface GeoKeyword {
+interface GeoKeyword {
   keyword: string;
   sources: string[];
   impressions: number;
@@ -22,7 +22,7 @@ export interface GeoKeyword {
   metrics: (GeoKeywordSeoMetrics & { intent: string | null; source: string; updatedAt: string }) | null;
 }
 
-export interface GeoKeywordCluster {
+interface GeoKeywordCluster {
   id: string;
   name: string;
   primaryKeyword: string;
