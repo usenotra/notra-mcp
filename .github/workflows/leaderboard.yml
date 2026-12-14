@@ -1,0 +1,22 @@
+name: Manufact Leaderboard
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  rescan:
+    runs-on: depot-ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Manufact Leaderboard
+        uses: mcp-use/manufact-leaderboard@7be8df6cf631942674bdd3affb26bf234e86f67b # v1.0.0
+        with:
+          api-key: ${{ secrets.MANUFACT_API_KEY }}
+          url: "https://mcp.usenotra.com/mcp"
+          api-url: https://cloud.manufact.com
+          site-url: https://manufact.com
