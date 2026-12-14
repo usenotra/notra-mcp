@@ -71,7 +71,14 @@ Needs `shoppingTracking` on (`get_geo_settings`). Read `triggerRate` first: it s
 
 - Use the same window on every tool you compare; defaults differ (see the glossary).
 - Report the denominator with every rate: checks for visibility, runs for shopping, classified mentions for the sentiment score and shares, all mentions for classificationCoverage.
-- Scans, sequence and persona runs, persona generation and content briefs use billed AI credits; confirm with the user first.
+- Scans, sequence and persona runs, persona generation and content briefs use billed AI credits. Before each one, tell the user what you will run and that it uses credits, and wait for a yes, even when their request already asked for it.
+
+## Writing the report
+
+- Lead with the answer and its numbers, and name the window they cover.
+- State only what the tool results show. Do not add claims about an engine's reach, a market or a cause that no tool returned, and say which numbers you calculated yourself.
+- Write whole sentences in plain words. Use no em or en dashes, emoji or check marks, and write "none" or "not mentioned" in an empty table cell.
+- Never write staccato. Do not stack clipped short sentences or verbless fragments for rhythm, like "Fast. Simple. Done." or "A pivot. A join. A slide.", and join related points into one sentence instead.
 
 # Notra GEO glossary
 

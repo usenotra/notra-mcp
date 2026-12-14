@@ -15,6 +15,8 @@ Edit text to remove AI patterns.
 
 ## Patterns to detect and fix
 
+- Never write staccato. Do not stack clipped short sentences or verbless fragments for rhythm, like "Fast. Simple. Done." or "A pivot. A join. A slide.", and join related points into one sentence instead.
+
 Rule numbers are stable ids that other skills cite. A removed rule leaves a gap.
 
 ### Content

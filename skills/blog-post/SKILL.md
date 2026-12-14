@@ -3,6 +3,14 @@ name: blog-post
 description: "Write a long-form blog post from GitHub and Linear data. Produces narrative prose with structure and voice, not a bullet-list changelog."
 ---
 
+> Adapted from Notra's built-in writer for the Notra MCP server, so tool names are this server's tools. Save with create_post only when the user wants the post saved, and otherwise give the draft in your reply.
+
+- Before writing, call list_brand_identities and use the identity the user names, or the one with isDefault, for the brand's tone, audience, language and instructions. Then read a few published blog posts with list_posts and get_post, and match the brand's voice.
+- Take facts only from tool results, such as list_github_activity with integration_id from list_integrations. Read a pull request's full description with list_github_activity (detail full) before you describe it.
+- Link only URLs you have confirmed on the site, such as its sitemap or docs pages. A link in a pull request description is not confirmation.
+- When the user wants it saved, call create_post with content_type blog_post. Otherwise give the draft in your reply.
+- Never write staccato. Do not stack clipped short sentences or verbless fragments for rhythm, like "Fast. Simple. Done." or "A pivot. A join. A slide.", and join related points into one sentence instead.
+
 Write a blog post in the language, voice, and format requested by the current task. Follow the agent's own instructions for tools, source selection, fact checking, length, and saving. This skill guides the writing, not the workflow.
 
 - Open with the most useful fact supported by the sources. Explain how it works or why it matters only when the sources support that explanation.

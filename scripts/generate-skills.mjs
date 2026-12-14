@@ -40,6 +40,17 @@ process.stdout.write(JSON.stringify(buildSystemSkills()));
  */
 const BRAND_STEP =
   "- Before writing, call list_brand_identities and use the identity the user names, or the one with isDefault, for the brand's tone, audience, language and instructions. Then read a few published posts of the same kind with list_posts and get_post, and match the brand's voice, vocabulary and sentence patterns.";
+const NO_STACCATO =
+  '- Never write staccato. Do not stack clipped short sentences or verbless fragments for rhythm, like "Fast. Simple. Done." or "A pivot. A join. A slide.", and join related points into one sentence instead.';
+const SKILL_PREAMBLES = {
+  "blog-post": [
+    "- Before writing, call list_brand_identities and use the identity the user names, or the one with isDefault, for the brand's tone, audience, language and instructions. Then read a few published blog posts with list_posts and get_post, and match the brand's voice.",
+    "- Take facts only from tool results, such as list_github_activity with integration_id from list_integrations. Read a pull request's full description with list_github_activity (detail full) before you describe it.",
+    "- Link only URLs you have confirmed on the site, such as its sitemap or docs pages. A link in a pull request description is not confirmation.",
+    "- When the user wants it saved, call create_post with content_type blog_post. Otherwise give the draft in your reply.",
+    NO_STACCATO,
+  ].join("\n"),
+};
 const STEP_REWRITES = [
   [
     /^- (?:Your very first tool call must be|Before gathering sources, call|Before drafting, call) (?:search|get)BrandReferences\b.*$/gm,
@@ -76,6 +87,21 @@ const STEP_REWRITES = [
     "keep the post.id that create_post returns and pass it as post_id to viewPost or updatePost",
   ],
   [/\bAlways pass integrationId\./g, "Always pass integration_id from list_integrations."],
+  [
+    /^- Keep sentences short and varied\. Most lines should be under 12 words\. Mix shorter punches with the occasional longer line for rhythm\.$/gm,
+    "- Keep sentences short and varied, with most under 20 words. Write each line as a whole sentence with a subject and a verb.",
+  ],
+  [
+    /^Punchier and shorter than LinkedIn\. Every word earns its place\.$/gm,
+    "Shorter and more direct than LinkedIn, with no filler words.",
+  ],
+  [/^- Be punchy and direct$/gm, "- Be direct, in whole sentences"],
+  [/^<rules>\n/gm, `<rules>\n${NO_STACCATO}\n`],
+  [
+    /^\*\*Vary your rhythm\.\*\* Short punchy sentences\. Then longer ones that take their time getting where they're going\. Mix it up\.$/gm,
+    "**Vary your rhythm.** Mix short sentences with longer ones that take their time, and write each one as a whole sentence, never as a clipped fragment stacked for effect.",
+  ],
+  [/^## Patterns to detect and fix\n/gm, `$&\n${NO_STACCATO}\n`],
 
   [/is never a valid skip or fail reason/g, "is never a valid reason to skip or fail"],
   [/Reserve fail for/g, "Report a failure only for"],
@@ -152,6 +178,7 @@ function forMcp(name, content) {
       );
     }
   }
+  if (Object.hasOwn(SKILL_PREAMBLES, name)) text = `${SKILL_PREAMBLES[name]}\n\n${text}`;
   text = text.replace(/\b[a-zA-Z]+\b/g, (word) => (Object.hasOwn(TOOL_NAMES, word) ? TOOL_NAMES[word] : word));
   const unmapped = [...new Set(text.match(INTERNAL_TOOL))];
   if (unmapped.length > 0) {
@@ -159,7 +186,8 @@ function forMcp(name, content) {
       `${name} names tools the MCP server doesn't have: ${unmapped.join(", ")}. Map them in ${path.basename(fileURLToPath(import.meta.url))}.`,
     );
   }
-  return text === content ? content : `${inputsNote(text)}\n\n${text}`;
+  if (text === content) return content;
+  return /\bcreate_post\b/.test(text) ? `${inputsNote(text)}\n\n${text}` : text;
 }
 
 const sha256 = (text) => `sha256:${createHash("sha256").update(text).digest("hex")}`;
@@ -169,12 +197,20 @@ function renderSkill({ name, description, content }) {
   return `---\nname: ${name}\ndescription: ${JSON.stringify(description)}\n---\n\n${body}`;
 }
 
+const GEO_WRITING = `## Writing the report
+
+- Lead with the answer and its numbers, and name the window they cover.
+- State only what the tool results show. Do not add claims about an engine's reach, a market or a cause that no tool returned, and say which numbers you calculated yourself.
+- Write whole sentences in plain words. Use no em or en dashes, emoji or check marks, and write "none" or "not mentioned" in an empty table cell.
+${NO_STACCATO}
+`;
+
 async function geoSkill() {
   const { GEO_GLOSSARY, GEO_REPORTING_GUIDE } = await import("../build/constants/geo-resources.js");
   return renderSkill({
     name: GEO_SKILL,
     description: GEO_DESCRIPTION,
-    content: `${GEO_REPORTING_GUIDE}\n${GEO_GLOSSARY}`,
+    content: `${GEO_REPORTING_GUIDE}\n${GEO_WRITING}\n${GEO_GLOSSARY}`,
   });
 }
 

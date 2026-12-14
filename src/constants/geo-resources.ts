@@ -155,5 +155,5 @@ Needs \`shoppingTracking\` on (\`get_geo_settings\`). Read \`triggerRate\` first
 
 - Use the same window on every tool you compare; defaults differ (see the glossary).
 - Report the denominator with every rate: checks for visibility, runs for shopping, classified mentions for the sentiment score and shares, all mentions for classificationCoverage.
-- Scans, sequence and persona runs, persona generation and content briefs use billed AI credits; confirm with the user first.
+- Scans, sequence and persona runs, persona generation and content briefs use billed AI credits. Before each one, tell the user what you will run and that it uses credits, and wait for a yes, even when their request already asked for it.
 `;
