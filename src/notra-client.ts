@@ -56,7 +56,9 @@ import type {
 } from "./types/api.js";
 import type { AuthContext } from "./types/auth.js";
 import type {
+  ApproveAutopilotItemRequest,
   AutopilotApiObject,
+  DeclineAutopilotItemRequest,
   AutopilotStatusResponse,
   EditOutreachPitchRequest,
   ListAutopilotFindingsParams,
@@ -325,6 +327,10 @@ function autopilotFindingPath(findingId: string) {
   return `/v1/autopilot/findings/${encodeURIComponent(findingId)}`;
 }
 
+function autopilotApprovalPath(itemId: string) {
+  return `/v1/autopilot/approvals/${encodeURIComponent(itemId)}`;
+}
+
 function outreachPitchPath(pitchId: string) {
   return `/v1/autopilot/outreach/pitches/${encodeURIComponent(pitchId)}`;
 }
@@ -528,8 +534,32 @@ export class NotraClient {
     return this.request<AutopilotApiObject>("GET", `/v1/autopilot/runs/${encodeURIComponent(runId)}`);
   }
 
-  async getAutopilotBrief(): Promise<AutopilotApiObject> {
-    return this.request<AutopilotApiObject>("GET", "/v1/autopilot/brief");
+  async getAutopilotBrief(params: { date?: string }): Promise<AutopilotApiObject> {
+    return this.request<AutopilotApiObject>("GET", "/v1/autopilot/brief", { params });
+  }
+
+  async listAutopilotApprovals(params: { limit?: number }): Promise<AutopilotApiObject> {
+    return this.request<AutopilotApiObject>("GET", "/v1/autopilot/approvals", { params });
+  }
+
+  async approveAutopilotItem(itemId: string, body: ApproveAutopilotItemRequest): Promise<AutopilotApiObject> {
+    return this.request<AutopilotApiObject, ApproveAutopilotItemRequest>(
+      "POST",
+      `${autopilotApprovalPath(itemId)}/approve`,
+      {
+        body,
+      },
+    );
+  }
+
+  async declineAutopilotItem(itemId: string, body: DeclineAutopilotItemRequest): Promise<AutopilotApiObject> {
+    return this.request<AutopilotApiObject, DeclineAutopilotItemRequest>(
+      "POST",
+      `${autopilotApprovalPath(itemId)}/decline`,
+      {
+        body,
+      },
+    );
   }
 
   async listOutreachPitches(params: ListOutreachPitchesParams): Promise<AutopilotApiObject> {

@@ -251,7 +251,10 @@ Outreach pitch and mailbox tools are off by default. Set `NOTRA_MCP_ENABLE_OUTRE
 | `stop_autopilot_run`             | Stop an active run without undoing completed work                                             |
 | `list_autopilot_runs`            | List recent runs and what each came to                                                        |
 | `get_autopilot_run`              | Read a run and its step-by-step log                                                           |
-| `get_autopilot_brief`            | Read today's daily brief                                                                      |
+| `get_autopilot_brief`            | Read today's or a given day's brief, with what approving each item does                       |
+| `list_autopilot_approvals`       | List pull requests, drafts, ideas and pitches waiting for a yes or no                         |
+| `approve_autopilot_item`         | Approve one waiting item as the brief's button does: merge, write, publish or send            |
+| `decline_autopilot_item`         | Decline one waiting item as Close does, optionally teaching a rule                            |
 | `list_autopilot_findings`        | List ideas, drafts and pull requests by status or automation                                  |
 | `get_autopilot_finding`          | Read why a finding was picked, its pull request and publish time                              |
 | `write_autopilot_finding`        | Write a suggested idea now                                                                    |

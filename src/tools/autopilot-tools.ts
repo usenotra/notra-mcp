@@ -1,13 +1,16 @@
 import type { NotraClient } from "../notra-client.js";
 import {
   addAutopilotRuleSchema,
+  approveAutopilotItemSchema,
   autopilotFindingSchema,
+  declineAutopilotItemSchema,
   deleteAutopilotRuleSchema,
   deleteAutopilotWorkflowSchema,
   dismissAutopilotFindingSchema,
   getAutopilotBriefSchema,
   getAutopilotRunSchema,
   getAutopilotStatusSchema,
+  listAutopilotApprovalsSchema,
   listAutopilotFindingsSchema,
   listAutopilotRunsSchema,
   mergeAutopilotFindingSchema,
@@ -327,11 +330,56 @@ export function registerAutopilotTools(server: ToolRegistry, client: NotraClient
   server.tool(
     {
       name: "get_autopilot_brief",
-      description: `Read today's daily brief: its headline, summary, sections and the findings it lists. brief is null before it is written or while the brief is off. ${READ}`,
+      description: `Read today's daily brief, or an earlier day's with date: its headline, summary, sections and every item it lists, each with action, what approve_autopilot_item does with it now (null once nothing waits). brief is null when none was written that day or while the brief is off. ${READ}`,
       annotations: { title: "Get Autopilot Brief", ...readOnly },
       inputSchema: shareJsonSchema(getAutopilotBriefSchema),
       outputSchema: shareJsonSchema(apiOutputSchema("getAutopilotBrief")),
     },
-    () => handleError(() => client.getAutopilotBrief()),
+    (params) => handleError(() => client.getAutopilotBrief(params)),
+  );
+
+  server.tool(
+    {
+      name: "list_autopilot_approvals",
+      description: `List everything that waits for the user's yes or no, newest first, also from earlier briefs: pull requests to merge, drafts to publish or open as a pull request, ideas to write and outreach pitches to send. Each item's action says what approve_autopilot_item does with it. Show the user the items before approving any. ${READ} Organization API keys see no pitches.`,
+      annotations: { title: "List Autopilot Approvals", ...readOnly },
+      inputSchema: shareJsonSchema(listAutopilotApprovalsSchema),
+      outputSchema: shareJsonSchema(apiOutputSchema("listAutopilotApprovals")),
+    },
+    (params) => handleError(() => client.listAutopilotApprovals(params)),
+  );
+
+  server.tool(
+    {
+      name: "approve_autopilot_item",
+      description: `Approve one item exactly as its button in the daily brief does. merge: merges the pull request, which publishes it on the live site. write: writes the idea, using AI credits. publish: publishes the draft in Notra. open_pull_request: opens a pull request from the draft. send: sends the outreach pitch at the recipient's next weekday morning. Pass the action you read; the call is refused with 409 when the item changed since, so read it again then. One item per call. Get explicit user confirmation for each item first. ${WRITE}`,
+      annotations: {
+        title: "Approve Autopilot Item",
+        readOnlyHint: false,
+        openWorldHint: true,
+        destructiveHint: true,
+        idempotentHint: false,
+      },
+      inputSchema: shareJsonSchema(approveAutopilotItemSchema),
+      outputSchema: shareJsonSchema(apiOutputSchema("approveAutopilotItem")),
+    },
+    ({ itemId, ...body }) => handleError(() => client.approveAutopilotItem(itemId, body)),
+  );
+
+  server.tool(
+    {
+      name: "decline_autopilot_item",
+      description: `Decline one waiting item as Close in the daily brief does: drops the idea, or closes its pull request on GitHub or its outreach pitch. Pass the action you read; the call is refused with 409 when the item changed since. A reason that states a preference becomes a standing rule. Get explicit user confirmation first. ${WRITE}`,
+      annotations: {
+        title: "Decline Autopilot Item",
+        readOnlyHint: false,
+        openWorldHint: true,
+        destructiveHint: true,
+        idempotentHint: true,
+      },
+      inputSchema: shareJsonSchema(declineAutopilotItemSchema),
+      outputSchema: shareJsonSchema(apiOutputSchema("declineAutopilotItem")),
+    },
+    ({ itemId, ...body }) => handleError(() => client.declineAutopilotItem(itemId, body)),
   );
 }

@@ -5,6 +5,7 @@ export type ApiOperationId =
   | "acceptGeoPromptSuggestion"
   | "addAutopilotRule"
   | "addGeoNameCollision"
+  | "approveAutopilotItem"
   | "approveGeoContentBrief"
   | "archiveGeoPersona"
   | "cancelOutreachPitch"
@@ -29,6 +30,7 @@ export type ApiOperationId =
   | "createSitePostPreview"
   | "createSkill"
   | "createWebhookEndpoint"
+  | "declineAutopilotItem"
   | "deleteAutopilotRule"
   | "deleteAutopilotWorkflow"
   | "deleteBrandColor"
@@ -127,6 +129,7 @@ export type ApiOperationId =
   | "issueGeoIngestToken"
   | "laterOutreachPitch"
   | "listAgentChats"
+  | "listAutopilotApprovals"
   | "listAutopilotFindings"
   | "listAutopilotRuns"
   | "listBrandColors"
@@ -507,6 +510,26 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
     },
     required: ["notConfusedWith", "suggestions", "organization"],
     description: "The project's not-confused-with list and its suggestions.",
+  },
+  approveAutopilotItem: {
+    type: "object",
+    properties: {
+      status: {
+        anyOf: [
+          { type: "string", enum: ["suggested", "open", "proposed", "merged", "dismissed", "expired", "failed"] },
+          { type: "string", enum: ["writing"] },
+        ],
+      },
+      runId: { type: ["string", "null"], description: "The run writing it, after write" },
+      pullRequestUrl: { type: ["string", "null"] },
+      rule: { type: ["string", "null"], description: "The standing rule learned from a dismissal reason" },
+      scheduledAt: {
+        type: ["string", "null"],
+        format: "date-time",
+        description: "When a sent pitch leaves, if it was scheduled",
+      },
+    },
+    required: ["status"],
   },
   approveGeoContentBrief: {
     type: "object",
@@ -2392,6 +2415,26 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
     },
     required: ["endpoint", "secret"],
     description: "The new webhook endpoint and its signing secret.",
+  },
+  declineAutopilotItem: {
+    type: "object",
+    properties: {
+      status: {
+        anyOf: [
+          { type: "string", enum: ["suggested", "open", "proposed", "merged", "dismissed", "expired", "failed"] },
+          { type: "string", enum: ["writing"] },
+        ],
+      },
+      runId: { type: ["string", "null"], description: "The run writing it, after write" },
+      pullRequestUrl: { type: ["string", "null"] },
+      rule: { type: ["string", "null"], description: "The standing rule learned from a dismissal reason" },
+      scheduledAt: {
+        type: ["string", "null"],
+        format: "date-time",
+        description: "When a sent pitch leaves, if it was scheduled",
+      },
+    },
+    required: ["status"],
   },
   deleteAutopilotRule: {
     type: "object",
@@ -11579,6 +11622,72 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
     },
     required: ["sessions"],
     description: "Recent agent sessions in the workspace.",
+  },
+  listAutopilotApprovals: {
+    type: "object",
+    properties: {
+      items: {
+        type: "array",
+        items: {
+          type: "object",
+          properties: {
+            id: { type: "string", description: "Pass it to approve or decline" },
+            kind: {
+              type: "string",
+              enum: [
+                "readiness",
+                "keywords",
+                "commits",
+                "prompts",
+                "competitors",
+                "refresh",
+                "comparisons",
+                "rendering",
+                "links",
+                "landing",
+                "outreach",
+              ],
+            },
+            title: { type: "string" },
+            summary: { type: "string", description: "Why Autopilot picked it" },
+            action: {
+              type: "string",
+              enum: ["merge", "write", "publish", "open_pull_request", "send"],
+              description:
+                "What approving it does, as the brief's button does. merge: merge its pull request, which publishes it. write: write the idea, using AI credits. publish: publish its draft in Notra. open_pull_request: open a pull request from its draft. send: send the outreach pitch",
+            },
+            pullRequestUrl: { type: ["string", "null"] },
+            headSha: {
+              type: ["string", "null"],
+              description:
+                "The commit Autopilot pushed to its pull request. Read the finding for the commit it is on now",
+            },
+            postId: { type: ["string", "null"], description: "The draft in Notra, if any" },
+            publishAt: {
+              type: ["string", "null"],
+              format: "date-time",
+              description: "When Autopilot publishes it on its own, if it will",
+            },
+            createdAt: { type: "string", format: "date-time" },
+            updatedAt: { type: "string", format: "date-time" },
+          },
+          required: [
+            "id",
+            "kind",
+            "title",
+            "summary",
+            "action",
+            "pullRequestUrl",
+            "headSha",
+            "postId",
+            "publishAt",
+            "createdAt",
+            "updatedAt",
+          ],
+        },
+      },
+    },
+    required: ["items"],
   },
   listAutopilotFindings: {
     type: "object",

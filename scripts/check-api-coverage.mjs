@@ -60,7 +60,11 @@ const MANUAL_COVERAGE = {
 };
 
 /** Client routes the production API has not shipped yet. Remove entries once they appear in the spec. */
-const PENDING_API_ROUTES = {};
+const PENDING_API_ROUTES = {
+  "GET /v1/autopilot/approvals": "Autopilot approvals (notra#3873), not deployed yet",
+  "POST /v1/autopilot/approvals/{itemId}/approve": "Autopilot approvals (notra#3873), not deployed yet",
+  "POST /v1/autopilot/approvals/{itemId}/decline": "Autopilot approvals (notra#3873), not deployed yet",
+};
 
 function normalizeSpecPath(specPath) {
   return specPath.replace(/\{[^}]+\}/g, PLACEHOLDER);
