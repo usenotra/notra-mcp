@@ -61,7 +61,7 @@ export function registerGeoCompetitorTools(server: ToolRegistry, client: NotraCl
       description:
         "Discover likely competitors for a website domain using AI. Returns the domain, its detected field, suggested competitors (name, domain, description, confidence) and the organization. Suggestions are not tracked until you add them with upsert_geo_competitor or import_geo_competitors. Results are cached per organization and domain.",
       annotations: {
-        title: "Suggest AI Search Competitors",
+        title: "Suggest Competitors for a Domain",
         readOnlyHint: false,
         openWorldHint: true,
         destructiveHint: false,

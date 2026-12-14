@@ -247,7 +247,7 @@ export function registerAutopilotTools(server: ToolRegistry, client: NotraClient
   server.tool(
     {
       name: "add_autopilot_rule",
-      description: `Add a standing rule Autopilot follows in every run, like "Never write about pricing". ${WRITE}`,
+      description: `Add a standing rule Autopilot follows in every run, like "Never write about pricing". ${WRITE} Returns status and ruleId, the id delete_autopilot_rule takes (null when the rule was not saved).`,
       annotations: {
         title: "Add Autopilot Rule",
         readOnlyHint: false,

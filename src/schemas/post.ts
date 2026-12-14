@@ -94,7 +94,9 @@ const postMetadataSchema = z.strictObject({
     .array(z.string().max(40))
     .max(12)
     .optional()
-    .describe("Replaces all tags, up to 12; duplicates are dropped case-insensitively. [] clears them."),
+    .describe(
+      "Topic tags shown with the post on its Site. Replaces all current tags; duplicates are dropped case-insensitively. [] clears them.",
+    ),
   excerpt: z
     .string()
     .max(300)

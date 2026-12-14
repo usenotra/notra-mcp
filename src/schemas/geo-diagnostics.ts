@@ -92,7 +92,7 @@ export const listGeoShelfSchema = z.object({
     .enum(["any", "open", "in_progress", "closed", "unassigned", "mine"])
     .default("any")
     .describe(
-      "Only entries whose ticket is in this state; mine is assigned to you. Any value but any lists closed tickets too.",
+      "Filter by ticket: open, in_progress, closed (won, lost or dismissed), unassigned (open with nobody assigned) or mine (open and assigned to you). any applies no ticket filter.",
     ),
   search: z
     .string()
