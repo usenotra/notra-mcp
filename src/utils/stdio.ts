@@ -41,19 +41,30 @@ function protocolHeaders(message: JsonRpcMessage, negotiated?: string): Record<s
   return headers;
 }
 
-async function readMessages(response: Response): Promise<JsonRpcMessage[]> {
+async function* readMessages(response: Response, signal: AbortSignal): AsyncGenerator<JsonRpcMessage> {
+  if (response.body && response.headers.get("content-type")?.includes("text/event-stream")) {
+    let buffer = "";
+    for await (const chunk of response.body.pipeThrough(new TextDecoderStream(), { signal })) {
+      buffer += chunk;
+      const events = buffer.split(/\r?\n\r?\n/);
+      buffer = events.pop() ?? "";
+      for (const event of events) {
+        const data = event
+          .split(/\r?\n/)
+          .filter((line) => line.startsWith("data:"))
+          .map((line) => line.slice(5))
+          .join("\n");
+        if (data.trim()) yield JSON.parse(data) as JsonRpcMessage;
+      }
+    }
+    return;
+  }
   const body = await response.text();
   if (!body.trim()) {
-    return [];
-  }
-  if (response.headers.get("content-type")?.includes("text/event-stream")) {
-    return body
-      .split("\n")
-      .filter((line) => line.startsWith("data:"))
-      .map((line) => JSON.parse(line.slice(5)) as JsonRpcMessage);
+    return;
   }
   const parsed = JSON.parse(body) as JsonRpcMessage | JsonRpcMessage[];
-  return [parsed].flat();
+  yield* [parsed].flat();
 }
 
 export function serveStdio(server: NotraMcpServer, headers: Record<string, string>): void {
@@ -100,7 +111,7 @@ export function serveStdio(server: NotraMcpServer, headers: Record<string, strin
           signal: controller.signal,
         }),
       );
-      for (const reply of await readMessages(response)) {
+      for await (const reply of readMessages(response, controller.signal)) {
         if (controller.signal.aborted) return;
         if (message.method === "initialize" && typeof reply.result?.protocolVersion === "string") {
           protocolVersion = reply.result.protocolVersion;

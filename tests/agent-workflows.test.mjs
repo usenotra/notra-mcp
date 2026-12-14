@@ -70,6 +70,8 @@ test("tool discovery names confirmations, author lookup and the Search Console h
   );
   assert.match(byName("update_post").inputSchema.properties.authorIds.description, /list_post_authors/);
   assert.match(byName("list_geo_content_gaps").description, /google or bing/);
+  assert.match(byName("list_geo_content_gaps").description, /at least half.*without competitors.*won gaps/);
+  assert.match(byName("list_geo_content_gaps").description, /page fields.*Google-only/);
   assert.match(byName("list_autopilot_findings").description, /state.*verified/);
   for (const name of ["list_geo_search_console_declining_pages", "list_geo_search_console_opportunities"]) {
     assert.match(byName(name).description, /Autopilot.*geo\/search-console/);
