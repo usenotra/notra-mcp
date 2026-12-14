@@ -130,7 +130,55 @@ const manageRoutes = {
         createdAt: "2026-12-14T08:00:00.000Z",
         updatedAt: "2026-12-14T08:00:00.000Z",
       },
+      {
+        id: "pitch-1",
+        kind: "outreach",
+        title: "Jane Doe at Tools Weekly",
+        summary: "It cites competitors",
+        action: "send",
+        pullRequestUrl: null,
+        headSha: null,
+        postId: null,
+        publishAt: null,
+        pitch: {
+          from: "owner@acme.test",
+          to: "jane@tools.example",
+          subject: "Your list",
+          body: "Hi Jane",
+          version: "0123456789abcdef",
+        },
+        createdAt: "2026-12-14T08:00:00.000Z",
+        updatedAt: "2026-12-14T08:00:00.000Z",
+      },
     ],
+  },
+  "GET /v1/autopilot/brief?date=2026-12-12": {
+    brief: {
+      id: "brief-1",
+      date: "2026-12-12",
+      headline: "One pull request waits",
+      summary: "And one pitch.",
+      sectionTitles: ["Content"],
+      createdAt: "2026-12-12T08:00:00.000Z",
+      items: [
+        {
+          id: "finding-1",
+          kind: "keywords",
+          title: "Write about AI visibility",
+          status: "proposed",
+          state: "in_review",
+          action: "merge",
+        },
+        {
+          id: "pitch-1",
+          kind: "outreach",
+          title: "Jane Doe at Tools Weekly",
+          status: "suggested",
+          state: "idea",
+          action: "send",
+        },
+      ],
+    },
   },
   "POST /v1/autopilot/approvals/finding-1/approve": {
     status: "merged",
@@ -344,11 +392,35 @@ test("does not advertise or dispatch outreach by default, even with the Autopilo
   const { result: initialized } = await rpc("initialize", initializeParams, options);
   assert.doesNotMatch(initialized.instructions, /outreach/i);
 
+  const approve = autopilotTools.find((tool) => tool.name === "approve_autopilot_item");
+  assert.ok(!approve.inputSchema.properties.action.enum.includes("send"));
+  assert.ok(!("version" in approve.inputSchema.properties));
+  for (const name of [
+    "list_autopilot_approvals",
+    "get_autopilot_brief",
+    "approve_autopilot_item",
+    "decline_autopilot_item",
+  ]) {
+    assert.doesNotMatch(autopilotTools.find((tool) => tool.name === name).description, /pitch/i);
+  }
+  const approvals = await callTool("list_autopilot_approvals", { limit: 10 }, options);
+  assert.deepEqual(
+    approvals.result.structuredContent.items.map((item) => item.id),
+    ["finding-1"],
+  );
+  const brief = await callTool("get_autopilot_brief", { date: "2026-12-12" }, options);
+  assert.deepEqual(
+    brief.result.structuredContent.brief.items.map((item) => item.id),
+    ["finding-1"],
+  );
+
   const requestCount = requests.length;
   for (const [name, args] of [
     ["list_outreach_pitches", {}],
     ["send_outreach_pitch", { pitchId: "pitch-1" }],
     ["update_autopilot_settings", { jobs: { outreach: true } }],
+    ["approve_autopilot_item", { itemId: "pitch-1", action: "send", version: "0123456789abcdef" }],
+    ["decline_autopilot_item", { itemId: "pitch-1", action: "send" }],
   ]) {
     const reply = await callTool(name, args, options);
     assert.ok(reply.error || reply.result?.isError, JSON.stringify(reply));

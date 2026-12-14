@@ -258,50 +258,64 @@ export const getAutopilotBriefSchema = z.strictObject({
     .describe("A day (YYYY-MM-DD) in the workspace's timezone for that day's latest brief. Omit for today."),
 });
 
-const approvalActionSchema = z
-  .enum(["merge", "write", "publish", "open_pull_request", "send"])
-  .describe(
-    "The item's action as list_autopilot_approvals or get_autopilot_brief showed it. Refused when the item changed since, so nothing is approved or closed unread.",
-  );
+const APPROVAL_ACTIONS = ["merge", "write", "publish", "open_pull_request", "send"] as const;
+
+function approvalActionSchema(outreachEnabled: boolean) {
+  return z
+    .enum(outreachEnabled ? APPROVAL_ACTIONS : APPROVAL_ACTIONS.filter((action) => action !== "send"))
+    .describe(
+      "The item's action as list_autopilot_approvals or get_autopilot_brief showed it. Refused when the item changed since, so nothing is approved or closed unread.",
+    );
+}
 
 export const listAutopilotApprovalsSchema = z.strictObject({
   limit: z.number().int().min(1).max(100).optional().describe("Newest first; default 25, at most 100."),
 });
 
-const approvalItemSchema = z.strictObject({
-  itemId: longIdSchema.describe("An item's id from list_autopilot_approvals or get_autopilot_brief."),
-  action: approvalActionSchema,
-});
+function approvalItemSchema(outreachEnabled: boolean) {
+  return z.strictObject({
+    itemId: longIdSchema.describe("An item's id from list_autopilot_approvals or get_autopilot_brief."),
+    action: approvalActionSchema(outreachEnabled),
+  });
+}
 
-export const approveAutopilotItemSchema = approvalItemSchema.extend({
-  headSha: z
-    .string()
-    .trim()
-    .min(7)
-    .max(64)
-    .optional()
-    .describe(
-      "For merge: the commit you reviewed, headSha from list_autopilot_approvals or get_autopilot_finding. The merge is refused if the branch moved past it; without it, only the commit Autopilot pushed is merged.",
-    ),
-  version: z
-    .string()
-    .trim()
-    .min(1)
-    .max(64)
-    .optional()
-    .describe(
-      "For send, required: pitch.version from list_autopilot_approvals, so only the text, address and mailbox the user read go out.",
-    ),
-});
+const approvalHeadShaSchema = z
+  .string()
+  .trim()
+  .min(7)
+  .max(64)
+  .optional()
+  .describe(
+    "For merge: the commit you reviewed, headSha from list_autopilot_approvals or get_autopilot_finding. The merge is refused if the branch moved past it; without it, only the commit Autopilot pushed is merged.",
+  );
 
-export const declineAutopilotItemSchema = approvalItemSchema.extend({
-  reason: z
-    .string()
-    .trim()
-    .max(300)
-    .optional()
-    .describe("Why, in the user's words. A stated preference becomes a standing rule."),
-});
+export function approveAutopilotItemSchema(outreachEnabled: boolean) {
+  const schema = approvalItemSchema(outreachEnabled).extend({ headSha: approvalHeadShaSchema });
+  return outreachEnabled
+    ? schema.extend({
+        version: z
+          .string()
+          .trim()
+          .min(1)
+          .max(64)
+          .optional()
+          .describe(
+            "For send, required: pitch.version from list_autopilot_approvals, so only the text, address and mailbox the user read go out.",
+          ),
+      })
+    : schema;
+}
+
+export function declineAutopilotItemSchema(outreachEnabled: boolean) {
+  return approvalItemSchema(outreachEnabled).extend({
+    reason: z
+      .string()
+      .trim()
+      .max(300)
+      .optional()
+      .describe("Why, in the user's words. A stated preference becomes a standing rule."),
+  });
+}
 
 const pitchIdSchema = z
   .string()

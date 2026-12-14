@@ -31,6 +31,13 @@ const READ =
   "Requires autopilot.read, through OAuth, an account API key with a selected workspace, or an organization API key; an organization key sees canManage false.";
 const WRITE =
   "Requires a workspace owner or admin, through OAuth or an account API key with a selected workspace, and autopilot.write; organization API keys are refused.";
+/** Without the outreach opt-in, pitches stay out of what the approval tools read. */
+function withoutPitches(items: unknown) {
+  return Array.isArray(items)
+    ? items.filter((item) => (item as { kind?: unknown } | null)?.kind !== "outreach")
+    : items;
+}
+
 const RUN =
   "Requires autopilot.write: a workspace owner or admin through OAuth or an account API key with a selected workspace, or an organization API key an owner or admin granted autopilot.write.";
 
@@ -335,24 +342,37 @@ export function registerAutopilotTools(server: ToolRegistry, client: NotraClient
       inputSchema: shareJsonSchema(getAutopilotBriefSchema),
       outputSchema: shareJsonSchema(apiOutputSchema("getAutopilotBrief")),
     },
-    (params) => handleError(() => client.getAutopilotBrief(params)),
+    (params) =>
+      handleError(async () => {
+        const result = await client.getAutopilotBrief(params);
+        const brief = result.brief as { items?: unknown } | null | undefined;
+        return outreachEnabled || !brief
+          ? result
+          : { ...result, brief: { ...brief, items: withoutPitches(brief.items) } };
+      }),
   );
 
   server.tool(
     {
       name: "list_autopilot_approvals",
-      description: `List everything that waits for the user's yes or no, newest first, also from earlier briefs: pull requests to merge, drafts to publish or open as a pull request, ideas to write and outreach pitches to send. Each item's action says what approve_autopilot_item does with it; a pitch also shows exactly what it sends. Pitches for a contact form stay in Notra. Show the user the items before approving any. ${READ} Organization API keys see no pitches.`,
+      description: outreachEnabled
+        ? `List everything that waits for the user's yes or no, newest first, also from earlier briefs: pull requests to merge, drafts to publish or open as a pull request, ideas to write and outreach pitches to send. Each item's action says what approve_autopilot_item does with it; a pitch also shows exactly what it sends. Pitches for a contact form stay in Notra. Show the user the items before approving any. ${READ} Organization API keys see no pitches.`
+        : `List everything that waits for the user's yes or no, newest first, also from earlier briefs: pull requests to merge, drafts to publish or open as a pull request and ideas to write. Each item's action says what approve_autopilot_item does with it. Show the user the items before approving any. ${READ}`,
       annotations: { title: "List Autopilot Approvals", ...readOnly },
       inputSchema: shareJsonSchema(listAutopilotApprovalsSchema),
       outputSchema: shareJsonSchema(apiOutputSchema("listAutopilotApprovals")),
     },
-    (params) => handleError(() => client.listAutopilotApprovals(params)),
+    (params) =>
+      handleError(async () => {
+        const result = await client.listAutopilotApprovals(params);
+        return outreachEnabled ? result : { ...result, items: withoutPitches(result.items) };
+      }),
   );
 
   server.tool(
     {
       name: "approve_autopilot_item",
-      description: `Approve one item exactly as its button in the daily brief does. merge: merges the pull request, which publishes it on the live site. write: writes the idea, using AI credits. publish: publishes the draft in Notra. open_pull_request: opens a pull request from the draft. send: sends the outreach pitch shown in list_autopilot_approvals at the recipient's next weekday morning; pass its pitch.version. Pass the action you read; the call is refused with 409 when the item changed since, so read it again then. One item per call. Get explicit user confirmation for each item first. ${WRITE}`,
+      description: `Approve one item exactly as its button in the daily brief does. merge: merges the pull request, which publishes it on the live site. write: writes the idea, using AI credits. publish: publishes the draft in Notra. open_pull_request: opens a pull request from the draft.${outreachEnabled ? " send: sends the outreach pitch shown in list_autopilot_approvals at the recipient's next weekday morning; pass its pitch.version." : ""} Pass the action you read; the call is refused with 409 when the item changed since, so read it again then. One item per call. Get explicit user confirmation for each item first. ${WRITE}`,
       annotations: {
         title: "Approve Autopilot Item",
         readOnlyHint: false,
@@ -360,7 +380,7 @@ export function registerAutopilotTools(server: ToolRegistry, client: NotraClient
         destructiveHint: true,
         idempotentHint: false,
       },
-      inputSchema: shareJsonSchema(approveAutopilotItemSchema),
+      inputSchema: shareJsonSchema(approveAutopilotItemSchema(outreachEnabled)),
       outputSchema: shareJsonSchema(apiOutputSchema("approveAutopilotItem")),
     },
     ({ itemId, ...body }) => handleError(() => client.approveAutopilotItem(itemId, body)),
@@ -369,7 +389,7 @@ export function registerAutopilotTools(server: ToolRegistry, client: NotraClient
   server.tool(
     {
       name: "decline_autopilot_item",
-      description: `Decline one waiting item as Close in the daily brief does: drops the idea, or closes its pull request on GitHub or its outreach pitch. Pass the action you read; the call is refused with 409 when the item changed since. A reason that states a preference becomes a standing rule. Get explicit user confirmation first. ${WRITE}`,
+      description: `Decline one waiting item as Close in the daily brief does: drops the idea, or closes its pull request on GitHub${outreachEnabled ? " or its outreach pitch" : ""}. Pass the action you read; the call is refused with 409 when the item changed since. A reason that states a preference becomes a standing rule. Get explicit user confirmation first. ${WRITE}`,
       annotations: {
         title: "Decline Autopilot Item",
         readOnlyHint: false,
@@ -377,7 +397,7 @@ export function registerAutopilotTools(server: ToolRegistry, client: NotraClient
         destructiveHint: true,
         idempotentHint: true,
       },
-      inputSchema: shareJsonSchema(declineAutopilotItemSchema),
+      inputSchema: shareJsonSchema(declineAutopilotItemSchema(outreachEnabled)),
       outputSchema: shareJsonSchema(apiOutputSchema("declineAutopilotItem")),
     },
     ({ itemId, ...body }) => handleError(() => client.declineAutopilotItem(itemId, body)),
