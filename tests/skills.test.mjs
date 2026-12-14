@@ -212,6 +212,13 @@ test("skill methods refuse missing and invalid keys like every other endpoint", 
   }
 });
 
+test("a body with a byte order mark still gets the key check", async () => {
+  const init = requestInit("skills/list", {}, { key: "garbage-key" });
+  const response = await fetch(url, { ...init, body: `\uFEFF${init.body}` });
+  assert.notEqual(response.status, 200);
+  assert.doesNotMatch(await response.text(), /skill:\/\//);
+});
+
 test("a valid key is checked once, then remembered", async () => {
   const before = keyChecks.filter((token) => token === VALID_KEY).length;
   await rpc("skills/list", {});
@@ -281,4 +288,21 @@ test("stdio serves the skills from any working directory", async () => {
   assert.equal(code, 0);
   const reply = JSON.parse(stdout.trim().split("\n")[0]);
   assert.deepEqual(reply.result.skills.map((skill) => skill.frontmatter.name).sort(), SKILLS);
+});
+
+test("stdio answers a refused skill request with its own ID", async () => {
+  const child = execFile(process.execPath, [path.join(ROOT, "build/index.js")], {
+    cwd: tmpdir(),
+    env: { ...process.env, NOTRA_API_KEY: "garbage-key", NOTRA_MCP_TOOLSETS: "", NOTRA_API_BASE: apiUrl },
+    timeout: 10_000,
+  });
+  child.stdin.end(`${JSON.stringify({ jsonrpc: "2.0", id: 7, method: "skills/list" })}\n`);
+  let stdout = "";
+  child.stdout.on("data", (chunk) => (stdout += chunk));
+  const [code] = await once(child, "exit");
+  assert.equal(code, 0);
+  const reply = JSON.parse(stdout.trim().split("\n")[0]);
+  assert.equal(reply.id, 7);
+  assert.match(reply.error.message, /Invalid API key/);
+  assert.doesNotMatch(stdout, /skill:\/\//);
 });
