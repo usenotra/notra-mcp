@@ -420,9 +420,12 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
       status: {
         type: "string",
         enum: ["added", "duplicate"],
-        description: "duplicate: an equal rule was already there",
+        description: "added: the rule was saved. duplicate: an equal rule was already there",
       },
-      ruleId: { type: ["string", "null"] },
+      ruleId: {
+        type: ["string", "null"],
+        description: "The rule's id, for deleting it later; null when it was not saved",
+      },
     },
     required: ["status", "ruleId"],
   },
@@ -519,9 +522,11 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
           { type: "string", enum: ["suggested", "open", "proposed", "merged", "dismissed", "expired", "failed"] },
           { type: "string", enum: ["writing"] },
         ],
+        description:
+          "The finding's status after the action, such as merged, dismissed or proposed; writing while a run writes it",
       },
       runId: { type: ["string", "null"], description: "The run writing it, after write" },
-      pullRequestUrl: { type: ["string", "null"] },
+      pullRequestUrl: { type: ["string", "null"], description: "The finding's pull request, when it has one" },
       rule: { type: ["string", "null"], description: "The standing rule learned from a dismissal reason" },
       scheduledAt: {
         type: ["string", "null"],
@@ -2413,9 +2418,11 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
           { type: "string", enum: ["suggested", "open", "proposed", "merged", "dismissed", "expired", "failed"] },
           { type: "string", enum: ["writing"] },
         ],
+        description:
+          "The finding's status after the action, such as merged, dismissed or proposed; writing while a run writes it",
       },
       runId: { type: ["string", "null"], description: "The run writing it, after write" },
-      pullRequestUrl: { type: ["string", "null"] },
+      pullRequestUrl: { type: ["string", "null"], description: "The finding's pull request, when it has one" },
       rule: { type: ["string", "null"], description: "The standing rule learned from a dismissal reason" },
       scheduledAt: {
         type: ["string", "null"],
@@ -2907,9 +2914,11 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
           { type: "string", enum: ["suggested", "open", "proposed", "merged", "dismissed", "expired", "failed"] },
           { type: "string", enum: ["writing"] },
         ],
+        description:
+          "The finding's status after the action, such as merged, dismissed or proposed; writing while a run writes it",
       },
       runId: { type: ["string", "null"], description: "The run writing it, after write" },
-      pullRequestUrl: { type: ["string", "null"] },
+      pullRequestUrl: { type: ["string", "null"], description: "The finding's pull request, when it has one" },
       rule: { type: ["string", "null"], description: "The standing rule learned from a dismissal reason" },
     },
     required: ["status"],
@@ -3282,7 +3291,7 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
       finding: {
         type: "object",
         properties: {
-          id: { type: "string" },
+          id: { type: "string", description: "Finding id, for the finding tools and routes" },
           kind: {
             type: "string",
             enum: [
@@ -3298,10 +3307,13 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
               "landing",
               "outreach",
             ],
+            description: "The automation that produced it",
           },
           status: {
             type: "string",
             enum: ["suggested", "open", "proposed", "merged", "dismissed", "expired", "failed"],
+            description:
+              "suggested: an idea not written yet. open: being written. proposed: a pull request or draft waits for review. merged: merged or published. dismissed: a person turned it down. expired: a stale draft that was closed. failed: Autopilot could not finish it",
           },
           state: {
             type: "string",
@@ -3309,15 +3321,18 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
             description:
               "What it means for you, as the dashboard's review list shows it. idea: not written yet. writing. in_review: an open pull request or a draft waiting in Notra. published: merged or published, not measured yet. verified: merged and it earned citations or clicks. not_moving: merged and it didn't. closed. failed",
           },
-          title: { type: "string" },
-          pullRequestUrl: { type: ["string", "null"] },
+          title: { type: "string", description: "What the change is about" },
+          pullRequestUrl: {
+            type: ["string", "null"],
+            description: "The GitHub pull request with the change, null before one exists",
+          },
           publishAt: {
             type: ["string", "null"],
             format: "date-time",
             description: "When Autopilot publishes it on its own, if it will",
           },
-          createdAt: { type: "string", format: "date-time" },
-          updatedAt: { type: "string", format: "date-time" },
+          createdAt: { type: "string", format: "date-time", description: "When Autopilot created the finding" },
+          updatedAt: { type: "string", format: "date-time", description: "When the finding last changed" },
           summary: { type: "string", description: "Why Autopilot picked it" },
           repository: { type: ["string", "null"] },
           pullRequestNumber: { type: ["integer", "null"] },
@@ -3375,19 +3390,47 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
       run: {
         type: "object",
         properties: {
-          id: { type: "string" },
-          trigger: { type: "string", enum: ["manual", "cron", "onboarding", "github", "suggestion", "slack"] },
-          status: { type: "string", enum: ["running", "completed", "failed", "stopped", "skipped"] },
-          workflowKey: { type: ["string", "null"] },
+          id: { type: "string", description: "Run id, for reading or stopping the run" },
+          trigger: {
+            type: "string",
+            enum: ["manual", "cron", "onboarding", "github", "suggestion", "slack"],
+            description:
+              "What started it: manual (a person or agent), cron (the daily schedule), onboarding, github (a @notra mention or a merge), suggestion (writing a dashboard suggestion) or slack. workflowKey says which automations ran",
+          },
+          status: {
+            type: "string",
+            enum: ["running", "completed", "failed", "stopped", "skipped"],
+            description:
+              "running, completed, failed, stopped (a person stopped it) or skipped (a scheduled run that never started, for example with no credits left)",
+          },
+          workflowKey: {
+            type: ["string", "null"],
+            description:
+              "Which automations ran: autopilot.daily for all enabled ones, a single built-in automation such as autopilot.readiness, or autopilot.custom.<id> for a custom workflow",
+          },
           headline: { type: ["string", "null"], description: "What a single-item run was about" },
           outcome: { type: ["string", "null"], description: "What it came to" },
-          findings: { type: ["integer", "null"] },
-          proposed: { type: ["integer", "null"] },
-          failed: { type: ["integer", "null"] },
-          insights: { type: "array", items: { type: "string" } },
-          error: { type: ["string", "null"] },
-          startedAt: { type: "string", format: "date-time" },
-          finishedAt: { type: ["string", "null"], format: "date-time" },
+          findings: {
+            type: ["integer", "null"],
+            description: "Findings the run created; null when it recorded no summary",
+          },
+          proposed: {
+            type: ["integer", "null"],
+            description: "Findings it turned into a pull request or draft for review",
+          },
+          failed: { type: ["integer", "null"], description: "Findings it could not finish" },
+          insights: {
+            type: "array",
+            items: { type: "string" },
+            description: "Short notes the run recorded about what it found",
+          },
+          error: { type: ["string", "null"], description: "Why the run failed, if it did" },
+          startedAt: { type: "string", format: "date-time", description: "When the run started" },
+          finishedAt: {
+            type: ["string", "null"],
+            format: "date-time",
+            description: "When it ended; null while it runs",
+          },
         },
         required: [
           "id",
@@ -3404,16 +3447,21 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
           "startedAt",
           "finishedAt",
         ],
+        description: "The run's summary",
       },
       events: {
         type: "array",
         items: {
           type: "object",
           properties: {
-            job: { type: ["string", "null"] },
-            level: { type: "string", enum: ["info", "skip", "decision", "action", "error"] },
-            message: { type: "string" },
-            at: { type: "string", format: "date-time" },
+            job: { type: ["string", "null"], description: "The automation that logged it; null for the run itself" },
+            level: {
+              type: "string",
+              enum: ["info", "skip", "decision", "action", "error"],
+              description: "info, skip (something passed over), decision, action (a change made) or error",
+            },
+            message: { type: "string", description: "What happened" },
+            at: { type: "string", format: "date-time", description: "When it happened" },
           },
           required: ["job", "level", "message", "at"],
         },
@@ -4555,7 +4603,7 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
   getGeoBingWebmaster: {
     type: "object",
     properties: {
-      connected: { type: "boolean" },
+      connected: { type: "boolean", description: "Whether the project has this search engine connected." },
       status: {
         type: ["string", "null"],
         enum: ["active", "reauth_required", null],
@@ -4563,20 +4611,31 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
           "`reauth_required` means the account owner has to reconnect in the dashboard. Null while nothing is connected.",
       },
       siteUrl: { type: ["string", "null"], description: "The property or site this project reads from." },
-      lastSyncedAt: { type: ["string", "null"] },
-      lastError: { type: ["string", "null"] },
+      lastSyncedAt: {
+        type: ["string", "null"],
+        description:
+          "When the last successful sync finished, as an ISO timestamp. A failed sync leaves it unchanged. Null before the first successful sync.",
+      },
+      lastError: {
+        type: ["string", "null"],
+        description:
+          "The error stored from a failed sync, or null. A failure that needs reconnecting shows in status instead, so null alone does not mean the last sync succeeded.",
+      },
       queries: {
         type: "array",
         items: {
           type: "object",
           properties: {
-            query: { type: "string" },
-            clicks: { type: "number" },
-            impressions: { type: "number" },
+            query: { type: "string", description: "The search query." },
+            clicks: { type: "number", description: "Clicks to the site from this query over the sync window." },
+            impressions: {
+              type: "number",
+              description: "Times the site appeared for this query over the sync window.",
+            },
             position: { type: "number", description: "Average ranking position." },
             page: { type: "string", description: "The page shown most often for this query." },
-            pagePosition: { type: "number" },
-            pageImpressions: { type: "number" },
+            pagePosition: { type: "number", description: "Average position of `page` for this query." },
+            pageImpressions: { type: "number", description: "Impressions of `page` for this query." },
             aiImpressions: {
               type: "number",
               description: "Impressions in Google AI Overviews and AI Mode over the same window. Google only.",
@@ -6301,7 +6360,7 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
   getGeoSearchConsole: {
     type: "object",
     properties: {
-      connected: { type: "boolean" },
+      connected: { type: "boolean", description: "Whether the project has this search engine connected." },
       status: {
         type: ["string", "null"],
         enum: ["active", "reauth_required", null],
@@ -6309,20 +6368,31 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
           "`reauth_required` means the account owner has to reconnect in the dashboard. Null while nothing is connected.",
       },
       siteUrl: { type: ["string", "null"], description: "The property or site this project reads from." },
-      lastSyncedAt: { type: ["string", "null"] },
-      lastError: { type: ["string", "null"] },
+      lastSyncedAt: {
+        type: ["string", "null"],
+        description:
+          "When the last successful sync finished, as an ISO timestamp. A failed sync leaves it unchanged. Null before the first successful sync.",
+      },
+      lastError: {
+        type: ["string", "null"],
+        description:
+          "The error stored from a failed sync, or null. A failure that needs reconnecting shows in status instead, so null alone does not mean the last sync succeeded.",
+      },
       queries: {
         type: "array",
         items: {
           type: "object",
           properties: {
-            query: { type: "string" },
-            clicks: { type: "number" },
-            impressions: { type: "number" },
+            query: { type: "string", description: "The search query." },
+            clicks: { type: "number", description: "Clicks to the site from this query over the sync window." },
+            impressions: {
+              type: "number",
+              description: "Times the site appeared for this query over the sync window.",
+            },
             position: { type: "number", description: "Average ranking position." },
             page: { type: "string", description: "The page shown most often for this query." },
-            pagePosition: { type: "number" },
-            pageImpressions: { type: "number" },
+            pagePosition: { type: "number", description: "Average position of `page` for this query." },
+            pageImpressions: { type: "number", description: "Impressions of `page` for this query." },
             aiImpressions: {
               type: "number",
               description: "Impressions in Google AI Overviews and AI Mode over the same window. Google only.",
@@ -6364,13 +6434,13 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
       performance: {
         type: ["object", "null"],
         properties: {
-          startDate: { type: "string" },
-          endDate: { type: "string" },
+          startDate: { type: "string", description: "First day of the reported window, YYYY-MM-DD." },
+          endDate: { type: "string", description: "Last day of the reported window, YYYY-MM-DD." },
           generativeAi: {
             type: "object",
             properties: {
-              clicks: { type: "number" },
-              impressions: { type: "number" },
+              clicks: { type: "number", description: "Clicks to the site." },
+              impressions: { type: "number", description: "Times the site appeared in results." },
               ctr: { type: "number", description: "Click-through rate from 0 to 1." },
             },
             required: ["clicks", "impressions", "ctr"],
@@ -6379,8 +6449,8 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
           overall: {
             type: "object",
             properties: {
-              clicks: { type: "number" },
-              impressions: { type: "number" },
+              clicks: { type: "number", description: "Clicks to the site." },
+              impressions: { type: "number", description: "Times the site appeared in results." },
               ctr: { type: "number", description: "Click-through rate from 0 to 1." },
             },
             required: ["clicks", "impressions", "ctr"],
@@ -6391,21 +6461,22 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
             items: {
               type: "object",
               properties: {
-                clicks: { type: "number" },
-                impressions: { type: "number" },
+                clicks: { type: "number", description: "Clicks to the site." },
+                impressions: { type: "number", description: "Times the site appeared in results." },
                 ctr: { type: "number", description: "Click-through rate from 0 to 1." },
                 key: { type: "string", description: "The page URL or search query." },
               },
               required: ["clicks", "impressions", "ctr", "key"],
             },
+            description: "Pages that appeared in AI Overviews or AI Mode, with their totals.",
           },
           queries: {
             type: ["array", "null"],
             items: {
               type: "object",
               properties: {
-                clicks: { type: "number" },
-                impressions: { type: "number" },
+                clicks: { type: "number", description: "Clicks to the site." },
+                impressions: { type: "number", description: "Times the site appeared in results." },
                 ctr: { type: "number", description: "Click-through rate from 0 to 1." },
                 key: { type: "string", description: "The page URL or search query." },
               },
@@ -6415,6 +6486,8 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
           },
         },
         required: ["startDate", "endDate", "generativeAi", "overall", "pages", "queries"],
+        description:
+          "Null when Search Console is not connected, has no property, needs reconnecting or Google Search data is off.",
       },
       organization: {
         type: "object",
@@ -10939,9 +11012,11 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
           { type: "string", enum: ["suggested", "open", "proposed", "merged", "dismissed", "expired", "failed"] },
           { type: "string", enum: ["writing"] },
         ],
+        description:
+          "The finding's status after the action, such as merged, dismissed or proposed; writing while a run writes it",
       },
       runId: { type: ["string", "null"], description: "The run writing it, after write" },
-      pullRequestUrl: { type: ["string", "null"] },
+      pullRequestUrl: { type: ["string", "null"], description: "The finding's pull request, when it has one" },
       rule: { type: ["string", "null"], description: "The standing rule learned from a dismissal reason" },
     },
     required: ["status"],
@@ -11754,7 +11829,7 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
         items: {
           type: "object",
           properties: {
-            id: { type: "string" },
+            id: { type: "string", description: "Finding id, for the finding tools and routes" },
             kind: {
               type: "string",
               enum: [
@@ -11770,10 +11845,13 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
                 "landing",
                 "outreach",
               ],
+              description: "The automation that produced it",
             },
             status: {
               type: "string",
               enum: ["suggested", "open", "proposed", "merged", "dismissed", "expired", "failed"],
+              description:
+                "suggested: an idea not written yet. open: being written. proposed: a pull request or draft waits for review. merged: merged or published. dismissed: a person turned it down. expired: a stale draft that was closed. failed: Autopilot could not finish it",
             },
             state: {
               type: "string",
@@ -11781,18 +11859,22 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
               description:
                 "What it means for you, as the dashboard's review list shows it. idea: not written yet. writing. in_review: an open pull request or a draft waiting in Notra. published: merged or published, not measured yet. verified: merged and it earned citations or clicks. not_moving: merged and it didn't. closed. failed",
             },
-            title: { type: "string" },
-            pullRequestUrl: { type: ["string", "null"] },
+            title: { type: "string", description: "What the change is about" },
+            pullRequestUrl: {
+              type: ["string", "null"],
+              description: "The GitHub pull request with the change, null before one exists",
+            },
             publishAt: {
               type: ["string", "null"],
               format: "date-time",
               description: "When Autopilot publishes it on its own, if it will",
             },
-            createdAt: { type: "string", format: "date-time" },
-            updatedAt: { type: "string", format: "date-time" },
+            createdAt: { type: "string", format: "date-time", description: "When Autopilot created the finding" },
+            updatedAt: { type: "string", format: "date-time", description: "When the finding last changed" },
           },
           required: ["id", "kind", "status", "state", "title", "pullRequestUrl", "publishAt", "createdAt", "updatedAt"],
         },
+        description: "Matching findings, newest first",
       },
     },
     required: ["findings"],
@@ -11805,19 +11887,47 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
         items: {
           type: "object",
           properties: {
-            id: { type: "string" },
-            trigger: { type: "string", enum: ["manual", "cron", "onboarding", "github", "suggestion", "slack"] },
-            status: { type: "string", enum: ["running", "completed", "failed", "stopped", "skipped"] },
-            workflowKey: { type: ["string", "null"] },
+            id: { type: "string", description: "Run id, for reading or stopping the run" },
+            trigger: {
+              type: "string",
+              enum: ["manual", "cron", "onboarding", "github", "suggestion", "slack"],
+              description:
+                "What started it: manual (a person or agent), cron (the daily schedule), onboarding, github (a @notra mention or a merge), suggestion (writing a dashboard suggestion) or slack. workflowKey says which automations ran",
+            },
+            status: {
+              type: "string",
+              enum: ["running", "completed", "failed", "stopped", "skipped"],
+              description:
+                "running, completed, failed, stopped (a person stopped it) or skipped (a scheduled run that never started, for example with no credits left)",
+            },
+            workflowKey: {
+              type: ["string", "null"],
+              description:
+                "Which automations ran: autopilot.daily for all enabled ones, a single built-in automation such as autopilot.readiness, or autopilot.custom.<id> for a custom workflow",
+            },
             headline: { type: ["string", "null"], description: "What a single-item run was about" },
             outcome: { type: ["string", "null"], description: "What it came to" },
-            findings: { type: ["integer", "null"] },
-            proposed: { type: ["integer", "null"] },
-            failed: { type: ["integer", "null"] },
-            insights: { type: "array", items: { type: "string" } },
-            error: { type: ["string", "null"] },
-            startedAt: { type: "string", format: "date-time" },
-            finishedAt: { type: ["string", "null"], format: "date-time" },
+            findings: {
+              type: ["integer", "null"],
+              description: "Findings the run created; null when it recorded no summary",
+            },
+            proposed: {
+              type: ["integer", "null"],
+              description: "Findings it turned into a pull request or draft for review",
+            },
+            failed: { type: ["integer", "null"], description: "Findings it could not finish" },
+            insights: {
+              type: "array",
+              items: { type: "string" },
+              description: "Short notes the run recorded about what it found",
+            },
+            error: { type: ["string", "null"], description: "Why the run failed, if it did" },
+            startedAt: { type: "string", format: "date-time", description: "When the run started" },
+            finishedAt: {
+              type: ["string", "null"],
+              format: "date-time",
+              description: "When it ended; null while it runs",
+            },
           },
           required: [
             "id",
@@ -11835,6 +11945,7 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
             "finishedAt",
           ],
         },
+        description: "Runs, newest first",
       },
     },
     required: ["runs"],
@@ -17645,9 +17756,11 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
           { type: "string", enum: ["suggested", "open", "proposed", "merged", "dismissed", "expired", "failed"] },
           { type: "string", enum: ["writing"] },
         ],
+        description:
+          "The finding's status after the action, such as merged, dismissed or proposed; writing while a run writes it",
       },
       runId: { type: ["string", "null"], description: "The run writing it, after write" },
-      pullRequestUrl: { type: ["string", "null"] },
+      pullRequestUrl: { type: ["string", "null"], description: "The finding's pull request, when it has one" },
       rule: { type: ["string", "null"], description: "The standing rule learned from a dismissal reason" },
     },
     required: ["status"],
@@ -18637,7 +18750,11 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
       "mcp",
     ],
   },
-  replyToPostComment: { type: "object", properties: { id: { type: "string" } }, required: ["id"] },
+  replyToPostComment: {
+    type: "object",
+    properties: { id: { type: "string", description: "ID of the reply that was posted" } },
+    required: ["id"],
+  },
   reportGeoContentAgentFailure: {
     type: "object",
     properties: {
@@ -18676,9 +18793,11 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
           { type: "string", enum: ["suggested", "open", "proposed", "merged", "dismissed", "expired", "failed"] },
           { type: "string", enum: ["writing"] },
         ],
+        description:
+          "The finding's status after the action, such as merged, dismissed or proposed; writing while a run writes it",
       },
       runId: { type: ["string", "null"], description: "The run writing it, after write" },
-      pullRequestUrl: { type: ["string", "null"] },
+      pullRequestUrl: { type: ["string", "null"], description: "The finding's pull request, when it has one" },
       rule: { type: ["string", "null"], description: "The standing rule learned from a dismissal reason" },
     },
     required: ["status"],
@@ -18686,7 +18805,7 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
   resolvePostComments: {
     type: "object",
     properties: {
-      resolved: { type: "array", items: { type: "string" } },
+      resolved: { type: "array", items: { type: "string" }, description: "IDs of the threads this call resolved" },
       skipped: {
         type: "array",
         items: { type: "string" },
@@ -19345,13 +19464,26 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
     },
     required: ["pitch", "scheduledAt"],
   },
-  setAutopilotWorkflowEnabled: { type: "object", properties: { enabled: { type: "boolean" } }, required: ["enabled"] },
+  setAutopilotWorkflowEnabled: {
+    type: "object",
+    properties: {
+      enabled: { type: "boolean", description: "Whether the workflow now runs with the daily Autopilot run" },
+    },
+    required: ["enabled"],
+  },
   startAutopilotRun: {
     type: "object",
-    properties: { runId: { type: "string" }, alreadyRunning: { type: "boolean" } },
+    properties: {
+      runId: { type: "string", description: "The run's id, for reading or stopping it" },
+      alreadyRunning: { type: "boolean", description: "true when a run was already going and runId names that run" },
+    },
     required: ["runId", "alreadyRunning"],
   },
-  startAutopilotWorkflowRun: { type: "object", properties: { runId: { type: "string" } }, required: ["runId"] },
+  startAutopilotWorkflowRun: {
+    type: "object",
+    properties: { runId: { type: "string", description: "The started run's id, for stopping it" } },
+    required: ["runId"],
+  },
   startGeoAgentReadinessScan: {
     type: "object",
     properties: {
@@ -19965,7 +20097,7 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
   updateAutopilotSettings: {
     type: "object",
     properties: {
-      success: { type: "boolean", enum: [true] },
+      success: { type: "boolean", enum: [true], description: "Always true once the settings are saved" },
       note: { type: "string", description: "Something the caller should tell the person" },
     },
     required: ["success"],
@@ -22284,9 +22416,11 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
           { type: "string", enum: ["suggested", "open", "proposed", "merged", "dismissed", "expired", "failed"] },
           { type: "string", enum: ["writing"] },
         ],
+        description:
+          "The finding's status after the action, such as merged, dismissed or proposed; writing while a run writes it",
       },
       runId: { type: ["string", "null"], description: "The run writing it, after write" },
-      pullRequestUrl: { type: ["string", "null"] },
+      pullRequestUrl: { type: ["string", "null"], description: "The finding's pull request, when it has one" },
       rule: { type: ["string", "null"], description: "The standing rule learned from a dismissal reason" },
     },
     required: ["status"],
