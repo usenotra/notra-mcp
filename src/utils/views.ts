@@ -1,6 +1,5 @@
 import { readFileSync } from "node:fs";
 import type { ViewsManifest } from "mcp-use";
-import { getMcpResourceUrl, getOAuthConfig } from "./oauth-config.js";
 
 export function loadViewsManifest(): ViewsManifest | undefined {
   try {
@@ -13,7 +12,7 @@ export function loadViewsManifest(): ViewsManifest | undefined {
 
 export function chartView(name: string, description: string, invoking: string, invoked: string) {
   return {
-    view: { name, description, domain: new URL(getMcpResourceUrl(getOAuthConfig())).origin, prefersBorder: true },
+    view: { name, description, prefersBorder: true },
     _meta: { "openai/toolInvocation/invoking": invoking, "openai/toolInvocation/invoked": invoked },
   };
 }

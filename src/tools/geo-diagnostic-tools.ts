@@ -250,7 +250,7 @@ export function registerGeoDiagnosticTools(server: ToolRegistry, client: NotraCl
         title: "Update GEO Shelf Space Page",
         readOnlyHint: false,
         openWorldHint: false,
-        destructiveHint: false,
+        destructiveHint: true,
         idempotentHint: true,
       },
       inputSchema: shareJsonSchema(updateGeoShelfEntrySchema),

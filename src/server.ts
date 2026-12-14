@@ -56,6 +56,7 @@ import { createOAuthProvider } from "./utils/oauth-provider.js";
 import { selectRequestOrganization } from "./utils/organization.js";
 import { getOrganizationScope, getRequestAuth, getRequestToolsets, runInRequestScope } from "./utils/request-scope.js";
 import { loadViewsManifest } from "./utils/views.js";
+import { acceptSnakeCaseInput } from "./utils/snake-case-input.js";
 
 export const SERVER_VERSION = "1.6.0";
 
@@ -176,7 +177,7 @@ export function createServer(options: CreateServerOptions = {}): NotraMcpServer 
     const registry: ToolRegistry = {
       tool: (definition, callback) => {
         toolOwners.set(definition.name, toolset);
-        return server.tool(definition, callback);
+        return server.tool({ ...definition, inputSchema: acceptSnakeCaseInput(definition.inputSchema) }, callback);
       },
     };
     for (const registrar of registrars) registrar(registry, client);

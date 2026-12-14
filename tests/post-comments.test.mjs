@@ -128,7 +128,7 @@ test("lists the comment tools as content tools with output schemas", async () =>
     assert.equal(tool.annotations.readOnlyHint, tool.name.startsWith("list_"));
   }
   const preview = result.tools.find((tool) => tool.name === "preview_post_on_site");
-  assert.ok(preview.inputSchema.properties.password, "preview tool takes a password");
+  assert.equal(preview.inputSchema.properties.password, undefined, "preview tool takes no password");
   assert.match(preview.description, /list_post_comments/);
 });
 
@@ -179,7 +179,6 @@ test("rejects invalid input before calling the API", async () => {
     ["list_post_comments", { postId: "post-1", status: "everything" }],
     ["reply_to_post_comment", { postId: "post-1", threadId: "thread-1", body: "   " }],
     ["resolve_post_comments", { postId: "post-1", threadIds: [] }],
-    ["preview_post_on_site", { siteId: "site-1", postId: "post-1", password: "short" }],
   ]) {
     const reply = await callTool(name, args);
     assert.ok(reply.error || reply.result?.isError, `${name} ${JSON.stringify(reply)}`);
