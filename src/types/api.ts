@@ -73,9 +73,38 @@ export interface PostResponse {
   post: Post | null;
 }
 
+/** Latest background sync of a post's edits to GitHub. */
+interface PostGitHubSync {
+  jobId: string;
+  status: "queued" | "running" | "succeeded" | "failed";
+  error: string | null;
+  skipped: boolean;
+  pullRequestNumber: number | null;
+  pullRequestUrl: string | null;
+  nextAttemptAt: string | null;
+  updatedAt: string;
+}
+
+/** GET and PATCH /v1/posts/{postId}. */
+export interface PostWithSyncResponse extends PostResponse {
+  githubSync: PostGitHubSync | null;
+}
+
 export interface PostDeleteResponse {
   id: string;
   organization: Organization;
+}
+
+/** Site metadata of a blog post or changelog. Omitted fields keep their current value on update and their defaults on create. */
+interface PostMetadataInput {
+  coverImage?: { url: string; alt?: string } | null;
+  tags?: string[];
+  excerpt?: string | null;
+  authorIds?: string[];
+  featured?: boolean;
+  noindex?: boolean;
+  hidden?: boolean;
+  displayDate?: string | null;
 }
 
 export interface CreatePostRequest {
@@ -84,6 +113,7 @@ export interface CreatePostRequest {
   slug?: string | null;
   markdown?: string;
   status?: PostStatus;
+  metadata?: PostMetadataInput;
 }
 
 type PostStatus = (typeof POST_STATUS_VALUES)[number];
@@ -347,12 +377,15 @@ export interface ListGithubActivityParams {
   since?: string;
   until?: string;
   page?: number;
+  detail?: "full" | "summary";
+  search?: string;
 }
 
 interface GithubActivityItem {
   ref: string;
   title: string;
   body: string | null;
+  labels: string[];
   author: string | null;
   url: string;
   occurredAt: string;
@@ -373,7 +406,7 @@ export interface UpdatePostRequest {
   slug?: string | null;
   markdown?: string;
   status?: PostStatus;
-  metadata?: { authorIds?: string[] };
+  metadata?: PostMetadataInput;
 }
 
 export interface ListPostsParams {
@@ -425,6 +458,7 @@ interface Schedule {
   outputConfig: {
     publishDestination?: PublishDestination;
     brandVoiceId?: string;
+    site?: ScheduleSiteTarget;
   } | null;
   enabled: boolean;
   autoPublish: boolean;
@@ -449,6 +483,12 @@ export interface ScheduleDeleteResponse {
   organization: Organization;
 }
 
+/** Site that each generated blog post or changelog opens a pull request on. */
+export interface ScheduleSiteTarget {
+  siteId: string;
+  autoMerge?: boolean;
+}
+
 export interface CreateScheduleRequest {
   name: string;
   sourceType: ScheduleSourceType;
@@ -463,6 +503,7 @@ export interface CreateScheduleRequest {
   outputConfig?: {
     publishDestination?: PublishDestination;
     brandVoiceId?: string;
+    site?: ScheduleSiteTarget;
   };
   enabled: boolean;
   autoPublish?: boolean;
@@ -483,6 +524,7 @@ export interface UpdateScheduleRequest {
   outputConfig?: {
     publishDestination?: PublishDestination | null;
     brandVoiceId?: string | null;
+    site?: ScheduleSiteTarget | null;
   } | null;
   enabled?: boolean;
   autoPublish?: boolean;

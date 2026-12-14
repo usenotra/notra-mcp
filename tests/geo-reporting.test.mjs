@@ -7,6 +7,54 @@ import { after, before, test } from "node:test";
 
 let api, mcp, endpoint;
 const apiRequests = [];
+const shelfBodies = [];
+
+function shelfEntry(id) {
+  return {
+    id,
+    url: "https://example.com/best-tools",
+    domain: "example.com",
+    title: "Best tools",
+    kind: "listicle",
+    ownership: "third_party",
+    origin: "scan",
+    readStatus: "ok",
+    nextStep: {
+      kind: "get_listed",
+      actionable: true,
+      priority: 290,
+      why: "Lists Other, not Example.",
+      suggestedAction: "Pitch the editor to add Example.",
+    },
+    evidence: {
+      citations30d: 9,
+      citationsTotal: 14,
+      promptCount: 5,
+      prompts: [],
+      engines: ["openai"],
+      lastCitedAt: day,
+    },
+    onPage: [
+      {
+        competitorId: null,
+        name: "Example",
+        domain: "example.com",
+        isYou: true,
+        status: "absent",
+        position: null,
+        hasLink: false,
+        excerpt: null,
+        checkedBy: "fetch",
+      },
+    ],
+    competitorsListed: ["Other"],
+    contacts: [],
+    ticket: null,
+    outreach: null,
+    dashboardUrl: "https://app.usenotra.com/example/geo/shelf-space?q=example.com",
+    updatedAt: day,
+  };
+}
 const day = "2026-11-01";
 const points = [
   ["crawler", 2],
@@ -134,8 +182,22 @@ before(
           hints: [{ code: "no_competitors_tracked", message: "Add competitors." }],
           organization,
         };
+      } else if (/\/geo\/shelf(\/|$)/.test(path)) {
+        const chunks = [];
+        for await (const chunk of req) chunks.push(chunk);
+        shelfBodies.push(chunks.length ? JSON.parse(Buffer.concat(chunks)) : null);
+        const entry = shelfEntry(path.split("/").at(-1));
+        data =
+          path.endsWith("/shelf") && req.method === "GET"
+            ? { entries: [entry], nextOffset: null, totalCount: 1852, filteredCount: 1, organization }
+            : path.endsWith("/next")
+              ? { entries: [entry], nextOffset: 1, totalCount: 1852, filteredCount: 259, organization }
+              : { entry, organization };
       } else if (path.endsWith("/whats-next")) {
         const item = {
+          kind: "write_content",
+          why: "Nobody is writing about this yet.",
+          suggestedAction: "Write a page that answers it.",
           score: 1,
           detail: null,
           codingPrompt: null,
@@ -205,6 +267,26 @@ before(
             },
           ],
           organization,
+        };
+      } else if (path.endsWith("/sentiment/evidence")) {
+        const filter = requestUrl.searchParams.get("sentiment") ?? "negative";
+        const labels = filter === "all" ? ["positive", "negative", "neutral"] : [filter];
+        data = {
+          organization,
+          items: labels.map((sentiment, index) => ({
+            id: `check-${index + 1}`,
+            scanId: "scan-1",
+            promptId: "prompt-1",
+            prompt: "Compare tools",
+            engine: "openai",
+            language: "English",
+            capturedAt: "2026-10-01T10:00:00Z",
+            answer: "Example has a free plan.",
+            excerpt: "Example has a free plan.",
+            downside: null,
+            sentiment: path.includes("/legacy/") ? undefined : path.includes("/invalid/") ? "all" : sentiment,
+          })),
+          nextCursor: requestUrl.searchParams.has("cursor") ? null : "next+/=",
         };
       } else if (path.endsWith("/visibility/content-citations")) {
         data = {
@@ -419,6 +501,56 @@ test("classification counts requests, including humans and unknowns, across the 
   });
 });
 
+test("sentiment evidence accepts all only as a filter and keeps actual labels across pages", async () => {
+  const { tools } = await rpc("tools/list", {});
+  const tool = tools.find(({ name }) => name === "list_geo_sentiment_evidence");
+  assert.deepEqual(tool.inputSchema.properties.sentiment.enum, ["negative", "positive", "neutral", "all"]);
+  const row = tool.outputSchema.properties.items.items;
+  assert.ok(row.required.includes("sentiment"));
+  assert.deepEqual(row.properties.sentiment.enum, ["negative", "positive", "neutral"]);
+  const filters = { projectId: "active", from: "2026-10-01", to: "2026-10-31", sentiment: "all" };
+  const first = await rpc("tools/call", { name: tool.name, arguments: filters });
+  assert.deepEqual(
+    first.structuredContent.items.map((item) => item.sentiment),
+    ["positive", "negative", "neutral"],
+  );
+  const cursor = first.structuredContent.nextCursor;
+  assert.equal(cursor, "next+/=");
+  const second = await rpc("tools/call", { name: tool.name, arguments: { ...filters, cursor } });
+  assert.equal(second.structuredContent.nextCursor, null);
+  const request = apiRequests.findLast((url) => url.pathname.endsWith("/sentiment/evidence"));
+  assert.equal(request.pathname, "/v1/projects/active/geo/sentiment/evidence");
+  assert.deepEqual(Object.fromEntries(request.searchParams), {
+    from: filters.from,
+    to: filters.to,
+    sentiment: "all",
+    cursor,
+  });
+});
+
+test("legacy evidence is negative only and invalid row labels never reach callers", async () => {
+  const call = (projectId, sentiment) =>
+    rpc("tools/call", { name: "list_geo_sentiment_evidence", arguments: { projectId, sentiment } });
+  assert.equal((await call("legacy")).structuredContent.items[0].sentiment, "negative");
+  await assert.rejects(call("legacy", "positive"), /did not return valid labels/);
+  await assert.rejects(call("invalid", "all"), /did not return valid labels/);
+});
+
+test("sentiment evidence forwards the selected label and returns attributable answers", async () => {
+  for (const sentiment of [undefined, "positive", "neutral", "negative"]) {
+    const { structuredContent } = await rpc("tools/call", {
+      name: "list_geo_sentiment_evidence",
+      arguments: { projectId: "active", days: 14, sentiment, cursor: "page-2" },
+    });
+    const request = apiRequests.findLast((url) => url.pathname.endsWith("/sentiment/evidence"));
+    assert.equal(request.searchParams.get("sentiment"), sentiment ?? null);
+    assert.equal(request.searchParams.get("days"), "14");
+    assert.equal(request.searchParams.get("cursor"), "page-2");
+    assert.equal(structuredContent.items[0].sentiment, sentiment ?? "negative");
+    assert.equal(structuredContent.items[0].id, "check-1");
+  }
+});
+
 test("content citations pass the window through and keep the API's posts and impact", async () => {
   apiRequests.length = 0;
   const { content, structuredContent } = await rpc("tools/call", {
@@ -491,4 +623,47 @@ test("what's next keeps the API's ranked items, featured flags and per-source de
   assert.equal(structuredContent.items[0].codingPrompt, "Allow GPTBot in robots.txt.");
   assert.equal(structuredContent.items[2].url, null);
   assert.deepEqual(structuredContent.items[3].gap.signal, { kind: "answers", engines: ["openai"] });
+});
+
+test("shelf tools call the Shelf Space routes and keep clearing values", async () => {
+  apiRequests.length = 0;
+  shelfBodies.length = 0;
+  const next = await rpc("tools/call", { name: "list_geo_shelf_next", arguments: { projectId: "active", limit: 3 } });
+  assert.equal(next.structuredContent.entries[0].nextStep.kind, "get_listed");
+  const list = await rpc("tools/call", { name: "list_geo_shelf", arguments: { projectId: "active", ticket: "mine" } });
+  assert.equal(list.structuredContent.totalCount, 1852);
+  const entry = await rpc("tools/call", {
+    name: "get_geo_shelf_entry",
+    arguments: { projectId: "active", entryId: "e1" },
+  });
+  assert.equal(entry.structuredContent.entry.id, "e1");
+  await rpc("tools/call", {
+    name: "update_geo_shelf_entry",
+    arguments: {
+      projectId: "active",
+      entryId: "e1",
+      assigneeMemberId: null,
+      dueAt: "2026-12-14T09:00:00-05:00",
+      onPage: [{ competitorId: null, status: "present" }],
+    },
+  });
+  await rpc("tools/call", {
+    name: "add_geo_shelf_entry",
+    arguments: { projectId: "active", url: "https://example.com/new-list" },
+  });
+
+  const shelf = apiRequests.filter((url) => /\/geo\/shelf(\/|$)/.test(url.pathname));
+  assert.deepEqual(
+    shelf.map((url) => url.pathname.replace(/^.*\/geo/, "")),
+    ["/shelf/next", "/shelf", "/shelf/e1", "/shelf/e1", "/shelf"],
+  );
+  assert.equal(shelf[0].searchParams.get("limit"), "3");
+  assert.equal(shelf[1].searchParams.get("ticket"), "mine");
+  assert.equal(shelf[1].searchParams.get("filter"), "next_steps");
+  assert.deepEqual(shelfBodies[3], {
+    assigneeMemberId: null,
+    dueAt: "2026-12-14T14:00:00.000Z",
+    onPage: [{ competitorId: null, status: "present" }],
+  });
+  assert.deepEqual(shelfBodies[4], { url: "https://example.com/new-list", openTicket: false });
 });

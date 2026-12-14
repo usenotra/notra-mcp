@@ -44,10 +44,22 @@ const eventTriggerBodyShape = {
       publishDestination: z
         .enum(EVENT_TRIGGER_PUBLISH_DESTINATION_VALUES)
         .optional()
-        .describe(
-          "Deprecated and ignored. Auto-published content is only marked as published in Notra; publish to GitHub or a Notra site from the post instead.",
-        ),
+        .describe("Deprecated and ignored. To publish generated posts to a Notra Site, set outputConfig.site instead."),
       brandVoiceId: z.string().min(1).optional().describe("Brand identity ID from list_brand_identities"),
+      site: z
+        .object({
+          siteId: z.string().min(1).describe("Notra Site ID, from list_sites"),
+          autoMerge: z
+            .boolean()
+            .optional()
+            .describe(
+              "Merge each pull request without a person once every check passed, the Site preview built, only the post's files changed and the workspace is under its daily auto-merge limit; otherwise it stays open and the workspace is emailed. Defaults to false. Set true only when the user explicitly asked to publish without review.",
+            ),
+        })
+        .optional()
+        .describe(
+          "Open a pull request on this Notra Site's GitHub repository for each generated blog post or changelog; other output types are skipped. A person merges it; with autoMerge true, Notra merges it only once every auto-merge guard passes and otherwise leaves it open for a person. Works with or without autoPublish.",
+        ),
     })
     .optional()
     .describe("How generated content is styled and published"),
@@ -56,7 +68,7 @@ const eventTriggerBodyShape = {
     .boolean()
     .optional()
     .describe(
-      "Save generated changelogs and blog posts as published in Notra instead of as drafts. Other output types stay drafts, and nothing is pushed to GitHub or a Notra Site. Defaults to false.",
+      "Mark generated changelogs and blog posts as published in Notra instead of saving them as drafts; other output types stay drafts. It publishes nothing outside Notra: to open a pull request on a Notra Site's repository, set outputConfig.site, which works with or without autoPublish. Defaults to false.",
     ),
 };
 
@@ -85,7 +97,7 @@ export const updateEventTriggerSchema = z.object({
   autoPublish: z
     .boolean()
     .describe(
-      "Save generated changelogs and blog posts as published in Notra instead of as drafts. Other output types stay drafts, and nothing is pushed to GitHub or a Notra Site. Send the current value back.",
+      "Mark generated changelogs and blog posts as published in Notra instead of saving them as drafts; other output types stay drafts. It publishes nothing outside Notra: to open a pull request on a Notra Site's repository, set outputConfig.site, which works with or without autoPublish. Send the current value back.",
     ),
 });
 export const deleteEventTriggerSchema = z.object({ triggerId: triggerIdSchema });

@@ -19,8 +19,16 @@ export const SITE_AUTHOR_LINK_FIELDS = [
   "instagram",
 ] as const;
 
-/** Publishing writes to GitHub; the API gives it up to 60 seconds. */
-export const SITE_PUBLISH_TIMEOUT_MS = 70_000;
+/**
+ * publish_post_to_site waits at most this long for the publication job,
+ * below the ~30 s MCP proxies such as Executor allow for a tool call.
+ */
+export const SITE_PUBLICATION_MAX_WAIT_SECONDS = 20;
+export const SITE_PUBLICATION_POLL_MS = 2_000;
+/** A job read still in flight at the deadline gets this long; then the last state is returned. */
+export const SITE_PUBLICATION_READ_GRACE_MS = 5_000;
+/** A publication job still queued or running; anything else is final. */
+export const SITE_PUBLICATION_PENDING_STATUSES = new Set(["queued", "running"]);
 
 /**
  * The API gives every Sites call up to 60 seconds, so writes wait a bit longer
@@ -28,8 +36,16 @@ export const SITE_PUBLISH_TIMEOUT_MS = 70_000;
  */
 export const SITE_WRITE_TIMEOUT_MS = 70_000;
 
-/** get_site_post_preview waits at most this long, below common MCP client timeouts. */
-export const POST_PREVIEW_MAX_WAIT_SECONDS = 45;
+/**
+ * get_site_post_preview waits at most this long. MCP proxies such as Executor
+ * stop waiting for a tool call after about 30 seconds, so the wait and its
+ * last read have to finish well before that.
+ */
+export const POST_PREVIEW_MAX_WAIT_SECONDS = 20;
+/** Larger waits from older instructions are still accepted, and cut to the maximum. */
+export const POST_PREVIEW_ACCEPTED_WAIT_SECONDS = 60;
 export const POST_PREVIEW_POLL_MS = 3_000;
+/** A read still in flight at the deadline gets this long; then the last state is returned. */
+export const POST_PREVIEW_READ_GRACE_MS = 5_000;
 /** A preview build that ended without going live. */
 export const POST_PREVIEW_STOPPED_STATUSES = new Set(["failed", "canceled", "expired", "superseded", "skipped"]);

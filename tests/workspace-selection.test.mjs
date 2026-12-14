@@ -15,13 +15,22 @@ let upstream;
 let server;
 let url;
 let nextId = 1;
+const notificationRequests = [];
+const defaults = {
+  scheduledContentCreation: false,
+  scheduledContentFailed: false,
+  scheduledContentSkipped: false,
+  dailySummary: true,
+  autopilotDrafts: true,
+  autopilotUsage: true,
+};
 
 function json(res, status, body) {
   res.writeHead(status, { "Content-Type": "application/json" }).end(JSON.stringify(body));
 }
 
 /** Mirrors how the Notra API picks the workspace an API key acts on. */
-function serveNotraApi(req, res) {
+async function serveNotraApi(req, res) {
   const target = new URL(req.url, "http://api.test");
   const token = req.headers.authorization?.replace(/^Bearer /, "");
   const requested = req.headers["x-notra-organization-id"];
@@ -59,6 +68,26 @@ function serveNotraApi(req, res) {
   if (!selected && memberships.length > 1) {
     return json(res, 403, { error: SELECTION_REQUIRED });
   }
+  if (target.pathname === "/v1/settings/notifications") {
+    let raw = "";
+    for await (const chunk of req) raw += chunk;
+    const input = raw ? JSON.parse(raw) : undefined;
+    notificationRequests.push({ method: req.method, requested, input });
+    if (req.method === "PATCH" && token === ORGANIZATION_KEY)
+      return json(res, 403, { error: "Workspace owner required" });
+    return json(res, 200, { ...defaults, ...input?.changes, marketingEmails: true, internalId: "private" });
+  }
+  if (target.pathname === "/v1/me/credits") {
+    const credits = {
+      remaining: 1234.5,
+      granted: 2000,
+      used: 765.5,
+      unlimited: false,
+      overageAllowed: false,
+      nextResetAt: "2027-01-01T00:00:00.000Z",
+    };
+    return json(res, 200, { organization: selected ?? memberships[0], credits });
+  }
   return json(res, 404, { error: "Not found" });
 }
 
@@ -81,8 +110,8 @@ after(async () => {
   }
 });
 
-async function rpc(method, params, { token = ACCOUNT_KEY, workspace } = {}) {
-  const response = await fetch(url, {
+async function rpc(method, params, { token = ACCOUNT_KEY, workspace, toolsets } = {}) {
+  const response = await fetch(toolsets ? `${url}?toolsets=${toolsets}` : url, {
     method: "POST",
     headers: {
       Authorization: `Bearer ${token}`,
@@ -107,6 +136,59 @@ async function rpc(method, params, { token = ACCOUNT_KEY, workspace } = {}) {
 }
 
 const callTool = (name, options) => rpc("tools/call", { name, arguments: {} }, options);
+
+test("settings directory never links the fallback workspace and respects toolsets", async () => {
+  assert.deepEqual((await callTool("list_settings")).structuredContent, {
+    workspaceId: null,
+    selectionRequired: true,
+    sections: [],
+  });
+  const options = { workspace: "brew", toolsets: "geo" };
+  const { structuredContent } = await callTool("list_settings", options);
+  assert.equal(structuredContent.workspaceId, BREW.id);
+  assert.deepEqual(
+    structuredContent.sections.find(({ section }) => section === "notifications"),
+    { section: "notifications", dashboardUrl: "https://app.usenotra.com/brew?settings=notifications", tools: [] },
+  );
+  assert.ok(
+    structuredContent.sections.find(({ section }) => section === "geo-brand").tools.includes("update_geo_settings"),
+  );
+  assert.equal((await callTool("get_notification_settings", options)).isError, true);
+});
+
+test("notification tools forward the selected workspace, preserve false, and project the response", async () => {
+  const options = { workspace: "brew", toolsets: "settings" };
+  notificationRequests.length = 0;
+  assert.deepEqual((await callTool("get_notification_settings", options)).structuredContent, defaults);
+  const input = { expectedWorkspaceId: BREW.id, changes: { dailySummary: false } };
+  const params = { name: "update_notification_settings", arguments: input };
+  const result = await rpc("tools/call", params, options);
+  assert.deepEqual(result.structuredContent, { ...defaults, dailySummary: false });
+  assert.deepEqual(notificationRequests, [
+    { method: "GET", requested: "brew", input: undefined },
+    { method: "PATCH", requested: "brew", input },
+  ]);
+  assert.equal((await rpc("tools/call", params, { ...options, token: ORGANIZATION_KEY })).isError, true);
+  assert.equal((await rpc("tools/call", params, { ...options, toolsets: "content" })).isError, true);
+  assert.equal(notificationRequests.length, 3);
+});
+
+test("invalid notification edits never reach the API", async () => {
+  notificationRequests.length = 0;
+  for (const changes of [
+    {},
+    { dailySummary: "false" },
+    { autopilotUsage: true, marketingEmails: true },
+    { userId: "other" },
+  ]) {
+    await rpc(
+      "tools/call",
+      { name: "update_notification_settings", arguments: { expectedWorkspaceId: BREW.id, changes } },
+      { workspace: "brew" },
+    );
+  }
+  assert.equal(notificationRequests.length, 0);
+});
 
 test("whoami shows no workspace while an account key has selected none", async () => {
   const result = await callTool("whoami");
@@ -171,6 +253,28 @@ test("an organization key naming another workspace has no current workspace eith
     structuredContent.workspaces.map(({ slug, isCurrent }) => [slug, isCurrent]),
     [["brew", false]],
   );
+});
+
+test("get_credits returns the selected workspace's AI credit balance", async () => {
+  const result = await callTool("get_credits", { workspace: "brew" });
+  assert.notEqual(result.isError, true);
+  assert.deepEqual(result.structuredContent, {
+    organization: BREW,
+    credits: {
+      remaining: 1234.5,
+      granted: 2000,
+      used: 765.5,
+      unlimited: false,
+      overageAllowed: false,
+      nextResetAt: "2027-01-01T00:00:00.000Z",
+    },
+  });
+});
+
+test("get_credits needs a workspace selection like other workspace tools", async () => {
+  const result = await callTool("get_credits");
+  assert.equal(result.isError, true);
+  assert.match(result.content[0].text, /this account API key can act in 2 workspaces/);
 });
 
 test("a failure that says nothing about the selection is returned, not reported as a missing selection", async () => {
@@ -255,4 +359,25 @@ test("the API's own selectionRequired wins over the membership count", async () 
   assert.equal(isWorkspaceSelectionRequired(context(undefined), auth), true, "older APIs: worked out from memberships");
   assert.equal(isWorkspaceSelectionRequired(context(false), auth), false);
   assert.equal(isWorkspaceSelectionRequired(context(true), { ...auth, organizationId: "brew" }), true);
+});
+
+test("partial updates reject empty changes and misspelled fields before dispatch", async () => {
+  for (const [name, ids, change] of [
+    ["update_post", { postId: "post" }, { slug: null }],
+    ["update_brand_identity", { brandIdentityId: "brand" }, { companyName: null }],
+    ["update_brand_color", { brandIdentityId: "brand", colorId: "color" }, { name: null }],
+    ["update_skill", { currentName: "notes" }, { description: "New description" }],
+    ["update_geo_settings", { projectId: "project" }, { aliases: [] }],
+  ]) {
+    const call = (fields) => rpc("tools/call", { name, arguments: { ...ids, ...fields } }, { workspace: "brew" });
+    assert.match((await call({})).content[0].text, /at least one field/, name);
+    assert.match((await call({ ...change, typo: true })).content[0].text, /typo/, name);
+    // The test upstream returns 404 for valid updates, including explicit clears.
+    assert.match((await call(change)).content[0].text, /HTTP 404/, name);
+  }
+  const sections = await rpc("tools/call", {
+    name: "update_site_sections",
+    arguments: { siteId: "site", blog: "/blog", changeLog: "/news" },
+  });
+  assert.match(sections.content[0].text, /changeLog/);
 });

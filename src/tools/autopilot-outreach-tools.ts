@@ -16,7 +16,7 @@ import { handleError } from "../utils/mcp.js";
 import { apiOutputSchema } from "../utils/output-schema.js";
 
 const READ =
-  "Requires OAuth, or an account API key with a selected workspace, and autopilot.read; organization API keys are refused.";
+  "Requires OAuth, or an account API key with a selected workspace, and autopilot.read. Organization API keys are refused, because pitches hold other people's email addresses.";
 const WRITE =
   "Requires a workspace owner or admin, through OAuth or an account API key with a selected workspace, and autopilot.write; organization API keys are refused.";
 const readOnly = {

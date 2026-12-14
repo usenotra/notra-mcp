@@ -2,6 +2,8 @@ import type { ToolRegistry } from "../types/server.js";
 import { shareJsonSchema } from "../utils/json-schema-cache.js";
 import type { NotraClient } from "../notra-client.js";
 import {
+  getCreditsInputSchema,
+  getCreditsOutputSchema,
   listWorkspacesInputSchema,
   listWorkspacesOutputSchema,
   whoAmIInputSchema,
@@ -50,6 +52,28 @@ async function getWhoAmI(client: NotraClient): Promise<WhoAmIResponse> {
     selectionRequired: !selected,
     authentication: context.authentication,
   };
+}
+
+export function registerGetCreditsTool(server: ToolRegistry, client: NotraClient) {
+  server.tool(
+    {
+      name: "get_credits",
+      description:
+        "Show the workspace's AI credit balance, read-only. Generating posts, chats, Autopilot runs and GEO scans spend AI credits, so check it before starting expensive work. Returns organization and credits: remaining, granted and used this period in US cents, unlimited, overageAllowed and nextResetAt (ISO timestamp or null). credits is null when the workspace has no AI credits, for example when its plan includes AI usage. Works with any key of the workspace, whatever its scopes.",
+      annotations: {
+        title: "Get Credits",
+        readOnlyHint: true,
+        openWorldHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+      },
+      inputSchema: shareJsonSchema(getCreditsInputSchema),
+      outputSchema: shareJsonSchema(getCreditsOutputSchema),
+    },
+    async () => {
+      return handleError(() => client.getCredits());
+    },
+  );
 }
 
 export function registerWhoAmITool(server: ToolRegistry, client: NotraClient) {

@@ -40,4 +40,19 @@ export const listGithubActivitySchema = z.object({
     .min(1)
     .optional()
     .describe("Page to fetch: pass pagination.nextPage from the previous response. Omit for the first page."),
+  detail: z
+    .enum(["summary", "full"])
+    .optional()
+    .describe(
+      "summary (the default) cuts each body to a short excerpt so a page stays small while you choose topics. Pass full only when you need whole pull request descriptions or release notes.",
+    ),
+  search: z
+    .string()
+    .trim()
+    .min(1)
+    .max(200)
+    .optional()
+    .describe(
+      "Only items whose title, body or labels contain this text, ignoring case, such as mcp. Each GitHub page is filtered, so keep following pagination.nextPage: a page can come back empty while later pages still match.",
+    ),
 });

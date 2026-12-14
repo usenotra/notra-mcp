@@ -1,5 +1,6 @@
 import * as z from "zod";
-import { apiResponsePropertySchema } from "../utils/output-schema.js";
+import { GEO_SENTIMENT_LABELS } from "../constants/geo.js";
+import { apiObjectOutputSchema, apiResponsePropertySchema } from "../utils/output-schema.js";
 import { trafficClassificationSchema } from "./geo-traffic.js";
 import { geoResourceIdSchema, geoWindowShape, projectIdSchema } from "./geo-fields.js";
 
@@ -22,15 +23,33 @@ export const getGeoPromptHistorySchema = z.object({
 
 export const getGeoSentimentSchema = z.object({
   projectId: projectIdSchema,
-  ...geoWindowShape,
+  days: geoWindowShape.days.describe("Days ending on to (default 30). Ignored when from is set."),
+  from: geoWindowShape.from.describe("First UTC day, inclusive. A fixed range can span up to 366 days."),
+  to: geoWindowShape.to.describe("Last UTC day, inclusive. Defaults to today, including when using days."),
 });
 
 export const getGeoSentimentAnalysisSchema = getGeoSentimentSchema;
 
-export const listGeoSentimentEvidenceSchema = z.object({
-  projectId: projectIdSchema,
-  ...geoWindowShape,
+export const listGeoSentimentEvidenceSchema = getGeoSentimentSchema.extend({
+  sentiment: z
+    .enum([...GEO_SENTIMENT_LABELS, "all"])
+    .optional()
+    .describe(
+      "Defaults to negative. Use all for every classified mention. Keep the same filter and window across pages.",
+    ),
   cursor: z.string().min(1).max(4096).optional().describe("Cursor returned by the previous page"),
+});
+
+const evidencePage = apiObjectOutputSchema("listGeoSentimentEvidence");
+const evidenceItems = evidencePage.shape.items;
+if (!(evidenceItems instanceof z.ZodArray && evidenceItems.element instanceof z.ZodObject)) {
+  throw new Error("Expected a list of sentiment evidence objects");
+}
+export const geoSentimentEvidenceOutputSchema = evidencePage.extend({
+  items: z
+    .array(evidenceItems.element.extend({ sentiment: z.enum(GEO_SENTIMENT_LABELS) }))
+    .describe("Newest first, 25 per page. Only the first brand mention in each conversation counts."),
+  nextCursor: z.string().nullable().describe("Reuse as cursor with the same window and sentiment, or null at the end."),
 });
 
 export const listGeoShelfSourcesSchema = z.object({
@@ -43,6 +62,92 @@ export const listGeoShelfSourcesSchema = z.object({
     .default(0)
     .describe("Sources to skip. Pass nextOffset from the previous page; omit for the first page."),
   limit: z.number().int().min(1).max(100).default(20).describe("Number of sources per page"),
+});
+
+const shelfEntryIdSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(200)
+  .describe("Shelf entry ID: the id of an entry from list_geo_shelf or list_geo_shelf_next");
+
+export const listGeoShelfSchema = z.object({
+  projectId: projectIdSchema,
+  filter: z
+    .enum(["next_steps", "relevant", "opportunities", "on_shelf", "unknown", "all"])
+    .default("next_steps")
+    .describe(
+      "next_steps (default): pages with work to do and open tickets. relevant: cited twice in 30 days, ticketed or added by hand. opportunities: competitors on the page, you not. on_shelf: you are on it. unknown: not checked yet. all: everything.",
+    ),
+  ticket: z
+    .enum(["any", "open", "in_progress", "closed", "unassigned", "mine"])
+    .default("any")
+    .describe(
+      "Only entries whose ticket is in this state; mine is assigned to you. Any value but any lists closed tickets too.",
+    ),
+  search: z
+    .string()
+    .max(200)
+    .default("")
+    .describe("Match title, domain, URL, ticket notes, brands on the page or assignee names."),
+  sort: z
+    .enum(["priority", "citations", "title", "own", "ticket"])
+    .default("priority")
+    .describe("priority (default): what the next step is worth, highest first. citations: AI answers in 30 days."),
+  offset: z.number().int().min(0).max(100_000).default(0).describe("Pass nextOffset from the previous page."),
+  limit: z.number().int().min(1).max(50).default(10).describe("Entries per page, about 1.3 KB each."),
+});
+
+export const listGeoShelfNextSchema = z.object({
+  projectId: projectIdSchema,
+  limit: z.number().int().min(1).max(50).default(5).describe("How many entries to return, best first."),
+});
+
+export const getGeoShelfEntrySchema = z.object({ projectId: projectIdSchema, entryId: shelfEntryIdSchema });
+
+export const updateGeoShelfEntrySchema = z.object({
+  projectId: projectIdSchema,
+  entryId: shelfEntryIdSchema,
+  status: z
+    .enum(["open", "in_progress", "won", "lost", "dismissed"])
+    .optional()
+    .describe(
+      "Ticket status; opens a ticket when there is none. won: you got listed. lost: the editor said no. dismissed: nobody should work on this page.",
+    ),
+  assigneeMemberId: z
+    .string()
+    .min(1)
+    .nullable()
+    .optional()
+    .describe("Organization member ID to assign, me for yourself (OAuth or account key only), or null to unassign."),
+  dueAt: z.iso
+    .datetime({ offset: true })
+    .nullable()
+    .optional()
+    .describe("Due date as ISO 8601, with Z or an offset, or null to clear it."),
+  priority: z.enum(["low", "medium", "high"]).nullable().optional(),
+  notes: z.string().max(2000).nullable().optional(),
+  onPage: z
+    .array(
+      z.object({
+        competitorId: z.string().min(1).nullable().describe("Tracked competitor ID, or null for your own brand"),
+        status: z.enum(["present", "absent", "unknown"]),
+      }),
+    )
+    .max(50)
+    .optional()
+    .describe("What you saw on the page, after check_page: whether your brand and each competitor is on it."),
+});
+
+export const createGeoShelfEntrySchema = z.object({
+  projectId: projectIdSchema,
+  url: z.url().max(2048).describe("Public page to track"),
+  title: z.string().trim().max(200).nullable().optional(),
+  kind: z
+    .enum(["listicle", "review_site", "community", "news", "docs", "video", "other"])
+    .optional()
+    .describe("Type of page; guessed from the domain when left out."),
+  openTicket: z.boolean().default(false).describe("Open a ticket assigned to you at once."),
 });
 
 const citedSourceClassSchema = z.enum([

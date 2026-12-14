@@ -48,7 +48,8 @@ function oauthToken(sub, workspace, { issuer = ISSUER, key = signingKey } = {}) 
 
 async function sessions() {
   const { createUsageSessions } = await import("../build/utils/usage-session.js");
-  return createUsageSessions(IDLE_MS, 100);
+  const resolve = createUsageSessions(IDLE_MS, 100);
+  return (...args) => resolve(...args)?.id;
 }
 
 before(async () => {
@@ -181,7 +182,8 @@ test("groups OAuth callers by user and consent workspace, not by token", async (
 
 test("forgets the least recently seen callers past the cap", async () => {
   const { createUsageSessions } = await import("../build/utils/usage-session.js");
-  const resolve = createUsageSessions(IDLE_MS, 2);
+  const track = createUsageSessions(IDLE_MS, 2);
+  const resolve = (...args) => track(...args)?.id;
   const a = resolve(apiKey("a"), headers(), NOW);
   const b = resolve(apiKey("b"), headers(), NOW);
   assert.equal(resolve(apiKey("a"), headers(), NOW + 1), a);
@@ -224,6 +226,61 @@ test("puts a 2025-era initialize in the same session as the requests after it", 
   assert.equal(events[0].sessionId, events[1].sessionId);
 });
 
+test("names a 2025-era client on the requests after its initialize", async () => {
+  const app = await initializeApp();
+  const requestHeaders = headers({ agent: "node" });
+
+  await drain();
+  await initialize(app, requestHeaders);
+  await rpc("tools/list", undefined, requestHeaders);
+  await rpc("tools/call", { name: "whoami", arguments: {} }, requestHeaders);
+  await rpc("tools/list", undefined, headers({ token: "another-account-key", agent: "node" }));
+  const events = await drain();
+
+  assert.deepEqual(
+    events.map((event) => event.client?.name),
+    ["legacy", "legacy", "legacy", undefined],
+  );
+});
+
+test("remembers the client across an idle gap and lets a newer name replace it", async () => {
+  const { createUsageSessions } = await import("../build/utils/usage-session.js");
+  const resolve = createUsageSessions(IDLE_MS, 100);
+  const legacy = { name: "legacy", version: "1.0.0" };
+  const first = resolve(apiKey(), headers(), NOW, legacy);
+
+  const later = resolve(apiKey(), headers(), NOW + IDLE_MS + 1);
+  assert.notEqual(later.id, first.id);
+  assert.deepEqual(later.client, legacy);
+
+  const renamed = resolve(apiKey(), headers(), NOW + IDLE_MS + 2, { name: "modern", version: "2.0.0" });
+  assert.equal(renamed.client.name, "modern");
+  assert.equal(resolve(apiKey("another-account-key"), headers(), NOW).client, undefined);
+});
+
+test("reports resource reads", async () => {
+  await drain();
+  await rpc("resources/read", { uri: "notra://geo/glossary" });
+  const [event] = await drain();
+
+  assert.equal(event.method, "resources/read");
+  assert.equal(event.target, "notra://geo/glossary");
+  assert.equal(event.status, "ok");
+});
+
+test("sends each request's event without waiting for a flush", async () => {
+  await drain();
+  await rpc("tools/list");
+  await rpc("tools/call", { name: "whoami", arguments: {} });
+
+  // flushMcpEvents reaches only batchers that are still open, so finding the
+  // events here without it means each request closed its batcher.
+  assert.deepEqual(
+    ingested.splice(0).map((event) => event.method),
+    ["tools/list", "tools/call"],
+  );
+});
+
 test("keeps a token with a borrowed subject out of that user's session", async () => {
   const app = await initializeApp();
   const agent = "oauth-client/1.0.0";
@@ -244,4 +301,32 @@ test("keeps a token with a borrowed subject out of that user's session", async (
   assert.equal(second.sessionId, first.sessionId);
   assert.notEqual(bad.sessionId, first.sessionId);
   assert.notEqual(other.sessionId, first.sessionId);
+});
+
+test("passes a rejected initialize through with its own status and reports it as failed", async () => {
+  const { trackInitialize } = await import("../build/utils/mcp-usage.js");
+  const app = new Hono();
+  app.use("/mcp", trackInitialize({ name: "notra", version: "test" }));
+  app.post("/mcp", (c) => c.json({ jsonrpc: "2.0", id: 1, error: { code: -32020, message: "header mismatch" } }, 400));
+
+  await drain();
+  const response = await app.request("/mcp", {
+    method: "POST",
+    headers: {
+      ...Object.fromEntries(headers()),
+      "Content-Type": "application/json",
+      "MCP-Protocol-Version": "2026-07-28",
+    },
+    body: JSON.stringify({
+      jsonrpc: "2.0",
+      id: 1,
+      method: "initialize",
+      params: { protocolVersion: "2025-11-25", capabilities: {}, clientInfo: { name: "modern", version: "1.0.0" } },
+    }),
+  });
+  assert.equal(response.status, 400);
+  assert.equal((await response.json()).error.code, -32020);
+  const [event] = await drain();
+  assert.equal(event.method, "initialize");
+  assert.equal(event.status, "rpc_error");
 });
