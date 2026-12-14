@@ -56,7 +56,7 @@ import { createOAuthProvider } from "./utils/oauth-provider.js";
 import { selectRequestOrganization } from "./utils/organization.js";
 import { getOrganizationScope, getRequestAuth, getRequestToolsets, runInRequestScope } from "./utils/request-scope.js";
 import { loadViewsManifest, withWidgetDomain } from "./utils/views.js";
-import { inputNames, snakeCaseTool } from "./utils/snake-case-input.js";
+import { inputVocabulary, snakeCaseTool } from "./utils/snake-case-input.js";
 
 export const SERVER_VERSION = "1.6.0";
 
@@ -183,9 +183,12 @@ export function createServer(options: CreateServerOptions = {}): NotraMcpServer 
   ];
 
   const allInputNames = new Set<string>();
+  const allInputPaths = new Set<string>();
   const collector = {
     tool: (definition: Parameters<ToolRegistry["tool"]>[0]) => {
-      for (const name of inputNames(definition)) allInputNames.add(name);
+      const { names, paths } = inputVocabulary(definition);
+      for (const name of names) allInputNames.add(name);
+      for (const path of paths) allInputPaths.add(path);
     },
   } as unknown as ToolRegistry;
   for (const [registrars] of toolsets) for (const registrar of registrars) registrar(collector, client);
@@ -194,7 +197,7 @@ export function createServer(options: CreateServerOptions = {}): NotraMcpServer 
     const registry: ToolRegistry = {
       tool: (definition, callback) => {
         toolOwners.set(definition.name, toolset);
-        return server.tool(snakeCaseTool(definition, allInputNames), callback);
+        return server.tool(snakeCaseTool(definition, allInputNames, allInputPaths), callback);
       },
     };
     for (const registrar of registrars) registrar(registry, client);

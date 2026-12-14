@@ -26,24 +26,52 @@ function collectPropertyNames(node: unknown, names: Set<string>): Set<string> {
   return names;
 }
 
-function renameInputMentions(text: string, names: ReadonlySet<string>): string {
-  return text.replace(CAMEL_CASE_NAME, (name, offset: number) =>
-    names.has(name) && !OUTPUT_REFERENCE.test(text.slice(offset + name.length)) ? toSnakeCase(name) : name,
+function childPropertyNames(node: unknown): string[] {
+  if (!isPlainObject(node)) return [];
+  const variants = [node, node.items, ...(Array.isArray(node.anyOf) ? node.anyOf : [])];
+  return variants.flatMap((variant) =>
+    isPlainObject(variant) && isPlainObject(variant.properties) ? Object.keys(variant.properties) : [],
   );
+}
+
+function collectPropertyPaths(node: unknown, paths: Set<string>): Set<string> {
+  if (Array.isArray(node)) {
+    for (const entry of node) collectPropertyPaths(entry, paths);
+  } else if (isPlainObject(node)) {
+    if (isPlainObject(node.properties)) {
+      for (const [name, property] of Object.entries(node.properties)) {
+        for (const child of childPropertyNames(property)) paths.add(`${name}.${child}`);
+      }
+    }
+    for (const value of Object.values(node)) collectPropertyPaths(value, paths);
+  }
+  return paths;
+}
+
+function isInputPath(text: string, offset: number, name: string, paths: ReadonlySet<string>): boolean {
+  const parent = /([A-Za-z0-9_]+)$/.exec(text.slice(0, offset - 1))?.[1];
+  return parent !== undefined && paths.has(`${toCamelCase(parent)}.${name}`);
+}
+
+function renameInputMentions(text: string, names: ReadonlySet<string>, paths: ReadonlySet<string>): string {
+  return text.replace(CAMEL_CASE_NAME, (name, offset: number) => {
+    if (!names.has(name)) return name;
+    if (text[offset - 1] === ".") return isInputPath(text, offset, name, paths) ? toSnakeCase(name) : name;
+    return OUTPUT_REFERENCE.test(text.slice(offset + name.length)) ? name : toSnakeCase(name);
+  });
 }
 
 function renameDescriptionMentions(
   text: string,
   ownNames: ReadonlySet<string>,
   otherNames: ReadonlySet<string>,
+  paths: ReadonlySet<string>,
 ): string {
   const rename = (sentence: string) =>
     sentence.replace(CAMEL_CASE_NAME, (name, offset: number) => {
-      const own = ownNames.has(name);
-      if (!own && !otherNames.has(name)) return name;
-      if (OUTPUT_REFERENCE.test(sentence.slice(offset + name.length))) return name;
-      if (!own && sentence[offset - 1] === ".") return name;
-      return toSnakeCase(name);
+      if (sentence[offset - 1] === ".") return isInputPath(sentence, offset, name, paths) ? toSnakeCase(name) : name;
+      if (!ownNames.has(name) && !otherNames.has(name)) return name;
+      return OUTPUT_REFERENCE.test(sentence.slice(offset + name.length)) ? name : toSnakeCase(name);
     });
   return text
     .split(/(?<=\.)(?=\s)/)
@@ -51,21 +79,26 @@ function renameDescriptionMentions(
     .join("");
 }
 
-function snakeCaseSchema(node: unknown, names: ReadonlySet<string>, inPropertyMap = false): unknown {
-  if (Array.isArray(node)) return node.map((entry) => snakeCaseSchema(entry, names));
+function snakeCaseSchema(
+  node: unknown,
+  names: ReadonlySet<string>,
+  paths: ReadonlySet<string>,
+  inPropertyMap = false,
+): unknown {
+  if (Array.isArray(node)) return node.map((entry) => snakeCaseSchema(entry, names, paths));
   if (!isPlainObject(node)) return node;
   const output: JsonNode = {};
   for (const [key, value] of Object.entries(node)) {
     if (inPropertyMap) {
-      output[toSnakeCase(key)] = snakeCaseSchema(value, names);
+      output[toSnakeCase(key)] = snakeCaseSchema(value, names, paths);
     } else if (key === "properties" && isPlainObject(value)) {
-      output[key] = snakeCaseSchema(value, names, true);
+      output[key] = snakeCaseSchema(value, names, paths, true);
     } else if (key === "required" && Array.isArray(value)) {
       output[key] = value.map((name) => (typeof name === "string" ? toSnakeCase(name) : name));
     } else if (key === "description" && typeof value === "string") {
-      output[key] = renameInputMentions(value, names);
+      output[key] = renameInputMentions(value, names, paths);
     } else {
-      output[key] = snakeCaseSchema(value, names);
+      output[key] = snakeCaseSchema(value, names, paths);
     }
   }
   return output;
@@ -162,11 +195,16 @@ function jsonSchemaOf(schema: unknown, io: "input" | "output"): unknown {
   return standard?.jsonSchema?.[io]?.({ target: "draft-2020-12" }) ?? schema;
 }
 
-export function inputNames(definition: ToolDefinition): Set<string> {
-  return collectPropertyNames(jsonSchemaOf(definition.inputSchema, "input"), new Set());
+export function inputVocabulary(definition: ToolDefinition): { names: Set<string>; paths: Set<string> } {
+  const schema = jsonSchemaOf(definition.inputSchema, "input");
+  return { names: collectPropertyNames(schema, new Set()), paths: collectPropertyPaths(schema, new Set()) };
 }
 
-export function snakeCaseTool<D extends ToolDefinition>(definition: D, allInputNames: ReadonlySet<string>): D {
+export function snakeCaseTool<D extends ToolDefinition>(
+  definition: D,
+  allInputNames: ReadonlySet<string>,
+  allInputPaths: ReadonlySet<string>,
+): D {
   const schema = definition.inputSchema;
   if (!isPlainObject(schema)) return definition;
   const standard = (schema as unknown as StandardSchemaWithJSON)["~standard"];
@@ -185,7 +223,7 @@ export function snakeCaseTool<D extends ToolDefinition>(definition: D, allInputN
         jsonSchema: {
           ...standard.jsonSchema,
           input: (options: Parameters<typeof standard.jsonSchema.input>[0]) =>
-            snakeCaseSchema(standard.jsonSchema.input(options), names) as Record<string, unknown>,
+            snakeCaseSchema(standard.jsonSchema.input(options), names, allInputPaths) as Record<string, unknown>,
         },
         validate: async (data: unknown) =>
           snakeCaseIssues(await standard.validate(normalize(data, camelInput, camelInput))),
@@ -197,7 +235,7 @@ export function snakeCaseTool<D extends ToolDefinition>(definition: D, allInputN
     ...definition,
     inputSchema: wrapped,
     ...(definition.description !== undefined && {
-      description: renameDescriptionMentions(definition.description, names, otherNames),
+      description: renameDescriptionMentions(definition.description, names, otherNames, allInputPaths),
     }),
   };
 }
