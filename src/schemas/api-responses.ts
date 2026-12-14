@@ -9185,12 +9185,36 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
   getNotificationSettings: {
     type: "object",
     properties: {
-      scheduledContentCreation: { type: "boolean" },
-      scheduledContentFailed: { type: "boolean" },
-      scheduledContentSkipped: { type: "boolean" },
-      dailySummary: { type: "boolean" },
-      autopilotDrafts: { type: "boolean" },
-      autopilotUsage: { type: "boolean" },
+      scheduledContentCreation: {
+        type: "boolean",
+        description:
+          "Email the workspace owners when a schedule or an event trigger creates content. Off when the workspace never saved its notification settings. A schedule or trigger set to email on its own sends even when this is off.",
+      },
+      scheduledContentFailed: {
+        type: "boolean",
+        description:
+          "Email the workspace owners when a scheduled content generation run fails. Also covers a scheduled post that fails to publish; that email goes to the member who scheduled the post when known, otherwise to the owners. Off when the workspace never saved its notification settings.",
+      },
+      scheduledContentSkipped: {
+        type: "boolean",
+        description:
+          "Email the workspace owners when a scheduled content generation run is skipped. Off when the workspace never saved its notification settings.",
+      },
+      dailySummary: {
+        type: "boolean",
+        description:
+          "GEO emails, labelled Weekly recap in the dashboard. Despite the name this is not a daily email. It covers the Monday recap of last week's AI visibility, changes and competitor moves, the alert when visibility drops sharply between recaps, and the baseline email to the owners after a project's first scan. On when the workspace never saved its notification settings.",
+      },
+      autopilotDrafts: {
+        type: "boolean",
+        description:
+          "Email every workspace member Autopilot's morning brief when drafts or to-dos are waiting, and the draft emails Autopilot settings ask for. When the brief goes to Slack it is not emailed. On when the workspace never saved its notification settings.",
+      },
+      autopilotUsage: {
+        type: "boolean",
+        description:
+          "Email the workspace owners when Autopilot has used 80% of the plan's included pull request credits, and when scheduled Autopilot runs pause because the credits ran out. At most once each per credit period. On when the workspace never saved its notification settings.",
+      },
     },
     required: [
       "scheduledContentCreation",
@@ -21282,12 +21306,36 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
   updateNotificationSettings: {
     type: "object",
     properties: {
-      scheduledContentCreation: { type: "boolean" },
-      scheduledContentFailed: { type: "boolean" },
-      scheduledContentSkipped: { type: "boolean" },
-      dailySummary: { type: "boolean" },
-      autopilotDrafts: { type: "boolean" },
-      autopilotUsage: { type: "boolean" },
+      scheduledContentCreation: {
+        type: "boolean",
+        description:
+          "Email the workspace owners when a schedule or an event trigger creates content. Off when the workspace never saved its notification settings. A schedule or trigger set to email on its own sends even when this is off.",
+      },
+      scheduledContentFailed: {
+        type: "boolean",
+        description:
+          "Email the workspace owners when a scheduled content generation run fails. Also covers a scheduled post that fails to publish; that email goes to the member who scheduled the post when known, otherwise to the owners. Off when the workspace never saved its notification settings.",
+      },
+      scheduledContentSkipped: {
+        type: "boolean",
+        description:
+          "Email the workspace owners when a scheduled content generation run is skipped. Off when the workspace never saved its notification settings.",
+      },
+      dailySummary: {
+        type: "boolean",
+        description:
+          "GEO emails, labelled Weekly recap in the dashboard. Despite the name this is not a daily email. It covers the Monday recap of last week's AI visibility, changes and competitor moves, the alert when visibility drops sharply between recaps, and the baseline email to the owners after a project's first scan. On when the workspace never saved its notification settings.",
+      },
+      autopilotDrafts: {
+        type: "boolean",
+        description:
+          "Email every workspace member Autopilot's morning brief when drafts or to-dos are waiting, and the draft emails Autopilot settings ask for. When the brief goes to Slack it is not emailed. On when the workspace never saved its notification settings.",
+      },
+      autopilotUsage: {
+        type: "boolean",
+        description:
+          "Email the workspace owners when Autopilot has used 80% of the plan's included pull request credits, and when scheduled Autopilot runs pause because the credits ran out. At most once each per credit period. On when the workspace never saved its notification settings.",
+      },
     },
     required: [
       "scheduledContentCreation",

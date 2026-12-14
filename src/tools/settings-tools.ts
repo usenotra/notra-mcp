@@ -71,7 +71,7 @@ export function registerNotificationTools(server: ToolRegistry, client: NotraCli
     {
       name: "get_notification_settings",
       description:
-        "Read the selected workspace's scheduled content, GEO and Autopilot email toggles. Excludes personal marketing consent. Requires notifications.read.",
+        "Read the selected workspace's scheduled content, GEO and Autopilot email toggles. Excludes personal marketing consent. Requires notifications.read. Returns all six toggles, true when that email is on.",
       annotations: { title: "Get Notification Settings", ...readOnly },
       inputSchema: emptyInput,
       outputSchema: shareJsonSchema(apiOutputSchema("getNotificationSettings")),
@@ -82,7 +82,7 @@ export function registerNotificationTools(server: ToolRegistry, client: NotraCli
     {
       name: "update_notification_settings",
       description:
-        "Change only the specified workspace-wide email toggles. Confirm the workspace and exact changes first, especially before silencing failure or usage alerts. Requires notifications.write and the owner's OAuth connection or account key. The expected ID checks the selected workspace; it cannot switch workspaces.",
+        "Change only the specified workspace-wide email toggles. Confirm the workspace and exact changes first, especially before silencing failure or usage alerts. Requires notifications.write and the owner's OAuth connection or account key. The expected ID checks the selected workspace; it cannot switch workspaces. Returns all six toggles as saved after the update, true when that email is on.",
       annotations: {
         title: "Update Notification Settings",
         readOnlyHint: false,

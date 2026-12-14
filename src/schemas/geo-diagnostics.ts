@@ -134,13 +134,30 @@ export const updateGeoShelfEntrySchema = z.object({
     .nullable()
     .optional()
     .describe("Due date as ISO 8601, with Z or an offset, or null to clear it."),
-  priority: z.enum(["low", "medium", "high"]).nullable().optional(),
-  notes: z.string().max(2000).nullable().optional(),
+  priority: z
+    .enum(["low", "medium", "high"])
+    .nullable()
+    .optional()
+    .describe(
+      "Ticket priority the team sets, or null to clear it. Opens a ticket when there is none. Separate from nextStep.priority, the score Notra computes for each entry.",
+    ),
+  notes: z
+    .string()
+    .max(2000)
+    .nullable()
+    .optional()
+    .describe(
+      "Free-text ticket notes, or null to clear them. Replaces the existing notes. Opens a ticket when there is none.",
+    ),
   onPage: z
     .array(
       z.object({
         competitorId: z.string().min(1).nullable().describe("Tracked competitor ID, or null for your own brand"),
-        status: z.enum(["present", "absent", "unknown"]),
+        status: z
+          .enum(["present", "absent", "unknown"])
+          .describe(
+            "present: the brand is on the page. absent: it is not. unknown: not checked. Sending unknown for a competitor removes its recorded placement.",
+          ),
       }),
     )
     .max(50)
@@ -151,7 +168,13 @@ export const updateGeoShelfEntrySchema = z.object({
 export const createGeoShelfEntrySchema = z.object({
   projectId: projectIdSchema,
   url: z.url().max(2048).describe("Public page to track"),
-  title: z.string().trim().max(200).nullable().optional(),
+  title: z
+    .string()
+    .trim()
+    .max(200)
+    .nullable()
+    .optional()
+    .describe("Page title. Left out or null, Notra fills in the title it reads from the page."),
   kind: z
     .enum(["listicle", "review_site", "community", "news", "docs", "video", "other"])
     .optional()

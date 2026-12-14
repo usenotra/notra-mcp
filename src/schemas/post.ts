@@ -294,7 +294,8 @@ export const generatePostSchema = z
               repo: z.string().min(1).describe("GitHub repository name"),
             }),
           )
-          .min(1),
+          .min(1)
+          .describe("Repositories to analyze, each as owner and repo"),
       })
       .optional()
       .describe(

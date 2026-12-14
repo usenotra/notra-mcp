@@ -35,6 +35,12 @@ function apiResponseProperty(operationId: ApiOperationId, ...path: string[]): JS
   return schema;
 }
 
+export function apiResponseDescription(operationId: ApiOperationId, ...path: string[]): string {
+  const { description } = apiResponseProperty(operationId, ...path);
+  if (!description) throw new Error(`Response of ${operationId} has no description for "${path.join(".")}"`);
+  return description;
+}
+
 export function apiResponsePropertySchema(operationId: ApiOperationId, ...path: string[]): z.ZodType {
   return memoize(`${operationId}.${path.join(".")}`, () => z.fromJSONSchema(apiResponseProperty(operationId, ...path)));
 }
