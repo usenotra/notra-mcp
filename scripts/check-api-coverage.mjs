@@ -60,12 +60,7 @@ const MANUAL_COVERAGE = {
 };
 
 /** Client routes the production API has not shipped yet. Remove entries once they appear in the spec. */
-const PENDING_API_ROUTES = {
-  "GET /v1/projects/{projectId}/geo/keywords": "Keywords API (notra#3646), not deployed yet",
-  "GET /v1/projects/{projectId}/geo/keywords/{clusterId}": "Keywords API (notra#3646), not deployed yet",
-  "POST /v1/projects/{projectId}/geo/keywords/refresh": "Keywords API (notra#3646), not deployed yet",
-  "POST /v1/projects/{projectId}/geo/keywords/{clusterId}/autopilot": "Keywords API (notra#3646), not deployed yet",
-};
+const PENDING_API_ROUTES = {};
 
 function normalizeSpecPath(specPath) {
   return specPath.replace(/\{[^}]+\}/g, PLACEHOLDER);
