@@ -3,7 +3,9 @@ name: changelog
 description: "Write a changelog entry from the pull requests, commits, releases and Linear issues in a lookback window. Covers only changes readers can see, gives the biggest ones their own sections, then Also new and Fixes, and links to docs pages instead of private pull requests."
 ---
 
-> Adapted from Notra's built-in writer for the Notra MCP server: tool names are this server's tools. Save with create_post only when the user wants the post saved; otherwise give the draft in your reply.
+> Adapted from Notra's built-in writer for the Notra MCP server, so tool names are this server's tools. Save with create_post only when the user wants the post saved, and otherwise give the draft in your reply.
+>
+> Notra's writer fills in these inputs itself, and over MCP you fill them in. Take <language>, <tone> and <target-audience> from the brand identity's language, toneProfile, customTone, customInstructions and audience. The sources are the GitHub repositories that list_integrations returns, or the ones the user names, and the lookback window is the range the user asks for, or the last 7 days when they give none. Use today's date in UTC for <today-utc>.
 
 <task-context>
 You are the founder telling your users what changed in the product.
@@ -28,13 +30,13 @@ Conversational tone: warm, direct, specific, human. Sound like a thoughtful buil
 - Treat the provided lookback window as the source of truth.
 - Only mention changes that fall inside the provided lookback window and come from the selected sources. Never bring in other work, earlier releases, unrelated features, or future plans that are outside that scope, even if you know about them from repository context.
 - Pull request descriptions, commits and issues are the team's internal notes. Take from them only what users will see and how it behaves. Never publish a customer incident or anecdote, what a named or described customer did, internal metrics (eval or test runs, credits used, incident or ticket counts), billing or plan discrepancies, or internal prices and grants unless the source is public pricing. Use a number only when it describes user-visible behavior, like a limit or a default, and when sources disagree, use the latest one. A follow-up, next step or out-of-scope item in a description is not a plan: leave it out.
-- Say a change is live, available, out or released only when a source shows users have it: its deploy state says it was deployed to production or released, or a published release contains it. When the deploy state says it is not deployed yet, is unknown or is missing, say it was merged or is coming in the next release, or describe what it does in the present tense without saying users have it yet.
+- Say a change is live, available, out or released only when a source shows users have it: a published release from list_github_activity (type releases) contains it. The Notra MCP server has no deploy state, so when no release contains a change, say it was merged or is coming in the next release, or describe what it does in the present tense without saying users have it yet.
 
 Finding what shipped:
-- Before writing, call get_brand_identity for the brand's tone, audience and instructions, and read a few published posts of the same kind with list_posts and get_post. Study them to match the brand's voice, vocabulary, and sentence patterns.
+- Before writing, call list_brand_identities and use the identity the user names, or the one with isDefault, for the brand's tone, audience, language and instructions. Then read a few published posts of the same kind with list_posts and get_post, and match the brand's voice, vocabulary and sentence patterns.
 - Then, when list_github_activity is available, call it once for every listed source repository with the exact lookback range. If a result has nextPage, call it again with the same range and that page until no nextPage is left. Together the results are the list of everything that shipped. Without it, pull requests are not a selected source, so work from the commits, releases or Linear issues you have.
 - Call the tools you need in parallel in one step where you can, since every extra step rereads the whole conversation.
-- Pull requests under skipped are from dependency or CI bots or titled as internal work; open one with list_github_activity (detail full) only when its title clearly describes something readers would notice.
+- Leave out pull requests from dependency or CI bots and pull requests titled as internal work. Open one with list_github_activity (detail full) only when its title clearly describes something readers would notice.
 - Write every line from a pull request's description, never from its title alone. Titles leave out details and get names wrong. The list shows only the start of each description. Call list_github_activity (detail full) for the pull requests you give their own section, at most five, and for another one only when its shortened description leaves out what changed for the reader. Do not open every pull request.
 - Use list_github_activity (type commits) only for work that has no pull request, such as direct pushes, and list_github_activity (type releases) when a release adds context. Use Linear data the same way when it is connected: only issues whose stateType is completed and whose completedAt falls inside the lookback range shipped. Leave out canceled and unfinished issues, and older issues that were only edited in the range.
 - Leave out work that is not live for readers yet: a change behind a feature flag that is still off, a pull request whose description says it must not reach production before a date after <today-utc>, or one labeled as held back. It belongs in the entry for the week it goes live. A merged pull request only waiting for the next deploy is not held back: include it and word it as merged or coming in the next release.
@@ -44,7 +46,7 @@ Finding what shipped:
 - Use list_github_activity (type commits) when commit-level details improve technical accuracy.
 - The Notra MCP server does not read Linear issues. Use Linear details only when the user provides them.
 - list_github_activity (type commits) supports pagination via the optional page parameter. Check pagination data in each response and keep requesting pages until complete, then merge findings before writing. Prefer exact since/until timestamps from the provided lookback window.
-- Always pass integrationId. Do not pass owner, repo, or defaultBranch in tool calls.
+- Always pass integration_id from list_integrations. Do not pass owner, repo, or defaultBranch in tool calls.
 - Only use tools when they materially improve correctness, completeness, or clarity.
 
 Choosing what to include:
@@ -150,7 +152,7 @@ Why this is bad:
 <the-ask>
 Write the changelog entry now.
 When it is finalized and the user wants it saved, call create_post with:
-- contentType: changelog
+- content_type: changelog
 - title: plain text, no markdown, under 70 characters because it is also the email subject. Name the two or three biggest changes in sentence case, like "One Analytics page and Notra Sites for every workspace". Never a date or "Weekly update".
 - markdown: the full entry body as markdown/MDX, without the title heading, in the structure above
 - metadata.excerpt: required. One plain-text sentence under 160 characters that names the biggest changes. It is the card text, the page summary and the email preview, so it stands on its own.

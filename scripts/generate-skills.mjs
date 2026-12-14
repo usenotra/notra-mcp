@@ -39,7 +39,7 @@ process.stdout.write(JSON.stringify(buildSystemSkills()));
  * (where the MCP server has no equivalent), then tool names are mapped.
  */
 const BRAND_STEP =
-  "- Before writing, call get_brand_identity for the brand's tone, audience and instructions, and read a few published posts of the same kind with list_posts and get_post. Study them to match the brand's voice, vocabulary, and sentence patterns.";
+  "- Before writing, call list_brand_identities and use the identity the user names, or the one with isDefault, for the brand's tone, audience, language and instructions. Then read a few published posts of the same kind with list_posts and get_post, and match the brand's voice, vocabulary and sentence patterns.";
 const STEP_REWRITES = [
   [
     /^- (?:Your very first tool call must be|Before gathering sources, call|Before drafting, call) (?:search|get)BrandReferences\b.*$/gm,
@@ -63,6 +63,20 @@ const STEP_REWRITES = [
     "Tell the user instead, with a concise reason, why no post should be generated.",
   ],
   [/Call the skip tool instead\./g, "Tell the user why instead."],
+  [
+    /its deploy state says it was deployed to production or released, or a published release contains it\. When the deploy state says it is not deployed yet, is unknown or is missing,/g,
+    "a published release from list_github_activity (type releases) contains it. The Notra MCP server has no deploy state, so when no release contains a change,",
+  ],
+  [
+    /^- Pull requests under skipped are from dependency or CI bots or titled as internal work; open one/gm,
+    "- Leave out pull requests from dependency or CI bots and pull requests titled as internal work. Open one",
+  ],
+  [
+    /keep track of each returned postId and use viewPost or updatePost/g,
+    "keep the post.id that create_post returns and pass it as post_id to viewPost or updatePost",
+  ],
+  [/\bAlways pass integrationId\./g, "Always pass integration_id from list_integrations."],
+
   [/is never a valid skip or fail reason/g, "is never a valid reason to skip or fail"],
   [/Reserve fail for/g, "Report a failure only for"],
   [
@@ -89,7 +103,7 @@ const STEP_REWRITES = [
 /** Writer-agent save rules that must not survive into a skill that saves through create_post. */
 const LEFTOVER_SAVE_RULES =
   /MUST call createPost|Do not return the content as text|^- recommendations:|pass null|^- (?:excerpt|tags):|is finalized, call createPost/m;
-/** create_post's required contentType for each writing skill that saves posts. */
+/** create_post's required content_type for each writing skill that saves posts. */
 const CONTENT_TYPES = { changelog: "changelog", linkedin: "linkedin_post", twitter: "twitter_post" };
 const TOOL_NAMES = {
   createPost: "create_post",
@@ -104,17 +118,37 @@ const TOOL_NAMES = {
 const INTERNAL_TOOL =
   /\b(?:get|list|create|update|view|search|delete|fetch|publish|generate)[A-Z]\w*\b|\bthe (?:skip|fail) tool\b/g;
 const MCP_NOTE =
-  "> Adapted from Notra's built-in writer for the Notra MCP server: tool names are this server's tools. Save with create_post only when the user wants the post saved; otherwise give the draft in your reply.";
+  "> Adapted from Notra's built-in writer for the Notra MCP server, so tool names are this server's tools. Save with create_post only when the user wants the post saved, and otherwise give the draft in your reply.";
+
+function inputsNote(text) {
+  const has = (tag) => text.includes(`<${tag}>`);
+  const brand = ["language", "tone", "target-audience"].filter(has).map((tag) => `<${tag}>`);
+  const lines = [];
+  if (brand.length > 0) {
+    const list = brand.length === 1 ? brand[0] : `${brand.slice(0, -1).join(", ")} and ${brand.at(-1)}`;
+    lines.push(
+      `Take ${list} from the brand identity's language, toneProfile, customTone, customInstructions and audience.`,
+    );
+  }
+  if (/lookback/.test(text)) {
+    lines.push(
+      "The sources are the GitHub repositories that list_integrations returns, or the ones the user names, and the lookback window is the range the user asks for, or the last 7 days when they give none.",
+    );
+  }
+  if (has("today-utc")) lines.push("Use today's date in UTC for <today-utc>.");
+  if (lines.length === 0) return MCP_NOTE;
+  return `${MCP_NOTE}\n>\n> Notra's writer fills in these inputs itself, and over MCP you fill them in. ${lines.join(" ")}`;
+}
 
 function forMcp(name, content) {
   let text = content;
   for (const [pattern, replacement] of STEP_REWRITES) text = text.replace(pattern, replacement);
   if (Object.hasOwn(CONTENT_TYPES, name)) {
-    text = text.replace(/call createPost with:\n/g, `$&- contentType: ${CONTENT_TYPES[name]}\n`);
+    text = text.replace(/call createPost with:\n/g, `$&- content_type: ${CONTENT_TYPES[name]}\n`);
     const leftover = text.match(LEFTOVER_SAVE_RULES);
-    if (leftover || !text.includes(`- contentType: ${CONTENT_TYPES[name]}\n`)) {
+    if (leftover || !text.includes(`- content_type: ${CONTENT_TYPES[name]}\n`)) {
       throw new Error(
-        `${name}: Notra reworded its save rules (${leftover ? `"${leftover[0]}" is left` : "no contentType added"}). Update STEP_REWRITES in ${path.basename(fileURLToPath(import.meta.url))}.`,
+        `${name}: Notra reworded its save rules (${leftover ? `"${leftover[0]}" is left` : "no content_type added"}). Update STEP_REWRITES in ${path.basename(fileURLToPath(import.meta.url))}.`,
       );
     }
   }
@@ -125,7 +159,7 @@ function forMcp(name, content) {
       `${name} names tools the MCP server doesn't have: ${unmapped.join(", ")}. Map them in ${path.basename(fileURLToPath(import.meta.url))}.`,
     );
   }
-  return text === content ? content : `${MCP_NOTE}\n\n${text}`;
+  return text === content ? content : `${inputsNote(text)}\n\n${text}`;
 }
 
 const sha256 = (text) => `sha256:${createHash("sha256").update(text).digest("hex")}`;
