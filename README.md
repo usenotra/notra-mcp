@@ -485,7 +485,7 @@ GEO features are scoped to a project. Most GEO tools take a `projectId`; call `l
 | ----------------------------- | --------------------------------------------------------------------- |
 | `list_geo_keywords`           | List Google, Bing and AI search keyword clusters with their next step |
 | `get_geo_keyword_cluster`     | Get one cluster with every keyword, its prompt and its Autopilot idea |
-| `refresh_geo_keywords`        | Rebuild the clusters from the latest search data (5 per 10 minutes)   |
+| `refresh_geo_keywords`        | Rebuild clusters from latest search data (5 per workspace / 10 min)   |
 | `queue_geo_keyword_autopilot` | Queue a cluster's page fix or new page as an Autopilot idea           |
 
 ### GEO scans and visibility

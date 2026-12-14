@@ -1324,7 +1324,9 @@ export class NotraClient {
   }
 
   async refreshGeoKeywords(projectId: string): Promise<GeoKeywordsResponse> {
-    return this.request<GeoKeywordsResponse>("POST", this.geoPath(projectId, "/keywords/refresh"));
+    return this.request<GeoKeywordsResponse>("POST", this.geoPath(projectId, "/keywords/refresh"), {
+      timeoutMs: GEO_LONG_RUNNING_TIMEOUT_MS,
+    });
   }
 
   async queueGeoKeywordAutopilot(projectId: string, clusterId: string): Promise<GeoKeywordAutopilotResponse> {
