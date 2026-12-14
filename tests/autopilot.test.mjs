@@ -126,6 +126,7 @@ const manageRoutes = {
         headSha: "abc1234",
         postId: null,
         publishAt: null,
+        pitch: null,
         createdAt: "2026-12-14T08:00:00.000Z",
         updatedAt: "2026-12-14T08:00:00.000Z",
       },
@@ -136,6 +137,7 @@ const manageRoutes = {
     pullRequestUrl: "https://github.com/acme/site/pull/1",
   },
   "POST /v1/autopilot/approvals/finding-1/decline": { status: "dismissed", rule: null },
+  "POST /v1/autopilot/approvals/pitch-1/approve": { status: "proposed", scheduledAt: "2026-12-15T08:12:00.000Z" },
   "GET /v1/autopilot/outreach/pitches?status=draft&followUpDue=true": { pitches: [] },
   "GET /v1/autopilot/outreach/pitches/pitch-1": { pitch },
   "POST /v1/autopilot/outreach/pitches": { pitch: { ...pitch, origin: "person", note: "Met at SaaStr" } },
@@ -458,6 +460,12 @@ test("forwards settings, findings, rules, workflows, runs, the brief and outreac
       { itemId: "finding-1", action: "merge", headSha: "abc1234" },
       "POST /v1/autopilot/approvals/finding-1/approve",
       { action: "merge", headSha: "abc1234" },
+    ],
+    [
+      "approve_autopilot_item",
+      { itemId: "pitch-1", action: "send", version: "0123456789abcdef" },
+      "POST /v1/autopilot/approvals/pitch-1/approve",
+      { action: "send", version: "0123456789abcdef" },
     ],
     [
       "decline_autopilot_item",

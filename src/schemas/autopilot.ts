@@ -283,6 +283,15 @@ export const approveAutopilotItemSchema = approvalItemSchema.extend({
     .describe(
       "For merge: the commit you reviewed, headSha from list_autopilot_approvals or get_autopilot_finding. The merge is refused if the branch moved past it; without it, only the commit Autopilot pushed is merged.",
     ),
+  version: z
+    .string()
+    .trim()
+    .min(1)
+    .max(64)
+    .optional()
+    .describe(
+      "For send, required: pitch.version from list_autopilot_approvals, so only the text, address and mailbox the user read go out.",
+    ),
 });
 
 export const declineAutopilotItemSchema = approvalItemSchema.extend({

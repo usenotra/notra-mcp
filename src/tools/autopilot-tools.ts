@@ -341,7 +341,7 @@ export function registerAutopilotTools(server: ToolRegistry, client: NotraClient
   server.tool(
     {
       name: "list_autopilot_approvals",
-      description: `List everything that waits for the user's yes or no, newest first, also from earlier briefs: pull requests to merge, drafts to publish or open as a pull request, ideas to write and outreach pitches to send. Each item's action says what approve_autopilot_item does with it. Show the user the items before approving any. ${READ} Organization API keys see no pitches.`,
+      description: `List everything that waits for the user's yes or no, newest first, also from earlier briefs: pull requests to merge, drafts to publish or open as a pull request, ideas to write and outreach pitches to send. Each item's action says what approve_autopilot_item does with it; a pitch also shows exactly what it sends. Pitches for a contact form stay in Notra. Show the user the items before approving any. ${READ} Organization API keys see no pitches.`,
       annotations: { title: "List Autopilot Approvals", ...readOnly },
       inputSchema: shareJsonSchema(listAutopilotApprovalsSchema),
       outputSchema: shareJsonSchema(apiOutputSchema("listAutopilotApprovals")),
@@ -352,7 +352,7 @@ export function registerAutopilotTools(server: ToolRegistry, client: NotraClient
   server.tool(
     {
       name: "approve_autopilot_item",
-      description: `Approve one item exactly as its button in the daily brief does. merge: merges the pull request, which publishes it on the live site. write: writes the idea, using AI credits. publish: publishes the draft in Notra. open_pull_request: opens a pull request from the draft. send: sends the outreach pitch at the recipient's next weekday morning. Pass the action you read; the call is refused with 409 when the item changed since, so read it again then. One item per call. Get explicit user confirmation for each item first. ${WRITE}`,
+      description: `Approve one item exactly as its button in the daily brief does. merge: merges the pull request, which publishes it on the live site. write: writes the idea, using AI credits. publish: publishes the draft in Notra. open_pull_request: opens a pull request from the draft. send: sends the outreach pitch shown in list_autopilot_approvals at the recipient's next weekday morning; pass its pitch.version. Pass the action you read; the call is refused with 409 when the item changed since, so read it again then. One item per call. Get explicit user confirmation for each item first. ${WRITE}`,
       annotations: {
         title: "Approve Autopilot Item",
         readOnlyHint: false,

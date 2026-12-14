@@ -11668,6 +11668,25 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
               format: "date-time",
               description: "When Autopilot publishes it on its own, if it will",
             },
+            pitch: {
+              type: ["object", "null"],
+              properties: {
+                from: {
+                  type: ["string", "null"],
+                  description: "The mailbox it goes from; null until one is connected",
+                },
+                to: { type: "string" },
+                subject: { type: "string" },
+                body: { type: "string" },
+                version: {
+                  type: "string",
+                  description:
+                    "Pass it to approve to send exactly this; refused when the pitch, its address or the mailbox changed",
+                },
+              },
+              required: ["from", "to", "subject", "body", "version"],
+              description: "For send: exactly what goes out. null for other actions",
+            },
             createdAt: { type: "string", format: "date-time" },
             updatedAt: { type: "string", format: "date-time" },
           },
@@ -11681,6 +11700,7 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
             "headSha",
             "postId",
             "publishAt",
+            "pitch",
             "createdAt",
             "updatedAt",
           ],
