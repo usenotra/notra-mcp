@@ -564,7 +564,7 @@ Needs `shoppingTracking` on in the project's GEO settings. Every result includes
 | `get_geo_traffic_overview`      | Crawler and AI-referral totals, daily visits and classification coverage (`classifiedShare` is null with no traffic) |
 | `get_geo_traffic_log`           | Most recent individual AI crawler/referral requests                                                                  |
 | `list_geo_traffic_journeys`     | Sessions grouped by journey                                                                                          |
-| `get_geo_traffic_journey`       | Every event in one journey                                                                                           |
+| `get_geo_traffic_journey`       | Up to the first 200 events in one journey                                                                            |
 | `list_geo_traffic_pages`        | Most visited pages by AI traffic                                                                                     |
 | `get_geo_traffic_journey_stats` | Journey counts per AI source and per page                                                                            |
 | `get_geo_ingest_setup`          | Install snippets, log drain URLs and the notra.js web key                                                            |

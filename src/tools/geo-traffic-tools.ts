@@ -71,7 +71,7 @@ export function registerGeoTrafficTools(server: ToolRegistry, client: NotraClien
     {
       name: "list_geo_traffic_journeys",
       description:
-        "List AI traffic journeys: sessions grouped by agent. Without days or from, covers the last 30 days. Returns configured, journeys (per journey: journeyId, source, visitorType, pages read, distinctPaths, firstSeenAt, lastSeenAt, entryPath and samplePaths) and the organization. Pass a journeyId to get_geo_traffic_journey for every event.",
+        "List AI traffic journeys: sessions grouped by agent. Without days or from, covers the last 30 days. Returns configured, journeys (per journey: journeyId, source, visitorType, pages read, distinctPaths, firstSeenAt, lastSeenAt, entryPath and samplePaths) and the organization. Pass a journeyId to get_geo_traffic_journey for the journey's events, up to the first 200.",
       annotations: {
         title: "List AI Traffic Journeys",
         readOnlyHint: true,
@@ -89,7 +89,7 @@ export function registerGeoTrafficTools(server: ToolRegistry, client: NotraClien
     {
       name: "get_geo_traffic_journey",
       description:
-        "Get every request in one AI traffic journey: the pages one AI agent or AI-referred visitor fetched in a row, oldest first, within the reporting window (without days or from, the last 30 days). Find journeys with list_geo_traffic_journeys. Returns configured (false when AI traffic tracking is not set up), events (per request: capturedAt, path, host, method, referer, country, agent and category) and the organization.",
+        "Get the requests in one AI traffic journey, up to the first 200: the pages one AI agent or AI-referred visitor fetched in a row, oldest first, within the reporting window (without days or from, the last 30 days). Find journeys with list_geo_traffic_journeys. Returns configured (false when AI traffic tracking is not set up), events (per request: capturedAt, path, host, method, referer, country, agent and category) and the organization.",
       annotations: {
         title: "Get AI Traffic Journey",
         readOnlyHint: true,
