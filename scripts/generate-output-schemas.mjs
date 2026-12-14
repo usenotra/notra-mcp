@@ -41,7 +41,35 @@ function dereference(spec, node, stack = []) {
     if (DROPPED_KEYWORDS.has(key)) continue;
     result[key] = dereference(spec, value, stack);
   }
-  return result;
+  return mergeObjectAllOf(result);
+}
+
+function isMergeableObject(schema) {
+  if (schema === null || typeof schema !== "object" || schema.type !== "object") return false;
+  return Object.keys(schema).every((key) => ["type", "properties", "required", "description"].includes(key));
+}
+
+function mergeObjectAllOf(schema) {
+  const { allOf, ...rest } = schema;
+  if (!Array.isArray(allOf) || !allOf.every(isMergeableObject)) return schema;
+  if (rest.type !== undefined && rest.type !== "object") return schema;
+  const properties = {};
+  const required = [];
+  for (const part of allOf) {
+    for (const [name, property] of Object.entries(part.properties ?? {})) {
+      if (name in properties) return schema;
+      properties[name] = property;
+    }
+    required.push(...(part.required ?? []));
+  }
+  const description = rest.description ?? allOf.find((part) => part.description)?.description;
+  return {
+    ...rest,
+    type: "object",
+    properties,
+    ...(required.length > 0 && { required }),
+    ...(description !== undefined && { description }),
+  };
 }
 
 function successSchema(operation) {

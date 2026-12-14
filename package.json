@@ -1,7 +1,7 @@
 {
   "name": "@usenotra/mcp",
   "version": "1.6.0",
-  "description": "Help your company show up in AI search. Track mentions, compare competitors, and find content gaps.",
+  "description": "Track what ChatGPT, Claude and Gemini say about you, find missed prompts, write content to fix it.",
   "mcpName": "io.github.usenotra/notra",
   "type": "module",
   "bin": {

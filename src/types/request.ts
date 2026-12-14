@@ -1,4 +1,5 @@
 import type { AuthContext } from "./auth.js";
+import type { Toolset } from "./toolset.js";
 
 export interface RequestTimeoutOptions {
   timeoutMs?: number;
@@ -10,11 +11,13 @@ export interface RequestOptions<
 > extends RequestTimeoutOptions {
   params?: object;
   body?: B;
+  idempotencyKey?: string;
   /** Skip the selected workspace header, for endpoints that work without one. */
   withoutOrganization?: boolean;
 }
 
 export type RequestScope = {
+  toolsets?: ReadonlySet<Toolset>;
   isToolVisible?: (name: string) => boolean;
   signal?: AbortSignal;
   auth?: AuthContext;

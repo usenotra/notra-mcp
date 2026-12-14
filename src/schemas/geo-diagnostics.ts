@@ -21,16 +21,25 @@ export const getGeoPromptHistorySchema = z.object({
     .describe("Limit the history to checks from this scan, from list_geo_scans. Omit to include every scan."),
 });
 
-export const getGeoSentimentSchema = z.object({
+const sentimentWindow = z.object({
   projectId: projectIdSchema,
   days: geoWindowShape.days.describe("Days ending on to (default 30). Ignored when from is set."),
   from: geoWindowShape.from.describe("First UTC day, inclusive. A fixed range can span up to 366 days."),
   to: geoWindowShape.to.describe("Last UTC day, inclusive. Defaults to today, including when using days."),
 });
 
-export const getGeoSentimentAnalysisSchema = getGeoSentimentSchema;
+export const getGeoSentimentSchema = sentimentWindow.extend({
+  includeDaily: z
+    .boolean()
+    .optional()
+    .describe(
+      "Include daily points for both periods in the text reply. Defaults to summaries and engine splits. Structured data and the chart always include the daily series.",
+    ),
+});
 
-export const listGeoSentimentEvidenceSchema = getGeoSentimentSchema.extend({
+export const getGeoSentimentAnalysisSchema = sentimentWindow;
+
+export const listGeoSentimentEvidenceSchema = sentimentWindow.extend({
   sentiment: z
     .enum([...GEO_SENTIMENT_LABELS, "all"])
     .optional()
@@ -83,7 +92,7 @@ export const listGeoShelfSchema = z.object({
     .enum(["any", "open", "in_progress", "closed", "unassigned", "mine"])
     .default("any")
     .describe(
-      "Only entries whose ticket is in this state; mine is assigned to you. Any value but any lists closed tickets too.",
+      "Filter by ticket: open, in_progress, closed (won, lost or dismissed), unassigned (open with nobody assigned) or mine (open and assigned to you). any applies no ticket filter.",
     ),
   search: z
     .string()
@@ -125,13 +134,30 @@ export const updateGeoShelfEntrySchema = z.object({
     .nullable()
     .optional()
     .describe("Due date as ISO 8601, with Z or an offset, or null to clear it."),
-  priority: z.enum(["low", "medium", "high"]).nullable().optional(),
-  notes: z.string().max(2000).nullable().optional(),
+  priority: z
+    .enum(["low", "medium", "high"])
+    .nullable()
+    .optional()
+    .describe(
+      "Ticket priority the team sets, or null to clear it. Opens a ticket when there is none. Separate from nextStep.priority, the score Notra computes for each entry.",
+    ),
+  notes: z
+    .string()
+    .max(2000)
+    .nullable()
+    .optional()
+    .describe(
+      "Free-text ticket notes, or null to clear them. Replaces the existing notes. Opens a ticket when there is none.",
+    ),
   onPage: z
     .array(
       z.object({
         competitorId: z.string().min(1).nullable().describe("Tracked competitor ID, or null for your own brand"),
-        status: z.enum(["present", "absent", "unknown"]),
+        status: z
+          .enum(["present", "absent", "unknown"])
+          .describe(
+            "present: the brand is on the page. absent: it is not. unknown: not checked. Sending unknown for a competitor removes its recorded placement.",
+          ),
       }),
     )
     .max(50)
@@ -142,7 +168,13 @@ export const updateGeoShelfEntrySchema = z.object({
 export const createGeoShelfEntrySchema = z.object({
   projectId: projectIdSchema,
   url: z.url().max(2048).describe("Public page to track"),
-  title: z.string().trim().max(200).nullable().optional(),
+  title: z
+    .string()
+    .trim()
+    .max(200)
+    .nullable()
+    .optional()
+    .describe("Page title. Left out or null, Notra fills in the title it reads from the page."),
   kind: z
     .enum(["listicle", "review_site", "community", "news", "docs", "video", "other"])
     .optional()

@@ -48,7 +48,7 @@ How Notra counts every GEO number the tools return. Rates are fractions from 0 t
 ## Content and shelf
 
 - **Content gap** (\`list_geo_content_gaps\`): a tracked prompt where at least half of the engines whose latest first-turn answer from the last 30 days left the brand out. **ownMentionRate** = engines that mentioned the brand / engines with an answer (**engineCoverage**). **opportunity** = (1 − ownMentionRate) × engineCoverage × (1 + min(competitors named, 4)); gaps are sorted by it and a won gap scores 0.
-- **Search gap**: a Search Console query cluster with no tracked prompt, with clicks, impressions and position from Google. **AI search gap**: a web search an engine ran without then mentioning the brand or citing its site.
+- **Search gap**: a query cluster with no tracked prompt. Read \`engine\` for the source of clicks, impressions and position: Google Search Console or Bing Webmaster Tools (older rows without it are Google). Both use \`sourceKind: search_console\` for briefs. **AI search gap**: a web search an engine ran without then mentioning the brand or citing its site.
 - **Shelf source** (\`list_geo_shelf_sources\`): a page AI answers cited, or one a teammate added. **ownership** is \`own\`, \`competitor\` (a tracked competitor's domain) or \`third_party\`. **placements** say whether each brand is \`present\`, \`absent\` or \`unknown\` on the page, with its position and link. \`citations.windowCount\` covers the 30 days before the last citation sync.
 - **Consistency score** (\`list_cited_source_scores\`, 0 to 100): how reliably engines cite a domain or page, from engine coverage (Google AI Overview, AI Mode and Gemini count as 1.5 engines together), distinct prompts, citations (log scaled) and recency (70% age of the last citation, 30% trend).
 - **trend**: citations against the window of the same length before. \`rising\` = at least 25% more, \`falling\` = at least 20% fewer, \`new\` = none before.
@@ -81,8 +81,8 @@ Only collected when \`shoppingTracking\` is on in the project settings, which ne
 ## Reporting windows
 
 - \`days\` is a rolling window ending today; \`from\`/\`to\` is a fixed window of UTC days and replaces \`days\`.
-- Without either, these tools cover all stored history: \`get_geo_visibility_overview\`, \`get_geo_visibility_timeseries\`, \`list_geo_prompt_result_summaries\`, \`get_geo_competitor_share\`, \`get_geo_language_share\`, and the visibility and competitor sections of \`get_geo_snapshot\`.
-- Without either, these cover the last 30 days: \`get_geo_competitor_detail\`, sentiment, \`get_geo_persona_activity\`, \`get_geo_content_citations\`, \`list_cited_source_scores\`, shopping, AI traffic and website analytics. MCP server analytics cover the last 14 days. \`get_geo_traffic_log\` returns the latest events from the last 90 days.
+- Without either, these tools cover all stored history: \`get_geo_visibility_overview\`, \`list_geo_prompt_result_summaries\`, \`get_geo_competitor_share\`, and the visibility and competitor sections of \`get_geo_snapshot\`.
+- Without either, these cover the last 30 days: \`get_geo_visibility_timeseries\` and \`get_geo_language_share\` (both take at most 90 days per call), \`get_geo_competitor_detail\`, sentiment, \`get_geo_persona_activity\`, \`get_geo_content_citations\`, \`list_cited_source_scores\`, shopping, AI traffic and website analytics. MCP server analytics cover the last 14 days. \`get_geo_traffic_log\` returns the latest events from the last 90 days.
 - Content gaps use the latest answers from the last 30 days and take no window. \`get_geo_changes\` compares the two latest scans. In \`get_geo_snapshot\`, \`days\` or \`from\` applies to the visibility, competitor, sentiment and traffic sections only.
 - Pass the same \`days\` or \`from\`/\`to\` to every tool when comparing numbers across tools.
 `;

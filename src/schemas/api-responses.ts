@@ -5,6 +5,7 @@ export type ApiOperationId =
   | "acceptGeoPromptSuggestion"
   | "addAutopilotRule"
   | "addGeoNameCollision"
+  | "approveAutopilotItem"
   | "approveGeoContentBrief"
   | "archiveGeoPersona"
   | "cancelOutreachPitch"
@@ -29,6 +30,7 @@ export type ApiOperationId =
   | "createSitePostPreview"
   | "createSkill"
   | "createWebhookEndpoint"
+  | "declineAutopilotItem"
   | "deleteAutopilotRule"
   | "deleteAutopilotWorkflow"
   | "deleteBrandColor"
@@ -68,6 +70,7 @@ export type ApiOperationId =
   | "getGeoContentCitations"
   | "getGeoHandoff"
   | "getGeoIngestSetup"
+  | "getGeoKeywordCluster"
   | "getGeoMcpAnalytics"
   | "getGeoMcpToolDetail"
   | "getGeoPersonaActivity"
@@ -126,6 +129,7 @@ export type ApiOperationId =
   | "issueGeoIngestToken"
   | "laterOutreachPitch"
   | "listAgentChats"
+  | "listAutopilotApprovals"
   | "listAutopilotFindings"
   | "listAutopilotRuns"
   | "listBrandColors"
@@ -142,6 +146,7 @@ export type ApiOperationId =
   | "listGeoContentBriefs"
   | "listGeoContentGaps"
   | "listGeoEngines"
+  | "listGeoKeywords"
   | "listGeoNameCollisions"
   | "listGeoPersonas"
   | "listGeoPromptResultSummaries"
@@ -182,7 +187,9 @@ export type ApiOperationId =
   | "publishPostToSite"
   | "publishSite"
   | "queryGeoSearchConsoleAnalytics"
+  | "queueGeoKeywordAutopilot"
   | "redeploySiteDeployment"
+  | "refreshGeoKeywords"
   | "releaseGeoContentClaim"
   | "replaceGeoHandoffClaim"
   | "replyToPostComment"
@@ -413,9 +420,12 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
       status: {
         type: "string",
         enum: ["added", "duplicate"],
-        description: "duplicate: an equal rule was already there",
+        description: "added: the rule was saved. duplicate: an equal rule was already there",
       },
-      ruleId: { type: ["string", "null"] },
+      ruleId: {
+        type: ["string", "null"],
+        description: "The rule's id, for deleting it later; null when it was not saved",
+      },
     },
     required: ["status", "ruleId"],
   },
@@ -503,6 +513,28 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
     },
     required: ["notConfusedWith", "suggestions", "organization"],
     description: "The project's not-confused-with list and its suggestions.",
+  },
+  approveAutopilotItem: {
+    type: "object",
+    properties: {
+      status: {
+        anyOf: [
+          { type: "string", enum: ["suggested", "open", "proposed", "merged", "dismissed", "expired", "failed"] },
+          { type: "string", enum: ["writing"] },
+        ],
+        description:
+          "The finding's status after the action, such as merged, dismissed or proposed; writing while a run writes it",
+      },
+      runId: { type: ["string", "null"], description: "The run writing it, after write" },
+      pullRequestUrl: { type: ["string", "null"], description: "The finding's pull request, when it has one" },
+      rule: { type: ["string", "null"], description: "The standing rule learned from a dismissal reason" },
+      scheduledAt: {
+        type: ["string", "null"],
+        format: "date-time",
+        description: "When a sent pitch leaves, if it was scheduled",
+      },
+    },
+    required: ["status"],
   },
   approveGeoContentBrief: {
     type: "object",
@@ -2304,36 +2336,25 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
     type: "object",
     properties: {
       skill: {
-        allOf: [
-          {
-            type: "object",
-            properties: {
-              id: { type: "string", description: "The skill's ID." },
-              name: {
-                type: "string",
-                description: "Unique within the organization. Use it as {name} in /v1/skills/{name}.",
-              },
-              description: { type: "string", description: "Short description of when the skill should be used." },
-              isSystem: {
-                type: "boolean",
-                description:
-                  "True for built-in skills provided by Notra. System skills can be edited but not renamed or deleted.",
-              },
-              updatedAt: { type: "string", description: "When the skill was last changed, as an ISO 8601 timestamp." },
-            },
-            required: ["id", "name", "description", "isSystem", "updatedAt"],
-            description: "A skill without its instructions.",
-          },
-          {
-            type: "object",
-            properties: {
-              content: { type: "string", description: "Full skill instructions, typically Markdown." },
-              createdAt: { type: "string", description: "When the skill was created, as an ISO 8601 timestamp." },
-            },
-            required: ["content", "createdAt"],
-          },
-        ],
         description: "A reusable set of instructions for Notra's AI agents.",
+        type: "object",
+        properties: {
+          id: { type: "string", description: "The skill's ID." },
+          name: {
+            type: "string",
+            description: "Unique within the organization. Use it as {name} in /v1/skills/{name}.",
+          },
+          description: { type: "string", description: "Short description of when the skill should be used." },
+          isSystem: {
+            type: "boolean",
+            description:
+              "True for built-in skills provided by Notra. System skills can be edited but not renamed or deleted.",
+          },
+          updatedAt: { type: "string", description: "When the skill was last changed, as an ISO 8601 timestamp." },
+          content: { type: "string", description: "Full skill instructions, typically Markdown." },
+          createdAt: { type: "string", description: "When the skill was created, as an ISO 8601 timestamp." },
+        },
+        required: ["id", "name", "description", "isSystem", "updatedAt", "content", "createdAt"],
       },
     },
     required: ["skill"],
@@ -2388,6 +2409,28 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
     },
     required: ["endpoint", "secret"],
     description: "The new webhook endpoint and its signing secret.",
+  },
+  declineAutopilotItem: {
+    type: "object",
+    properties: {
+      status: {
+        anyOf: [
+          { type: "string", enum: ["suggested", "open", "proposed", "merged", "dismissed", "expired", "failed"] },
+          { type: "string", enum: ["writing"] },
+        ],
+        description:
+          "The finding's status after the action, such as merged, dismissed or proposed; writing while a run writes it",
+      },
+      runId: { type: ["string", "null"], description: "The run writing it, after write" },
+      pullRequestUrl: { type: ["string", "null"], description: "The finding's pull request, when it has one" },
+      rule: { type: ["string", "null"], description: "The standing rule learned from a dismissal reason" },
+      scheduledAt: {
+        type: ["string", "null"],
+        format: "date-time",
+        description: "When a sent pitch leaves, if it was scheduled",
+      },
+    },
+    required: ["status"],
   },
   deleteAutopilotRule: {
     type: "object",
@@ -2871,9 +2914,11 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
           { type: "string", enum: ["suggested", "open", "proposed", "merged", "dismissed", "expired", "failed"] },
           { type: "string", enum: ["writing"] },
         ],
+        description:
+          "The finding's status after the action, such as merged, dismissed or proposed; writing while a run writes it",
       },
       runId: { type: ["string", "null"], description: "The run writing it, after write" },
-      pullRequestUrl: { type: ["string", "null"] },
+      pullRequestUrl: { type: ["string", "null"], description: "The finding's pull request, when it has one" },
       rule: { type: ["string", "null"], description: "The standing rule learned from a dismissal reason" },
     },
     required: ["status"],
@@ -3186,6 +3231,7 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
         type: ["object", "null"],
         properties: {
           id: { type: "string" },
+          date: { type: "string", format: "date", description: "The day it was written, in the workspace's timezone" },
           headline: { type: "string" },
           summary: { type: "string" },
           sectionTitles: { type: "array", items: { type: "string" } },
@@ -3194,13 +3240,47 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
             type: "array",
             items: {
               type: "object",
-              properties: { id: { type: "string" }, title: { type: "string" }, status: { type: "string" } },
-              required: ["id", "title", "status"],
+              properties: {
+                id: { type: "string" },
+                kind: {
+                  type: "string",
+                  enum: [
+                    "readiness",
+                    "keywords",
+                    "commits",
+                    "prompts",
+                    "competitors",
+                    "refresh",
+                    "comparisons",
+                    "rendering",
+                    "links",
+                    "landing",
+                    "outreach",
+                  ],
+                },
+                title: { type: "string" },
+                status: {
+                  type: "string",
+                  enum: ["suggested", "open", "proposed", "merged", "dismissed", "expired", "failed"],
+                },
+                state: {
+                  type: "string",
+                  enum: ["idea", "writing", "in_review", "published", "verified", "not_moving", "closed", "failed"],
+                },
+                action: {
+                  type: ["string", "null"],
+                  enum: ["merge", "write", "publish", "open_pull_request", "send", null],
+                  description: "What approving it does while it waits for a person; null once nothing waits",
+                },
+              },
+              required: ["id", "kind", "title", "status", "state", "action"],
             },
+            description:
+              "Everything the brief lists, in its order, as each item stands now: the item to decide first, the rest that wait, what merged and the outreach pitches",
           },
         },
-        required: ["id", "headline", "summary", "sectionTitles", "createdAt", "items"],
-        description: "Today's daily brief, or null when none was written today or the brief is off",
+        required: ["id", "date", "headline", "summary", "sectionTitles", "createdAt", "items"],
+        description: "The daily brief, or null when none was written that day or the brief is off",
       },
     },
     required: ["brief"],
@@ -3211,7 +3291,7 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
       finding: {
         type: "object",
         properties: {
-          id: { type: "string" },
+          id: { type: "string", description: "Finding id, for the finding tools and routes" },
           kind: {
             type: "string",
             enum: [
@@ -3227,20 +3307,32 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
               "landing",
               "outreach",
             ],
+            description: "The automation that produced it",
           },
           status: {
             type: "string",
             enum: ["suggested", "open", "proposed", "merged", "dismissed", "expired", "failed"],
+            description:
+              "suggested: an idea not written yet. open: being written. proposed: a pull request or draft waits for review. merged: merged or published. dismissed: a person turned it down. expired: a stale draft that was closed. failed: Autopilot could not finish it",
           },
-          title: { type: "string" },
-          pullRequestUrl: { type: ["string", "null"] },
+          state: {
+            type: "string",
+            enum: ["idea", "writing", "in_review", "published", "verified", "not_moving", "closed", "failed"],
+            description:
+              "What it means for you, as the dashboard's review list shows it. idea: not written yet. writing. in_review: an open pull request or a draft waiting in Notra. published: merged or published, not measured yet. verified: merged and it earned citations or clicks. not_moving: merged and it didn't. closed. failed",
+          },
+          title: { type: "string", description: "What the change is about" },
+          pullRequestUrl: {
+            type: ["string", "null"],
+            description: "The GitHub pull request with the change, null before one exists",
+          },
           publishAt: {
             type: ["string", "null"],
             format: "date-time",
             description: "When Autopilot publishes it on its own, if it will",
           },
-          createdAt: { type: "string", format: "date-time" },
-          updatedAt: { type: "string", format: "date-time" },
+          createdAt: { type: "string", format: "date-time", description: "When Autopilot created the finding" },
+          updatedAt: { type: "string", format: "date-time", description: "When the finding last changed" },
           summary: { type: "string", description: "Why Autopilot picked it" },
           repository: { type: ["string", "null"] },
           pullRequestNumber: { type: ["integer", "null"] },
@@ -3265,6 +3357,7 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
           "id",
           "kind",
           "status",
+          "state",
           "title",
           "pullRequestUrl",
           "publishAt",
@@ -3297,19 +3390,47 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
       run: {
         type: "object",
         properties: {
-          id: { type: "string" },
-          trigger: { type: "string", enum: ["manual", "cron", "onboarding", "github", "suggestion", "slack"] },
-          status: { type: "string", enum: ["running", "completed", "failed", "stopped", "skipped"] },
-          workflowKey: { type: ["string", "null"] },
+          id: { type: "string", description: "Run id, for reading or stopping the run" },
+          trigger: {
+            type: "string",
+            enum: ["manual", "cron", "onboarding", "github", "suggestion", "slack"],
+            description:
+              "What started it: manual (a person or agent), cron (the daily schedule), onboarding, github (a @notra mention or a merge), suggestion (writing a dashboard suggestion) or slack. workflowKey says which automations ran",
+          },
+          status: {
+            type: "string",
+            enum: ["running", "completed", "failed", "stopped", "skipped"],
+            description:
+              "running, completed, failed, stopped (a person stopped it) or skipped (a scheduled run that never started, for example with no credits left)",
+          },
+          workflowKey: {
+            type: ["string", "null"],
+            description:
+              "Which automations ran: autopilot.daily for all enabled ones, a single built-in automation such as autopilot.readiness, or autopilot.custom.<id> for a custom workflow",
+          },
           headline: { type: ["string", "null"], description: "What a single-item run was about" },
           outcome: { type: ["string", "null"], description: "What it came to" },
-          findings: { type: ["integer", "null"] },
-          proposed: { type: ["integer", "null"] },
-          failed: { type: ["integer", "null"] },
-          insights: { type: "array", items: { type: "string" } },
-          error: { type: ["string", "null"] },
-          startedAt: { type: "string", format: "date-time" },
-          finishedAt: { type: ["string", "null"], format: "date-time" },
+          findings: {
+            type: ["integer", "null"],
+            description: "Findings the run created; null when it recorded no summary",
+          },
+          proposed: {
+            type: ["integer", "null"],
+            description: "Findings it turned into a pull request or draft for review",
+          },
+          failed: { type: ["integer", "null"], description: "Findings it could not finish" },
+          insights: {
+            type: "array",
+            items: { type: "string" },
+            description: "Short notes the run recorded about what it found",
+          },
+          error: { type: ["string", "null"], description: "Why the run failed, if it did" },
+          startedAt: { type: "string", format: "date-time", description: "When the run started" },
+          finishedAt: {
+            type: ["string", "null"],
+            format: "date-time",
+            description: "When it ended; null while it runs",
+          },
         },
         required: [
           "id",
@@ -3326,16 +3447,21 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
           "startedAt",
           "finishedAt",
         ],
+        description: "The run's summary",
       },
       events: {
         type: "array",
         items: {
           type: "object",
           properties: {
-            job: { type: ["string", "null"] },
-            level: { type: "string", enum: ["info", "skip", "decision", "action", "error"] },
-            message: { type: "string" },
-            at: { type: "string", format: "date-time" },
+            job: { type: ["string", "null"], description: "The automation that logged it; null for the run itself" },
+            level: {
+              type: "string",
+              enum: ["info", "skip", "decision", "action", "error"],
+              description: "info, skip (something passed over), decision, action (a change made) or error",
+            },
+            message: { type: "string", description: "What happened" },
+            at: { type: "string", format: "date-time", description: "When it happened" },
           },
           required: ["job", "level", "message", "at"],
         },
@@ -4477,7 +4603,7 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
   getGeoBingWebmaster: {
     type: "object",
     properties: {
-      connected: { type: "boolean" },
+      connected: { type: "boolean", description: "Whether the project has this search engine connected." },
       status: {
         type: ["string", "null"],
         enum: ["active", "reauth_required", null],
@@ -4485,20 +4611,31 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
           "`reauth_required` means the account owner has to reconnect in the dashboard. Null while nothing is connected.",
       },
       siteUrl: { type: ["string", "null"], description: "The property or site this project reads from." },
-      lastSyncedAt: { type: ["string", "null"] },
-      lastError: { type: ["string", "null"] },
+      lastSyncedAt: {
+        type: ["string", "null"],
+        description:
+          "When the last successful sync finished, as an ISO timestamp. A failed sync leaves it unchanged. Null before the first successful sync.",
+      },
+      lastError: {
+        type: ["string", "null"],
+        description:
+          "The error stored from a failed sync, or null. A failure that needs reconnecting shows in status instead, so null alone does not mean the last sync succeeded.",
+      },
       queries: {
         type: "array",
         items: {
           type: "object",
           properties: {
-            query: { type: "string" },
-            clicks: { type: "number" },
-            impressions: { type: "number" },
+            query: { type: "string", description: "The search query." },
+            clicks: { type: "number", description: "Clicks to the site from this query over the sync window." },
+            impressions: {
+              type: "number",
+              description: "Times the site appeared for this query over the sync window.",
+            },
             position: { type: "number", description: "Average ranking position." },
             page: { type: "string", description: "The page shown most often for this query." },
-            pagePosition: { type: "number" },
-            pageImpressions: { type: "number" },
+            pagePosition: { type: "number", description: "Average position of `page` for this query." },
+            pageImpressions: { type: "number", description: "Impressions of `page` for this query." },
             aiImpressions: {
               type: "number",
               description: "Impressions in Google AI Overviews and AI Mode over the same window. Google only.",
@@ -5119,6 +5256,219 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
     },
     required: ["ingestUrl", "snippet", "snippets", "drainUrls", "organization"],
     description: "Tracking install instructions without the secret token.",
+  },
+  getGeoKeywordCluster: {
+    type: "object",
+    properties: {
+      cluster: {
+        type: "object",
+        properties: {
+          id: { type: "string" },
+          name: { type: "string" },
+          primaryKeyword: { type: "string" },
+          intent: { type: "string", enum: ["informational", "commercial", "transactional", "navigational"] },
+          impressions: {
+            type: "integer",
+            minimum: 0,
+            description: "Google and Bing impressions across the cluster's keywords.",
+          },
+          clicks: { type: "integer", minimum: 0 },
+          position: { type: ["number", "null"] },
+          aiSearches: {
+            type: "integer",
+            minimum: 0,
+            description:
+              "How often AI engines searched the web for these keywords while answering tracked prompts in the last 30 days.",
+          },
+          sources: {
+            type: "array",
+            items: { type: "string", enum: ["gsc", "bing", "ai_grounding"] },
+            description:
+              "Where the searches were seen: `gsc` (Google Search Console), `bing` (Bing Webmaster Tools) or `ai_grounding` (web searches AI engines ran while answering tracked prompts).",
+          },
+          prompt: {
+            type: ["object", "null"],
+            properties: {
+              id: { type: "string" },
+              prompt: { type: "string" },
+              source: { type: "string" },
+              enabled: { type: "boolean" },
+              pairedBy: {
+                type: "string",
+                description: "How the prompt was matched: `model`, `suggestion`, `searches` or `words`.",
+              },
+              mentionRate: {
+                type: ["number", "null"],
+                description: "Share of scan answers in the last 30 days that named the brand, or null before a scan.",
+              },
+              engines: {
+                type: "array",
+                items: {
+                  type: "object",
+                  properties: {
+                    engine: { type: "string", description: "Engine family, such as `openai`." },
+                    checks: { type: "integer", minimum: 0 },
+                    mentioned: { type: "integer", minimum: 0 },
+                    rate: { type: "number" },
+                  },
+                  required: ["engine", "checks", "mentioned", "rate"],
+                },
+                description: "The same share per engine family.",
+              },
+            },
+            required: ["id", "prompt", "source", "enabled", "pairedBy", "mentionRate", "engines"],
+            description: "The tracked prompt that asks for the same thing, if any.",
+          },
+          suggestedPrompt: { type: "string", description: "A prompt to track for the cluster when none covers it." },
+          page: { type: ["string", "null"], description: "The page Google and Bing show most for the cluster." },
+          metrics: {
+            type: ["object", "null"],
+            properties: {
+              searchVolume: {
+                type: ["number", "null"],
+                description: "Average monthly searches, or null until a provider reports it.",
+              },
+              difficulty: { type: ["number", "null"], description: "Keyword difficulty from 0 (easy) to 100 (hard)." },
+              cpc: { type: ["number", "null"], description: "Average cost per click, in `currency`." },
+              currency: { type: ["string", "null"], description: "ISO 4217 code of `cpc`." },
+              serpFeatures: {
+                type: "array",
+                items: { type: "string" },
+                description: "Result types on the search results page, such as `featured_snippet`.",
+              },
+            },
+            required: ["searchVolume", "difficulty", "cpc", "currency", "serpFeatures"],
+            description:
+              "SEO numbers rolled up from the keywords: volume summed, CPC weighted by volume, difficulty of the lead keyword. Null until a provider reports any.",
+          },
+          nextAction: {
+            type: "string",
+            enum: ["fix_page", "write_page", "track_prompt", "covered"],
+            description:
+              "The cluster's next step. `fix_page`: queue an Autopilot fix for `page`. `write_page`: queue a new page in Autopilot. Both use the cluster's autopilot endpoint. `track_prompt`: track `suggestedPrompt` with the prompts endpoint. `covered`: a tracked prompt covers it, so its content gap is in the project's gaps.",
+          },
+          idea: {
+            type: ["object", "null"],
+            properties: {
+              findingId: { type: "string" },
+              status: {
+                type: "string",
+                enum: ["suggested", "open", "proposed", "merged", "dismissed", "expired", "failed"],
+                description:
+                  "`suggested` means queued as an idea and nothing written yet; `open` while writing, `proposed` once a pull request is open, then `merged`, `dismissed`, `expired` or `failed`.",
+              },
+              pullRequestUrl: { type: ["string", "null"] },
+            },
+            required: ["findingId", "status", "pullRequestUrl"],
+            description:
+              "The Autopilot idea already acting on the cluster: the fix for its page or the new page. Read or write it with the Autopilot endpoints.",
+          },
+          keywords: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: {
+                keyword: { type: "string" },
+                sources: {
+                  type: "array",
+                  items: { type: "string", enum: ["gsc", "bing", "ai_grounding"] },
+                  description:
+                    "Where the searches were seen: `gsc` (Google Search Console), `bing` (Bing Webmaster Tools) or `ai_grounding` (web searches AI engines ran while answering tracked prompts).",
+                },
+                impressions: { type: "integer", minimum: 0 },
+                clicks: { type: "integer", minimum: 0 },
+                position: { type: ["number", "null"] },
+                page: { type: ["string", "null"], description: "The page Google or Bing showed most for the keyword." },
+                aiSearches: { type: "integer", minimum: 0 },
+                aiEngines: { type: "array", items: { type: "string" } },
+                metrics: {
+                  type: ["object", "null"],
+                  properties: {
+                    searchVolume: {
+                      type: ["number", "null"],
+                      description: "Average monthly searches, or null until a provider reports it.",
+                    },
+                    difficulty: {
+                      type: ["number", "null"],
+                      description: "Keyword difficulty from 0 (easy) to 100 (hard).",
+                    },
+                    cpc: { type: ["number", "null"], description: "Average cost per click, in `currency`." },
+                    currency: { type: ["string", "null"], description: "ISO 4217 code of `cpc`." },
+                    serpFeatures: {
+                      type: "array",
+                      items: { type: "string" },
+                      description: "Result types on the search results page, such as `featured_snippet`.",
+                    },
+                    intent: {
+                      type: ["string", "null"],
+                      enum: ["informational", "commercial", "transactional", "navigational", null],
+                    },
+                    source: { type: "string", description: "Which SEO data provider reported these numbers." },
+                    updatedAt: { type: "string" },
+                  },
+                  required: [
+                    "searchVolume",
+                    "difficulty",
+                    "cpc",
+                    "currency",
+                    "serpFeatures",
+                    "intent",
+                    "source",
+                    "updatedAt",
+                  ],
+                  description:
+                    "Third-party SEO numbers for the keyword, or null until an SEO data provider reports them.",
+                },
+              },
+              required: [
+                "keyword",
+                "sources",
+                "impressions",
+                "clicks",
+                "position",
+                "page",
+                "aiSearches",
+                "aiEngines",
+                "metrics",
+              ],
+            },
+          },
+        },
+        required: [
+          "id",
+          "name",
+          "primaryKeyword",
+          "intent",
+          "impressions",
+          "clicks",
+          "position",
+          "aiSearches",
+          "sources",
+          "prompt",
+          "suggestedPrompt",
+          "page",
+          "metrics",
+          "nextAction",
+          "idea",
+          "keywords",
+        ],
+      },
+      organization: {
+        type: "object",
+        properties: {
+          id: {
+            type: "string",
+            description: "Workspace ID. Account API keys can send it, or the slug, as X-Notra-Organization-Id.",
+          },
+          slug: { type: "string", description: "URL-safe workspace handle, unique across Notra." },
+          name: { type: "string", description: "Workspace display name." },
+          logo: { type: ["string", "null"], description: "Workspace logo image URL. Null when none is set." },
+        },
+        required: ["id", "slug", "name", "logo"],
+        description: "Workspace the request ran in.",
+      },
+    },
+    required: ["cluster", "organization"],
   },
   getGeoMcpAnalytics: {
     type: "object",
@@ -6010,7 +6360,7 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
   getGeoSearchConsole: {
     type: "object",
     properties: {
-      connected: { type: "boolean" },
+      connected: { type: "boolean", description: "Whether the project has this search engine connected." },
       status: {
         type: ["string", "null"],
         enum: ["active", "reauth_required", null],
@@ -6018,20 +6368,31 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
           "`reauth_required` means the account owner has to reconnect in the dashboard. Null while nothing is connected.",
       },
       siteUrl: { type: ["string", "null"], description: "The property or site this project reads from." },
-      lastSyncedAt: { type: ["string", "null"] },
-      lastError: { type: ["string", "null"] },
+      lastSyncedAt: {
+        type: ["string", "null"],
+        description:
+          "When the last successful sync finished, as an ISO timestamp. A failed sync leaves it unchanged. Null before the first successful sync.",
+      },
+      lastError: {
+        type: ["string", "null"],
+        description:
+          "The error stored from a failed sync, or null. A failure that needs reconnecting shows in status instead, so null alone does not mean the last sync succeeded.",
+      },
       queries: {
         type: "array",
         items: {
           type: "object",
           properties: {
-            query: { type: "string" },
-            clicks: { type: "number" },
-            impressions: { type: "number" },
+            query: { type: "string", description: "The search query." },
+            clicks: { type: "number", description: "Clicks to the site from this query over the sync window." },
+            impressions: {
+              type: "number",
+              description: "Times the site appeared for this query over the sync window.",
+            },
             position: { type: "number", description: "Average ranking position." },
             page: { type: "string", description: "The page shown most often for this query." },
-            pagePosition: { type: "number" },
-            pageImpressions: { type: "number" },
+            pagePosition: { type: "number", description: "Average position of `page` for this query." },
+            pageImpressions: { type: "number", description: "Impressions of `page` for this query." },
             aiImpressions: {
               type: "number",
               description: "Impressions in Google AI Overviews and AI Mode over the same window. Google only.",
@@ -6073,13 +6434,13 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
       performance: {
         type: ["object", "null"],
         properties: {
-          startDate: { type: "string" },
-          endDate: { type: "string" },
+          startDate: { type: "string", description: "First day of the reported window, YYYY-MM-DD." },
+          endDate: { type: "string", description: "Last day of the reported window, YYYY-MM-DD." },
           generativeAi: {
             type: "object",
             properties: {
-              clicks: { type: "number" },
-              impressions: { type: "number" },
+              clicks: { type: "number", description: "Clicks to the site." },
+              impressions: { type: "number", description: "Times the site appeared in results." },
               ctr: { type: "number", description: "Click-through rate from 0 to 1." },
             },
             required: ["clicks", "impressions", "ctr"],
@@ -6088,8 +6449,8 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
           overall: {
             type: "object",
             properties: {
-              clicks: { type: "number" },
-              impressions: { type: "number" },
+              clicks: { type: "number", description: "Clicks to the site." },
+              impressions: { type: "number", description: "Times the site appeared in results." },
               ctr: { type: "number", description: "Click-through rate from 0 to 1." },
             },
             required: ["clicks", "impressions", "ctr"],
@@ -6100,21 +6461,22 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
             items: {
               type: "object",
               properties: {
-                clicks: { type: "number" },
-                impressions: { type: "number" },
+                clicks: { type: "number", description: "Clicks to the site." },
+                impressions: { type: "number", description: "Times the site appeared in results." },
                 ctr: { type: "number", description: "Click-through rate from 0 to 1." },
                 key: { type: "string", description: "The page URL or search query." },
               },
               required: ["clicks", "impressions", "ctr", "key"],
             },
+            description: "Pages that appeared in AI Overviews or AI Mode, with their totals.",
           },
           queries: {
             type: ["array", "null"],
             items: {
               type: "object",
               properties: {
-                clicks: { type: "number" },
-                impressions: { type: "number" },
+                clicks: { type: "number", description: "Clicks to the site." },
+                impressions: { type: "number", description: "Times the site appeared in results." },
                 ctr: { type: "number", description: "Click-through rate from 0 to 1." },
                 key: { type: "string", description: "The page URL or search query." },
               },
@@ -6124,6 +6486,8 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
           },
         },
         required: ["startDate", "endDate", "generativeAi", "overall", "pages", "queries"],
+        description:
+          "Null when Search Console is not connected, has no property, needs reconnecting or Google Search data is off.",
       },
       organization: {
         type: "object",
@@ -8883,12 +9247,36 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
   getNotificationSettings: {
     type: "object",
     properties: {
-      scheduledContentCreation: { type: "boolean" },
-      scheduledContentFailed: { type: "boolean" },
-      scheduledContentSkipped: { type: "boolean" },
-      dailySummary: { type: "boolean" },
-      autopilotDrafts: { type: "boolean" },
-      autopilotUsage: { type: "boolean" },
+      scheduledContentCreation: {
+        type: "boolean",
+        description:
+          "Email the workspace owners when a schedule or an event trigger creates content. Off when the workspace never saved its notification settings. A schedule or trigger set to email on its own sends even when this is off.",
+      },
+      scheduledContentFailed: {
+        type: "boolean",
+        description:
+          "Email the workspace owners when a scheduled content generation run fails. Also covers a scheduled post that fails to publish; that email goes to the member who scheduled the post when known, otherwise to the owners. Off when the workspace never saved its notification settings.",
+      },
+      scheduledContentSkipped: {
+        type: "boolean",
+        description:
+          "Email the workspace owners when a scheduled content generation run is skipped. Off when the workspace never saved its notification settings.",
+      },
+      dailySummary: {
+        type: "boolean",
+        description:
+          "GEO emails, labelled Weekly recap in the dashboard. Despite the name this is not a daily email. It covers the Monday recap of last week's AI visibility, changes and competitor moves, the alert when visibility drops sharply between recaps, and the baseline email to the owners after a project's first scan. On when the workspace never saved its notification settings.",
+      },
+      autopilotDrafts: {
+        type: "boolean",
+        description:
+          "Email every workspace member Autopilot's morning brief when drafts or to-dos are waiting, and the draft emails Autopilot settings ask for. When the brief goes to Slack it is not emailed. On when the workspace never saved its notification settings.",
+      },
+      autopilotUsage: {
+        type: "boolean",
+        description:
+          "Email the workspace owners when Autopilot has used 80% of the plan's included pull request credits, and when scheduled Autopilot runs pause because the credits ran out. At most once each per credit period. On when the workspace never saved its notification settings.",
+      },
     },
     required: [
       "scheduledContentCreation",
@@ -10388,36 +10776,25 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
     type: "object",
     properties: {
       skill: {
-        allOf: [
-          {
-            type: "object",
-            properties: {
-              id: { type: "string", description: "The skill's ID." },
-              name: {
-                type: "string",
-                description: "Unique within the organization. Use it as {name} in /v1/skills/{name}.",
-              },
-              description: { type: "string", description: "Short description of when the skill should be used." },
-              isSystem: {
-                type: "boolean",
-                description:
-                  "True for built-in skills provided by Notra. System skills can be edited but not renamed or deleted.",
-              },
-              updatedAt: { type: "string", description: "When the skill was last changed, as an ISO 8601 timestamp." },
-            },
-            required: ["id", "name", "description", "isSystem", "updatedAt"],
-            description: "A skill without its instructions.",
-          },
-          {
-            type: "object",
-            properties: {
-              content: { type: "string", description: "Full skill instructions, typically Markdown." },
-              createdAt: { type: "string", description: "When the skill was created, as an ISO 8601 timestamp." },
-            },
-            required: ["content", "createdAt"],
-          },
-        ],
         description: "A reusable set of instructions for Notra's AI agents.",
+        type: "object",
+        properties: {
+          id: { type: "string", description: "The skill's ID." },
+          name: {
+            type: "string",
+            description: "Unique within the organization. Use it as {name} in /v1/skills/{name}.",
+          },
+          description: { type: "string", description: "Short description of when the skill should be used." },
+          isSystem: {
+            type: "boolean",
+            description:
+              "True for built-in skills provided by Notra. System skills can be edited but not renamed or deleted.",
+          },
+          updatedAt: { type: "string", description: "When the skill was last changed, as an ISO 8601 timestamp." },
+          content: { type: "string", description: "Full skill instructions, typically Markdown." },
+          createdAt: { type: "string", description: "When the skill was created, as an ISO 8601 timestamp." },
+        },
+        required: ["id", "name", "description", "isSystem", "updatedAt", "content", "createdAt"],
       },
     },
     required: ["skill"],
@@ -10635,9 +11012,11 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
           { type: "string", enum: ["suggested", "open", "proposed", "merged", "dismissed", "expired", "failed"] },
           { type: "string", enum: ["writing"] },
         ],
+        description:
+          "The finding's status after the action, such as merged, dismissed or proposed; writing while a run writes it",
       },
       runId: { type: ["string", "null"], description: "The run writing it, after write" },
-      pullRequestUrl: { type: ["string", "null"] },
+      pullRequestUrl: { type: ["string", "null"], description: "The finding's pull request, when it has one" },
       rule: { type: ["string", "null"], description: "The standing rule learned from a dismissal reason" },
     },
     required: ["status"],
@@ -11356,15 +11735,15 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
     required: ["sessions"],
     description: "Recent agent sessions in the workspace.",
   },
-  listAutopilotFindings: {
+  listAutopilotApprovals: {
     type: "object",
     properties: {
-      findings: {
+      items: {
         type: "array",
         items: {
           type: "object",
           properties: {
-            id: { type: "string" },
+            id: { type: "string", description: "Pass it to approve or decline" },
             kind: {
               type: "string",
               enum: [
@@ -11381,22 +11760,121 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
                 "outreach",
               ],
             },
-            status: {
-              type: "string",
-              enum: ["suggested", "open", "proposed", "merged", "dismissed", "expired", "failed"],
-            },
             title: { type: "string" },
+            summary: { type: "string", description: "Why Autopilot picked it" },
+            action: {
+              type: "string",
+              enum: ["merge", "write", "publish", "open_pull_request", "send"],
+              description:
+                "What approving it does, as the brief's button does. merge: merge its pull request, which publishes it. write: write the idea, using AI credits. publish: publish its draft in Notra. open_pull_request: open a pull request from its draft. send: send the outreach pitch",
+            },
             pullRequestUrl: { type: ["string", "null"] },
+            headSha: {
+              type: ["string", "null"],
+              description:
+                "The commit Autopilot pushed to its pull request. Read the finding for the commit it is on now",
+            },
+            postId: { type: ["string", "null"], description: "The draft in Notra, if any" },
             publishAt: {
               type: ["string", "null"],
               format: "date-time",
               description: "When Autopilot publishes it on its own, if it will",
             },
+            pitch: {
+              type: ["object", "null"],
+              properties: {
+                from: {
+                  type: ["string", "null"],
+                  description: "The mailbox it goes from; null until one is connected",
+                },
+                to: { type: "string" },
+                subject: { type: "string" },
+                body: { type: "string" },
+                version: {
+                  type: "string",
+                  description:
+                    "Pass it to approve to send exactly this; refused when the pitch, its address or the mailbox changed",
+                },
+              },
+              required: ["from", "to", "subject", "body", "version"],
+              description: "For send: exactly what goes out. null for other actions",
+            },
             createdAt: { type: "string", format: "date-time" },
             updatedAt: { type: "string", format: "date-time" },
           },
-          required: ["id", "kind", "status", "title", "pullRequestUrl", "publishAt", "createdAt", "updatedAt"],
+          required: [
+            "id",
+            "kind",
+            "title",
+            "summary",
+            "action",
+            "pullRequestUrl",
+            "headSha",
+            "postId",
+            "publishAt",
+            "pitch",
+            "createdAt",
+            "updatedAt",
+          ],
         },
+      },
+    },
+    required: ["items"],
+  },
+  listAutopilotFindings: {
+    type: "object",
+    properties: {
+      findings: {
+        type: "array",
+        items: {
+          type: "object",
+          properties: {
+            id: { type: "string", description: "Finding id, for the finding tools and routes" },
+            kind: {
+              type: "string",
+              enum: [
+                "readiness",
+                "keywords",
+                "commits",
+                "prompts",
+                "competitors",
+                "refresh",
+                "comparisons",
+                "rendering",
+                "links",
+                "landing",
+                "outreach",
+              ],
+              description: "The automation that produced it",
+            },
+            status: {
+              type: "string",
+              enum: ["suggested", "open", "proposed", "merged", "dismissed", "expired", "failed"],
+              description:
+                "suggested: an idea not written yet. open: being written. proposed: a pull request or draft waits for review. merged: merged or published. dismissed: a person turned it down. expired: a stale draft that was closed. failed: Autopilot could not finish it",
+            },
+            state: {
+              type: "string",
+              enum: ["idea", "writing", "in_review", "published", "verified", "not_moving", "closed", "failed"],
+              description:
+                "What it means for you, as the dashboard's review list shows it. idea: not written yet. writing. in_review: an open pull request or a draft waiting in Notra. published: merged or published, not measured yet. verified: merged and it earned citations or clicks. not_moving: merged and it didn't. closed. failed",
+            },
+            title: { type: "string", description: "What the change is about" },
+            pullRequestUrl: {
+              type: ["string", "null"],
+              description: "The GitHub pull request with the change, null before one exists",
+            },
+            publishAt: {
+              type: ["string", "null"],
+              format: "date-time",
+              description: "When Autopilot publishes it on its own, if it will",
+            },
+            createdAt: { type: "string", format: "date-time", description: "When Autopilot created the finding" },
+            updatedAt: { type: "string", format: "date-time", description: "When the finding last changed" },
+          },
+          required: ["id", "kind", "status", "state", "title", "pullRequestUrl", "publishAt", "createdAt", "updatedAt"],
+        },
+        description: "Matching findings, newest first",
       },
     },
     required: ["findings"],
@@ -11409,19 +11887,47 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
         items: {
           type: "object",
           properties: {
-            id: { type: "string" },
-            trigger: { type: "string", enum: ["manual", "cron", "onboarding", "github", "suggestion", "slack"] },
-            status: { type: "string", enum: ["running", "completed", "failed", "stopped", "skipped"] },
-            workflowKey: { type: ["string", "null"] },
+            id: { type: "string", description: "Run id, for reading or stopping the run" },
+            trigger: {
+              type: "string",
+              enum: ["manual", "cron", "onboarding", "github", "suggestion", "slack"],
+              description:
+                "What started it: manual (a person or agent), cron (the daily schedule), onboarding, github (a @notra mention or a merge), suggestion (writing a dashboard suggestion) or slack. workflowKey says which automations ran",
+            },
+            status: {
+              type: "string",
+              enum: ["running", "completed", "failed", "stopped", "skipped"],
+              description:
+                "running, completed, failed, stopped (a person stopped it) or skipped (a scheduled run that never started, for example with no credits left)",
+            },
+            workflowKey: {
+              type: ["string", "null"],
+              description:
+                "Which automations ran: autopilot.daily for all enabled ones, a single built-in automation such as autopilot.readiness, or autopilot.custom.<id> for a custom workflow",
+            },
             headline: { type: ["string", "null"], description: "What a single-item run was about" },
             outcome: { type: ["string", "null"], description: "What it came to" },
-            findings: { type: ["integer", "null"] },
-            proposed: { type: ["integer", "null"] },
-            failed: { type: ["integer", "null"] },
-            insights: { type: "array", items: { type: "string" } },
-            error: { type: ["string", "null"] },
-            startedAt: { type: "string", format: "date-time" },
-            finishedAt: { type: ["string", "null"], format: "date-time" },
+            findings: {
+              type: ["integer", "null"],
+              description: "Findings the run created; null when it recorded no summary",
+            },
+            proposed: {
+              type: ["integer", "null"],
+              description: "Findings it turned into a pull request or draft for review",
+            },
+            failed: { type: ["integer", "null"], description: "Findings it could not finish" },
+            insights: {
+              type: "array",
+              items: { type: "string" },
+              description: "Short notes the run recorded about what it found",
+            },
+            error: { type: ["string", "null"], description: "Why the run failed, if it did" },
+            startedAt: { type: "string", format: "date-time", description: "When the run started" },
+            finishedAt: {
+              type: ["string", "null"],
+              format: "date-time",
+              description: "When it ended; null while it runs",
+            },
           },
           required: [
             "id",
@@ -11439,6 +11945,7 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
             "finishedAt",
           ],
         },
+        description: "Runs, newest first",
       },
     },
     required: ["runs"],
@@ -12863,7 +13370,12 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
             id: {
               type: "string",
               description:
-                "Search Console prompt suggestion id. Use as sourceId with sourceKind search_console when planning a brief.",
+                "Search suggestion id. Use as sourceId with sourceKind search_console for either engine when planning a brief.",
+            },
+            engine: {
+              type: "string",
+              enum: ["google", "bing"],
+              description: "Source of the query metrics. Older snapshots without an engine are Google gaps.",
             },
             prompt: { type: "string", description: "Suggested prompt." },
             title: {
@@ -12872,33 +13384,33 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
             },
             impressions: {
               type: ["number", "null"],
-              description: "Google impressions summed across the queries. Null when no query data is stored.",
+              description: "Impressions summed across the queries. Null when no query data is stored.",
             },
             clicks: {
               type: ["number", "null"],
-              description: "Google clicks summed across the queries. Null when no query data is stored.",
+              description: "Clicks summed across the queries. Null when no query data is stored.",
             },
             position: {
               type: ["number", "null"],
               description:
-                "Impression-weighted average Google position across the queries, rounded to one decimal. Null when no query data is stored.",
+                "Impression-weighted average position across the queries, rounded to one decimal. Null when no query data is stored.",
             },
             queries: {
               type: "array",
               items: {
                 type: "object",
                 properties: {
-                  query: { type: "string", description: "Google search query from Search Console." },
-                  clicks: { type: "number", description: "Google clicks for this query." },
-                  impressions: { type: "number", description: "Google impressions for this query." },
-                  position: { type: "number", description: "Average Google position for this query." },
+                  query: { type: "string", description: "Search query reported by the engine." },
+                  clicks: { type: "number", description: "Clicks for this query." },
+                  impressions: { type: "number", description: "Impressions for this query." },
+                  position: { type: "number", description: "Average position for this query." },
                   page: { type: "string", description: "Page Google showed most for this query." },
                   pagePosition: { type: "number", description: "Google position of that page for this query." },
                   pageImpressions: { type: "number", description: "Impressions of that page for this query." },
                 },
                 required: ["query", "clicks", "impressions", "position"],
               },
-              description: "Search Console queries the suggestion was derived from.",
+              description: "Search queries the suggestion was derived from.",
             },
             brief: {
               type: ["object", "null"],
@@ -13017,7 +13529,7 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
           ],
         },
         description:
-          "Pending prompt suggestions from Google Search Console queries. Clicks, impressions and positions are from the Search Console data covering 31 to 3 days before the suggestion was generated, and are not refreshed later.",
+          "Pending suggestions from Google Search Console or Bing Webmaster Tools. Metrics are captured at generation time: 31 to 3 days earlier for Google or the latest four reported weeks for Bing.",
       },
       aiSearchGaps: {
         type: "array",
@@ -13206,6 +13718,255 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
     },
     required: ["engines", "organization"],
     description: "AI engines the organization can track and the workspace they belong to.",
+  },
+  listGeoKeywords: {
+    type: "object",
+    properties: {
+      connections: {
+        type: "object",
+        properties: { searchConsole: { type: "boolean" }, bing: { type: "boolean" } },
+        required: ["searchConsole", "bing"],
+        description: "Live connection state of each search engine.",
+      },
+      refreshedAt: {
+        type: ["string", "null"],
+        description: "When the clusters were last built, or null before the first refresh.",
+      },
+      modelClustered: {
+        type: "boolean",
+        description: "False when the model was unavailable and clusters were grouped by shared words.",
+      },
+      seo: {
+        type: "object",
+        properties: {
+          searchVolume: { type: "boolean" },
+          difficulty: { type: "boolean" },
+          cpc: { type: "boolean" },
+          serpFeatures: { type: "boolean" },
+        },
+        required: ["searchVolume", "difficulty", "cpc", "serpFeatures"],
+        description: "Which SEO metrics at least one cluster has, so a client knows which to show.",
+      },
+      clusters: {
+        type: "array",
+        items: {
+          type: "object",
+          properties: {
+            id: { type: "string" },
+            name: { type: "string" },
+            primaryKeyword: { type: "string" },
+            intent: { type: "string", enum: ["informational", "commercial", "transactional", "navigational"] },
+            impressions: {
+              type: "integer",
+              minimum: 0,
+              description: "Google and Bing impressions across the cluster's keywords.",
+            },
+            clicks: { type: "integer", minimum: 0 },
+            position: { type: ["number", "null"] },
+            aiSearches: {
+              type: "integer",
+              minimum: 0,
+              description:
+                "How often AI engines searched the web for these keywords while answering tracked prompts in the last 30 days.",
+            },
+            sources: {
+              type: "array",
+              items: { type: "string", enum: ["gsc", "bing", "ai_grounding"] },
+              description:
+                "Where the searches were seen: `gsc` (Google Search Console), `bing` (Bing Webmaster Tools) or `ai_grounding` (web searches AI engines ran while answering tracked prompts).",
+            },
+            prompt: {
+              type: ["object", "null"],
+              properties: {
+                id: { type: "string" },
+                prompt: { type: "string" },
+                source: { type: "string" },
+                enabled: { type: "boolean" },
+                pairedBy: {
+                  type: "string",
+                  description: "How the prompt was matched: `model`, `suggestion`, `searches` or `words`.",
+                },
+                mentionRate: {
+                  type: ["number", "null"],
+                  description: "Share of scan answers in the last 30 days that named the brand, or null before a scan.",
+                },
+                engines: {
+                  type: "array",
+                  items: {
+                    type: "object",
+                    properties: {
+                      engine: { type: "string", description: "Engine family, such as `openai`." },
+                      checks: { type: "integer", minimum: 0 },
+                      mentioned: { type: "integer", minimum: 0 },
+                      rate: { type: "number" },
+                    },
+                    required: ["engine", "checks", "mentioned", "rate"],
+                  },
+                  description: "The same share per engine family.",
+                },
+              },
+              required: ["id", "prompt", "source", "enabled", "pairedBy", "mentionRate", "engines"],
+              description: "The tracked prompt that asks for the same thing, if any.",
+            },
+            suggestedPrompt: { type: "string", description: "A prompt to track for the cluster when none covers it." },
+            page: { type: ["string", "null"], description: "The page Google and Bing show most for the cluster." },
+            metrics: {
+              type: ["object", "null"],
+              properties: {
+                searchVolume: {
+                  type: ["number", "null"],
+                  description: "Average monthly searches, or null until a provider reports it.",
+                },
+                difficulty: {
+                  type: ["number", "null"],
+                  description: "Keyword difficulty from 0 (easy) to 100 (hard).",
+                },
+                cpc: { type: ["number", "null"], description: "Average cost per click, in `currency`." },
+                currency: { type: ["string", "null"], description: "ISO 4217 code of `cpc`." },
+                serpFeatures: {
+                  type: "array",
+                  items: { type: "string" },
+                  description: "Result types on the search results page, such as `featured_snippet`.",
+                },
+              },
+              required: ["searchVolume", "difficulty", "cpc", "currency", "serpFeatures"],
+              description:
+                "SEO numbers rolled up from the keywords: volume summed, CPC weighted by volume, difficulty of the lead keyword. Null until a provider reports any.",
+            },
+            nextAction: {
+              type: "string",
+              enum: ["fix_page", "write_page", "track_prompt", "covered"],
+              description:
+                "The cluster's next step. `fix_page`: queue an Autopilot fix for `page`. `write_page`: queue a new page in Autopilot. Both use the cluster's autopilot endpoint. `track_prompt`: track `suggestedPrompt` with the prompts endpoint. `covered`: a tracked prompt covers it, so its content gap is in the project's gaps.",
+            },
+            idea: {
+              type: ["object", "null"],
+              properties: {
+                findingId: { type: "string" },
+                status: {
+                  type: "string",
+                  enum: ["suggested", "open", "proposed", "merged", "dismissed", "expired", "failed"],
+                  description:
+                    "`suggested` means queued as an idea and nothing written yet; `open` while writing, `proposed` once a pull request is open, then `merged`, `dismissed`, `expired` or `failed`.",
+                },
+                pullRequestUrl: { type: ["string", "null"] },
+              },
+              required: ["findingId", "status", "pullRequestUrl"],
+              description:
+                "The Autopilot idea already acting on the cluster: the fix for its page or the new page. Read or write it with the Autopilot endpoints.",
+            },
+            keywords: {
+              type: "array",
+              items: {
+                type: "object",
+                properties: {
+                  keyword: { type: "string" },
+                  sources: {
+                    type: "array",
+                    items: { type: "string", enum: ["gsc", "bing", "ai_grounding"] },
+                    description:
+                      "Where the searches were seen: `gsc` (Google Search Console), `bing` (Bing Webmaster Tools) or `ai_grounding` (web searches AI engines ran while answering tracked prompts).",
+                  },
+                  impressions: { type: "integer", minimum: 0 },
+                  clicks: { type: "integer", minimum: 0 },
+                  position: { type: ["number", "null"] },
+                  page: {
+                    type: ["string", "null"],
+                    description: "The page Google or Bing showed most for the keyword.",
+                  },
+                  aiSearches: { type: "integer", minimum: 0 },
+                  aiEngines: { type: "array", items: { type: "string" } },
+                  metrics: {
+                    type: ["object", "null"],
+                    properties: {
+                      searchVolume: {
+                        type: ["number", "null"],
+                        description: "Average monthly searches, or null until a provider reports it.",
+                      },
+                      difficulty: {
+                        type: ["number", "null"],
+                        description: "Keyword difficulty from 0 (easy) to 100 (hard).",
+                      },
+                      cpc: { type: ["number", "null"], description: "Average cost per click, in `currency`." },
+                      currency: { type: ["string", "null"], description: "ISO 4217 code of `cpc`." },
+                      serpFeatures: {
+                        type: "array",
+                        items: { type: "string" },
+                        description: "Result types on the search results page, such as `featured_snippet`.",
+                      },
+                      intent: {
+                        type: ["string", "null"],
+                        enum: ["informational", "commercial", "transactional", "navigational", null],
+                      },
+                      source: { type: "string", description: "Which SEO data provider reported these numbers." },
+                      updatedAt: { type: "string" },
+                    },
+                    required: [
+                      "searchVolume",
+                      "difficulty",
+                      "cpc",
+                      "currency",
+                      "serpFeatures",
+                      "intent",
+                      "source",
+                      "updatedAt",
+                    ],
+                    description:
+                      "Third-party SEO numbers for the keyword, or null until an SEO data provider reports them.",
+                  },
+                },
+                required: [
+                  "keyword",
+                  "sources",
+                  "impressions",
+                  "clicks",
+                  "position",
+                  "page",
+                  "aiSearches",
+                  "aiEngines",
+                  "metrics",
+                ],
+              },
+            },
+          },
+          required: [
+            "id",
+            "name",
+            "primaryKeyword",
+            "intent",
+            "impressions",
+            "clicks",
+            "position",
+            "aiSearches",
+            "sources",
+            "prompt",
+            "suggestedPrompt",
+            "page",
+            "metrics",
+            "nextAction",
+            "idea",
+            "keywords",
+          ],
+        },
+      },
+      organization: {
+        type: "object",
+        properties: {
+          id: {
+            type: "string",
+            description: "Workspace ID. Account API keys can send it, or the slug, as X-Notra-Organization-Id.",
+          },
+          slug: { type: "string", description: "URL-safe workspace handle, unique across Notra." },
+          name: { type: "string", description: "Workspace display name." },
+          logo: { type: ["string", "null"], description: "Workspace logo image URL. Null when none is set." },
+        },
+        required: ["id", "slug", "name", "logo"],
+        description: "Workspace the request ran in.",
+      },
+    },
+    required: ["connections", "refreshedAt", "modelClustered", "seo", "clusters", "organization"],
+    description:
+      "What people search on Google, Bing and through AI engines, grouped into clusters one page could answer, strongest first, each with its next step.",
   },
   listGeoNameCollisions: {
     type: "object",
@@ -14050,6 +14811,11 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
           type: "object",
           properties: {
             id: { type: "string", description: "Check id of the answer." },
+            sentiment: {
+              type: "string",
+              enum: ["negative", "positive", "neutral"],
+              description: "Saved sentiment toward the brand.",
+            },
             scanId: { type: "string", description: "Scan that captured the answer." },
             promptId: {
               type: "string",
@@ -14073,6 +14839,7 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
           },
           required: [
             "id",
+            "sentiment",
             "scanId",
             "promptId",
             "prompt",
@@ -14085,11 +14852,11 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
           ],
         },
         description:
-          "Answers that mentioned the brand negatively, newest first, 25 per page. Covers every tracked language, sequences and personas, with one answer per conversation: its first turn that mentions the brand.",
+          "Answers matching the selected sentiment, newest first, 25 per page. Only the first brand mention in each conversation counts.",
       },
       nextCursor: {
         type: ["string", "null"],
-        description: "Pass as `cursor` with the same window to fetch the next page, or `null` on the last page.",
+        description: "Pass as `cursor` with the same window and sentiment, or `null` on the last page.",
       },
       organization: {
         type: "object",
@@ -14107,7 +14874,7 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
       },
     },
     required: ["items", "nextCursor", "organization"],
-    description: "A page of answers that mentioned the brand negatively.",
+    description: "A page of brand mentions filtered by sentiment.",
   },
   listGeoSequences: {
     type: "object",
@@ -16989,9 +17756,11 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
           { type: "string", enum: ["suggested", "open", "proposed", "merged", "dismissed", "expired", "failed"] },
           { type: "string", enum: ["writing"] },
         ],
+        description:
+          "The finding's status after the action, such as merged, dismissed or proposed; writing while a run writes it",
       },
       runId: { type: ["string", "null"], description: "The run writing it, after write" },
-      pullRequestUrl: { type: ["string", "null"] },
+      pullRequestUrl: { type: ["string", "null"], description: "The finding's pull request, when it has one" },
       rule: { type: ["string", "null"], description: "The standing rule learned from a dismissal reason" },
     },
     required: ["status"],
@@ -17000,36 +17769,25 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
     type: "object",
     properties: {
       skill: {
-        allOf: [
-          {
-            type: "object",
-            properties: {
-              id: { type: "string", description: "The skill's ID." },
-              name: {
-                type: "string",
-                description: "Unique within the organization. Use it as {name} in /v1/skills/{name}.",
-              },
-              description: { type: "string", description: "Short description of when the skill should be used." },
-              isSystem: {
-                type: "boolean",
-                description:
-                  "True for built-in skills provided by Notra. System skills can be edited but not renamed or deleted.",
-              },
-              updatedAt: { type: "string", description: "When the skill was last changed, as an ISO 8601 timestamp." },
-            },
-            required: ["id", "name", "description", "isSystem", "updatedAt"],
-            description: "A skill without its instructions.",
-          },
-          {
-            type: "object",
-            properties: {
-              content: { type: "string", description: "Full skill instructions, typically Markdown." },
-              createdAt: { type: "string", description: "When the skill was created, as an ISO 8601 timestamp." },
-            },
-            required: ["content", "createdAt"],
-          },
-        ],
         description: "A reusable set of instructions for Notra's AI agents.",
+        type: "object",
+        properties: {
+          id: { type: "string", description: "The skill's ID." },
+          name: {
+            type: "string",
+            description: "Unique within the organization. Use it as {name} in /v1/skills/{name}.",
+          },
+          description: { type: "string", description: "Short description of when the skill should be used." },
+          isSystem: {
+            type: "boolean",
+            description:
+              "True for built-in skills provided by Notra. System skills can be edited but not renamed or deleted.",
+          },
+          updatedAt: { type: "string", description: "When the skill was last changed, as an ISO 8601 timestamp." },
+          content: { type: "string", description: "Full skill instructions, typically Markdown." },
+          createdAt: { type: "string", description: "When the skill was created, as an ISO 8601 timestamp." },
+        },
+        required: ["id", "name", "description", "isSystem", "updatedAt", "content", "createdAt"],
       },
     },
     required: ["skill"],
@@ -17411,6 +18169,29 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
       "organization",
     ],
   },
+  queueGeoKeywordAutopilot: {
+    type: "object",
+    properties: {
+      findingId: { type: "string" },
+      action: { type: "string", enum: ["fix_page", "write_page"] },
+      organization: {
+        type: "object",
+        properties: {
+          id: {
+            type: "string",
+            description: "Workspace ID. Account API keys can send it, or the slug, as X-Notra-Organization-Id.",
+          },
+          slug: { type: "string", description: "URL-safe workspace handle, unique across Notra." },
+          name: { type: "string", description: "Workspace display name." },
+          logo: { type: ["string", "null"], description: "Workspace logo image URL. Null when none is set." },
+        },
+        required: ["id", "slug", "name", "logo"],
+        description: "Workspace the request ran in.",
+      },
+    },
+    required: ["findingId", "action", "organization"],
+    description: "The Autopilot idea the cluster queued. Nothing is written or charged until someone writes the idea.",
+  },
   redeploySiteDeployment: {
     type: "object",
     properties: {
@@ -17568,6 +18349,255 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
     required: ["deployment", "organization"],
     description: "The deployment that was queued.",
   },
+  refreshGeoKeywords: {
+    type: "object",
+    properties: {
+      connections: {
+        type: "object",
+        properties: { searchConsole: { type: "boolean" }, bing: { type: "boolean" } },
+        required: ["searchConsole", "bing"],
+        description: "Live connection state of each search engine.",
+      },
+      refreshedAt: {
+        type: ["string", "null"],
+        description: "When the clusters were last built, or null before the first refresh.",
+      },
+      modelClustered: {
+        type: "boolean",
+        description: "False when the model was unavailable and clusters were grouped by shared words.",
+      },
+      seo: {
+        type: "object",
+        properties: {
+          searchVolume: { type: "boolean" },
+          difficulty: { type: "boolean" },
+          cpc: { type: "boolean" },
+          serpFeatures: { type: "boolean" },
+        },
+        required: ["searchVolume", "difficulty", "cpc", "serpFeatures"],
+        description: "Which SEO metrics at least one cluster has, so a client knows which to show.",
+      },
+      clusters: {
+        type: "array",
+        items: {
+          type: "object",
+          properties: {
+            id: { type: "string" },
+            name: { type: "string" },
+            primaryKeyword: { type: "string" },
+            intent: { type: "string", enum: ["informational", "commercial", "transactional", "navigational"] },
+            impressions: {
+              type: "integer",
+              minimum: 0,
+              description: "Google and Bing impressions across the cluster's keywords.",
+            },
+            clicks: { type: "integer", minimum: 0 },
+            position: { type: ["number", "null"] },
+            aiSearches: {
+              type: "integer",
+              minimum: 0,
+              description:
+                "How often AI engines searched the web for these keywords while answering tracked prompts in the last 30 days.",
+            },
+            sources: {
+              type: "array",
+              items: { type: "string", enum: ["gsc", "bing", "ai_grounding"] },
+              description:
+                "Where the searches were seen: `gsc` (Google Search Console), `bing` (Bing Webmaster Tools) or `ai_grounding` (web searches AI engines ran while answering tracked prompts).",
+            },
+            prompt: {
+              type: ["object", "null"],
+              properties: {
+                id: { type: "string" },
+                prompt: { type: "string" },
+                source: { type: "string" },
+                enabled: { type: "boolean" },
+                pairedBy: {
+                  type: "string",
+                  description: "How the prompt was matched: `model`, `suggestion`, `searches` or `words`.",
+                },
+                mentionRate: {
+                  type: ["number", "null"],
+                  description: "Share of scan answers in the last 30 days that named the brand, or null before a scan.",
+                },
+                engines: {
+                  type: "array",
+                  items: {
+                    type: "object",
+                    properties: {
+                      engine: { type: "string", description: "Engine family, such as `openai`." },
+                      checks: { type: "integer", minimum: 0 },
+                      mentioned: { type: "integer", minimum: 0 },
+                      rate: { type: "number" },
+                    },
+                    required: ["engine", "checks", "mentioned", "rate"],
+                  },
+                  description: "The same share per engine family.",
+                },
+              },
+              required: ["id", "prompt", "source", "enabled", "pairedBy", "mentionRate", "engines"],
+              description: "The tracked prompt that asks for the same thing, if any.",
+            },
+            suggestedPrompt: { type: "string", description: "A prompt to track for the cluster when none covers it." },
+            page: { type: ["string", "null"], description: "The page Google and Bing show most for the cluster." },
+            metrics: {
+              type: ["object", "null"],
+              properties: {
+                searchVolume: {
+                  type: ["number", "null"],
+                  description: "Average monthly searches, or null until a provider reports it.",
+                },
+                difficulty: {
+                  type: ["number", "null"],
+                  description: "Keyword difficulty from 0 (easy) to 100 (hard).",
+                },
+                cpc: { type: ["number", "null"], description: "Average cost per click, in `currency`." },
+                currency: { type: ["string", "null"], description: "ISO 4217 code of `cpc`." },
+                serpFeatures: {
+                  type: "array",
+                  items: { type: "string" },
+                  description: "Result types on the search results page, such as `featured_snippet`.",
+                },
+              },
+              required: ["searchVolume", "difficulty", "cpc", "currency", "serpFeatures"],
+              description:
+                "SEO numbers rolled up from the keywords: volume summed, CPC weighted by volume, difficulty of the lead keyword. Null until a provider reports any.",
+            },
+            nextAction: {
+              type: "string",
+              enum: ["fix_page", "write_page", "track_prompt", "covered"],
+              description:
+                "The cluster's next step. `fix_page`: queue an Autopilot fix for `page`. `write_page`: queue a new page in Autopilot. Both use the cluster's autopilot endpoint. `track_prompt`: track `suggestedPrompt` with the prompts endpoint. `covered`: a tracked prompt covers it, so its content gap is in the project's gaps.",
+            },
+            idea: {
+              type: ["object", "null"],
+              properties: {
+                findingId: { type: "string" },
+                status: {
+                  type: "string",
+                  enum: ["suggested", "open", "proposed", "merged", "dismissed", "expired", "failed"],
+                  description:
+                    "`suggested` means queued as an idea and nothing written yet; `open` while writing, `proposed` once a pull request is open, then `merged`, `dismissed`, `expired` or `failed`.",
+                },
+                pullRequestUrl: { type: ["string", "null"] },
+              },
+              required: ["findingId", "status", "pullRequestUrl"],
+              description:
+                "The Autopilot idea already acting on the cluster: the fix for its page or the new page. Read or write it with the Autopilot endpoints.",
+            },
+            keywords: {
+              type: "array",
+              items: {
+                type: "object",
+                properties: {
+                  keyword: { type: "string" },
+                  sources: {
+                    type: "array",
+                    items: { type: "string", enum: ["gsc", "bing", "ai_grounding"] },
+                    description:
+                      "Where the searches were seen: `gsc` (Google Search Console), `bing` (Bing Webmaster Tools) or `ai_grounding` (web searches AI engines ran while answering tracked prompts).",
+                  },
+                  impressions: { type: "integer", minimum: 0 },
+                  clicks: { type: "integer", minimum: 0 },
+                  position: { type: ["number", "null"] },
+                  page: {
+                    type: ["string", "null"],
+                    description: "The page Google or Bing showed most for the keyword.",
+                  },
+                  aiSearches: { type: "integer", minimum: 0 },
+                  aiEngines: { type: "array", items: { type: "string" } },
+                  metrics: {
+                    type: ["object", "null"],
+                    properties: {
+                      searchVolume: {
+                        type: ["number", "null"],
+                        description: "Average monthly searches, or null until a provider reports it.",
+                      },
+                      difficulty: {
+                        type: ["number", "null"],
+                        description: "Keyword difficulty from 0 (easy) to 100 (hard).",
+                      },
+                      cpc: { type: ["number", "null"], description: "Average cost per click, in `currency`." },
+                      currency: { type: ["string", "null"], description: "ISO 4217 code of `cpc`." },
+                      serpFeatures: {
+                        type: "array",
+                        items: { type: "string" },
+                        description: "Result types on the search results page, such as `featured_snippet`.",
+                      },
+                      intent: {
+                        type: ["string", "null"],
+                        enum: ["informational", "commercial", "transactional", "navigational", null],
+                      },
+                      source: { type: "string", description: "Which SEO data provider reported these numbers." },
+                      updatedAt: { type: "string" },
+                    },
+                    required: [
+                      "searchVolume",
+                      "difficulty",
+                      "cpc",
+                      "currency",
+                      "serpFeatures",
+                      "intent",
+                      "source",
+                      "updatedAt",
+                    ],
+                    description:
+                      "Third-party SEO numbers for the keyword, or null until an SEO data provider reports them.",
+                  },
+                },
+                required: [
+                  "keyword",
+                  "sources",
+                  "impressions",
+                  "clicks",
+                  "position",
+                  "page",
+                  "aiSearches",
+                  "aiEngines",
+                  "metrics",
+                ],
+              },
+            },
+          },
+          required: [
+            "id",
+            "name",
+            "primaryKeyword",
+            "intent",
+            "impressions",
+            "clicks",
+            "position",
+            "aiSearches",
+            "sources",
+            "prompt",
+            "suggestedPrompt",
+            "page",
+            "metrics",
+            "nextAction",
+            "idea",
+            "keywords",
+          ],
+        },
+      },
+      organization: {
+        type: "object",
+        properties: {
+          id: {
+            type: "string",
+            description: "Workspace ID. Account API keys can send it, or the slug, as X-Notra-Organization-Id.",
+          },
+          slug: { type: "string", description: "URL-safe workspace handle, unique across Notra." },
+          name: { type: "string", description: "Workspace display name." },
+          logo: { type: ["string", "null"], description: "Workspace logo image URL. Null when none is set." },
+        },
+        required: ["id", "slug", "name", "logo"],
+        description: "Workspace the request ran in.",
+      },
+    },
+    required: ["connections", "refreshedAt", "modelClustered", "seo", "clusters", "organization"],
+    description:
+      "What people search on Google, Bing and through AI engines, grouped into clusters one page could answer, strongest first, each with its next step.",
+  },
   releaseGeoContentClaim: {
     type: "object",
     properties: {
@@ -17720,7 +18750,11 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
       "mcp",
     ],
   },
-  replyToPostComment: { type: "object", properties: { id: { type: "string" } }, required: ["id"] },
+  replyToPostComment: {
+    type: "object",
+    properties: { id: { type: "string", description: "ID of the reply that was posted" } },
+    required: ["id"],
+  },
   reportGeoContentAgentFailure: {
     type: "object",
     properties: {
@@ -17759,9 +18793,11 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
           { type: "string", enum: ["suggested", "open", "proposed", "merged", "dismissed", "expired", "failed"] },
           { type: "string", enum: ["writing"] },
         ],
+        description:
+          "The finding's status after the action, such as merged, dismissed or proposed; writing while a run writes it",
       },
       runId: { type: ["string", "null"], description: "The run writing it, after write" },
-      pullRequestUrl: { type: ["string", "null"] },
+      pullRequestUrl: { type: ["string", "null"], description: "The finding's pull request, when it has one" },
       rule: { type: ["string", "null"], description: "The standing rule learned from a dismissal reason" },
     },
     required: ["status"],
@@ -17769,7 +18805,7 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
   resolvePostComments: {
     type: "object",
     properties: {
-      resolved: { type: "array", items: { type: "string" } },
+      resolved: { type: "array", items: { type: "string" }, description: "IDs of the threads this call resolved" },
       skipped: {
         type: "array",
         items: { type: "string" },
@@ -18428,13 +19464,26 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
     },
     required: ["pitch", "scheduledAt"],
   },
-  setAutopilotWorkflowEnabled: { type: "object", properties: { enabled: { type: "boolean" } }, required: ["enabled"] },
+  setAutopilotWorkflowEnabled: {
+    type: "object",
+    properties: {
+      enabled: { type: "boolean", description: "Whether the workflow now runs with the daily Autopilot run" },
+    },
+    required: ["enabled"],
+  },
   startAutopilotRun: {
     type: "object",
-    properties: { runId: { type: "string" }, alreadyRunning: { type: "boolean" } },
+    properties: {
+      runId: { type: "string", description: "The run's id, for reading or stopping it" },
+      alreadyRunning: { type: "boolean", description: "true when a run was already going and runId names that run" },
+    },
     required: ["runId", "alreadyRunning"],
   },
-  startAutopilotWorkflowRun: { type: "object", properties: { runId: { type: "string" } }, required: ["runId"] },
+  startAutopilotWorkflowRun: {
+    type: "object",
+    properties: { runId: { type: "string", description: "The started run's id, for stopping it" } },
+    required: ["runId"],
+  },
   startGeoAgentReadinessScan: {
     type: "object",
     properties: {
@@ -19048,7 +20097,7 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
   updateAutopilotSettings: {
     type: "object",
     properties: {
-      success: { type: "boolean", enum: [true] },
+      success: { type: "boolean", enum: [true], description: "Always true once the settings are saved" },
       note: { type: "string", description: "Something the caller should tell the person" },
     },
     required: ["success"],
@@ -20356,12 +21405,36 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
   updateNotificationSettings: {
     type: "object",
     properties: {
-      scheduledContentCreation: { type: "boolean" },
-      scheduledContentFailed: { type: "boolean" },
-      scheduledContentSkipped: { type: "boolean" },
-      dailySummary: { type: "boolean" },
-      autopilotDrafts: { type: "boolean" },
-      autopilotUsage: { type: "boolean" },
+      scheduledContentCreation: {
+        type: "boolean",
+        description:
+          "Email the workspace owners when a schedule or an event trigger creates content. Off when the workspace never saved its notification settings. A schedule or trigger set to email on its own sends even when this is off.",
+      },
+      scheduledContentFailed: {
+        type: "boolean",
+        description:
+          "Email the workspace owners when a scheduled content generation run fails. Also covers a scheduled post that fails to publish; that email goes to the member who scheduled the post when known, otherwise to the owners. Off when the workspace never saved its notification settings.",
+      },
+      scheduledContentSkipped: {
+        type: "boolean",
+        description:
+          "Email the workspace owners when a scheduled content generation run is skipped. Off when the workspace never saved its notification settings.",
+      },
+      dailySummary: {
+        type: "boolean",
+        description:
+          "GEO emails, labelled Weekly recap in the dashboard. Despite the name this is not a daily email. It covers the Monday recap of last week's AI visibility, changes and competitor moves, the alert when visibility drops sharply between recaps, and the baseline email to the owners after a project's first scan. On when the workspace never saved its notification settings.",
+      },
+      autopilotDrafts: {
+        type: "boolean",
+        description:
+          "Email every workspace member Autopilot's morning brief when drafts or to-dos are waiting, and the draft emails Autopilot settings ask for. When the brief goes to Slack it is not emailed. On when the workspace never saved its notification settings.",
+      },
+      autopilotUsage: {
+        type: "boolean",
+        description:
+          "Email the workspace owners when Autopilot has used 80% of the plan's included pull request credits, and when scheduled Autopilot runs pause because the credits ran out. At most once each per credit period. On when the workspace never saved its notification settings.",
+      },
     },
     required: [
       "scheduledContentCreation",
@@ -21343,9 +22416,11 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
           { type: "string", enum: ["suggested", "open", "proposed", "merged", "dismissed", "expired", "failed"] },
           { type: "string", enum: ["writing"] },
         ],
+        description:
+          "The finding's status after the action, such as merged, dismissed or proposed; writing while a run writes it",
       },
       runId: { type: ["string", "null"], description: "The run writing it, after write" },
-      pullRequestUrl: { type: ["string", "null"] },
+      pullRequestUrl: { type: ["string", "null"], description: "The finding's pull request, when it has one" },
       rule: { type: ["string", "null"], description: "The standing rule learned from a dismissal reason" },
     },
     required: ["status"],

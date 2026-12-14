@@ -90,7 +90,7 @@ export function registerProjectTools(server: ToolRegistry, client: NotraClient) 
     {
       name: "delete_project",
       description:
-        "Delete a GEO project and its settings, prompts, sequences, competitors, scans, checks, and reports. This cannot be undone. The organization's last project cannot be deleted. Returns the deleted project's id and the organization.",
+        "Confirm the workspace and target with the user first. Delete a GEO project and its settings, prompts, sequences, competitors, scans, checks, and reports. This cannot be undone. The organization's last project cannot be deleted. Returns the deleted project's id and the organization.",
       annotations: {
         title: "Delete Project",
         readOnlyHint: false,

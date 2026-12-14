@@ -56,7 +56,9 @@ import type {
 } from "./types/api.js";
 import type { AuthContext } from "./types/auth.js";
 import type {
+  ApproveAutopilotItemRequest,
   AutopilotApiObject,
+  DeclineAutopilotItemRequest,
   AutopilotStatusResponse,
   EditOutreachPitchRequest,
   ListAutopilotFindingsParams,
@@ -135,6 +137,11 @@ import type {
   SuggestGeoCompetitorsResponse,
   UpsertGeoCompetitorRequest,
 } from "./types/geo-competitor.js";
+import type {
+  GeoKeywordAutopilotResponse,
+  GeoKeywordClusterResponse,
+  GeoKeywordsResponse,
+} from "./types/geo-keywords.js";
 import type { AddGeoNameCollisionRequest, GeoNameCollisionListResponse } from "./types/geo-name-collision.js";
 import type {
   GenerateGeoPersonasRequest,
@@ -274,7 +281,7 @@ function sitePath(siteId: string, suffix: string): string {
   return `/v1/sites/${encodeURIComponent(siteId)}${suffix}`;
 }
 
-const NOTRA_API_BASE = process.env.NOTRA_API_BASE ?? "https://api.usenotra.com";
+export const NOTRA_API_BASE = (process.env.NOTRA_API_BASE ?? "https://api.usenotra.com").replace(/\/+$/, "");
 
 /**
  * Maps an `AbortSignal.timeout` abort (which can fire during the fetch call or
@@ -307,7 +314,6 @@ function asCancellationError(error: unknown): Error | undefined {
 function requestHeaders(auth: AuthContext, accept: string, withoutOrganization = false): Record<string, string> {
   const headers: Record<string, string> = {
     Authorization: `Bearer ${auth.token}`,
-    "Content-Type": "application/json",
     Accept: accept,
   };
   // OAuth tokens are bound to their consent workspace; only API keys select one per request.
@@ -319,6 +325,10 @@ function requestHeaders(auth: AuthContext, accept: string, withoutOrganization =
 
 function autopilotFindingPath(findingId: string) {
   return `/v1/autopilot/findings/${encodeURIComponent(findingId)}`;
+}
+
+function autopilotApprovalPath(itemId: string) {
+  return `/v1/autopilot/approvals/${encodeURIComponent(itemId)}`;
 }
 
 function outreachPitchPath(pitchId: string) {
@@ -373,10 +383,12 @@ export class NotraClient {
     }
 
     const headers = requestHeaders(this.auth, "application/json", options?.withoutOrganization);
+    if (options?.idempotencyKey) headers["Idempotency-Key"] = options.idempotencyKey;
 
     const timeoutMs = options?.timeoutMs ?? 30_000;
     const fetchOptions: RequestInit = { method, headers, signal: createRequestSignal(timeoutMs, options?.signal) };
     if (options?.body && (method === "POST" || method === "PATCH" || method === "PUT")) {
+      headers["Content-Type"] = "application/json";
       fetchOptions.body = JSON.stringify(options.body);
     }
 
@@ -428,8 +440,11 @@ export class NotraClient {
     return this.request<AutopilotStatusResponse>("GET", "/v1/autopilot/status");
   }
 
-  async startAutopilotRun(body: RunAutopilotRequest): Promise<StartAutopilotRunResponse> {
-    return this.request<StartAutopilotRunResponse, RunAutopilotRequest>("POST", "/v1/autopilot/runs", { body });
+  async startAutopilotRun(body: RunAutopilotRequest, idempotencyKey?: string): Promise<StartAutopilotRunResponse> {
+    return this.request<StartAutopilotRunResponse, RunAutopilotRequest>("POST", "/v1/autopilot/runs", {
+      body,
+      idempotencyKey,
+    });
   }
 
   async stopAutopilotRun(runId: string): Promise<StopAutopilotRunResponse> {
@@ -439,11 +454,12 @@ export class NotraClient {
   async startAutopilotWorkflowRun(
     workflowId: string,
     body: RunAutopilotWorkflowRequest = {},
+    idempotencyKey?: string,
   ): Promise<StartAutopilotWorkflowRunResponse> {
     return this.request<StartAutopilotWorkflowRunResponse, RunAutopilotWorkflowRequest>(
       "POST",
       `/v1/autopilot/workflows/${encodeURIComponent(workflowId)}/run`,
-      body.input === undefined ? undefined : { body },
+      { body: body.input === undefined ? undefined : body, idempotencyKey },
     );
   }
 
@@ -518,8 +534,32 @@ export class NotraClient {
     return this.request<AutopilotApiObject>("GET", `/v1/autopilot/runs/${encodeURIComponent(runId)}`);
   }
 
-  async getAutopilotBrief(): Promise<AutopilotApiObject> {
-    return this.request<AutopilotApiObject>("GET", "/v1/autopilot/brief");
+  async getAutopilotBrief(params: { date?: string }): Promise<AutopilotApiObject> {
+    return this.request<AutopilotApiObject>("GET", "/v1/autopilot/brief", { params });
+  }
+
+  async listAutopilotApprovals(params: { limit?: number }): Promise<AutopilotApiObject> {
+    return this.request<AutopilotApiObject>("GET", "/v1/autopilot/approvals", { params });
+  }
+
+  async approveAutopilotItem(itemId: string, body: ApproveAutopilotItemRequest): Promise<AutopilotApiObject> {
+    return this.request<AutopilotApiObject, ApproveAutopilotItemRequest>(
+      "POST",
+      `${autopilotApprovalPath(itemId)}/approve`,
+      {
+        body,
+      },
+    );
+  }
+
+  async declineAutopilotItem(itemId: string, body: DeclineAutopilotItemRequest): Promise<AutopilotApiObject> {
+    return this.request<AutopilotApiObject, DeclineAutopilotItemRequest>(
+      "POST",
+      `${autopilotApprovalPath(itemId)}/decline`,
+      {
+        body,
+      },
+    );
   }
 
   async listOutreachPitches(params: ListOutreachPitchesParams): Promise<AutopilotApiObject> {
@@ -593,6 +633,10 @@ export class NotraClient {
     return this.request<PostListResponse>("GET", "/v1/posts", {
       params,
     });
+  }
+
+  async listPostAuthors() {
+    return this.request<unknown>("GET", "/v1/posts/authors");
   }
 
   async getPost(postId: string): Promise<PostWithSyncResponse> {
@@ -715,12 +759,15 @@ export class NotraClient {
     return this.request<PostDeleteResponse>("DELETE", `/v1/posts/${encodeURIComponent(postId)}`);
   }
 
-  async createPost(body: CreatePostRequest): Promise<PostResponse> {
-    return this.request<PostResponse, CreatePostRequest>("POST", "/v1/posts", { body });
+  async createPost(body: CreatePostRequest, idempotencyKey?: string): Promise<PostResponse> {
+    return this.request<PostResponse, CreatePostRequest>("POST", "/v1/posts", { body, idempotencyKey });
   }
 
-  async generatePost(body: GeneratePostRequest): Promise<GeneratePostResponse> {
-    return this.request<GeneratePostResponse, GeneratePostRequest>("POST", "/v1/posts/generate", { body });
+  async generatePost(body: GeneratePostRequest, idempotencyKey?: string): Promise<GeneratePostResponse> {
+    return this.request<GeneratePostResponse, GeneratePostRequest>("POST", "/v1/posts/generate", {
+      body,
+      idempotencyKey,
+    });
   }
 
   async createPostPullRequest(
@@ -1295,6 +1342,30 @@ export class NotraClient {
     );
   }
 
+  async listGeoKeywords(projectId: string): Promise<GeoKeywordsResponse> {
+    return this.request<GeoKeywordsResponse>("GET", this.geoPath(projectId, "/keywords"));
+  }
+
+  async getGeoKeywordCluster(projectId: string, clusterId: string): Promise<GeoKeywordClusterResponse> {
+    return this.request<GeoKeywordClusterResponse>(
+      "GET",
+      this.geoPath(projectId, `/keywords/${encodeURIComponent(clusterId)}`),
+    );
+  }
+
+  async refreshGeoKeywords(projectId: string): Promise<GeoKeywordsResponse> {
+    return this.request<GeoKeywordsResponse>("POST", this.geoPath(projectId, "/keywords/refresh"), {
+      timeoutMs: GEO_LONG_RUNNING_TIMEOUT_MS,
+    });
+  }
+
+  async queueGeoKeywordAutopilot(projectId: string, clusterId: string): Promise<GeoKeywordAutopilotResponse> {
+    return this.request<GeoKeywordAutopilotResponse>(
+      "POST",
+      this.geoPath(projectId, `/keywords/${encodeURIComponent(clusterId)}/autopilot`),
+    );
+  }
+
   async listGeoCompetitors(projectId: string): Promise<GeoCompetitorListResponse> {
     return this.request<GeoCompetitorListResponse>("GET", this.geoPath(projectId, "/competitors"));
   }
@@ -1332,23 +1403,27 @@ export class NotraClient {
     );
   }
 
-  async createGeoScan(projectId: string, engines?: string[]): Promise<CreateGeoScanResponse> {
-    return this.request<CreateGeoScanResponse, { engines: string[] }>(
-      "POST",
-      this.geoPath(projectId, "/scans"),
-      engines ? { body: { engines } } : undefined,
-    );
+  async createGeoScan(
+    projectId: string,
+    body: { engines?: string[]; oneShot?: boolean; includeSequences?: boolean } = {},
+    idempotencyKey?: string,
+  ): Promise<CreateGeoScanResponse> {
+    return this.request<CreateGeoScanResponse, typeof body>("POST", this.geoPath(projectId, "/scans"), {
+      body: Object.keys(body).length ? body : undefined,
+      idempotencyKey,
+    });
   }
 
   async rescanGeoPrompt(
     projectId: string,
     promptId: string,
     body: { engines?: string[]; oneShot?: boolean } = {},
+    idempotencyKey?: string,
   ): Promise<CreateGeoScanResponse> {
     return this.request<CreateGeoScanResponse, { engines?: string[]; oneShot?: boolean }>(
       "POST",
       this.geoPath(projectId, `/scans/prompts/${encodeURIComponent(promptId)}`),
-      body.engines || body.oneShot !== undefined ? { body } : undefined,
+      { body: body.engines || body.oneShot !== undefined ? body : undefined, idempotencyKey },
     );
   }
 

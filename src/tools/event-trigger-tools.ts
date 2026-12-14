@@ -90,7 +90,7 @@ export function registerEventTriggerTools(server: ToolRegistry, client: NotraCli
     {
       name: "delete_event_trigger",
       description:
-        "Permanently delete an event trigger so new GitHub releases or pushes no longer generate content; it cannot be restored. To pause it instead, set enabled to false with update_event_trigger. Returns the deleted trigger's id and the organization it belonged to.",
+        "Confirm the workspace and target with the user first. Permanently delete an event trigger so new GitHub releases or pushes no longer generate content; it cannot be restored. To pause it instead, set enabled to false with update_event_trigger. Returns the deleted trigger's id and the organization it belonged to.",
       annotations: {
         title: "Delete Event Trigger",
         readOnlyHint: false,

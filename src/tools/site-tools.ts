@@ -94,7 +94,7 @@ export function registerSiteTools(server: ToolRegistry, client: NotraClient) {
   server.tool(
     {
       name: "delete_site_author",
-      description: `Remove an author from a Notra Site's blog.json. Deleting an author that is live or credited on posts fails with SITE_AUTHOR_IN_USE until force is true; ask the user first, since those posts then show the id as a plain name. Returns the site, its remaining authors, authorPage and hasUnpublishedChanges. ${STAGED}`,
+      description: `Confirm the workspace and target with the user first. Remove an author from a Notra Site's blog.json. Deleting an author that is live or credited on posts fails with SITE_AUTHOR_IN_USE until force is true; ask the user first, since those posts then show the id as a plain name. Returns the site, its remaining authors, authorPage and hasUnpublishedChanges. ${STAGED}`,
       annotations: {
         title: "Delete Site Author",
         readOnlyHint: false,
@@ -237,7 +237,7 @@ export function registerSiteTools(server: ToolRegistry, client: NotraClient) {
       description:
         "Build the same commit as an existing deployment again, for example to retry a failed build. A production deployment older than the live one cannot be rebuilt this way; that is a rollback, done in the dashboard. Returns the new deployment (id, kind, trigger, status, branch, commitSha, url, timestamps) and the organization; poll get_site_deployment until its status is final.",
       annotations: {
-        title: "Redeploy Site Deployment",
+        title: "Rebuild Deployment",
         readOnlyHint: false,
         openWorldHint: true,
         destructiveHint: true,
@@ -253,7 +253,7 @@ export function registerSiteTools(server: ToolRegistry, client: NotraClient) {
     {
       name: "preview_post_on_site",
       description:
-        "Build a private preview of a Site with a saved blog post or changelog added, without changing the repository or the live site, and without a branch or pull request. Save the post first: the preview builds the saved version. Returns preview (status, live, latestLive, errorMessage, expiresAt, hasPassword, url, reviewUrl) and the organization. Then call get_site_post_preview with waitSeconds 20, repeating while it is still building (builds usually take 1 to 2 minutes), until latestLive is true (live alone can be the previous build), and only then hand out links: reviewUrl for teammates (it signs them in with Notra; only signed-in members see the comment toolbar), url only for people outside the workspace, with the password. Any status other than queued, building, uploading or ready means the build stopped (failed, canceled, expired, superseded, skipped): don't keep polling or retry in a loop; tell the user errorMessage if there is one (for example a <script> in the post, which sites don't allow), without the url, since it doesn't show this version. The url is private: don't fetch it yourself, it needs a Notra sign-in. By default only workspace members open it, and they can comment on the page; set a password only when the user wants to share it outside the workspace (those readers can't comment). Call it again after revising the post to rebuild the same preview; lifetime and password stay as they are unless you pass new ones. Read the team's comments with list_post_comments.",
+        "Build a private preview of a Site with a saved blog post or changelog added, without changing the repository or the live site, and without a branch or pull request. Save the post first: the preview builds the saved version. Returns preview (status, live, latestLive, errorMessage, expiresAt, hasPassword, url, reviewUrl) and the organization. Then call get_site_post_preview with waitSeconds 20, repeating while it is still building (builds usually take 1 to 2 minutes), until latestLive is true (live alone can be the previous build), and only then hand out links: reviewUrl for teammates (it signs them in with Notra; only signed-in members see the comment toolbar), url is the same page for readers the Site lets in without a Notra sign-in. Any status other than queued, building, uploading or ready means the build stopped (failed, canceled, expired, superseded, skipped): don't keep polling or retry in a loop; tell the user errorMessage if there is one (for example a <script> in the post, which sites don't allow), without the url, since it doesn't show this version. The url is the preview page; don't fetch it yourself. Workspace members can comment on it; the Site's visibility and any password, both set in the Notra dashboard and never through this tool, decide whether readers outside the workspace can open it. Call it again after revising the post to rebuild the same preview; lifetime and any password set in the dashboard stay as they are unless you pass a new lifetime. Read the team's comments with list_post_comments.",
       annotations: {
         title: "Preview Post on Site",
         readOnlyHint: false,
@@ -293,7 +293,7 @@ export function registerSiteTools(server: ToolRegistry, client: NotraClient) {
         title: "Publish Post to Site",
         readOnlyHint: false,
         openWorldHint: true,
-        destructiveHint: false,
+        destructiveHint: true,
         idempotentHint: true,
       },
       inputSchema: shareJsonSchema(publishSitePostSchema),

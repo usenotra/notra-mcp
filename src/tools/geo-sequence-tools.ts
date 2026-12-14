@@ -38,7 +38,7 @@ export function registerGeoSequenceTools(server: ToolRegistry, client: NotraClie
       description:
         "Add a multi-turn prompt sequence to a project. Its steps are sent in order as one conversation to each answer engine, to track brand mentions across follow-up questions. Enabled sequences play during scans, which use billed AI credits; run_geo_sequence plays one right away. Returns the saved sequence (id, name, steps, enabled, createdAt) and the organization.",
       annotations: {
-        title: "Create AI Search Prompt Sequence",
+        title: "Create Prompt Sequence",
         readOnlyHint: false,
         openWorldHint: false,
         destructiveHint: false,
@@ -72,7 +72,7 @@ export function registerGeoSequenceTools(server: ToolRegistry, client: NotraClie
     {
       name: "delete_geo_sequence",
       description:
-        "Permanently delete a GEO prompt sequence so scans no longer play it. This cannot be undone. To pause it instead, set enabled to false with update_geo_sequence. Get sequence IDs from list_geo_sequences. Returns the deleted sequence's id and the organization.",
+        "Confirm the workspace and target with the user first. Permanently delete a GEO prompt sequence so scans no longer play it. This cannot be undone. To pause it instead, set enabled to false with update_geo_sequence. Get sequence IDs from list_geo_sequences. Returns the deleted sequence's id and the organization.",
       annotations: {
         title: "Delete GEO Sequence",
         readOnlyHint: false,

@@ -212,9 +212,9 @@ test("shopping tools are read-only GEO tools that pass filters through and add t
     assert.deepEqual(Object.keys(tool.inputSchema.properties).sort(), [
       "days",
       "from",
-      "projectId",
-      "promptId",
-      "scanId",
+      "project_id",
+      "prompt_id",
+      "scan_id",
       "to",
     ]);
     assert.match(tool.description, /notra:\/\/geo\/glossary/);

@@ -10,6 +10,7 @@ import {
   POST_TITLE_MAX_LENGTH,
 } from "../constants/post.js";
 import { apiResponsePropertySchema } from "../utils/output-schema.js";
+import { idempotencyKeySchema } from "./api.js";
 import { geoWindowShape } from "./geo-fields.js";
 import { brandIdentityIdFilterSchema, contentTypeFilterSchema, statusFilterSchema } from "./post-filters.js";
 
@@ -43,6 +44,22 @@ export const postSummaryListOutputSchema = z.object({
     }),
   ),
   pagination: apiResponsePropertySchema("listPosts", "pagination"),
+});
+
+export const listPostAuthorsSchema = z.object({});
+
+export const postAuthorListOutputSchema = z.object({
+  organization: apiResponsePropertySchema("listPostAuthors", "organization"),
+  authors: z
+    .array(
+      z.object({
+        id: z.string().describe("Author ID to pass in authorIds on create_post or update_post."),
+        name: z.string().describe("Author's display name."),
+        slug: z.string().describe("Stable author handle; hosted Sites list the author's posts at /author/{slug}."),
+        title: z.string().nullable().describe("Job title shown next to the name, or null when not set."),
+      }),
+    )
+    .describe("Every author in the workspace, sorted by name."),
 });
 
 export const getPostSchema = z.object({
@@ -86,7 +103,9 @@ const postMetadataSchema = z.strictObject({
     .array(z.string().max(40))
     .max(12)
     .optional()
-    .describe("Replaces all tags, up to 12; duplicates are dropped case-insensitively. [] clears them."),
+    .describe(
+      "Topic tags shown with the post on its Site. Replaces all current tags; duplicates are dropped case-insensitively. [] clears them.",
+    ),
   excerpt: z
     .string()
     .max(300)
@@ -98,7 +117,7 @@ const postMetadataSchema = z.strictObject({
   authorIds: authorIdsSchema
     .optional()
     .describe(
-      "Credited authors of a blog post or changelog, in display order, up to 5; replaces the current list and [] clears it. Use ids from get_post, or credit a Notra Site's authors with their ref from list_site_authors, e.g. site:jane-doe; a post not published to a site yet accepts any of them, and refs the site doesn't have are dropped when it is published there. A post with no authors gets the site's defaultAuthorId on publish.",
+      "Credited authors of a blog post or changelog, in display order, up to 5; replaces the current list and [] clears it. Use workspace author ids from list_post_authors, or credit a Notra Site's authors with their ref from list_site_authors, e.g. site:jane-doe; a post not published to a site yet accepts any of them, and refs the site doesn't have are dropped when it is published there. A post with no authors gets the site's defaultAuthorId on publish.",
     ),
   featured: z.boolean().optional().describe("Pin the post to the top of the blog index."),
   noindex: z.boolean().optional().describe("Ask search engines not to index the post and leave it out of the sitemap."),
@@ -116,6 +135,7 @@ const postMetadataSchema = z.strictObject({
 });
 
 export const createPostSchema = z.object({
+  idempotencyKey: idempotencyKeySchema,
   title: z
     .string()
     .trim()
@@ -192,7 +212,7 @@ const updatePostInput = z.strictObject({
   authorIds: authorIdsSchema
     .optional()
     .describe(
-      "Replace the credited authors of a blog post or changelog, in display order; [] clears them and omitting it keeps them. Credit a Notra Site's authors with their ref from list_site_authors, e.g. site:jane-doe; a post not published to a site yet accepts any of them, and refs the site doesn't have are dropped when it is published there. A post with no authors gets the site's defaultAuthorId on publish. Keep a Notra author by passing the id get_post shows for it. Same as metadata.authorIds; pass only one of them.",
+      "Replace the credited authors of a blog post or changelog, in display order; [] clears them and omitting it keeps them. Credit a Notra Site's authors with their ref from list_site_authors, e.g. site:jane-doe; a post not published to a site yet accepts any of them, and refs the site doesn't have are dropped when it is published there. A post with no authors gets the site's defaultAuthorId on publish. Use workspace author ids from list_post_authors or get_post. Same as metadata.authorIds; pass only one of them.",
     ),
   metadata: postMetadataSchema
     .optional()
@@ -215,6 +235,7 @@ export const deletePostSchema = z.object({
 
 export const generatePostSchema = z
   .object({
+    idempotencyKey: idempotencyKeySchema,
     contentType: z
       .enum(GENERATABLE_CONTENT_TYPE_VALUES)
       .describe("Kind of post Notra should write from the selected activity, such as a changelog or a LinkedIn post."),
@@ -284,7 +305,8 @@ export const generatePostSchema = z
               repo: z.string().min(1).describe("GitHub repository name"),
             }),
           )
-          .min(1),
+          .min(1)
+          .describe("Repositories to analyze, each as owner and repo"),
       })
       .optional()
       .describe(

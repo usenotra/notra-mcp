@@ -42,7 +42,9 @@ const linearIntegrationIdsDescription =
 
 const scheduleSourceConfigSchema = z
   .object({
-    cron: scheduleCronConfigSchema,
+    cron: scheduleCronConfigSchema.describe(
+      "When the schedule runs: frequency plus hour and minute in UTC, with dayOfWeek for weekly or dayOfMonth for monthly",
+    ),
   })
   .describe("Cron trigger configuration");
 

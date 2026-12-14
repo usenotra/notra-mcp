@@ -36,7 +36,6 @@ const EXCLUDED_SPEC_ROUTES = {
   "POST /v1/webhooks": "signing-secret creation belongs in the dashboard",
   "POST /v1/geo/ingest/token": "credential issuance belongs in the dashboard",
   "POST /v1/geo/ingest/rotate-token": "credential rotation belongs in the dashboard",
-  "GET /v1/posts/authors": "author assignment is not exposed through MCP; manage authors in the dashboard",
   "GET /v1/status": "unauthenticated reachability probe, no value inside an authenticated MCP session",
   "GET /v1/pricing": "keyless plan estimates are available through the public API without an MCP connection",
   "POST /v1/feedback":
@@ -61,10 +60,7 @@ const MANUAL_COVERAGE = {
 };
 
 /** Client routes the production API has not shipped yet. Remove entries once they appear in the spec. */
-const PENDING_API_ROUTES = {
-  "GET /v1/settings/notifications": "usenotra/notra#3790 (merged, not yet deployed)",
-  "PATCH /v1/settings/notifications": "usenotra/notra#3790 (merged, not yet deployed)",
-};
+const PENDING_API_ROUTES = {};
 
 function normalizeSpecPath(specPath) {
   return specPath.replace(/\{[^}]+\}/g, PLACEHOLDER);

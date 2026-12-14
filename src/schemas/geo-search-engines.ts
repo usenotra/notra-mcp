@@ -82,11 +82,20 @@ export const searchAnalyticsSchema = z
     filters: z
       .array(
         z.strictObject({
-          dimension: dimension.exclude(["date"]),
+          dimension: dimension.exclude(["date"]).describe("Dimension the filter checks"),
           operator: z
             .enum(["equals", "notEquals", "contains", "notContains", "includingRegex", "excludingRegex"])
-            .optional(),
-          expression: z.string().min(1).max(4096),
+            .optional()
+            .describe(
+              "How the dimension's value is compared with expression; equals when left out. The regex operators take RE2 syntax.",
+            ),
+          expression: z
+            .string()
+            .min(1)
+            .max(4096)
+            .describe(
+              "Value to compare against, such as /blog/, an ISO alpha-3 country code like DEU, or DESKTOP, MOBILE or TABLET for device",
+            ),
         }),
       )
       .max(5)

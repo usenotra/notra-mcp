@@ -32,7 +32,7 @@ export function registerGeoDiagnosticTools(server: ToolRegistry, client: NotraCl
       description:
         "Get a compact GEO diagnosis across visibility, sentiment, scan changes, competitors, content gaps, shelf sources, readiness and AI traffic. Without days or from, the visibility and competitor sections cover all stored history, while sentiment and traffic cover the last 30 days; days or from puts those four sections on the same window. Content gaps (last 30 days), scan changes (two latest scans), shelf sources and readiness keep their own scope. Returns generatedAt, the window, visibility totals, sections for sentiment, changes, competitors, contentGaps, shelf, agentReadiness and traffic (each null when it could not be loaded, with a matching entry in warnings), recommendedNextActions and the organization. Each recommended next action has a priority, action, reason, and names the tool and arguments to call, or tool null when it needs the Notra dashboard; confirm with the user before actions with usesCredits.",
       annotations: {
-        title: "Get GEO Snapshot",
+        title: "Get AI Search Diagnosis",
         readOnlyHint: true,
         openWorldHint: false,
         destructiveHint: false,
@@ -102,7 +102,7 @@ export function registerGeoDiagnosticTools(server: ToolRegistry, client: NotraCl
     {
       name: "get_geo_sentiment",
       description:
-        "Get aggregate GEO sentiment. Without days or from, covers the last 30 days. Returns positive, neutral and negative mention counts, shares and score (0-100), the same figures per engine and per day, and a comparison with the previous period of the same length, plus a configured flag and the organization. Metric definitions: notra://geo/glossary.",
+        "Get aggregate GEO sentiment. Without days or from, covers the last 30 days. Returns positive, neutral and negative mention counts, shares and score (0-100), engine splits, previous-period comparison, configured flag and organization. Set includeDaily for daily rows in text. Metric definitions: notra://geo/glossary.",
       annotations: {
         title: "Get GEO Sentiment",
         readOnlyHint: true,
@@ -119,7 +119,17 @@ export function registerGeoDiagnosticTools(server: ToolRegistry, client: NotraCl
         "Sentiment ready",
       ),
     },
-    ({ projectId, ...window }) => handleError(() => client.getGeoSentiment(projectId, window)),
+    ({ projectId, includeDaily, ...window }) =>
+      handleError(
+        () => client.getGeoSentiment(projectId, window),
+        includeDaily
+          ? undefined
+          : ({ comparison, ...data }) => ({
+              ...data,
+              points: undefined,
+              comparison: comparison ? { ...comparison, points: undefined } : comparison,
+            }),
+      ),
   );
 
   server.tool(
@@ -164,7 +174,7 @@ export function registerGeoDiagnosticTools(server: ToolRegistry, client: NotraCl
       description:
         "List cited and manually tracked GEO shelf sources: pages AI answers cite, and who is listed on them. Returns each source's URL, domain, title, kind, ownership, citation counts and engines, competitor placements on the page, and opportunity state, newest updates first, plus nextOffset (null on the last page) and the organization. Pass nextOffset as offset for the next page.",
       annotations: {
-        title: "List GEO Shelf Sources",
+        title: "List Shelf Space Sources",
         readOnlyHint: true,
         openWorldHint: false,
         destructiveHint: false,
@@ -186,7 +196,7 @@ export function registerGeoDiagnosticTools(server: ToolRegistry, client: NotraCl
       name: "list_geo_shelf",
       description: `${shelfSpace} List the project's Shelf Space entries, by default only pages with work to do and open tickets, worth most first. ${shelfEntry} Returns entries, nextOffset (null on the last page), totalCount, filteredCount and the organization. Get one entry for citing prompts, contact routes and outreach.`,
       annotations: {
-        title: "List GEO Shelf Space",
+        title: "List Shelf Space Pages",
         readOnlyHint: true,
         openWorldHint: false,
         destructiveHint: false,
@@ -203,7 +213,7 @@ export function registerGeoDiagnosticTools(server: ToolRegistry, client: NotraCl
       name: "list_geo_shelf_next",
       description: `${shelfSpace} List the few Shelf Space pages worth the most work right now: start here to decide what to do. ${shelfEntry} Returns entries, nextOffset, totalCount, filteredCount and the organization.`,
       annotations: {
-        title: "List Next GEO Shelf Space Pages",
+        title: "List Next Shelf Space Pages",
         readOnlyHint: true,
         openWorldHint: false,
         destructiveHint: false,
@@ -220,7 +230,7 @@ export function registerGeoDiagnosticTools(server: ToolRegistry, client: NotraCl
       name: "get_geo_shelf_entry",
       description: `${shelfSpace} Get one Shelf Space page with everything the list leaves out: evidence.prompts (tracked prompts whose answers cite it without naming the brand), every competitor checked on the page with the text around it, contacts found on the page itself (email, form, contact page; never guessed), and outreach (Autopilot's pitch for the page, if any). ${shelfEntry} Returns entry and the organization. To draft or send a pitch, use the Autopilot outreach tools; this tool never sends anything.`,
       annotations: {
-        title: "Get GEO Shelf Space Page",
+        title: "Get Shelf Space Page",
         readOnlyHint: true,
         openWorldHint: false,
         destructiveHint: false,
@@ -237,10 +247,10 @@ export function registerGeoDiagnosticTools(server: ToolRegistry, client: NotraCl
       name: "update_geo_shelf_entry",
       description: `${shelfSpace} Track work on a Shelf Space page as a teammate would in the dashboard: open or update its ticket (status, assigneeMemberId or me, dueAt, priority, notes), close it as won, lost or dismissed (dismissed drops a page nobody should work on), or record with onPage whether the brand and competitors are on it. Omitted fields keep their value. Returns the entry with its new next step and the organization. Nothing is sent to the page's owner.`,
       annotations: {
-        title: "Update GEO Shelf Space Page",
+        title: "Update Shelf Space Page",
         readOnlyHint: false,
         openWorldHint: false,
-        destructiveHint: false,
+        destructiveHint: true,
         idempotentHint: true,
       },
       inputSchema: shareJsonSchema(updateGeoShelfEntrySchema),
@@ -261,7 +271,7 @@ export function registerGeoDiagnosticTools(server: ToolRegistry, client: NotraCl
       name: "add_geo_shelf_entry",
       description: `${shelfSpace} Add a page to Shelf Space by hand, such as a listicle the brand should be on before AI answers cite it. Notra reads the page after the next scan to see which brands it lists. Fails when the page is already on the shelf. Returns the new entry with its next step and the organization.`,
       annotations: {
-        title: "Add GEO Shelf Space Page",
+        title: "Add Shelf Space Page",
         readOnlyHint: false,
         openWorldHint: false,
         destructiveHint: false,

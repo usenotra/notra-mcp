@@ -1,5 +1,7 @@
 import type { infer as Infer } from "zod";
 import type {
+  approveAutopilotItemSchema,
+  declineAutopilotItemSchema,
   editOutreachPitchSchema,
   listAutopilotFindingsSchema,
   listOutreachPitchesSchema,
@@ -10,10 +12,15 @@ import type {
   updateOutreachPitchDetailsSchema,
 } from "../schemas/autopilot.js";
 
-export type RunAutopilotRequest = Infer<typeof runAutopilotSchema>;
-export type RunAutopilotWorkflowRequest = Omit<Infer<typeof runAutopilotWorkflowSchema>, "workflowId">;
+export type RunAutopilotRequest = Omit<Infer<typeof runAutopilotSchema>, "idempotencyKey">;
+export type RunAutopilotWorkflowRequest = Omit<
+  Infer<typeof runAutopilotWorkflowSchema>,
+  "workflowId" | "idempotencyKey"
+>;
 export type UpdateAutopilotSettingsRequest = Infer<typeof updateAutopilotSettingsSchema>;
 export type ListAutopilotFindingsParams = Infer<typeof listAutopilotFindingsSchema>;
+export type ApproveAutopilotItemRequest = Omit<Infer<ReturnType<typeof approveAutopilotItemSchema>>, "itemId">;
+export type DeclineAutopilotItemRequest = Omit<Infer<ReturnType<typeof declineAutopilotItemSchema>>, "itemId">;
 export type ListOutreachPitchesParams = Infer<typeof listOutreachPitchesSchema>;
 export type LogOutreachContactRequest = Infer<typeof logOutreachContactSchema>;
 export type EditOutreachPitchRequest = Omit<Infer<typeof editOutreachPitchSchema>, "pitchId">;

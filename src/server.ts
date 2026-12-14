@@ -5,15 +5,14 @@ import { MCPServer, registerSkills, registerViews } from "mcp-use";
 import type { OAuthAuthInfo } from "mcp-use/oauth";
 import { MCP_BASE_PATH } from "./constants/http.js";
 import {
-  OUTREACH_INSTRUCTIONS,
+  serverInstructions,
   SERVER_DESCRIPTION,
   SERVER_FAVICON_URL,
   SERVER_ICONS,
-  SERVER_INSTRUCTIONS,
   SERVER_TITLE,
   SERVER_WEBSITE_URL,
 } from "./constants/server.js";
-import { NotraClient } from "./notra-client.js";
+import { NOTRA_API_BASE, NotraClient } from "./notra-client.js";
 import { registerAutopilotOutreachTools } from "./tools/autopilot-outreach-tools.js";
 import { registerAutopilotTools } from "./tools/autopilot-tools.js";
 import { registerBrandIdentityTools } from "./tools/brand-identity-tools.js";
@@ -23,6 +22,7 @@ import { registerFeedbackInboxTools, registerFeedbackTools } from "./tools/feedb
 import { registerGeoAgentReadinessTools } from "./tools/geo-agent-readiness-tools.js";
 import { registerGeoBriefTools } from "./tools/geo-brief-tools.js";
 import { registerGeoCompetitorTools } from "./tools/geo-competitor-tools.js";
+import { registerGeoKeywordTools } from "./tools/geo-keyword-tools.js";
 import { registerGeoNameCollisionTools } from "./tools/geo-name-collision-tools.js";
 import { registerGeoDiagnosticTools } from "./tools/geo-diagnostic-tools.js";
 import { registerGeoPersonaTools } from "./tools/geo-persona-tools.js";
@@ -55,10 +55,11 @@ import { instrumentMcpUsage } from "./utils/mcp-usage.js";
 import { getOAuthConfig } from "./utils/oauth-config.js";
 import { createOAuthProvider } from "./utils/oauth-provider.js";
 import { selectRequestOrganization } from "./utils/organization.js";
-import { getOrganizationScope, getRequestAuth, runInRequestScope } from "./utils/request-scope.js";
+import { getOrganizationScope, getRequestAuth, getRequestToolsets, runInRequestScope } from "./utils/request-scope.js";
 import { loadSkills } from "./utils/skills.js";
 import { skillsHttpMiddleware } from "./utils/skills-http.js";
-import { loadViewsManifest } from "./utils/views.js";
+import { loadViewsManifest, withWidgetDomain } from "./utils/views.js";
+import { inputVocabulary, snakeCaseTool } from "./utils/snake-case-input.js";
 
 export const SERVER_VERSION = "1.6.0";
 
@@ -89,6 +90,7 @@ const GEO_REGISTRARS: readonly Registrar[] = [
   registerGeoPersonaTools,
   registerGeoCompetitorTools,
   registerGeoNameCollisionTools,
+  registerGeoKeywordTools,
   registerGeoDiagnosticTools,
   registerGeoScanTools,
   registerGeoVisibilityTools,
@@ -109,7 +111,7 @@ const SHARED_REGISTRARS: readonly Registrar[] = [
     registerFeedbackTools(
       server,
       {
-        url: "https://api.usenotra.com/v1/feedback/notra",
+        url: `${NOTRA_API_BASE}/v1/feedback/notra`,
         productName: "Notra",
         description:
           "Send feedback to the Notra team. Only call this when the user explicitly asks to send feedback, and only include content the user wants shared. Do not call it proactively after errors or unsupported requests. Notra sees which workspace sent it, and which user when signed in with OAuth. Returns the recorded entry's id and deduplicated, which is true when the same feedback was already sent in the last 10 minutes. If a call fails or times out, retry it with the same input within those 10 minutes: the repeat is not filed twice.",
@@ -148,7 +150,13 @@ export function createServer(options: CreateServerOptions = {}): NotraMcpServer 
     websiteUrl: SERVER_WEBSITE_URL,
     icons: SERVER_ICONS,
     favicon: SERVER_FAVICON_URL,
-    instructions: outreachEnabled ? `${SERVER_INSTRUCTIONS}\n\n${OUTREACH_INSTRUCTIONS}` : SERVER_INSTRUCTIONS,
+    get instructions() {
+      return serverInstructions(
+        getRequestToolsets() ?? requestToolsets(undefined),
+        outreachEnabled,
+        getOrganizationScope() !== undefined,
+      );
+    },
     basePath: MCP_BASE_PATH,
     oauth: createOAuthProvider(getOAuthConfig(), options.authorizationServerMetadata),
     publicLandingPage: true,
@@ -157,24 +165,48 @@ export function createServer(options: CreateServerOptions = {}): NotraMcpServer 
   server[registerSkills](loadSkills(fileURLToPath(new URL("..", import.meta.url))));
   server.use(MCP_BASE_PATH, skillsHttpMiddleware);
 
+  server.use(MCP_BASE_PATH, async (c, next) => {
+    let toolsets: ReadonlySet<Toolset>;
+    try {
+      toolsets = requestToolsets(c.req);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Invalid toolsets";
+      return c.json({ jsonrpc: "2.0", error: { code: -32602, message }, id: null }, 400);
+    }
+    return runInRequestScope({ toolsets }, next);
+  });
+
   const client = new NotraClient(getRequestAuth);
   const toolOwners = new Map<string, Toolset | undefined>();
-  const register = (registrars: readonly Registrar[], toolset?: Toolset) => {
+  const toolsets: [readonly Registrar[], Toolset | undefined][] = [
+    [CONTENT_REGISTRARS, "content"],
+    [GEO_REGISTRARS, "geo"],
+    [[registerNotificationTools], "settings"],
+    [[(registry, client) => registerAutopilotTools(registry, client, outreachEnabled)], "autopilot"],
+    ...(outreachEnabled ? [[[registerAutopilotOutreachTools], "autopilot"] as [readonly Registrar[], Toolset]] : []),
+    [SHARED_REGISTRARS, undefined],
+  ];
+
+  const allInputNames = new Set<string>();
+  const allInputPaths = new Set<string>();
+  const collector = {
+    tool: (definition: Parameters<ToolRegistry["tool"]>[0]) => {
+      const { names, paths } = inputVocabulary(definition);
+      for (const name of names) allInputNames.add(name);
+      for (const path of paths) allInputPaths.add(path);
+    },
+  } as unknown as ToolRegistry;
+  for (const [registrars] of toolsets) for (const registrar of registrars) registrar(collector, client);
+
+  for (const [registrars, toolset] of toolsets) {
     const registry: ToolRegistry = {
       tool: (definition, callback) => {
         toolOwners.set(definition.name, toolset);
-        return server.tool(definition, callback);
+        return server.tool(snakeCaseTool(definition, allInputNames, allInputPaths), callback);
       },
     };
     for (const registrar of registrars) registrar(registry, client);
-  };
-
-  register(CONTENT_REGISTRARS, "content");
-  register(GEO_REGISTRARS, "geo");
-  register([registerNotificationTools], "settings");
-  register([(registry, client) => registerAutopilotTools(registry, client, outreachEnabled)], "autopilot");
-  if (outreachEnabled) register([registerAutopilotOutreachTools], "autopilot");
-  register(SHARED_REGISTRARS);
+  }
 
   registerGeoResources(server);
 
@@ -194,13 +226,21 @@ export function createServer(options: CreateServerOptions = {}): NotraMcpServer 
     instrumentMcpUsage(server, { name: "notra", version: SERVER_VERSION }, (name) => toolOwners.has(name));
   }
 
+  server.use("mcp:resources/list", async (_ctx, next) => (await next()).map(withWidgetDomain));
+
+  server.use("mcp:resources/read", async (_ctx, next) => {
+    const result = await next();
+    if (!Array.isArray(result.contents)) return result;
+    return { ...result, contents: result.contents.map(withWidgetDomain) };
+  });
+
   server.use("mcp:tools/list", async (ctx, next) => {
-    const enabled = requestToolsets(ctx.req);
+    const enabled = getRequestToolsets() ?? requestToolsets(ctx.req);
     return (await next()).filter((tool) => isVisible(tool.name, enabled));
   });
 
   server.use("mcp:tools/call", async (ctx, next) => {
-    const enabled = requestToolsets(ctx.req);
+    const enabled = getRequestToolsets() ?? requestToolsets(ctx.req);
     if (!isVisible(ctx.params.name, enabled)) {
       return { isError: true, content: [{ type: "text", text: `Tool ${ctx.params.name} not found` }] };
     }
