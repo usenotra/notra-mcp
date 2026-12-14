@@ -65,7 +65,25 @@ const STEP_REWRITES = [
   [/Call the skip tool instead\./g, "Tell the user why instead."],
   [/is never a valid skip or fail reason/g, "is never a valid reason to skip or fail"],
   [/Reserve fail for/g, "Report a failure only for"],
+  [
+    /^- After each (post|tweet) is finalized, you MUST call createPost to save it\. Do not return the content as text\.$/gm,
+    "- When the user wants it saved, call createPost for each finalized $1. When they only ask for a draft, give it in your reply.",
+  ],
+  [/(worth publishing\.) Do not return the content as text\./g, "$1"],
+  [
+    /^You MUST call createPost for (.+?)\. Do not return the content as text output\.$/gm,
+    "When the user wants it saved, call createPost for $1. Otherwise give it in your reply.",
+  ],
+  [/^- recommendations: optional markdown string.*\n/gm, ""],
+  [/^- (excerpt|tags): /gm, "- metadata.$1: "],
+  [
+    /^Recommendations are optional and should focus/gm,
+    "Publishing recommendations go in your reply, since createPost has no field for them. They are optional and should focus",
+  ],
+  [/If there is nothing useful to add, pass null\./g, "If there is nothing useful to add, leave them out."],
 ];
+/** create_post's required contentType for each writing skill that saves posts. */
+const CONTENT_TYPES = { changelog: "changelog", linkedin: "linkedin_post", twitter: "twitter_post" };
 const TOOL_NAMES = {
   createPost: "create_post",
   updatePost: "update_post",
@@ -79,12 +97,15 @@ const TOOL_NAMES = {
 const INTERNAL_TOOL =
   /\b(?:get|list|create|update|view|search|delete|fetch|publish|generate)[A-Z]\w*\b|\bthe (?:skip|fail) tool\b/g;
 const MCP_NOTE =
-  "> Adapted from Notra's built-in writer for the Notra MCP server: tool names are this server's tools. create_post takes title, contentType, markdown and metadata (excerpt and tags go in metadata) and has no recommendations field, so give publishing recommendations in your reply. When the user only asks for a draft, give it in your reply instead of saving it.";
+  "> Adapted from Notra's built-in writer for the Notra MCP server: tool names are this server's tools. Save with create_post only when the user wants the post saved; otherwise give the draft in your reply.";
 
 function forMcp(name, content) {
   let text = content;
   for (const [pattern, replacement] of STEP_REWRITES) text = text.replace(pattern, replacement);
-  text = text.replace(/\b[a-zA-Z]+\b/g, (word) => TOOL_NAMES[word] ?? word);
+  if (Object.hasOwn(CONTENT_TYPES, name)) {
+    text = text.replace(/call createPost with:\n/g, `$&- contentType: ${CONTENT_TYPES[name]}\n`);
+  }
+  text = text.replace(/\b[a-zA-Z]+\b/g, (word) => (Object.hasOwn(TOOL_NAMES, word) ? TOOL_NAMES[word] : word));
   const unmapped = [...new Set(text.match(INTERNAL_TOOL))];
   if (unmapped.length > 0) {
     throw new Error(
