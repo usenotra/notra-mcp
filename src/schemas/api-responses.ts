@@ -5,6 +5,7 @@ export type ApiOperationId =
   | "acceptGeoPromptSuggestion"
   | "addAutopilotRule"
   | "addGeoNameCollision"
+  | "approveAutopilotItem"
   | "approveGeoContentBrief"
   | "archiveGeoPersona"
   | "cancelOutreachPitch"
@@ -29,6 +30,7 @@ export type ApiOperationId =
   | "createSitePostPreview"
   | "createSkill"
   | "createWebhookEndpoint"
+  | "declineAutopilotItem"
   | "deleteAutopilotRule"
   | "deleteAutopilotWorkflow"
   | "deleteBrandColor"
@@ -127,6 +129,7 @@ export type ApiOperationId =
   | "issueGeoIngestToken"
   | "laterOutreachPitch"
   | "listAgentChats"
+  | "listAutopilotApprovals"
   | "listAutopilotFindings"
   | "listAutopilotRuns"
   | "listBrandColors"
@@ -507,6 +510,26 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
     },
     required: ["notConfusedWith", "suggestions", "organization"],
     description: "The project's not-confused-with list and its suggestions.",
+  },
+  approveAutopilotItem: {
+    type: "object",
+    properties: {
+      status: {
+        anyOf: [
+          { type: "string", enum: ["suggested", "open", "proposed", "merged", "dismissed", "expired", "failed"] },
+          { type: "string", enum: ["writing"] },
+        ],
+      },
+      runId: { type: ["string", "null"], description: "The run writing it, after write" },
+      pullRequestUrl: { type: ["string", "null"] },
+      rule: { type: ["string", "null"], description: "The standing rule learned from a dismissal reason" },
+      scheduledAt: {
+        type: ["string", "null"],
+        format: "date-time",
+        description: "When a sent pitch leaves, if it was scheduled",
+      },
+    },
+    required: ["status"],
   },
   approveGeoContentBrief: {
     type: "object",
@@ -2393,6 +2416,26 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
     required: ["endpoint", "secret"],
     description: "The new webhook endpoint and its signing secret.",
   },
+  declineAutopilotItem: {
+    type: "object",
+    properties: {
+      status: {
+        anyOf: [
+          { type: "string", enum: ["suggested", "open", "proposed", "merged", "dismissed", "expired", "failed"] },
+          { type: "string", enum: ["writing"] },
+        ],
+      },
+      runId: { type: ["string", "null"], description: "The run writing it, after write" },
+      pullRequestUrl: { type: ["string", "null"] },
+      rule: { type: ["string", "null"], description: "The standing rule learned from a dismissal reason" },
+      scheduledAt: {
+        type: ["string", "null"],
+        format: "date-time",
+        description: "When a sent pitch leaves, if it was scheduled",
+      },
+    },
+    required: ["status"],
+  },
   deleteAutopilotRule: {
     type: "object",
     properties: { success: { type: "boolean", enum: [true] } },
@@ -3190,6 +3233,7 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
         type: ["object", "null"],
         properties: {
           id: { type: "string" },
+          date: { type: "string", format: "date", description: "The day it was written, in the workspace's timezone" },
           headline: { type: "string" },
           summary: { type: "string" },
           sectionTitles: { type: "array", items: { type: "string" } },
@@ -3198,13 +3242,47 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
             type: "array",
             items: {
               type: "object",
-              properties: { id: { type: "string" }, title: { type: "string" }, status: { type: "string" } },
-              required: ["id", "title", "status"],
+              properties: {
+                id: { type: "string" },
+                kind: {
+                  type: "string",
+                  enum: [
+                    "readiness",
+                    "keywords",
+                    "commits",
+                    "prompts",
+                    "competitors",
+                    "refresh",
+                    "comparisons",
+                    "rendering",
+                    "links",
+                    "landing",
+                    "outreach",
+                  ],
+                },
+                title: { type: "string" },
+                status: {
+                  type: "string",
+                  enum: ["suggested", "open", "proposed", "merged", "dismissed", "expired", "failed"],
+                },
+                state: {
+                  type: "string",
+                  enum: ["idea", "writing", "in_review", "published", "verified", "not_moving", "closed", "failed"],
+                },
+                action: {
+                  type: ["string", "null"],
+                  enum: ["merge", "write", "publish", "open_pull_request", "send", null],
+                  description: "What approving it does while it waits for a person; null once nothing waits",
+                },
+              },
+              required: ["id", "kind", "title", "status", "state", "action"],
             },
+            description:
+              "Everything the brief lists, in its order, as each item stands now: the item to decide first, the rest that wait, what merged and the outreach pitches",
           },
         },
-        required: ["id", "headline", "summary", "sectionTitles", "createdAt", "items"],
-        description: "Today's daily brief, or null when none was written today or the brief is off",
+        required: ["id", "date", "headline", "summary", "sectionTitles", "createdAt", "items"],
+        description: "The daily brief, or null when none was written that day or the brief is off",
       },
     },
     required: ["brief"],
@@ -11579,6 +11657,92 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
     },
     required: ["sessions"],
     description: "Recent agent sessions in the workspace.",
+  },
+  listAutopilotApprovals: {
+    type: "object",
+    properties: {
+      items: {
+        type: "array",
+        items: {
+          type: "object",
+          properties: {
+            id: { type: "string", description: "Pass it to approve or decline" },
+            kind: {
+              type: "string",
+              enum: [
+                "readiness",
+                "keywords",
+                "commits",
+                "prompts",
+                "competitors",
+                "refresh",
+                "comparisons",
+                "rendering",
+                "links",
+                "landing",
+                "outreach",
+              ],
+            },
+            title: { type: "string" },
+            summary: { type: "string", description: "Why Autopilot picked it" },
+            action: {
+              type: "string",
+              enum: ["merge", "write", "publish", "open_pull_request", "send"],
+              description:
+                "What approving it does, as the brief's button does. merge: merge its pull request, which publishes it. write: write the idea, using AI credits. publish: publish its draft in Notra. open_pull_request: open a pull request from its draft. send: send the outreach pitch",
+            },
+            pullRequestUrl: { type: ["string", "null"] },
+            headSha: {
+              type: ["string", "null"],
+              description:
+                "The commit Autopilot pushed to its pull request. Read the finding for the commit it is on now",
+            },
+            postId: { type: ["string", "null"], description: "The draft in Notra, if any" },
+            publishAt: {
+              type: ["string", "null"],
+              format: "date-time",
+              description: "When Autopilot publishes it on its own, if it will",
+            },
+            pitch: {
+              type: ["object", "null"],
+              properties: {
+                from: {
+                  type: ["string", "null"],
+                  description: "The mailbox it goes from; null until one is connected",
+                },
+                to: { type: "string" },
+                subject: { type: "string" },
+                body: { type: "string" },
+                version: {
+                  type: "string",
+                  description:
+                    "Pass it to approve to send exactly this; refused when the pitch, its address or the mailbox changed",
+                },
+              },
+              required: ["from", "to", "subject", "body", "version"],
+              description: "For send: exactly what goes out. null for other actions",
+            },
+            createdAt: { type: "string", format: "date-time" },
+            updatedAt: { type: "string", format: "date-time" },
+          },
+          required: [
+            "id",
+            "kind",
+            "title",
+            "summary",
+            "action",
+            "pullRequestUrl",
+            "headSha",
+            "postId",
+            "publishAt",
+            "pitch",
+            "createdAt",
+            "updatedAt",
+          ],
+        },
+      },
+    },
+    required: ["items"],
   },
   listAutopilotFindings: {
     type: "object",
