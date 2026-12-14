@@ -389,7 +389,7 @@ export function registerAutopilotTools(server: ToolRegistry, client: NotraClient
   server.tool(
     {
       name: "decline_autopilot_item",
-      description: `Decline one waiting item as Close in the daily brief does: drops the idea, or closes its pull request on GitHub${outreachEnabled ? " or its outreach pitch" : ""}. Pass the action you read; the call is refused with 409 when the item changed since. A reason that states a preference becomes a standing rule. Get explicit user confirmation first. ${WRITE}`,
+      description: `Decline one waiting item as Close in the daily brief does: drops the idea, or closes its pull request on GitHub${outreachEnabled ? " or its outreach pitch" : ""}. Pass the action you read; the call is refused with 409 when the item changed since. A reason that states a preference becomes a standing rule. Get explicit user confirmation first. ${WRITE} Returns the item's new status, rule (the standing rule learned from the reason, else null) and pullRequestUrl when it had one.`,
       annotations: {
         title: "Decline Autopilot Item",
         readOnlyHint: false,
