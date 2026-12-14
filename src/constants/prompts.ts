@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { NotraPrompt } from "../types/prompt.js";
+import { definePrompt } from "../utils/define-prompt.js";
 import { GEO_GLOSSARY_URI, GEO_REPORTING_GUIDE_URI } from "./geo-resources.js";
 
 const project = z
@@ -9,7 +10,7 @@ const project = z
 
 const lines = (...parts: (string | false | undefined)[]) => parts.filter((part) => typeof part === "string").join("\n");
 
-const geoHealthCheck: NotraPrompt = {
+const geoHealthCheck = definePrompt({
   name: "geo-health-check",
   title: "GEO health check",
   description:
@@ -38,13 +39,13 @@ const geoHealthCheck: NotraPrompt = {
       "Start the report with a summary of two lines, then add a table with the mention rate, visibility rate, avgPosition and number of checks for each engine, followed by our share of voice against the top competitors and the sentiment score, and finish with the three actions worth doing first.",
       "Scans, persona runs, sequence runs and content briefs use billed AI credits, so suggest them in the report and wait until I say yes before you start any of them.",
     ),
-};
+});
 
-const changelogFromShipped: NotraPrompt = {
+const changelogFromShipped = definePrompt({
   name: "changelog-from-shipped",
   title: "Changelog from what shipped",
   description:
-    "Draft a changelog or blog post from recent GitHub and Linear activity and leave it as a draft, so nothing gets published.",
+    "Draft a changelog or blog post from recent GitHub activity and leave it as a draft, so nothing gets published.",
   toolsets: ["content"],
   schema: z.object({
     since: z
@@ -68,22 +69,22 @@ const changelogFromShipped: NotraPrompt = {
       "",
       "1. Call `whoami` to confirm the workspace, then call `list_integrations` to find the connected repositories.",
       "2. Call `list_github_activity` to get the pull requests and releases merged in that window, and show me the list grouped by theme without chores, dependency bumps or internal refactors.",
-      "3. When I have confirmed the list, call `generate_post` with a brief built from it, and keep calling `get_post_generation_status` until the job finishes. If I name an author, call `list_post_authors` to find their ID.",
+      "3. When I have confirmed the list, call `generate_post` with the confirmed pull requests in `selected_items.pull_request_numbers` and the confirmed releases in `selected_items.release_tag_names`, so the post covers only what I approved, and keep calling `get_post_generation_status` until the job finishes. If I name an author, call `list_post_authors` to find their ID.",
       "4. Call `get_post` and show me the draft.",
       "",
       "Leave the post as a draft, and ask me before you call `update_post`, `schedule_post`, `create_post_pull_request` or `publish_post_to_site`.",
     ),
-};
+});
 
-const autopilotDailyBrief: NotraPrompt = {
+const autopilotDailyBrief = definePrompt({
   name: "autopilot-daily-brief",
   title: "Autopilot daily brief",
   description:
     "Walk through today's Autopilot brief with you and approve or decline each waiting item only after you answer for it.",
   toolsets: ["autopilot"],
   schema: z.object({
-    date: z
-      .string()
+    date: z.iso
+      .date()
       .optional()
       .describe("The date of the brief as YYYY-MM-DD, which defaults to today when you leave it empty."),
   }),
@@ -97,9 +98,9 @@ const autopilotDailyBrief: NotraPrompt = {
       "",
       "Never approve or decline an item before I have answered for it, because merging, publishing and sending change GitHub, the live site or someone's inbox.",
     ),
-};
+});
 
-const closeContentGap: NotraPrompt = {
+const closeContentGap = definePrompt({
   name: "close-content-gap",
   title: "Close a content gap",
   description:
@@ -122,11 +123,11 @@ const closeContentGap: NotraPrompt = {
         : "2. Call `list_geo_content_gaps`, show me the five biggest gaps along with the competitors that win them, and let me pick one.",
       "3. For the gap we chose, call `list_geo_prompt_result_summaries` and then `get_geo_prompt_result_detail` on an answer that leaves us out, so we can see which sources the engines cite.",
       "4. Ask me before you call `plan_geo_content_brief`, because it uses billed AI credits. Call it with `source_kind: \"gap\"`, the gap's `id` as `source_id` and the gap's prompt as `topic`, then keep calling `get_geo_content_brief` until the brief is ready and show it to me.",
-      "5. When I have approved the brief, draft the post with `create_post` and leave it as a draft.",
+      "5. When I have approved the brief, ask me again before you call `approve_geo_content_brief`, because the writer uses billed AI credits. Keep calling `get_geo_content_brief` until it has a `postId`, then call `get_post` and show me the draft, which stays linked to the brief so Notra does not write the article a second time.",
       "",
       "Once the post is published, `get_geo_content_citations` shows whether engines cite it and `rescan_geo_prompt` checks the prompt again, but ask me before you start the rescan because it uses credits.",
     ),
-};
+});
 
 export const PROMPTS: readonly NotraPrompt[] = [
   geoHealthCheck,

@@ -1,11 +1,15 @@
 import type { z } from "zod";
 import type { Toolset } from "./toolset.js";
 
-export type NotraPrompt = {
+export type PromptDefinition<S extends z.ZodObject> = {
   name: string;
   title: string;
   description: string;
   toolsets: readonly Toolset[];
-  schema: z.ZodObject<Record<string, z.ZodOptional<z.ZodString>>>;
-  text: (args: Partial<Record<string, string>>) => string;
+  schema: S;
+  text: (args: z.infer<S>) => string;
+};
+
+export type NotraPrompt = Omit<PromptDefinition<z.ZodObject>, "text"> & {
+  text: (args: Record<string, unknown>) => string;
 };
