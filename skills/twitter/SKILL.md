@@ -104,7 +104,7 @@ Why this is bad:
 <the-ask>
 Generate the tweet now.
 If the changes warrant multiple separate tweets, create each one as its own finalized tweet.
-When a tweet is finalized, call create_post with:
+When a tweet is finalized and the user wants it saved, call create_post with:
 - contentType: twitter_post
 - title: a short internal title (max 120 characters, not shown in the tweet)
 - markdown: the full tweet content (plain text, 280 characters or fewer)

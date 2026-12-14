@@ -80,8 +80,10 @@ export function serveStdio(server: NotraMcpServer, headers: Record<string, strin
       );
       const replies = response.ok ? await readMessages(response) : await readMessages(response).catch(() => []);
       // A refusal without this request's ID (an auth challenge, id: null) would leave the client waiting.
-      if (!response.ok && id !== undefined && !replies.some((reply) => reply.id === id)) {
-        throw new Error(refusalMessage(replies[0], response.status));
+      if (!response.ok && !replies.some((reply) => id !== undefined && reply.id === id)) {
+        if (id !== undefined) throw new Error(refusalMessage(replies[0], response.status));
+        console.error("MCP stdio notification refused:", refusalMessage(replies[0], response.status));
+        return;
       }
       for (const reply of replies) {
         if (controller.signal.aborted) return;

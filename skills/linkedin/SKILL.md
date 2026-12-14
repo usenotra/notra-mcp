@@ -103,7 +103,7 @@ Why this is bad:
 <the-ask>
 Generate the LinkedIn post now.
 If the changes warrant multiple separate posts, create each one as its own finalized post.
-When a post is finalized, call create_post with:
+When a post is finalized and the user wants it saved, call create_post with:
 - contentType: linkedin_post
 - title: a short internal title (max 120 characters, not shown in the post)
 - markdown: the full LinkedIn post content (plain text with line breaks; lists allowed)

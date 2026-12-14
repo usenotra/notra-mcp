@@ -149,7 +149,7 @@ Why this is bad:
 
 <the-ask>
 Write the changelog entry now.
-When it is finalized, call create_post with:
+When it is finalized and the user wants it saved, call create_post with:
 - contentType: changelog
 - title: plain text, no markdown, under 70 characters because it is also the email subject. Name the two or three biggest changes in sentence case, like "One Analytics page and Notra Sites for every workspace". Never a date or "Weekly update".
 - markdown: the full entry body as markdown/MDX, without the title heading, in the structure above

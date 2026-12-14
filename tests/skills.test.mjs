@@ -296,12 +296,16 @@ test("stdio answers a refused skill request with its own ID", async () => {
     env: { ...process.env, NOTRA_API_KEY: "garbage-key", NOTRA_MCP_TOOLSETS: "", NOTRA_API_BASE: apiUrl },
     timeout: 10_000,
   });
-  child.stdin.end(`${JSON.stringify({ jsonrpc: "2.0", id: 7, method: "skills/list" })}\n`);
+  child.stdin.end(
+    `${JSON.stringify({ jsonrpc: "2.0", method: "skills/list" })}\n${JSON.stringify({ jsonrpc: "2.0", id: 7, method: "skills/list" })}\n`,
+  );
   let stdout = "";
   child.stdout.on("data", (chunk) => (stdout += chunk));
   const [code] = await once(child, "exit");
   assert.equal(code, 0);
-  const reply = JSON.parse(stdout.trim().split("\n")[0]);
+  const lines = stdout.trim().split("\n");
+  assert.equal(lines.length, 1, "a refused notification writes nothing to stdout");
+  const reply = JSON.parse(lines[0]);
   assert.equal(reply.id, 7);
   assert.match(reply.error.message, /Invalid API key/);
   assert.doesNotMatch(stdout, /skill:\/\//);

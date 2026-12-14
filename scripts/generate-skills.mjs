@@ -81,7 +81,14 @@ const STEP_REWRITES = [
     "Publishing recommendations go in your reply, since createPost has no field for them. They are optional and should focus",
   ],
   [/If there is nothing useful to add, pass null\./g, "If there is nothing useful to add, leave them out."],
+  [
+    /^When (.+?) is finalized, call createPost with:$/gm,
+    "When $1 is finalized and the user wants it saved, call createPost with:",
+  ],
 ];
+/** Writer-agent save rules that must not survive into a skill that saves through create_post. */
+const LEFTOVER_SAVE_RULES =
+  /MUST call createPost|Do not return the content as text|^- recommendations:|pass null|^- (?:excerpt|tags):|is finalized, call createPost/m;
 /** create_post's required contentType for each writing skill that saves posts. */
 const CONTENT_TYPES = { changelog: "changelog", linkedin: "linkedin_post", twitter: "twitter_post" };
 const TOOL_NAMES = {
@@ -104,6 +111,12 @@ function forMcp(name, content) {
   for (const [pattern, replacement] of STEP_REWRITES) text = text.replace(pattern, replacement);
   if (Object.hasOwn(CONTENT_TYPES, name)) {
     text = text.replace(/call createPost with:\n/g, `$&- contentType: ${CONTENT_TYPES[name]}\n`);
+    const leftover = text.match(LEFTOVER_SAVE_RULES);
+    if (leftover || !text.includes(`- contentType: ${CONTENT_TYPES[name]}\n`)) {
+      throw new Error(
+        `${name}: Notra reworded its save rules (${leftover ? `"${leftover[0]}" is left` : "no contentType added"}). Update STEP_REWRITES in ${path.basename(fileURLToPath(import.meta.url))}.`,
+      );
+    }
   }
   text = text.replace(/\b[a-zA-Z]+\b/g, (word) => (Object.hasOwn(TOOL_NAMES, word) ? TOOL_NAMES[word] : word));
   const unmapped = [...new Set(text.match(INTERNAL_TOOL))];
