@@ -184,7 +184,7 @@ export function registerGeoVisibilityTools(server: ToolRegistry, client: NotraCl
     {
       name: "get_geo_competitor_detail",
       description:
-        "Get one competitor's GEO mention history. Use the brand names reported by get_geo_competitor_share. Without days or from, covers the last 30 days (the API's default, unlike the all-history default of the other visibility tools); pass days or from to match them. Returns configured, points (daily mentions and checks), prompts (the prompts behind them with promptId, prompt, engine, capturedAt, mentioned and position) and the organization.",
+        "Get one competitor's GEO mention history. Use the brand names reported by get_geo_competitor_share. Without days or from, covers the last 30 days (the API's default, like get_geo_visibility_timeseries and get_geo_language_share, unlike the all-history default of get_geo_visibility_overview and get_geo_competitor_share); pass days or from to match them. Returns configured, points (daily mentions and checks), prompts (the prompts behind them with promptId, prompt, engine, capturedAt, mentioned and position) and the organization.",
       annotations: {
         title: "Get GEO Competitor Detail",
         readOnlyHint: true,

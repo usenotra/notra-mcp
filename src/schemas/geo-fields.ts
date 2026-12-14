@@ -62,7 +62,11 @@ export function checkDailySeriesWindow({ from, to }: { from?: string; to?: strin
   const end = to ? Date.parse(to) : Date.now();
   const span = Math.floor((end - Date.parse(from)) / DAY_MS) + 1;
   if (span < 1) {
-    ctx.addIssue({ code: "custom", path: ["to"], message: "to must be on or after from" });
+    ctx.addIssue(
+      to
+        ? { code: "custom", path: ["to"], message: "to must be on or after from" }
+        : { code: "custom", path: ["from"], message: "from must not be in the future" },
+    );
   } else if (span > GEO_DAILY_SERIES_MAX_DAYS) {
     ctx.addIssue({
       code: "custom",
