@@ -69,7 +69,7 @@ test("stdio carries the 2026 request envelope through discovery, resource reads 
   );
   assert.ok(replies.get(1).supportedVersions.includes("2026-07-28"));
   assert.equal(replies.get(2).contents[0].uri, "notra://geo/glossary");
-  assert.match(replies.get(3).content[0].text, /projectId/);
+  assert.match(replies.get(3).content[0].text, /project_id/);
   assert.deepEqual(replies.get(4), {});
 });
 
