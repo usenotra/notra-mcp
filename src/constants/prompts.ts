@@ -1,0 +1,136 @@
+import { z } from "zod";
+import type { NotraPrompt } from "../types/prompt.js";
+import { GEO_GLOSSARY_URI, GEO_REPORTING_GUIDE_URI } from "./geo-resources.js";
+
+const project = z
+  .string()
+  .optional()
+  .describe("The GEO project's name or ID, which the agent picks from list_projects when you leave it empty.");
+
+const lines = (...parts: (string | false | undefined)[]) => parts.filter((part) => typeof part === "string").join("\n");
+
+const geoHealthCheck: NotraPrompt = {
+  name: "geo-health-check",
+  title: "GEO health check",
+  description:
+    "Report how visible the brand is in answers from ChatGPT, Claude, Gemini and the other tracked engines, what changed since the last scan and what to do next.",
+  toolsets: ["geo"],
+  schema: z.object({
+    project,
+    window: z
+      .string()
+      .optional()
+      .describe(
+        'The reporting window, such as "last 7 days", which defaults to the last 30 days when you leave it empty.',
+      ),
+  }),
+  text: ({ project, window }) =>
+    lines(
+      `Run a GEO health check for ${project ? `the project "${project}"` : "my GEO project"} over the ${window ?? "last 30 days"}.`,
+      "",
+      `Before you call any tool, read ${GEO_GLOSSARY_URI} for how each metric is counted and ${GEO_REPORTING_GUIDE_URI} for which tools answer which question.`,
+      "1. Call `whoami` to confirm the workspace, then call `list_projects` to find the project, and ask me which one I mean if more than one could match.",
+      "2. Call `get_geo_snapshot` to get the diagnosis and the next actions it recommends.",
+      "3. Call `get_geo_visibility_overview` to get the numbers for each engine, and call `get_geo_changes` to see what moved since the last scan.",
+      "4. Call `get_geo_competitor_share` and `get_geo_sentiment` with the same window you used for every other call, so the numbers can be compared.",
+      "5. Call `list_geo_content_gaps` to find the prompts where competitors are named and we are not.",
+      "",
+      "Start the report with a summary of two lines, then add a table with the mention rate, visibility rate, avgPosition and number of checks for each engine, followed by our share of voice against the top competitors and the sentiment score, and finish with the three actions worth doing first.",
+      "Scans, persona runs, sequence runs and content briefs use billed AI credits, so suggest them in the report and wait until I say yes before you start any of them.",
+    ),
+};
+
+const changelogFromShipped: NotraPrompt = {
+  name: "changelog-from-shipped",
+  title: "Changelog from what shipped",
+  description:
+    "Draft a changelog or blog post from recent GitHub and Linear activity and leave it as a draft, so nothing gets published.",
+  toolsets: ["content"],
+  schema: z.object({
+    since: z
+      .string()
+      .optional()
+      .describe(
+        'How far back to look, such as "in the last 14 days" or "since v2.3", which defaults to the last 7 days when you leave it empty.',
+      ),
+    content_type: z
+      .string()
+      .optional()
+      .describe("Whether to write a changelog or a blog post, which defaults to a changelog."),
+    focus: z
+      .string()
+      .optional()
+      .describe("The feature or audience the post should lead with, if you want one to come first."),
+  }),
+  text: ({ since, content_type, focus }) =>
+    lines(
+      `Draft a ${content_type ?? "changelog"} that covers what shipped ${since ?? "in the last 7 days"}${focus ? `, and lead with ${focus}` : ""}.`,
+      "",
+      "1. Call `whoami` to confirm the workspace, then call `list_integrations` to find the connected repositories.",
+      "2. Call `list_github_activity` to get the pull requests and releases merged in that window, and show me the list grouped by theme without chores, dependency bumps or internal refactors.",
+      "3. When I have confirmed the list, call `generate_post` with a brief built from it, and keep calling `get_post_generation_status` until the job finishes. If I name an author, call `list_post_authors` to find their ID.",
+      "4. Call `get_post` and show me the draft.",
+      "",
+      "Leave the post as a draft, and ask me before you call `update_post`, `schedule_post`, `create_post_pull_request` or `publish_post_to_site`.",
+    ),
+};
+
+const autopilotDailyBrief: NotraPrompt = {
+  name: "autopilot-daily-brief",
+  title: "Autopilot daily brief",
+  description:
+    "Walk through today's Autopilot brief with you and approve or decline each waiting item only after you answer for it.",
+  toolsets: ["autopilot"],
+  schema: z.object({
+    date: z
+      .string()
+      .optional()
+      .describe("The date of the brief as YYYY-MM-DD, which defaults to today when you leave it empty."),
+  }),
+  text: ({ date }) =>
+    lines(
+      `Go through my Autopilot daily brief for ${date ?? "today"} with me.`,
+      "",
+      `1. Call \`whoami\` to confirm the workspace, then call \`get_autopilot_brief\`${date ? ` with the date ${date}` : ""} and summarise its headline and each of its sections in a few lines.`,
+      "2. Call `list_autopilot_approvals` to get everything that is still waiting on me, including the items from earlier briefs.",
+      "3. Go through the items one at a time. For each one, show me its title, summary and link along with the action that approving it would take, then wait for my answer and call `approve_autopilot_item` or `decline_autopilot_item` with that action.",
+      "",
+      "Never approve or decline an item before I have answered for it, because merging, publishing and sending change GitHub, the live site or someone's inbox.",
+    ),
+};
+
+const closeContentGap: NotraPrompt = {
+  name: "close-content-gap",
+  title: "Close a content gap",
+  description:
+    "Find a prompt where AI answers name competitors and not the brand, plan a content brief for it and draft the post that should win it back.",
+  toolsets: ["geo", "content"],
+  schema: z.object({
+    project,
+    topic: z
+      .string()
+      .optional()
+      .describe("The prompt or topic to target, which the agent picks from the biggest gaps when you leave it empty."),
+  }),
+  text: ({ project, topic }) =>
+    lines(
+      `Help me win back a prompt in AI answers${project ? ` for the project "${project}"` : ""}.`,
+      "",
+      "1. Call `whoami` to confirm the workspace, then call `list_projects` to find the project.",
+      topic
+        ? `2. Call \`list_geo_content_gaps\`, find the gap closest to "${topic}" and show me which competitors win it and how often.`
+        : "2. Call `list_geo_content_gaps`, show me the five biggest gaps along with the competitors that win them, and let me pick one.",
+      "3. For the gap we chose, call `list_geo_prompt_result_summaries` and then `get_geo_prompt_result_detail` on an answer that leaves us out, so we can see which sources the engines cite.",
+      "4. Ask me before you call `plan_geo_content_brief`, because it uses billed AI credits. Call it with `source_kind: \"gap\"`, the gap's `id` as `source_id` and the gap's prompt as `topic`, then keep calling `get_geo_content_brief` until the brief is ready and show it to me.",
+      "5. When I have approved the brief, draft the post with `create_post` and leave it as a draft.",
+      "",
+      "Once the post is published, `get_geo_content_citations` shows whether engines cite it and `rescan_geo_prompt` checks the prompt again, but ask me before you start the rescan because it uses credits.",
+    ),
+};
+
+export const PROMPTS: readonly NotraPrompt[] = [
+  geoHealthCheck,
+  changelogFromShipped,
+  autopilotDailyBrief,
+  closeContentGap,
+];

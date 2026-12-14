@@ -50,6 +50,7 @@ import type { AuthContext } from "./types/auth.js";
 import type { CreateServerOptions, NotraMcpServer, ToolRegistry } from "./types/server.js";
 import type { Toolset } from "./types/toolset.js";
 import { registerGeoResources } from "./utils/geo-resources.js";
+import { registerPrompts } from "./utils/prompts.js";
 import { parseToolsets } from "./utils/toolsets.js";
 import { instrumentMcpUsage } from "./utils/mcp-usage.js";
 import { getOAuthConfig } from "./utils/oauth-config.js";
@@ -209,6 +210,9 @@ export function createServer(options: CreateServerOptions = {}): NotraMcpServer 
   }
 
   registerGeoResources(server);
+  const promptOwners = registerPrompts(server);
+  const isPromptVisible = (name: string, enabled: ReadonlySet<Toolset>) =>
+    promptOwners.get(name)?.every((toolset) => enabled.has(toolset)) ?? true;
 
   const views = options.withoutViews ? undefined : loadViewsManifest();
   if (views) server[registerViews](views);
@@ -232,6 +236,17 @@ export function createServer(options: CreateServerOptions = {}): NotraMcpServer 
     const result = await next();
     if (!Array.isArray(result.contents)) return result;
     return { ...result, contents: result.contents.map(withWidgetDomain) };
+  });
+
+  server.use("mcp:prompts/list", async (ctx, next) => {
+    const enabled = getRequestToolsets() ?? requestToolsets(ctx.req);
+    return (await next()).filter((prompt) => isPromptVisible(prompt.name, enabled));
+  });
+
+  server.use("mcp:prompts/get", async (ctx, next) => {
+    const enabled = getRequestToolsets() ?? requestToolsets(ctx.req);
+    if (!isPromptVisible(ctx.params.name, enabled)) throw new Error(`Prompt ${ctx.params.name} not found`);
+    return next();
   });
 
   server.use("mcp:tools/list", async (ctx, next) => {
