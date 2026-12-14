@@ -47,6 +47,7 @@ const SKILL_PREAMBLES = {
     "- Before writing, call list_brand_identities and use the identity the user names, or the one with isDefault, for the brand's tone, audience, language and instructions. Then read a few published blog posts with list_posts and get_post, and match the brand's voice.",
     "- Take facts only from tool results, such as list_github_activity with integration_id from list_integrations. Read a pull request's full description with list_github_activity (detail full) before you describe it.",
     "- Link only URLs you have confirmed on the site, such as its sitemap or docs pages. A link in a pull request description is not confirmation.",
+    "- Say a change is live, available or released only when a published release from list_github_activity (type releases) contains it. When no release contains a merged change, say it was merged or is coming in the next release, and do not tell readers to rely on it yet.",
     "- When the user wants it saved, call create_post with content_type blog_post. Otherwise give the draft in your reply.",
     NO_STACCATO,
   ].join("\n"),
