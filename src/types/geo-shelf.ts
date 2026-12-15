@@ -1,4 +1,4 @@
-import type * as z from "zod";
+import * as z from "zod";
 import type {
   createGeoShelfEntrySchema,
   listGeoShelfSchema,

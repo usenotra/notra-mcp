@@ -1,4 +1,4 @@
-import type { z } from "zod";
+import * as z from "zod";
 import type { NotraPrompt, PromptDefinition } from "../types/prompt.js";
 
 export function definePrompt<S extends z.ZodObject>(definition: PromptDefinition<S>): NotraPrompt {

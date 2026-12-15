@@ -10,4 +10,5 @@ export type CreateServerOptions = {
   trackUsage?: boolean;
   authorizationServerMetadata?: OAuthMetadata;
   withoutViews?: boolean;
+  withoutSkills?: boolean;
 };

@@ -1,8 +1,9 @@
 import type { StandardSchemaWithJSON } from "mcp-use";
-import type { JsonSchemaConverter, JsonSchemaOptions } from "../types/json-schema.js";
+import type { ConvertedJsonSchemas, JsonSchemaConverter, JsonSchemaOptions } from "../types/json-schema.js";
 import { deepFreeze } from "./deep-freeze.js";
 
 const wrappers = new WeakMap<object, StandardSchemaWithJSON>();
+const conversions = new WeakMap<object, Map<string, Record<string, unknown>>>();
 
 // zod emits a ~130-token leap-year regex next to `format: "date"` (and similar
 // for date-time). The format already tells the model the shape and zod still
@@ -62,5 +63,19 @@ export function shareJsonSchema<S extends StandardSchemaWithJSON>(schema: S): S 
     },
   } as StandardSchemaWithJSON;
   wrappers.set(schema, wrapped);
+  conversions.set(wrapped, converted);
   return wrapped as S;
+}
+
+export function seedJsonSchemas(schema: unknown, seeds: ConvertedJsonSchemas | undefined): void {
+  const converted = typeof schema === "object" && schema !== null ? conversions.get(schema) : undefined;
+  if (!converted || !seeds) return;
+  for (const [key, json] of Object.entries(seeds)) {
+    if (!converted.has(key)) converted.set(key, deepFreeze(json));
+  }
+}
+
+export function convertedJsonSchemas(schema: unknown): ConvertedJsonSchemas | undefined {
+  const converted = typeof schema === "object" && schema !== null ? conversions.get(schema) : undefined;
+  return converted?.size ? Object.fromEntries(converted) : undefined;
 }

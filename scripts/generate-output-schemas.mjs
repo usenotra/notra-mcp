@@ -101,11 +101,11 @@ function render(schemas) {
   const ids = [...schemas.keys()];
   const entries = ids.map((id) => `  ${id}: ${JSON.stringify(schemas.get(id))},`).join("\n");
   return [
-    'import type { JSONSchema } from "zod/v4/core";',
+    'import * as z from "zod";',
     "",
     `export type ApiOperationId =\n${ids.map((id) => `  | "${id}"`).join("\n")};`,
     "",
-    `export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema> = {\n${entries}\n};`,
+    `export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.BaseSchema> = {\n${entries}\n};`,
     "",
   ].join("\n");
 }

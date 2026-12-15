@@ -52,7 +52,7 @@ async function readMessages(c: Context): Promise<RpcMessage[]> {
   }
   let body: unknown;
   try {
-    body = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+    body = JSON.parse(new TextDecoder().decode(Buffer.concat(chunks)));
   } catch {
     return [];
   }

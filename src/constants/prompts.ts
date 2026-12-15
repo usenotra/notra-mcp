@@ -1,4 +1,4 @@
-import { z } from "zod";
+import * as z from "zod";
 import type { NotraPrompt } from "../types/prompt.js";
 import { definePrompt } from "../utils/define-prompt.js";
 import { GEO_ANALYTICS_SETUP_GUIDE, GEO_GLOSSARY_URI, GEO_REPORTING_GUIDE_URI } from "./geo-resources.js";
