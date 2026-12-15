@@ -169,6 +169,9 @@ export const requestGeoTrackingTokenSchema = z.object({
     .trim()
     .min(1)
     .max(512)
+    .refine((file) => !/^(?:[\\/]|[A-Za-z]:)/.test(file) && !file.split(/[\\/]/).includes(".."), {
+      message: "Use a path inside the repository, without a leading slash or ..",
+    })
     .optional()
     .describe(
       "Env file the code reads the token from, relative to the repository root, such as .env.local. Defaults to .env.",
@@ -200,7 +203,11 @@ export const geoIngestSetupOutputSchema = (() => {
   const docs = shape.docs as z.ZodObject;
   return full.extend({
     snippets: (shape.snippets as z.ZodObject).partial(),
-    agentPrompts: agentPrompts.extend({ server: (agentPrompts.shape.server as z.ZodObject).partial() }),
+    agentPrompts: agentPrompts
+      .extend({ server: (agentPrompts.shape.server as z.ZodObject).partial() })
+      .describe(
+        "Ready-to-run coding-agent instructions, one per install method. Each names the token's environment variable. Where one says to ask the user for the token's value, call request_geo_tracking_token instead, so the token never passes through the chat.",
+      ),
     docs: docs.extend({ frameworks: (docs.shape.frameworks as z.ZodObject).partial() }),
   });
 })();

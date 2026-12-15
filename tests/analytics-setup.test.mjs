@@ -172,6 +172,30 @@ test("request_geo_tracking_token falls back to the link and CLI command without 
   }
 });
 
+test("create_project rejects analytics fields the API would refuse before calling it", async (t) => {
+  const fetch = mockApi(t, {});
+  for (const args of [
+    { name: "Acme", website_url: "https://acme.com" },
+    { name: "Acme", analytics_only: true, start_scan: true },
+    { name: "Acme", analytics_only: true, website_url: "https://acme.com", brand_settings_id: "brand_1" },
+  ]) {
+    const result = await call("create_project", args);
+    assert.equal(result.isError, true, JSON.stringify(args));
+  }
+  assert.equal(fetch.mock.callCount(), 0);
+});
+
+test("request_geo_tracking_token only accepts an env file inside the repository", async (t) => {
+  const fetch = mockApi(t, tokenRoutes);
+  for (const env_file of ["/etc/app.env", "../.env", "config/../../.env", "C:\\app\\.env", "..\\.env"]) {
+    const result = await call("request_geo_tracking_token", { project_id: "proj_1", env_file });
+    assert.equal(result.isError, true, env_file);
+  }
+  assert.equal(fetch.mock.callCount(), 0);
+  const nested = await call("request_geo_tracking_token", { project_id: "proj_1", env_file: "apps/web/.env.local" });
+  assert.match(nested.structuredContent.command, /--save-env apps\/web\/\.env\.local$/);
+});
+
 test("request_geo_tracking_token asks a URL-elicitation client to open the Tracking settings", async (t) => {
   mockApi(t, tokenRoutes);
   const options = { version: MODERN, capabilities: { elicitation: { url: {} } } };
@@ -218,5 +242,6 @@ test("the setup-analytics prompt, skill and resource share one guide that never 
     assert.match(text, new RegExp(tool));
   }
   assert.match(text, /--save-env/);
+  assert.match(text, /list_brand_identities/);
   assert.doesNotMatch(text, /--env-file/);
 });

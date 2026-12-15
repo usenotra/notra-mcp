@@ -176,7 +176,7 @@ Ask the user which ones they want if they didn't say. Most sites want website an
 
 ## 1. Pick the project
 
-Call \`whoami\` to confirm the workspace, then \`list_projects\`. Use the project whose brand website is the site in this codebase, and ask the user if more than one could match. If none matches, ask for the site's URL and call \`create_project\` with \`analytics_only\` true, a \`name\` and the URL as \`website_url\`. That needs no GEO plan and runs no analysis or scans.
+Call \`whoami\` to confirm the workspace, then \`list_projects\`. Projects don't list their website, so match each project's \`brandSettingsId\` to the \`websiteUrl\` of the identity from \`list_brand_identities\` when this connection has that tool. Without it, show the user the project names and ask which one is the site in this codebase. Ask as well when more than one could match. Only when the user confirms that none is for this site, ask for its URL and call \`create_project\` with \`analytics_only\` true, a \`name\` and the URL as \`website_url\`. That needs no GEO plan and runs no analysis or scans.
 
 ## 2. Get the install instructions
 
@@ -187,13 +187,13 @@ Work out how the site is served: read the package manifest and the framework con
 - \`agentPrompts.cloudflare\` sets up a Cloudflare Logpush job, for sites proxied through Cloudflare.
 - \`agentPrompts.mcp.http\` or \`agentPrompts.mcp.stdio\` adds the MCP tracker, by the server's transport.
 
-Each prompt links its guide in \`docs\`. Change only what the prompt asks for, and keep the user's code style.
+Each prompt links its guide in \`docs\`. Change only what the prompt asks for, and keep the user's code style. Where a prompt says to ask the user for the value of \`NOTRA_GEO_TOKEN\`, follow step 3 instead.
 
 ## 3. Add the tracking token
 
 The server tracker, log drains and the MCP tracker read the token from \`NOTRA_GEO_TOKEN\`. notra.js doesn't need it. The token is a write credential, so the Notra MCP server never returns it and you must never print, log, commit or hardcode it, or ask the user to paste it into the chat.
 
-Call \`request_geo_tracking_token\` with the \`project_id\` and the env file the code reads as \`env_file\`, such as \`.env.local\`. It shows the user a link to the project's Tracking settings, and its \`command\` writes the token to the env file without printing it (\`notra geo traffic token --project <projectId> --save-env <file>\`). Run the command from the repository root when you can run shell commands and the notra CLI is signed in; otherwise give the user the link and the command. Check that the env file is ignored by git. Then remind the user to add \`NOTRA_GEO_TOKEN\` at their hosting provider too.
+Call \`request_geo_tracking_token\` with the \`project_id\` and the env file the code reads as \`env_file\`, such as \`.env.local\`. It shows the user a link to the project's Tracking settings, and its returned \`command\` writes the token to the env file without printing it, such as \`npx -y notra@latest geo traffic token --org <slug> --project <projectId> --save-env <file>\`. Run the returned command from the repository root when you can run shell commands and the notra CLI is signed in; otherwise give the user the link and the command. Check that the env file is ignored by git. Then remind the user to add \`NOTRA_GEO_TOKEN\` at their hosting provider too.
 
 ## 4. Deploy and check
 

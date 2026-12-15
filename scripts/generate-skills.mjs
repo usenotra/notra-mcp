@@ -269,7 +269,7 @@ async function check() {
   const actual = await readSkillFiles();
   const problems = [];
   if (notra) {
-    for (const [name, text] of notra.files) expected.set(name, text);
+    for (const [name, text] of notra.files) if (!expected.has(name)) expected.set(name, text);
   } else {
     console.warn(`No notra checkout at ${NOTRA_DIR}; checking writing skills against ${path.basename(SOURCE_FILE)}.`);
     for (const [name, digest] of Object.entries(source.skills)) {
