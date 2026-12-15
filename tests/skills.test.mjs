@@ -10,7 +10,16 @@ import { after, before, test } from "node:test";
 import { fileURLToPath } from "node:url";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
-const SKILLS = ["blog-post", "changelog", "geo-reporting", "humanizer", "linkedin", "twitter", "unslop"];
+const SKILLS = [
+  "blog-post",
+  "changelog",
+  "geo-reporting",
+  "humanizer",
+  "linkedin",
+  "setup-analytics",
+  "twitter",
+  "unslop",
+];
 const VALID_KEY = "valid-account-key";
 const MODERN = "2026-07-28";
 

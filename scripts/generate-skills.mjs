@@ -5,6 +5,7 @@
  *
  * - geo-reporting: the `notra://geo/reporting-guide` and `notra://geo/glossary`
  *   resources (src/constants/geo-resources.ts, read from the build).
+ * - setup-analytics: the `notra://geo/analytics-setup` resource, read the same way.
  * - every other skill: Notra's system skills, `buildSystemSkills()` in
  *   usenotra/notra packages/ai, the text `get_skill` returns. Read from a
  *   notra checkout at NOTRA_DIR (default ../notra) with Bun, with the writer
@@ -26,6 +27,9 @@ const SKILLS_DIR = path.join(ROOT, "skills");
 const SOURCE_FILE = path.join(ROOT, "scripts", "skills-source.json");
 const NOTRA_DIR = path.resolve(ROOT, process.env.NOTRA_DIR ?? "../notra");
 const GEO_SKILL = "geo-reporting";
+const ANALYTICS_SKILL = "setup-analytics";
+const ANALYTICS_DESCRIPTION =
+  "How to install Notra website analytics (notra.js), AI crawler and referral tracking, and MCP server analytics in a codebase end to end with the Notra MCP tools, including getting the tracking token into the env file without it passing through the chat and checking that events arrive.";
 const GEO_DESCRIPTION =
   "How Notra measures brand visibility in AI answers (GEO) and which Notra MCP tools answer common reporting questions about visibility, competitors, sentiment, cited sources, ChatGPT Shopping and AI traffic, with every metric's definition and each tool's default reporting window.";
 const READ_SYSTEM_SKILLS = `
@@ -220,6 +224,19 @@ async function geoSkill() {
   });
 }
 
+async function analyticsSkill() {
+  const { GEO_ANALYTICS_SETUP_GUIDE } = await import("../build/constants/geo-resources.js");
+  return renderSkill({ name: ANALYTICS_SKILL, description: ANALYTICS_DESCRIPTION, content: GEO_ANALYTICS_SETUP_GUIDE });
+}
+
+/** Skills written from this server's own resources rather than Notra's system skills. */
+async function serverSkills() {
+  return new Map([
+    [GEO_SKILL, await geoSkill()],
+    [ANALYTICS_SKILL, await analyticsSkill()],
+  ]);
+}
+
 function readNotraSkills() {
   if (!existsSync(path.join(NOTRA_DIR, "packages/ai/src/skills/system-skills.ts"))) return undefined;
   const run = (command, args) => {
@@ -248,7 +265,7 @@ async function readSkillFiles() {
 async function check() {
   const source = JSON.parse(await readFile(SOURCE_FILE, "utf8"));
   const notra = readNotraSkills();
-  const expected = new Map([[GEO_SKILL, await geoSkill()]]);
+  const expected = await serverSkills();
   const actual = await readSkillFiles();
   const problems = [];
   if (notra) {
@@ -276,7 +293,7 @@ async function check() {
 async function generate() {
   const notra = readNotraSkills();
   if (!notra) throw new Error(`Set NOTRA_DIR to a usenotra/notra checkout (looked in ${NOTRA_DIR}).`);
-  const files = new Map([...notra.files, [GEO_SKILL, await geoSkill()]]);
+  const files = new Map([...notra.files, ...(await serverSkills())]);
   for (const name of (await readSkillFiles()).keys()) {
     if (!files.has(name)) await rm(path.join(SKILLS_DIR, name), { recursive: true });
   }

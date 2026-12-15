@@ -414,13 +414,13 @@ Author changes are saved to the site's `blog.json` as unpublished Design changes
 
 GEO features are scoped to a project. Most GEO tools take a `projectId`; call `list_projects` first to find it. GEO tools need a workspace to act in (OAuth, an organization API key, or an account API key with a selected workspace) and the GEO plan.
 
-| Tool             | Description                                          |
-| ---------------- | ---------------------------------------------------- |
-| `list_projects`  | List the organization's GEO projects                 |
-| `get_project`    | Get a single project by ID                           |
-| `create_project` | Create a project seeded from its brand's website     |
-| `update_project` | Rename a project or relink its brand identity        |
-| `delete_project` | Delete a project and all of its GEO data (cascading) |
+| Tool             | Description                                                                                      |
+| ---------------- | ------------------------------------------------------------------------------------------------ |
+| `list_projects`  | List the organization's GEO projects                                                             |
+| `get_project`    | Get a single project by ID                                                                       |
+| `create_project` | Create a project seeded from its brand's website, or an analytics-only project for a website URL |
+| `update_project` | Rename a project or relink its brand identity                                                    |
+| `delete_project` | Delete a project and all of its GEO data (cascading)                                             |
 
 ### GEO settings
 
@@ -567,7 +567,12 @@ Needs `shoppingTracking` on in the project's GEO settings. Every result includes
 | `get_geo_traffic_journey`       | Up to the first 200 events in one journey                                                                            |
 | `list_geo_traffic_pages`        | Most visited pages by AI traffic                                                                                     |
 | `get_geo_traffic_journey_stats` | Journey counts per AI source and per page                                                                            |
-| `get_geo_ingest_setup`          | Install snippets, log drain URLs and the notra.js web key                                                            |
+| `get_geo_ingest_setup`          | Install prompts and snippets (optionally for one framework), log drain URLs, docs links and the notra.js web key     |
+| `request_geo_tracking_token`    | Send the user to the project's Tracking settings (URL elicitation) with a `notra` CLI command that saves the token   |
+| `get_geo_tracking_status`       | Whether notra.js, AI crawler and MCP events have arrived, plus tracked and rejected hosts                            |
+| `add_geo_tracked_domain`        | Track one more domain for a project, such as a rejected host                                                         |
+
+To have a coding agent install tracking, use the `setup-analytics` prompt or skill, or point it at `notra://geo/analytics-setup`. The server never returns the tracking token: `request_geo_tracking_token` opens the dashboard's Tracking settings on clients with URL elicitation, and every client gets the command `notra geo traffic token --project <projectId> --save-env <file>`, which writes `NOTRA_GEO_TOKEN` to the env file without printing it.
 
 ### Website analytics
 
@@ -622,6 +627,7 @@ Usage of your own MCP server, reported by the `@usenotra/geo` SDK. Captured argu
 | ----------------------------- | ------------------------------------------------------------------------------- |
 | `notra://geo/glossary`        | How each GEO metric is computed, and each tool's default reporting window       |
 | `notra://geo/reporting-guide` | Which tools to call for common questions (visibility, competitors, shopping, …) |
+| `notra://geo/analytics-setup` | How a coding agent installs website, AI traffic and MCP analytics end to end    |
 
 The server card at `/.well-known/mcp/server-card.json` also carries the server instructions and a capability summary per toolset under `_meta`.
 

@@ -16,7 +16,22 @@ export const createProjectSchema = z.object({
     .boolean()
     .optional()
     .describe(
-      "Turn on recurring scans and start the first one now. Uses AI credits, so ask the user first. Defaults to false, which leaves tracking off until update_geo_settings sets enabled to true.",
+      "Turn on recurring scans and start the first one now. Uses AI credits, so ask the user first. Defaults to false, which leaves tracking off until update_geo_settings sets enabled to true. Can't be combined with analyticsOnly.",
+    ),
+  analyticsOnly: z
+    .boolean()
+    .optional()
+    .describe(
+      "Save the project for website, AI traffic and MCP analytics only: no website analysis, prompts or GEO settings, and no GEO plan needed, so it returns right away. Use it when the user only wants analytics.",
+    ),
+  websiteUrl: z
+    .string()
+    .trim()
+    .min(1)
+    .max(2048)
+    .optional()
+    .describe(
+      "With analyticsOnly, the site to track instead of brandSettingsId, such as https://example.com. Links the brand identity on that host, or creates one. Events from this host and its subdomains count.",
     ),
 });
 

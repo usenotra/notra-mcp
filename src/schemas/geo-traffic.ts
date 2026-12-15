@@ -1,6 +1,10 @@
 import * as z from "zod";
 import { GEO_TRAFFIC_CATEGORY_VALUES, GEO_TRAFFIC_VISITOR_TYPE_VALUES } from "../constants/geo.js";
-import { GEO_ANALYTICS_PATH_MAX_LENGTH, GEO_TRAFFIC_SITES_VALUES } from "../constants/geo.js";
+import {
+  GEO_ANALYTICS_PATH_MAX_LENGTH,
+  GEO_INGEST_FRAMEWORK_VALUES,
+  GEO_TRAFFIC_SITES_VALUES,
+} from "../constants/geo.js";
 import { geoResourceIdSchema, geoShortTextSchema, geoWindowShape, projectIdSchema } from "./geo-fields.js";
 import { apiObjectOutputSchema } from "../utils/output-schema.js";
 
@@ -134,13 +138,72 @@ export const listGeoTrafficPagesSchema = z.object({
   ...geoTrafficWindowShape,
 });
 
+const optionalTrackingProjectId = (purpose: string) =>
+  projectIdSchema.optional().describe(`${purpose}, from list_projects. Omit for the organization's oldest project.`);
+
 export const getGeoIngestSetupSchema = z.object({
-  projectId: projectIdSchema
+  projectId: optionalTrackingProjectId("Project whose notra.js web key and prompts to return"),
+  framework: z
+    .enum(GEO_INGEST_FRAMEWORK_VALUES)
     .optional()
     .describe(
-      "Project whose notra.js web key to return, from list_projects. Omit for the organization's oldest project.",
+      "Framework the site's server runs on. Returns only that framework's server snippet, agent prompt and guide. Omit for every framework.",
     ),
 });
+
+export const getGeoTrackingStatusSchema = z.object({
+  projectId: optionalTrackingProjectId("Project to check"),
+});
+
+export const addGeoTrackedDomainSchema = z.object({
+  projectId: projectIdSchema,
+  host: geoShortTextSchema.describe(
+    "Domain to track, such as a host from rejectedHosts in get_geo_tracking_status. Subdomains are included.",
+  ),
+});
+
+export const requestGeoTrackingTokenSchema = z.object({
+  projectId: projectIdSchema.describe("Project whose tracking token the user should copy, from list_projects."),
+  envFile: z
+    .string()
+    .trim()
+    .min(1)
+    .max(512)
+    .optional()
+    .describe(
+      "Env file the code reads the token from, relative to the repository root, such as .env.local. Defaults to .env.",
+    ),
+});
+
+export const geoTrackingTokenOutputSchema = z.object({
+  status: z
+    .enum(["opened", "declined", "manual"])
+    .describe(
+      "opened: the user accepted the link to the Tracking settings. declined: they declined or dismissed it. manual: the client can't open links, so give the user url and command yourself.",
+    ),
+  url: z.string().describe("The project's Tracking settings in the Notra dashboard, where the token is shown."),
+  command: z
+    .string()
+    .describe(
+      "notra CLI command that writes the token to envFile without printing it. It needs a notra login (notra auth login) or NOTRA_API_KEY with write access. Run it from the repository root, or give it to the user.",
+    ),
+  envName: z.string().describe("Environment variable the tracking code reads the token from."),
+  envFile: z.string(),
+  message: z.string().describe("Instructions to show the user."),
+});
+
+/** The setup response for one framework, with the other frameworks' entries left out. */
+export const geoIngestSetupOutputSchema = (() => {
+  const full = apiObjectOutputSchema("getGeoIngestSetup");
+  const shape = full.shape;
+  const agentPrompts = shape.agentPrompts as z.ZodObject;
+  const docs = shape.docs as z.ZodObject;
+  return full.extend({
+    snippets: (shape.snippets as z.ZodObject).partial(),
+    agentPrompts: agentPrompts.extend({ server: (agentPrompts.shape.server as z.ZodObject).partial() }),
+    docs: docs.extend({ frameworks: (docs.shape.frameworks as z.ZodObject).partial() }),
+  });
+})();
 
 export const getGeoWebAnalyticsSchema = z.object({
   projectId: projectIdSchema,

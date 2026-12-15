@@ -54,7 +54,7 @@ export function registerProjectTools(server: ToolRegistry, client: NotraClient) 
     {
       name: "create_project",
       description:
-        "Create a GEO project from a brand identity's website. Notra analyzes the site and adds tracked prompts, competitors, conversations and answer engines, which can take up to a minute. If it times out, check list_projects before retrying so you don't create a duplicate. Review them with list_geo_prompts and list_geo_competitors. Scans stay off unless startScan is true. Returns the created project (id, name, brandSettingsId, createdAt) and the organization.",
+        "Create a GEO project from a brand identity's website. Notra analyzes the site and adds tracked prompts, competitors, conversations and answer engines, which can take up to a minute. If it times out, check list_projects before retrying so you don't create a duplicate. Review them with list_geo_prompts and list_geo_competitors. Scans stay off unless startScan is true. For website, AI traffic or MCP analytics only, set analyticsOnly with websiteUrl instead: the project is saved right away without the analysis and works without the GEO plan. Returns the created project (id, name, brandSettingsId, createdAt) and the organization.",
       annotations: {
         title: "Create Project",
         readOnlyHint: false,

@@ -9,6 +9,11 @@ import {
   getGeoIngestSetupSchema,
   getGeoMcpAnalyticsSchema,
   getGeoMcpToolAnalyticsSchema,
+  getGeoTrackingStatusSchema,
+  addGeoTrackedDomainSchema,
+  requestGeoTrackingTokenSchema,
+  geoIngestSetupOutputSchema,
+  geoTrackingTokenOutputSchema,
 } from "../schemas/geo-traffic.js";
 import type { ToolRegistry } from "../types/server.js";
 import { shareJsonSchema } from "../utils/json-schema-cache.js";
@@ -19,6 +24,17 @@ import { handleError } from "../utils/mcp.js";
 import { chartView } from "../utils/views.js";
 import { apiOutputSchema } from "../utils/output-schema.js";
 import { trafficClassification } from "../utils/traffic-classification.js";
+import { inputRequired } from "mcp-use";
+import { GEO_TRACKING_TOKEN_ENV } from "../constants/geo.js";
+import {
+  DEFAULT_ENV_FILE,
+  saveTokenCommand,
+  setupForFramework,
+  trackingSettingsUrl,
+  trackingTokenMessage,
+} from "../utils/geo-tracking-setup.js";
+
+const TOKEN_ELICITATION = "trackingToken";
 
 export function registerGeoTrafficTools(server: ToolRegistry, client: NotraClient) {
   server.tool(
@@ -177,17 +193,98 @@ export function registerGeoTrafficTools(server: ToolRegistry, client: NotraClien
     {
       name: "get_geo_ingest_setup",
       description:
-        "Get the tracking install: server snippets for AI traffic (Next.js, Nuxt, Netlify, TanStack Start, Astro, SvelteKit, React Router), log drain URLs, and the notra.js website analytics script: its public web key, script tag, and pinned script URLs with Subresource Integrity values. The notra.js fields are missing when website analytics is not enabled for the workspace. The web key is public, belongs to one project and belongs in page HTML. The server snippets read the tracking token from an environment variable; issue and rotate credentials in the Notra dashboard.",
+        "Get everything needed to install tracking for one project: agentPrompts (ready-to-run coding-agent instructions for the server tracker per framework, notra.js, MCP server analytics per transport and a Cloudflare Logpush job), the server snippets per framework, mcpSnippets, log drain URLs, docs links, and the notra.js web key, script tag and pinned script URLs with Subresource Integrity values. Pass framework to get only that framework's server snippet, prompt and guide. The notra.js fields and agentPrompts.script are missing when website analytics is not enabled for the workspace. The web key is public and belongs in page HTML. The server tracker, log drains and MCP tracker read the tracking token from the NOTRA_GEO_TOKEN environment variable, which this server never returns: use request_geo_tracking_token to have the user add it. Once deployed, check arrivals with get_geo_tracking_status.",
       annotations: {
-        title: "Get AI Traffic and Website Analytics Setup",
+        title: "Get Tracking Setup",
         readOnlyHint: true,
         openWorldHint: false,
         destructiveHint: false,
         idempotentHint: true,
       },
       inputSchema: shareJsonSchema(getGeoIngestSetupSchema),
-      outputSchema: shareJsonSchema(apiOutputSchema("getGeoIngestSetup")),
+      outputSchema: shareJsonSchema(geoIngestSetupOutputSchema),
     },
-    (params) => handleError(() => client.getGeoIngestSetup(params)),
+    ({ framework, ...params }) =>
+      handleError(async () => setupForFramework(await client.getGeoIngestSetup(params), framework)),
+  );
+
+  server.tool(
+    {
+      name: "get_geo_tracking_status",
+      description:
+        "Check whether tracking events reach Notra for one project, after installing tracking and deploying. Returns configured, projectId, web (notra.js page views: detected and firstDay), agent (AI crawler requests from the server tracker, a log drain or a Notra Site: detected and lastEventAt), mcp (MCP server analytics: detected and lastEventAt), trackedHosts (hosts whose events count, subdomains included) and rejectedHosts (hosts that sent events with this project's token or key but are not tracked, so their events were dropped), and the organization. AI crawlers visit on their own schedule, so agent.detected can stay false for hours on a quiet site even when the install is correct. notra.js doesn't count on localhost. Add a rejected host that belongs to the site with add_geo_tracked_domain.",
+      annotations: {
+        title: "Get Tracking Status",
+        readOnlyHint: true,
+        openWorldHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+      },
+      inputSchema: shareJsonSchema(getGeoTrackingStatusSchema),
+      outputSchema: shareJsonSchema(apiOutputSchema("getGeoTrackingStatus")),
+    },
+    (params) => handleError(() => client.getGeoTrackingStatus(params)),
+  );
+
+  server.tool(
+    {
+      name: "add_geo_tracked_domain",
+      description:
+        "Confirm the domain with the user first. Track one more domain for a project, besides its brand website, so tracking events from that host and its subdomains count. Use it for a host in rejectedHosts from get_geo_tracking_status that belongs to the user's site, such as a second domain or a preview domain. Subdomains of the brand website are already tracked. Adding a tracked domain again changes nothing. A project created with analyticsOnly has no GEO settings to store extra domains in and answers 400. Returns domains (the project's tracked domains after the change, besides the brand website) and the organization.",
+      annotations: {
+        title: "Add Tracked Domain",
+        readOnlyHint: false,
+        openWorldHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+      },
+      inputSchema: shareJsonSchema(addGeoTrackedDomainSchema),
+      outputSchema: shareJsonSchema(apiOutputSchema("addGeoTrackedDomain")),
+    },
+    ({ projectId, host }) => handleError(() => client.addGeoTrackedDomain(projectId, { host })),
+  );
+
+  server.tool(
+    {
+      name: "request_geo_tracking_token",
+      description: `Have the user add a project's tracking token to the codebase's environment as ${GEO_TRACKING_TOKEN_ENV}, which the server tracker, log drains and MCP tracker need. This server never returns the token, because it is a write credential that must not pass through the chat. Clients that support URL elicitation show the user a link to the project's Tracking settings in the Notra dashboard. Every client also gets the link and a notra CLI command that writes the token to envFile without printing it: run it in the repository yourself when you can run shell commands, or give it to the user. Returns status (opened when the user accepted the link, declined, or manual when the client can't open links), url, command, envName, envFile and message. Never read the token back from the env file, print it or ask the user to paste it into the chat.`,
+      annotations: {
+        title: "Request Tracking Token",
+        readOnlyHint: true,
+        openWorldHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+      },
+      inputSchema: shareJsonSchema(requestGeoTrackingTokenSchema),
+      outputSchema: shareJsonSchema(geoTrackingTokenOutputSchema),
+    },
+    async ({ projectId, envFile = DEFAULT_ENV_FILE }, ctx) => {
+      const response = ctx.inputResponses?.[TOKEN_ELICITATION];
+      const canOpenUrl = ctx.client.capabilities().elicitation?.url !== undefined;
+      let url: string | undefined;
+      const result = await handleError(async () => {
+        const { organization } = await client.getProject(projectId);
+        url = trackingSettingsUrl(organization.slug, projectId);
+        const action = (response as { action?: unknown } | undefined)?.action;
+        const status = action === "accept" ? "opened" : action ? "declined" : "manual";
+        return {
+          status,
+          url,
+          command: saveTokenCommand(projectId, organization.slug, envFile),
+          envName: GEO_TRACKING_TOKEN_ENV,
+          envFile,
+          message: trackingTokenMessage(projectId, organization.slug, envFile),
+        };
+      });
+      if (result.isError || response || !canOpenUrl || !url) return result;
+      return inputRequired({
+        inputRequests: {
+          [TOKEN_ELICITATION]: inputRequired.elicitUrl({
+            message: `Copy the tracking token from Notra's Tracking settings and add it to ${envFile} as ${GEO_TRACKING_TOKEN_ENV}. Don't paste it into the chat.`,
+            url,
+          }),
+        },
+      });
+    },
   );
 }
