@@ -15,6 +15,8 @@ export function serverInstructions(enabled: ReadonlySet<Toolset>, outreach: bool
     enabled.has("autopilot") && outreach && OUTREACH_INSTRUCTIONS,
     enabled.has("geo") &&
       "GEO: start with `list_projects`, then `get_geo_snapshot` for a diagnosis and next actions. Confirm with the user before scans (`create_geo_scan`), sequence or persona runs, persona generation and content briefs (they use billed AI credits). Prefer prompt-result summaries plus targeted detail. Read `notra://geo/glossary` for metrics and default windows, and `notra://geo/reporting-guide` for which tools answer common questions. GEO needs a selected workspace and the GEO plan.",
+    enabled.has("geo") &&
+      "Analytics setup (website, AI traffic and MCP analytics, no GEO plan needed): follow `notra://geo/analytics-setup`. `get_geo_ingest_setup` returns ready-to-run install prompts, `request_geo_tracking_token` gets the tracking token into the env file without it passing through the chat, and `get_geo_tracking_status` confirms events arrive. Never print, commit or ask for the tracking token.",
     scoped
       ? "This connection is pinned to one workspace. To change it, reconnect at /mcp or /mcp/<slug>."
       : "Multi-workspace account keys: call `list_workspaces` on /mcp and ask which workspace to use. Send its id or slug in X-Notra-Organization-Id on each HTTP request; no second connection is needed. For fixed clients use /mcp/<slug> (HTTP) or NOTRA_ORGANIZATION_ID (stdio). Without a selection `whoami` returns selectionRequired true and no workspace.",
@@ -56,7 +58,7 @@ export const SERVER_CAPABILITY_SUMMARY = {
   autopilot: "Autopilot settings, findings, rules, workflows, runs and the daily brief, with opt-in outreach.",
   settings: "Read and update workspace notification settings.",
   resources:
-    "notra://geo/glossary (metric definitions and default windows) and notra://geo/reporting-guide (which tools to call).",
+    "notra://geo/glossary (metric definitions and default windows), notra://geo/reporting-guide (which tools to call) and notra://geo/analytics-setup (installing tracking in a codebase).",
 };
 
 export const SERVER_DIRECTORY_LISTINGS = {

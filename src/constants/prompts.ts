@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { NotraPrompt } from "../types/prompt.js";
 import { definePrompt } from "../utils/define-prompt.js";
-import { GEO_GLOSSARY_URI, GEO_REPORTING_GUIDE_URI } from "./geo-resources.js";
+import { GEO_ANALYTICS_SETUP_GUIDE, GEO_GLOSSARY_URI, GEO_REPORTING_GUIDE_URI } from "./geo-resources.js";
 
 const project = z
   .string()
@@ -129,7 +129,35 @@ const closeContentGap = definePrompt({
     ),
 });
 
+const setupAnalytics = definePrompt({
+  name: "setup-analytics",
+  title: "Set up analytics",
+  description:
+    "Install Notra website analytics, AI crawler and referral tracking or MCP server analytics in this codebase, add the tracking token without pasting it into the chat and check that events arrive.",
+  toolsets: ["geo"],
+  schema: z.object({
+    website: z
+      .string()
+      .optional()
+      .describe("The site's URL, which the agent uses to find or create the project when you leave the project empty."),
+    project,
+    kinds: z
+      .string()
+      .optional()
+      .describe(
+        'What to track, such as "website and AI traffic" or "MCP server", which the agent asks about when you leave it empty.',
+      ),
+  }),
+  text: ({ website, project, kinds }) =>
+    lines(
+      `Set up Notra analytics in this codebase${kinds ? ` for ${kinds}` : ""}${project ? ` in the project "${project}"` : website ? ` for ${website}` : ""}.`,
+      "",
+      GEO_ANALYTICS_SETUP_GUIDE,
+    ),
+});
+
 export const PROMPTS: readonly NotraPrompt[] = [
+  setupAnalytics,
   geoHealthCheck,
   changelogFromShipped,
   autopilotDailyBrief,

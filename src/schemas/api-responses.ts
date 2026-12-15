@@ -5,6 +5,7 @@ export type ApiOperationId =
   | "acceptGeoPromptSuggestion"
   | "addAutopilotRule"
   | "addGeoNameCollision"
+  | "addGeoTrackedDomain"
   | "approveAutopilotItem"
   | "approveGeoContentBrief"
   | "archiveGeoPersona"
@@ -90,6 +91,7 @@ export type ApiOperationId =
   | "getGeoShoppingIssues"
   | "getGeoShoppingMerchants"
   | "getGeoShoppingProducts"
+  | "getGeoTrackingStatus"
   | "getGeoTrafficJourney"
   | "getGeoTrafficJourneyStats"
   | "getGeoTrafficLog"
@@ -513,6 +515,31 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
     },
     required: ["notConfusedWith", "suggestions", "organization"],
     description: "The project's not-confused-with list and its suggestions.",
+  },
+  addGeoTrackedDomain: {
+    type: "object",
+    properties: {
+      domains: {
+        type: "array",
+        items: { type: "string" },
+        description: "The project's tracked domains after the change, besides the brand website.",
+      },
+      organization: {
+        type: "object",
+        properties: {
+          id: {
+            type: "string",
+            description: "Workspace ID. Account API keys can send it, or the slug, as X-Notra-Organization-Id.",
+          },
+          slug: { type: "string", description: "URL-safe workspace handle, unique across Notra." },
+          name: { type: "string", description: "Workspace display name." },
+          logo: { type: ["string", "null"], description: "Workspace logo image URL. Null when none is set." },
+        },
+        required: ["id", "slug", "name", "logo"],
+        description: "Workspace the request ran in.",
+      },
+    },
+    required: ["domains", "organization"],
   },
   approveAutopilotItem: {
     type: "object",
@@ -5253,8 +5280,86 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
         description:
           "notra.plus.js (notra.js with JavaScript error reporting), auto-updating and pinned. Only present when web analytics is enabled for the workspace.",
       },
+      agentPrompts: {
+        type: "object",
+        properties: {
+          server: {
+            type: "object",
+            properties: {
+              next: { type: "string" },
+              nuxt: { type: "string" },
+              netlify: { type: "string" },
+              tanstack: { type: "string" },
+              astro: { type: "string" },
+              sveltekit: { type: "string" },
+              reactRouter: { type: "string" },
+            },
+            required: ["next", "nuxt", "netlify", "tanstack", "astro", "sveltekit", "reactRouter"],
+            description:
+              "Prompt for AI crawler and referral tracking with @usenotra/sdk, per framework. It tells the agent to check how live requests are served first and to fall back to a log drain for static hosting.",
+          },
+          script: {
+            type: "string",
+            description:
+              "Prompt for notra.js website analytics with the project's public web key filled in. Only present when the response has a webKey.",
+          },
+          mcp: {
+            type: "object",
+            properties: {
+              http: { type: "string", description: "Streamable HTTP servers." },
+              stdio: { type: "string", description: "stdio servers." },
+            },
+            required: ["http", "stdio"],
+            description: "Prompt for MCP server analytics, per transport.",
+          },
+          cloudflare: {
+            type: "string",
+            description: "Prompt that creates a Cloudflare Logpush job for sites proxied through Cloudflare.",
+          },
+        },
+        required: ["server", "mcp", "cloudflare"],
+        description:
+          "Ready-to-run coding-agent instructions, one per install method. Each names the token's environment variable and tells the agent to ask the user for its value instead of embedding it.",
+      },
+      mcpSnippets: {
+        type: "object",
+        properties: {
+          http: { type: "string", description: "Streamable HTTP servers." },
+          stdio: { type: "string", description: "stdio servers." },
+        },
+        required: ["http", "stdio"],
+        description:
+          "Code that adds @usenotra/sdk/mcp tracking to an MCP server, per transport. It reads the token from NOTRA_GEO_TOKEN.",
+      },
+      docs: {
+        type: "object",
+        properties: {
+          agentSetup: { type: "string" },
+          overview: { type: "string" },
+          script: { type: "string" },
+          mcp: { type: "string" },
+          serverLogs: { type: "string" },
+          vercel: { type: "string" },
+          cloudflare: { type: "string" },
+          frameworks: {
+            type: "object",
+            properties: {
+              next: { type: "string" },
+              nuxt: { type: "string" },
+              netlify: { type: "string" },
+              tanstack: { type: "string" },
+              astro: { type: "string" },
+              sveltekit: { type: "string" },
+              reactRouter: { type: "string" },
+            },
+            required: ["next", "nuxt", "netlify", "tanstack", "astro", "sveltekit", "reactRouter"],
+          },
+        },
+        required: ["agentSetup", "overview", "script", "mcp", "serverLogs", "vercel", "cloudflare", "frameworks"],
+        description: "Install guides for each method.",
+      },
     },
-    required: ["ingestUrl", "snippet", "snippets", "drainUrls", "organization"],
+    required: ["ingestUrl", "snippet", "snippets", "drainUrls", "organization", "agentPrompts", "mcpSnippets", "docs"],
     description: "Tracking install instructions without the secret token.",
   },
   getGeoKeywordCluster: {
@@ -7857,6 +7962,92 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
       },
     },
     required: ["runs", "runsWithProducts", "prompts", "organization", "products"],
+  },
+  getGeoTrackingStatus: {
+    type: "object",
+    properties: {
+      configured: {
+        type: "boolean",
+        description:
+          "False when the analytics backend isn't configured for this deployment; every source then reads as not detected.",
+      },
+      projectId: { type: "string", description: "The project checked." },
+      trackedHosts: {
+        type: "array",
+        items: { type: "string" },
+        description:
+          "Hosts ingest accepts for this project: the brand website plus its tracked domains, subdomains included. Events from other hosts are dropped.",
+      },
+      rejectedHosts: {
+        type: "array",
+        items: { type: "string" },
+        description:
+          "Hosts that sent events with this project's token or key but aren't tracked, so ingest dropped them. Add them with POST /v1/projects/{projectId}/geo/traffic/tracked-domains if they belong to the site.",
+      },
+      web: {
+        type: "object",
+        properties: {
+          detected: {
+            type: "boolean",
+            description: "Notra has stored at least one event of this kind for the project.",
+          },
+          firstDay: {
+            type: ["string", "null"],
+            description: "First day (YYYY-MM-DD) with a notra.js page view; null before the first one.",
+          },
+        },
+        required: ["detected", "firstDay"],
+        description: "notra.js website analytics.",
+      },
+      agent: {
+        type: "object",
+        properties: {
+          detected: {
+            type: "boolean",
+            description: "Notra has stored at least one event of this kind for the project.",
+          },
+          lastEventAt: {
+            type: ["string", "null"],
+            description:
+              "Latest stored AI crawler or AI-cited fetch, as an ISO 8601 timestamp. Only the server tracker, a log drain or a Notra Site records these; AI referrals don't count here, because notra.js records them too. Crawlers visit on their own schedule, so a quiet new site can wait hours for the first one.",
+          },
+        },
+        required: ["detected", "lastEventAt"],
+        description: "AI crawlers seen by the server tracker, a log drain or a Notra Site.",
+      },
+      mcp: {
+        type: "object",
+        properties: {
+          detected: {
+            type: "boolean",
+            description: "Notra has stored at least one event of this kind for the project.",
+          },
+          lastEventAt: {
+            type: ["string", "null"],
+            description:
+              "Latest request your MCP server reported in the last 90 days, as an ISO 8601 timestamp. Events arrive in batches every few minutes.",
+          },
+        },
+        required: ["detected", "lastEventAt"],
+        description: "MCP server analytics.",
+      },
+      organization: {
+        type: "object",
+        properties: {
+          id: {
+            type: "string",
+            description: "Workspace ID. Account API keys can send it, or the slug, as X-Notra-Organization-Id.",
+          },
+          slug: { type: "string", description: "URL-safe workspace handle, unique across Notra." },
+          name: { type: "string", description: "Workspace display name." },
+          logo: { type: ["string", "null"], description: "Workspace logo image URL. Null when none is set." },
+        },
+        required: ["id", "slug", "name", "logo"],
+        description: "Workspace the request ran in.",
+      },
+    },
+    required: ["configured", "projectId", "trackedHosts", "rejectedHosts", "web", "agent", "mcp", "organization"],
+    description: "Which kinds of tracking have reached Notra for one project.",
   },
   getGeoTrafficJourney: {
     type: "object",
@@ -11545,8 +11736,96 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
         description:
           "notra.plus.js (notra.js with JavaScript error reporting), auto-updating and pinned. Only present when web analytics is enabled for the workspace.",
       },
+      agentPrompts: {
+        type: "object",
+        properties: {
+          server: {
+            type: "object",
+            properties: {
+              next: { type: "string" },
+              nuxt: { type: "string" },
+              netlify: { type: "string" },
+              tanstack: { type: "string" },
+              astro: { type: "string" },
+              sveltekit: { type: "string" },
+              reactRouter: { type: "string" },
+            },
+            required: ["next", "nuxt", "netlify", "tanstack", "astro", "sveltekit", "reactRouter"],
+            description:
+              "Prompt for AI crawler and referral tracking with @usenotra/sdk, per framework. It tells the agent to check how live requests are served first and to fall back to a log drain for static hosting.",
+          },
+          script: {
+            type: "string",
+            description:
+              "Prompt for notra.js website analytics with the project's public web key filled in. Only present when the response has a webKey.",
+          },
+          mcp: {
+            type: "object",
+            properties: {
+              http: { type: "string", description: "Streamable HTTP servers." },
+              stdio: { type: "string", description: "stdio servers." },
+            },
+            required: ["http", "stdio"],
+            description: "Prompt for MCP server analytics, per transport.",
+          },
+          cloudflare: {
+            type: "string",
+            description: "Prompt that creates a Cloudflare Logpush job for sites proxied through Cloudflare.",
+          },
+        },
+        required: ["server", "mcp", "cloudflare"],
+        description:
+          "Ready-to-run coding-agent instructions, one per install method. Each names the token's environment variable and tells the agent to ask the user for its value instead of embedding it.",
+      },
+      mcpSnippets: {
+        type: "object",
+        properties: {
+          http: { type: "string", description: "Streamable HTTP servers." },
+          stdio: { type: "string", description: "stdio servers." },
+        },
+        required: ["http", "stdio"],
+        description:
+          "Code that adds @usenotra/sdk/mcp tracking to an MCP server, per transport. It reads the token from NOTRA_GEO_TOKEN.",
+      },
+      docs: {
+        type: "object",
+        properties: {
+          agentSetup: { type: "string" },
+          overview: { type: "string" },
+          script: { type: "string" },
+          mcp: { type: "string" },
+          serverLogs: { type: "string" },
+          vercel: { type: "string" },
+          cloudflare: { type: "string" },
+          frameworks: {
+            type: "object",
+            properties: {
+              next: { type: "string" },
+              nuxt: { type: "string" },
+              netlify: { type: "string" },
+              tanstack: { type: "string" },
+              astro: { type: "string" },
+              sveltekit: { type: "string" },
+              reactRouter: { type: "string" },
+            },
+            required: ["next", "nuxt", "netlify", "tanstack", "astro", "sveltekit", "reactRouter"],
+          },
+        },
+        required: ["agentSetup", "overview", "script", "mcp", "serverLogs", "vercel", "cloudflare", "frameworks"],
+        description: "Install guides for each method.",
+      },
     },
-    required: ["ingestUrl", "snippet", "snippets", "drainUrls", "organization", "token"],
+    required: [
+      "ingestUrl",
+      "snippet",
+      "snippets",
+      "drainUrls",
+      "organization",
+      "token",
+      "agentPrompts",
+      "mcpSnippets",
+      "docs",
+    ],
     description: "A newly issued tracking token with its install instructions.",
   },
   laterOutreachPitch: {
@@ -19028,8 +19307,96 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
         description:
           "notra.plus.js (notra.js with JavaScript error reporting), auto-updating and pinned. Only present when web analytics is enabled for the workspace.",
       },
+      agentPrompts: {
+        type: "object",
+        properties: {
+          server: {
+            type: "object",
+            properties: {
+              next: { type: "string" },
+              nuxt: { type: "string" },
+              netlify: { type: "string" },
+              tanstack: { type: "string" },
+              astro: { type: "string" },
+              sveltekit: { type: "string" },
+              reactRouter: { type: "string" },
+            },
+            required: ["next", "nuxt", "netlify", "tanstack", "astro", "sveltekit", "reactRouter"],
+            description:
+              "Prompt for AI crawler and referral tracking with @usenotra/sdk, per framework. It tells the agent to check how live requests are served first and to fall back to a log drain for static hosting.",
+          },
+          script: {
+            type: "string",
+            description:
+              "Prompt for notra.js website analytics with the project's public web key filled in. Only present when the response has a webKey.",
+          },
+          mcp: {
+            type: "object",
+            properties: {
+              http: { type: "string", description: "Streamable HTTP servers." },
+              stdio: { type: "string", description: "stdio servers." },
+            },
+            required: ["http", "stdio"],
+            description: "Prompt for MCP server analytics, per transport.",
+          },
+          cloudflare: {
+            type: "string",
+            description: "Prompt that creates a Cloudflare Logpush job for sites proxied through Cloudflare.",
+          },
+        },
+        required: ["server", "mcp", "cloudflare"],
+        description:
+          "Ready-to-run coding-agent instructions, one per install method. Each names the token's environment variable and tells the agent to ask the user for its value instead of embedding it.",
+      },
+      mcpSnippets: {
+        type: "object",
+        properties: {
+          http: { type: "string", description: "Streamable HTTP servers." },
+          stdio: { type: "string", description: "stdio servers." },
+        },
+        required: ["http", "stdio"],
+        description:
+          "Code that adds @usenotra/sdk/mcp tracking to an MCP server, per transport. It reads the token from NOTRA_GEO_TOKEN.",
+      },
+      docs: {
+        type: "object",
+        properties: {
+          agentSetup: { type: "string" },
+          overview: { type: "string" },
+          script: { type: "string" },
+          mcp: { type: "string" },
+          serverLogs: { type: "string" },
+          vercel: { type: "string" },
+          cloudflare: { type: "string" },
+          frameworks: {
+            type: "object",
+            properties: {
+              next: { type: "string" },
+              nuxt: { type: "string" },
+              netlify: { type: "string" },
+              tanstack: { type: "string" },
+              astro: { type: "string" },
+              sveltekit: { type: "string" },
+              reactRouter: { type: "string" },
+            },
+            required: ["next", "nuxt", "netlify", "tanstack", "astro", "sveltekit", "reactRouter"],
+          },
+        },
+        required: ["agentSetup", "overview", "script", "mcp", "serverLogs", "vercel", "cloudflare", "frameworks"],
+        description: "Install guides for each method.",
+      },
     },
-    required: ["ingestUrl", "snippet", "snippets", "drainUrls", "organization", "token"],
+    required: [
+      "ingestUrl",
+      "snippet",
+      "snippets",
+      "drainUrls",
+      "organization",
+      "token",
+      "agentPrompts",
+      "mcpSnippets",
+      "docs",
+    ],
     description: "A newly issued tracking token with its install instructions.",
   },
   runGeoPersona: {

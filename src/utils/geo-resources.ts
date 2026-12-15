@@ -1,4 +1,6 @@
 import {
+  GEO_ANALYTICS_SETUP_GUIDE,
+  GEO_ANALYTICS_SETUP_URI,
   GEO_GLOSSARY,
   GEO_GLOSSARY_URI,
   GEO_REPORTING_GUIDE,
@@ -25,6 +27,14 @@ export function registerGeoResources(server: NotraMcpServer) {
       title: "GEO reporting guide",
       description: "Which Notra GEO tools to call, in which order, for common reporting questions.",
       text: GEO_REPORTING_GUIDE,
+    },
+    {
+      name: "geo-analytics-setup",
+      uri: GEO_ANALYTICS_SETUP_URI,
+      title: "Analytics setup guide",
+      description:
+        "How a coding agent installs Notra website analytics (notra.js), AI traffic tracking and MCP server analytics in a codebase end to end, without the tracking token passing through the chat.",
+      text: GEO_ANALYTICS_SETUP_GUIDE,
     },
   ]) {
     server.resource(

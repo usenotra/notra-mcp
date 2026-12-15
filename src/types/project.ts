@@ -26,6 +26,8 @@ export interface CreateProjectRequest {
   name: string;
   brandSettingsId?: string;
   startScan?: boolean;
+  analyticsOnly?: boolean;
+  websiteUrl?: string;
 }
 
 export interface UpdateProjectRequest {

@@ -188,6 +188,8 @@ import type { GeoEngineListResponse, GeoSettingsResponse, UpdateGeoSettingsReque
 import type {
   GeoIngestSetupResponse,
   GeoMcpAnalyticsResponse,
+  GeoTrackedDomainsResponse,
+  GeoTrackingStatusResponse,
   GeoMcpToolDetailResponse,
   GeoTrafficJourneyResponse,
   GeoTrafficJourneysResponse,
@@ -1815,6 +1817,18 @@ export class NotraClient {
 
   async getGeoIngestSetup(params?: { projectId?: string }): Promise<GeoIngestSetupResponse> {
     return this.request<GeoIngestSetupResponse>("GET", "/v1/geo/ingest/setup", { params });
+  }
+
+  async getGeoTrackingStatus(params?: { projectId?: string }): Promise<GeoTrackingStatusResponse> {
+    return this.request<GeoTrackingStatusResponse>("GET", "/v1/geo/ingest/status", { params });
+  }
+
+  async addGeoTrackedDomain(projectId: string, body: { host: string }): Promise<GeoTrackedDomainsResponse> {
+    return this.request<GeoTrackedDomainsResponse, { host: string }>(
+      "POST",
+      this.geoPath(projectId, "/traffic/tracked-domains"),
+      { body },
+    );
   }
 
   async getGeoWebAnalytics(projectId: string, params?: GeoTrafficFilterParams): Promise<GeoWebAnalyticsResponse> {

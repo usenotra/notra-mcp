@@ -11,6 +11,19 @@ export const GEO_TRAFFIC_VISITOR_TYPE_VALUES = ["crawler", "ai_referral"] as con
 export const GEO_TRAFFIC_CATEGORY_VALUES = ["training-crawler", "search-index", "assistant-browse"] as const;
 export const GEO_TRAFFIC_SITES_VALUES = ["exclude"] as const;
 export const GEO_ANALYTICS_PATH_MAX_LENGTH = 2048;
+/** Server tracker frameworks, as keys of the ingest setup's snippets. */
+export const GEO_INGEST_FRAMEWORK_VALUES = [
+  "next",
+  "nuxt",
+  "netlify",
+  "tanstack",
+  "astro",
+  "sveltekit",
+  "reactRouter",
+] as const;
+export const GEO_TRACKING_TOKEN_ENV = "NOTRA_GEO_TOKEN";
+/** Domains of the URL the tracking-token elicitation may open. */
+export const NOTRA_DASHBOARD_URL = "https://app.usenotra.com";
 
 export const GEO_MAX_COMPETITORS = 2000;
 export const GEO_COMPETITOR_MAX_SYNONYMS = 8;
