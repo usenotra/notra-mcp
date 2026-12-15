@@ -104,7 +104,7 @@ function decodeCursor(cursor: unknown): number | undefined {
   if (cursor === undefined) return 0;
   if (typeof cursor !== "string") return undefined;
   const offset = Number(Buffer.from(cursor, "base64url").toString("utf8"));
-  return Number.isSafeInteger(offset) && offset > 0 ? offset : undefined;
+  return Number.isSafeInteger(offset) && offset > 0 && encodeCursor(offset) === cursor ? offset : undefined;
 }
 
 function listCursors(messages: RpcMessage[]): Map<unknown, unknown> {
@@ -142,10 +142,10 @@ function withCacheFields(message: Record<string, unknown>): Record<string, unkno
   return { ...message, result: { ttlMs: SKILLS_CACHE_TTL_MS, cacheScope: SKILLS_CACHE_SCOPE, ...result } };
 }
 
-function rewriteMessage(message: unknown, cursors: Map<unknown, unknown>, cacheable: boolean): unknown {
+function rewriteMessage(message: unknown, cursors: Map<unknown, unknown>, cacheableIds: Set<unknown>): unknown {
   if (typeof message !== "object" || message === null) return message;
   const page = paginate(message as Record<string, unknown>, cursors);
-  return cacheable ? withCacheFields(page) : page;
+  return cacheableIds.has(page.id) ? withCacheFields(page) : page;
 }
 
 function rewriteJson(body: unknown, rewrite: (message: unknown) => unknown): unknown {
@@ -192,12 +192,15 @@ export async function skillsHttpMiddleware(c: Context, next: Next) {
   await next();
   if (!c.res.ok) return;
   const version = c.req.header("mcp-protocol-version");
-  const cacheable =
-    version !== undefined &&
-    version >= FIRST_CACHEABLE_PROTOCOL_VERSION &&
-    messages.some((message) => SKILL_METHODS.has(message.method as string));
+  const cacheableIds = new Set(
+    version !== undefined && version >= FIRST_CACHEABLE_PROTOCOL_VERSION
+      ? messages
+          .filter((message) => SKILL_METHODS.has(message.method as string) && message.id !== undefined)
+          .map((message) => message.id)
+      : [],
+  );
   const cursors = listCursors(messages);
-  if (cacheable || cursors.size > 0) {
-    c.res = await rewriteResponse(c.res, (message) => rewriteMessage(message, cursors, cacheable));
+  if (cacheableIds.size > 0 || cursors.size > 0) {
+    c.res = await rewriteResponse(c.res, (message) => rewriteMessage(message, cursors, cacheableIds));
   }
 }

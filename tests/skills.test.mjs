@@ -156,14 +156,19 @@ test("the drift check fails on a hand-edited skill", () => {
 });
 
 async function listAllSkills(version) {
-  const skills = [];
-  let cursor;
-  do {
-    const page = await rpc("skills/list", cursor === undefined ? {} : { cursor }, { version });
-    skills.push(...page.skills);
-    cursor = page.nextCursor;
-  } while (cursor !== undefined);
-  return skills;
+  const first = await rpc("skills/list", {}, { version });
+  assert.deepEqual(
+    first.skills.map((skill) => skill.frontmatter.name),
+    SKILLS.slice(0, 5),
+  );
+  assert.equal(typeof first.nextCursor, "string");
+  const second = await rpc("skills/list", { cursor: first.nextCursor }, { version });
+  assert.deepEqual(
+    second.skills.map((skill) => skill.frontmatter.name),
+    SKILLS.slice(5),
+  );
+  assert.equal(second.nextCursor, undefined);
+  return [...first.skills, ...second.skills];
 }
 
 for (const version of ["2025-06-18", MODERN]) {
@@ -300,9 +305,9 @@ test("stdio serves the skills from any working directory", async () => {
   const reply = JSON.parse(stdout.trim().split("\n")[0]);
   assert.deepEqual(
     reply.result.skills.map((skill) => skill.frontmatter.name),
-    SKILLS.slice(0, reply.result.skills.length),
+    SKILLS.slice(0, 5),
   );
-  assert.ok(reply.result.skills.length > 0 && reply.result.nextCursor !== undefined);
+  assert.equal(typeof reply.result.nextCursor, "string");
 });
 
 test("stdio answers a refused skill request with its own ID", async () => {
