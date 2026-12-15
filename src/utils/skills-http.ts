@@ -15,13 +15,14 @@ import {
   SKILL_METHODS,
   SKILL_URI_PREFIX,
   SKILLS_CACHE_SCOPE,
+  SKILLS_LIST_PAGE_SIZE,
   SKILLS_CACHE_TTL_MS,
 } from "../constants/skills.js";
 import { NOTRA_API_BASE } from "../notra-client.js";
 import { authenticateBearerToken, parseBearerToken } from "./auth.js";
 import { getMcpResourceUrl, getOAuthConfig } from "./oauth-config.js";
 
-type RpcMessage = { method?: unknown; params?: { uri?: unknown } };
+type RpcMessage = { id?: unknown; method?: unknown; params?: { uri?: unknown; cursor?: unknown } };
 
 const verifiedKeys = new Map<string, number>();
 
@@ -95,24 +96,69 @@ function invalidKeyResponse(): Response {
   });
 }
 
-function withCacheFields(message: unknown): unknown {
-  if (typeof message !== "object" || message === null) return message;
+function encodeCursor(offset: number): string {
+  return Buffer.from(String(offset)).toString("base64url");
+}
+
+function decodeCursor(cursor: unknown): number | undefined {
+  if (cursor === undefined) return 0;
+  if (typeof cursor !== "string") return undefined;
+  const offset = Number(Buffer.from(cursor, "base64url").toString("utf8"));
+  return Number.isSafeInteger(offset) && offset > 0 ? offset : undefined;
+}
+
+function listCursors(messages: RpcMessage[]): Map<unknown, unknown> {
+  return new Map(
+    messages
+      .filter((message) => message.method === "skills/list" && message.id !== undefined)
+      .map((message) => [message.id, message.params?.cursor]),
+  );
+}
+
+function paginate(message: Record<string, unknown>, cursors: Map<unknown, unknown>): Record<string, unknown> {
+  if (!cursors.has(message.id)) return message;
+  const result = message.result as { skills?: unknown } | undefined;
+  if (!Array.isArray(result?.skills)) return message;
+  const offset = decodeCursor(cursors.get(message.id));
+  if (offset === undefined || offset > result.skills.length) {
+    const { result: _result, ...rest } = message;
+    return { ...rest, error: { code: -32602, message: "Invalid cursor" } };
+  }
+  const end = offset + SKILLS_LIST_PAGE_SIZE;
+  const { nextCursor: _nextCursor, ...page } = result as Record<string, unknown>;
+  return {
+    ...message,
+    result: {
+      ...page,
+      skills: result.skills.slice(offset, end),
+      ...(end < result.skills.length && { nextCursor: encodeCursor(end) }),
+    },
+  };
+}
+
+function withCacheFields(message: Record<string, unknown>): Record<string, unknown> {
   const { result } = message as { result?: Record<string, unknown> };
   if (typeof result !== "object" || result === null) return message;
   return { ...message, result: { ttlMs: SKILLS_CACHE_TTL_MS, cacheScope: SKILLS_CACHE_SCOPE, ...result } };
 }
 
-/** Adds the `ttlMs` and `cacheScope` that SEP-2640 requires on 2026-07-28 and mcp-use leaves out. */
-async function addCacheFields(response: Response): Promise<Response> {
+function rewriteMessage(message: unknown, cursors: Map<unknown, unknown>, cacheable: boolean): unknown {
+  if (typeof message !== "object" || message === null) return message;
+  const page = paginate(message as Record<string, unknown>, cursors);
+  return cacheable ? withCacheFields(page) : page;
+}
+
+function rewriteJson(body: unknown, rewrite: (message: unknown) => unknown): unknown {
+  return Array.isArray(body) ? body.map(rewrite) : rewrite(body);
+}
+
+async function rewriteResponse(response: Response, rewrite: (message: unknown) => unknown): Promise<Response> {
   const body = await response.text();
   let text: string;
   try {
     text = response.headers.get("content-type")?.includes("text/event-stream")
-      ? body.replace(
-          /^data:(.*)$/gm,
-          (_line, data: string) => `data: ${JSON.stringify(withCacheFields(JSON.parse(data)))}`,
-        )
-      : JSON.stringify(withCacheFields(JSON.parse(body)));
+      ? body.replace(/^data:(.*)$/gm, (_line, data: string) => `data: ${JSON.stringify(rewrite(JSON.parse(data)))}`)
+      : JSON.stringify(rewriteJson(JSON.parse(body), rewrite));
   } catch {
     text = body;
   }
@@ -144,9 +190,14 @@ export async function skillsHttpMiddleware(c: Context, next: Next) {
   }
 
   await next();
+  if (!c.res.ok) return;
   const version = c.req.header("mcp-protocol-version");
-  const cacheable = messages.some((message) => SKILL_METHODS.has(message.method as string));
-  if (cacheable && version !== undefined && version >= FIRST_CACHEABLE_PROTOCOL_VERSION && c.res.ok) {
-    c.res = await addCacheFields(c.res);
+  const cacheable =
+    version !== undefined &&
+    version >= FIRST_CACHEABLE_PROTOCOL_VERSION &&
+    messages.some((message) => SKILL_METHODS.has(message.method as string));
+  const cursors = listCursors(messages);
+  if (cacheable || cursors.size > 0) {
+    c.res = await rewriteResponse(c.res, (message) => rewriteMessage(message, cursors, cacheable));
   }
 }

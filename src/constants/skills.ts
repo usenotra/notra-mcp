@@ -9,6 +9,8 @@ export const SKILL_METHODS: ReadonlySet<string> = new Set(["skills/list", "skill
 
 export const SKILL_URI_PREFIX = "skill://";
 
+export const SKILLS_LIST_PAGE_SIZE = 5;
+
 /** Skills change only on deploy. Private because reading them takes a verified key. */
 export const SKILLS_CACHE_TTL_MS = 5 * 60 * 1000;
 export const SKILLS_CACHE_SCOPE = "private";
