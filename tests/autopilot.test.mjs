@@ -98,6 +98,27 @@ const pitch = {
 const ruleId = `autopilot-rule-${"a".repeat(64)}`;
 const findingAction = { status: "proposed" };
 const manageRoutes = {
+  "GET /v1/autopilot/settings?options=slack&integrationId=slack-1&channelId=C123": {
+    projectId: "project-1",
+    canManage: true,
+    canResetOnboarding: false,
+    outreachAvailable: false,
+    settings: {
+      ...status.settings,
+      onboarded: true,
+      slackIntegrationId: "slack-1",
+      slackChannelId: "C123",
+      slackDirectMessage: false,
+    },
+    slack: {
+      integrations: [{ id: "slack-1", name: "Example" }],
+      integrationId: "slack-1",
+      channels: [{ id: "C123", name: "testing" }],
+      directMessage: "me",
+      broadcasts: ["here", "channel"],
+      members: [{ id: "U123", name: "Alex" }],
+    },
+  },
   "PATCH /v1/autopilot/settings": { success: true },
   "GET /v1/autopilot/findings?status=proposed&limit=5": { findings: [] },
   "GET /v1/autopilot/findings/finding-1": { finding },
@@ -348,6 +369,7 @@ async function assertScopedCall(tool, args, route, body, expected) {
 }
 
 const READ_ONLY_TOOLS = [
+  "get_autopilot_settings",
   "get_autopilot_brief",
   "get_autopilot_finding",
   "get_autopilot_run",
@@ -582,6 +604,39 @@ test("forwards status and run controls with the request's workspace and account 
 test("forwards settings, findings, rules, workflows, runs, the brief and outreach", async () => {
   const calls = [
     [
+      "get_autopilot_settings",
+      { options: "slack", integration_id: "slack-1", channel_id: "C123" },
+      "GET /v1/autopilot/settings?options=slack&integrationId=slack-1&channelId=C123",
+    ],
+    [
+      "update_autopilot_settings",
+      {
+        slack: { integration_id: "slack-1", channel_id: "me" },
+        daily_brief: true,
+        brief_hour: 12,
+        slack_brief_mentions: ["here"],
+      },
+      "PATCH /v1/autopilot/settings",
+      {
+        slack: { integrationId: "slack-1", channelId: "me" },
+        dailyBrief: true,
+        briefHour: 12,
+        slackBriefMentions: ["here"],
+      },
+    ],
+    [
+      "update_autopilot_settings",
+      { site_id: null, repository: { owner: "docs", name: "blog", branch: "main" }, slack: null },
+      "PATCH /v1/autopilot/settings",
+      { siteId: null, repository: { owner: "docs", name: "blog", branch: "main" }, slack: null },
+    ],
+    [
+      "update_autopilot_settings",
+      { reset_onboarding: true },
+      "PATCH /v1/autopilot/settings",
+      { resetOnboarding: true },
+    ],
+    [
       "update_autopilot_settings",
       { approvals: { posts: "auto" }, jobs: { refresh: false, outreach: true }, releaseFilters: { repositories: [] } },
       "PATCH /v1/autopilot/settings",
@@ -725,6 +780,10 @@ test("rejects invalid inputs before calling the API and reports an API permissio
     ["get_autopilot_status", { project_id: "  " }],
     ["get_autopilot_status", { projectId: "x".repeat(65) }],
     ["update_autopilot_settings", { project_id: "project-1" }],
+    ["get_autopilot_settings", { options: "schedule", channel_id: "C123" }],
+    ["update_autopilot_settings", { reset_onboarding: true, enabled: true }],
+    ["update_autopilot_settings", { slack: { integration_id: "slack-1", channel_id: "C123", channel_name: "forged" } }],
+    ["update_autopilot_settings", { repository: { owner: "docs", name: "../invalid", branch: "main" } }],
     ["run_autopilot", { kind: "bad-kind" }],
     ["stop_autopilot_run", { runId: "../escape" }],
     ["run_autopilot_workflow", {}],

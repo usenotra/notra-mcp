@@ -210,14 +210,14 @@ Workspace discovery, `list_settings`, `get_credits` and `submit_feedback` are in
 
 Measured on December 16, 2026 with the local HTTP server, no workspace pinned, and outreach disabled. Counts include the shared tools. Tokens use `o200k_base` on the entire uncompressed `tools/list` response (protocol 2025-06-18), not just descriptions. Clients may load tools lazily or omit fields.
 
-| Toolsets    | Tools |   Bytes | Tokens |
-| ----------- | ----: | ------: | -----: |
-| All         |   213 | 428,268 | 99,405 |
-| `core`      |    14 |  33,782 |  7,733 |
-| `geo`       |   116 | 230,069 | 54,029 |
-| `content`   |    78 | 157,835 | 36,058 |
-| `autopilot` |    28 |  51,936 | 12,032 |
-| `settings`  |     7 |  11,916 |  2,575 |
+| Toolsets    | Tools |   Bytes |  Tokens |
+| ----------- | ----: | ------: | ------: |
+| All         |   214 | 431,160 | 100,072 |
+| `core`      |    14 |  33,782 |   7,733 |
+| `geo`       |   116 | 230,069 |  54,029 |
+| `content`   |    78 | 157,835 |  36,058 |
+| `autopilot` |    29 |  54,828 |  12,699 |
+| `settings`  |     7 |  11,916 |   2,575 |
 
 ```bash
 NOTRA_MCP_TOOLSETS=autopilot npx -y @usenotra/mcp
@@ -271,11 +271,29 @@ Deploy the dashboard handler first, then the API and finally the MCP server. The
 
 If the workspace runs one Autopilot, leave out `project_id`. If it runs several, pass the chosen project's `id` as `project_id` on each project-specific call, including outreach pitches. Find the ID with `list_projects` (requires `projects.read`) or ask the user for it if the connection only has Autopilot permissions. The outreach mailbox is shared: disconnecting it affects the entire workspace even when you pass a project ID.
 
+Call `get_autopilot_settings` with `options: "slack"` for channels and the direct-message choice. Include `integration_id` and `channel_id` to list mention candidates. Use `options: "schedule"` for timezones and send hours, `"publishing"` for sites, repositories and authors, or `"usage"` for credits. Slack and publishing choices need an owner or admin using OAuth or an account API key.
+
+After confirming the change, pass the IDs to `update_autopilot_settings` and read the settings back:
+
+```json
+{
+  "project_id": "project_123",
+  "daily_brief": true,
+  "brief_hour": 11,
+  "slack": { "integration_id": "slack_123", "channel_id": "C123" },
+  "slack_brief_style": "single",
+  "slack_brief_mentions": ["U123"]
+}
+```
+
+`channel_id: "me"` opens a direct message and sends a welcome to the verified caller. `slack: null` clears the destination. Changing `timezone` affects the whole workspace. A selected `site_id` sets the publishing repository and folder; unlink it with `site_id: null` to supply your own. Only send `reset_onboarding: true` by itself (plus `project_id`), after confirming that the user wants to pause Autopilot and restart setup.
+
 Outreach pitch and mailbox tools are off by default. Set `NOTRA_MCP_ENABLE_OUTREACH=true` in the stdio process or HTTP server environment before starting it to expose them and allow changes to `jobs.outreach` through `update_autopilot_settings`. The flag changes the MCP interface only; it doesn't change existing Notra workspace settings or stop scheduled outreach.
 
 | Tool                             | Description                                                                                   |
 | -------------------------------- | --------------------------------------------------------------------------------------------- |
 | `get_autopilot_status`           | Inspect settings, active runs, open findings, custom workflows and standing rules             |
+| `get_autopilot_settings`         | Read current settings and discover Slack, publishing, schedule or usage options               |
 | `update_autopilot_settings`      | Change automations, approvals, the daily brief, reviewers, release filters and other settings |
 | `run_autopilot`                  | Start a full run or one built-in automation                                                   |
 | `stop_autopilot_run`             | Stop an active run without undoing completed work                                             |
