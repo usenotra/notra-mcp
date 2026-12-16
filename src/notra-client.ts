@@ -52,6 +52,7 @@ import type {
   UpdateBrandColorRequest,
   UpdateBrandIdentityRequest,
   UpdatePostRequest,
+  UpdatePostResponse,
   UpdateSkillRequest,
 } from "./types/api.js";
 import type { AuthContext } from "./types/auth.js";
@@ -751,8 +752,8 @@ export class NotraClient {
     );
   }
 
-  async updatePost(postId: string, body: UpdatePostRequest): Promise<PostWithSyncResponse> {
-    return this.request<PostWithSyncResponse, UpdatePostRequest>("PATCH", `/v1/posts/${encodeURIComponent(postId)}`, {
+  async updatePost(postId: string, body: UpdatePostRequest): Promise<UpdatePostResponse> {
+    return this.request<UpdatePostResponse, UpdatePostRequest>("PATCH", `/v1/posts/${encodeURIComponent(postId)}`, {
       body,
     });
   }

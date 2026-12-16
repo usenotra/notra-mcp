@@ -51,7 +51,16 @@ before(async () => {
     requests.push({ route, body });
     const routes = {
       "POST /v1/posts": [201, {}, { organization, post }],
-      "PATCH /v1/posts/post-1": [200, {}, { organization, post, githubSync: null, siteRemoval: null }],
+      "PATCH /v1/posts/post-1": [
+        200,
+        {},
+        {
+          organization,
+          post,
+          githubSync: null,
+          siteRemoval: body?.status === "draft" ? { pullRequestUrl: "https://github.com/acme/blog/pull/4" } : null,
+        },
+      ],
       "GET /v1/sites/site-1/publications/post-1": [200, {}, job("succeeded")],
     };
     const publish = route === "POST /v1/sites/site-1/publications" ? publishReplies.shift() : undefined;
@@ -171,6 +180,12 @@ test("publish_post_to_site retries a busy lock whose error body is not JSON", as
   const result = await callTool("publish_post_to_site", { siteId: "site-1", postId: "post-1", waitSeconds: 5 });
   assert.equal(result.structuredContent.status, "succeeded");
   assert.equal(routesCalled().length, 2);
+});
+
+test("update_post returns the removal pull request when a published post becomes a draft", async () => {
+  const result = await callTool("update_post", { post_id: "post-1", status: "draft" });
+  assert.equal(result.structuredContent.post.publishedAt, null);
+  assert.deepEqual(result.structuredContent.siteRemoval, { pullRequestUrl: "https://github.com/acme/blog/pull/4" });
 });
 
 test("update_post sends displayDate null to fall back to the publish date", async () => {
