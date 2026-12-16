@@ -11,6 +11,8 @@ import {
   deleteBrandColorSchema,
 } from "../schemas/brand-identity.js";
 import type { ToolRegistry } from "../types/server.js";
+import { page } from "../utils/pagination.js";
+import { pagedOutput } from "../schemas/pagination.js";
 import { shareJsonSchema } from "../utils/json-schema-cache.js";
 
 import type { NotraClient } from "../notra-client.js";
@@ -22,7 +24,7 @@ export function registerBrandIdentityTools(server: ToolRegistry, client: NotraCl
     {
       name: "list_brand_identities",
       description:
-        "List all brand identities in your organization. Returns brandIdentities (id, name, isDefault, websiteUrl, companyName, companyDescription, toneProfile, customTone, customInstructions, audience, language, timestamps) and the organization. Use an id as brandIdentityId in other tools.",
+        "Page through brand identities in your organization. Returns brandIdentities (id, name, isDefault, websiteUrl, companyName, companyDescription, toneProfile, customTone, customInstructions, audience, language, timestamps) and the organization. Use an id as brandIdentityId in other tools.",
       annotations: {
         title: "List Brand Identities",
         readOnlyHint: true,
@@ -31,9 +33,15 @@ export function registerBrandIdentityTools(server: ToolRegistry, client: NotraCl
         idempotentHint: true,
       },
       inputSchema: shareJsonSchema(listBrandIdentitiesSchema),
-      outputSchema: shareJsonSchema(apiOutputSchema("listBrandIdentities")),
+      outputSchema: shareJsonSchema(pagedOutput("listBrandIdentities")),
     },
-    () => handleError(() => client.listBrandIdentities()),
+    ({ limit, cursor }) =>
+      handleError(async () => {
+        const result = await client.listBrandIdentities();
+        result.brandIdentities.sort((a, b) => Number(b.isDefault) - Number(a.isDefault));
+        const { slice, metadata } = page(limit, cursor, result.brandIdentities);
+        return { ...result, brandIdentities: slice(result.brandIdentities), ...metadata };
+      }),
   );
 
   server.tool(
@@ -82,7 +90,7 @@ export function registerBrandIdentityTools(server: ToolRegistry, client: NotraCl
         readOnlyHint: false,
         openWorldHint: false,
         destructiveHint: true,
-        idempotentHint: true,
+        idempotentHint: false,
       },
       inputSchema: shareJsonSchema(deleteBrandIdentitySchema),
       outputSchema: shareJsonSchema(apiOutputSchema("deleteBrandIdentity")),
@@ -191,7 +199,7 @@ export function registerBrandIdentityTools(server: ToolRegistry, client: NotraCl
         readOnlyHint: false,
         openWorldHint: false,
         destructiveHint: true,
-        idempotentHint: true,
+        idempotentHint: false,
       },
       inputSchema: shareJsonSchema(deleteBrandColorSchema),
       outputSchema: shareJsonSchema(apiOutputSchema("deleteBrandColor")),

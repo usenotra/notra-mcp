@@ -31,6 +31,7 @@ export interface Post {
   contentType: ContentType;
   sourceMetadata?: SourceMetadata | null;
   status: "draft" | "published";
+  publishedAt: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -58,6 +59,7 @@ export interface PostSummary {
   imageUrl: string | null;
   contentType: ContentType;
   status: "draft" | "published";
+  publishedAt: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -436,6 +438,7 @@ type PublishDestination = "webflow" | "framer" | "custom";
 
 interface ScheduleCronConfig {
   frequency: ScheduleFrequency;
+  timezone?: string;
   hour: number;
   minute: number;
   dayOfWeek?: number;

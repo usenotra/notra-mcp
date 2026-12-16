@@ -83,7 +83,7 @@ export function registerGeoCompetitorTools(server: ToolRegistry, client: NotraCl
         readOnlyHint: false,
         openWorldHint: false,
         destructiveHint: true,
-        idempotentHint: true,
+        idempotentHint: false,
       },
       inputSchema: shareJsonSchema(deleteGeoCompetitorSchema),
       outputSchema: shareJsonSchema(deleteGeoCompetitorOutputSchema),

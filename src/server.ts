@@ -3,6 +3,9 @@ import type { HonoRequest } from "hono";
 import { MCPServer, registerSkills, registerViews } from "mcp-use";
 import type { OAuthAuthInfo } from "mcp-use/oauth";
 import { MCP_BASE_PATH } from "./constants/http.js";
+import { CORE_TOOLS } from "./constants/toolset.js";
+import { formatToolResult } from "./utils/tool-result.js";
+import { compactOutputSchema, withWriteReceipt } from "./utils/output-schema.js";
 import {
   serverInstructions,
   SERVER_DESCRIPTION,
@@ -179,6 +182,7 @@ export function createServer(options: CreateServerOptions = {}): NotraMcpServer 
 
   const client = new NotraClient(getRequestAuth);
   const toolOwners = new Map<string, Toolset | undefined>();
+  const writeTools = new Set<string>();
   const toolsets: [readonly Registrar[], Toolset | undefined][] = [
     [CONTENT_REGISTRARS, "content"],
     [GEO_REGISTRARS, "geo"],
@@ -204,7 +208,12 @@ export function createServer(options: CreateServerOptions = {}): NotraMcpServer 
     const registry: ToolRegistry = {
       tool: (definition, callback) => {
         toolOwners.set(definition.name, toolset);
-        return server.tool(snakeCaseTool(definition, allInputNames, allInputPaths), callback);
+        if (definition.annotations?.readOnlyHint === false) writeTools.add(definition.name);
+        const tool = snakeCaseTool(definition, allInputNames, allInputPaths);
+        if (tool.outputSchema && writeTools.has(tool.name)) {
+          return server.tool({ ...tool, outputSchema: withWriteReceipt(tool.outputSchema) }, callback);
+        }
+        return server.tool(tool, callback);
       },
     };
     for (const registrar of registrars) registrar(registry, client);
@@ -224,7 +233,7 @@ export function createServer(options: CreateServerOptions = {}): NotraMcpServer 
     if (!toolOwners.has(name)) return true;
     if (name === "list_workspaces" && getOrganizationScope() !== undefined) return false;
     const toolset = toolOwners.get(name);
-    return toolset === undefined || enabled.has(toolset);
+    return toolset === undefined || enabled.has(toolset) || (enabled.has("core") && CORE_TOOLS.has(name));
   };
 
   if (options.trackUsage) {
@@ -252,7 +261,11 @@ export function createServer(options: CreateServerOptions = {}): NotraMcpServer 
 
   server.use("mcp:tools/list", async (ctx, next) => {
     const enabled = getRequestToolsets() ?? requestToolsets(ctx.req);
-    return (await next()).filter((tool) => isVisible(tool.name, enabled));
+    const tools = (await next()).filter((tool) => isVisible(tool.name, enabled));
+    if (ctx.req?.query("schemas") === "full") return tools;
+    return tools.map((tool) =>
+      tool.outputSchema ? { ...tool, outputSchema: compactOutputSchema(tool.outputSchema) } : tool,
+    );
   });
 
   server.use("mcp:tools/call", async (ctx, next) => {
@@ -260,13 +273,23 @@ export function createServer(options: CreateServerOptions = {}): NotraMcpServer 
     if (!isVisible(ctx.params.name, enabled)) {
       return { isError: true, content: [{ type: "text", text: `Tool ${ctx.params.name} not found` }] };
     }
-    return runInRequestScope(
+    const result = await runInRequestScope(
       {
         auth: requestAuth(ctx.auth, ctx.req?.raw.headers),
         signal: ctx.req?.raw.signal,
         isToolVisible: (name) => toolOwners.has(name) && isVisible(name, enabled),
       },
       next,
+    );
+    const text = ctx.req?.query("text");
+    const knownClient = /\b(?:claude-code|claude-cli|codex(?:_cli_rs)?|chatgpt)\b/i.test(
+      ctx.req?.header("user-agent") ?? "",
+    );
+    return formatToolResult(
+      result,
+      ctx.params.name,
+      text === "summary" || (!text && knownClient),
+      writeTools.has(ctx.params.name),
     );
   });
 

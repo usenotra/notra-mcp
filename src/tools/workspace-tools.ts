@@ -59,7 +59,7 @@ export function registerGetCreditsTool(server: ToolRegistry, client: NotraClient
     {
       name: "get_credits",
       description:
-        "Show the workspace's AI credit balance, read-only. Generating posts, chats, Autopilot runs and GEO scans spend AI credits, so check it before starting expensive work. Returns organization and credits: remaining, granted and used this period in US cents, unlimited, overageAllowed and nextResetAt (ISO timestamp or null). credits is null when the workspace has no AI credits, for example when its plan includes AI usage. Works with any key of the workspace, whatever its scopes.",
+        "Check the workspace's AI credits before expensive work. Returns credits with remaining, granted and used in US cents, unlimited, overageAllowed and nextResetAt. For included AI without a credit wallet, returns plan and unlimited instead. Included quotas can be limited; separate features may still cost extra. Null means no balance or included plan was reported, not unlimited usage.",
       annotations: {
         title: "Get Credits",
         readOnlyHint: true,
@@ -71,7 +71,10 @@ export function registerGetCreditsTool(server: ToolRegistry, client: NotraClient
       outputSchema: shareJsonSchema(getCreditsOutputSchema),
     },
     async () => {
-      return handleError(() => client.getCredits());
+      return handleError(async () => {
+        const { organization, credits, includedAi } = await client.getCredits();
+        return { organization, credits: credits ?? includedAi ?? null };
+      });
     },
   );
 }

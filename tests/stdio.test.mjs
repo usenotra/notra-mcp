@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
 import { once } from "node:events";
+import { createServer } from "node:http";
 import { createInterface } from "node:readline";
 import { test } from "node:test";
 
@@ -73,22 +74,36 @@ test("stdio carries the 2026 request envelope through discovery, resource reads 
   assert.deepEqual(replies.get(4), {});
 });
 
-test("stdio drains the entire catalog at EOF and omits cancelled replies", () => {
+test("stdio drains the entire catalog at EOF and omits cancelled replies", async (t) => {
+  const api = createServer((req, res) => {
+    assert.equal(req.url, "/v1/me/workspaces");
+    res.writeHead(200).end("{}");
+  }).listen(0, "127.0.0.1");
+  t.after(() => api.close());
+  await once(api, "listening");
   const messages = [
     { id: 0, method: "tools/list" },
     { id: "cancel", method: "ping" },
     { method: "notifications/cancelled", params: { requestId: "cancel" } },
     { id: 2, method: "ping" },
   ];
-  const child = spawnSync(process.execPath, ["build/index.js"], {
-    env: { ...process.env, NOTRA_API_KEY: "synthetic", NOTRA_MCP_TOOLSETS: "", NOTRA_API_BASE: "http://127.0.0.1:1" },
-    input: messages.map((message) => JSON.stringify({ jsonrpc: "2.0", ...message })).join("\n") + "\n",
-    encoding: "utf8",
+  const child = spawn(process.execPath, ["build/index.js"], {
+    env: {
+      ...process.env,
+      NOTRA_API_KEY: "synthetic",
+      NOTRA_MCP_TOOLSETS: "",
+      NOTRA_API_BASE: `http://127.0.0.1:${api.address().port}`,
+    },
     timeout: 10000,
-    maxBuffer: 8 * 1024 * 1024,
   });
-  assert.equal(child.status, 0, child.stderr);
-  const replies = child.stdout
+  child.stdin.end(messages.map((message) => JSON.stringify({ jsonrpc: "2.0", ...message })).join("\n") + "\n");
+  let output = "";
+  child.stdout.setEncoding("utf8").on("data", (chunk) => {
+    output += chunk;
+  });
+  const [status] = await once(child, "close");
+  assert.equal(status, 0);
+  const replies = output
     .trim()
     .split("\n")
     .map((line) => JSON.parse(line));

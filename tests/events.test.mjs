@@ -25,6 +25,7 @@ let nextId = 1;
 
 before(async () => {
   upstream = createHttpServer((req, res) => {
+    if (req.method === "GET" && req.url === "/v1/me/workspaces") return res.writeHead(200).end("{}");
     requests.push(req.url);
     const found = req.method === "GET" && req.url.startsWith("/v1/events");
     res

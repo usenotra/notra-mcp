@@ -11,6 +11,8 @@ import {
   updateGeoContentGapSchema,
 } from "../schemas/geo-brief.js";
 import type { ToolRegistry } from "../types/server.js";
+import { page } from "../utils/pagination.js";
+import { pagedOutput } from "../schemas/pagination.js";
 import { shareJsonSchema } from "../utils/json-schema-cache.js";
 
 import type { NotraClient } from "../notra-client.js";
@@ -23,7 +25,7 @@ export function registerGeoBriefTools(server: ToolRegistry, client: NotraClient)
     {
       name: "list_geo_content_gaps",
       description:
-        "List GEO content gaps. promptGaps: at least half the engines answering in the last 30 days omitted the brand, even without competitors; won gaps with a brief stay listed. searchGaps: untracked queries, metrics and recommendations (engine is google or bing, absent means Google). Query page fields and Google-ranked page evidence are Google-only; a Bing recommendation can still match existing content. Use sourceKind search_console and the gap id to plan a brief for either engine. Also returns aiSearchGaps (web searches without a brand mention or citation), hasScanData, snapshotReady and the organization.",
+        "Page through GEO content gaps. The limit applies per gap type, totalCount sums all types. promptGaps: at least half the engines answering in the last 30 days omitted the brand, even without competitors; won gaps with a brief stay listed. searchGaps: untracked queries, metrics and recommendations (engine is google or bing, absent means Google). Query page fields and Google-ranked page evidence are Google-only; a Bing recommendation can still match existing content. Use sourceKind search_console and the gap id to plan a brief for either engine. Also returns aiSearchGaps (web searches without a brand mention or citation), hasScanData, snapshotReady and the organization.",
       annotations: {
         title: "List GEO Content Gaps",
         readOnlyHint: true,
@@ -32,9 +34,21 @@ export function registerGeoBriefTools(server: ToolRegistry, client: NotraClient)
         idempotentHint: true,
       },
       inputSchema: shareJsonSchema(listGeoContentGapsSchema),
-      outputSchema: shareJsonSchema(apiOutputSchema("listGeoContentGaps")),
+      outputSchema: shareJsonSchema(pagedOutput("listGeoContentGaps")),
     },
-    ({ projectId }) => handleError(() => client.listGeoContentGaps(projectId)),
+    ({ projectId, limit, cursor }) =>
+      handleError(async () => {
+        const result = await client.listGeoContentGaps(projectId);
+        const { promptGaps, searchGaps, aiSearchGaps } = result;
+        const { slice, metadata } = page(limit, cursor, promptGaps, searchGaps, aiSearchGaps);
+        return {
+          ...result,
+          promptGaps: slice(promptGaps),
+          searchGaps: slice(searchGaps),
+          aiSearchGaps: slice(aiSearchGaps),
+          ...metadata,
+        };
+      }),
   );
 
   server.tool(

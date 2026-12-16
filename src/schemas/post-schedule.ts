@@ -1,5 +1,10 @@
 import * as z from "zod";
 import { geoResourceIdSchema } from "./geo-fields.js";
+import { apiObjectOutputSchema } from "../utils/output-schema.js";
+
+export const postScheduleOutput = apiObjectOutputSchema("getPostSchedule").extend({
+  unavailable: z.literal("not_scheduled").nullable(),
+});
 
 export const postScheduleParamsSchema = z.object({
   postId: geoResourceIdSchema.describe("The existing post ID (see list_posts)"),
@@ -38,6 +43,11 @@ export const schedulePostRequestSchema = z.object({
           repositoryId: geoResourceIdSchema.describe(
             "GitHub integration ID from list_integrations; blog posts and changelogs only",
           ),
+          siteId: geoResourceIdSchema
+            .optional()
+            .describe(
+              "Site ID from list_sites for this repository. Select it when several Sites share the repository and the post has no previous Site.",
+            ),
           merge: z
             .boolean()
             .optional()

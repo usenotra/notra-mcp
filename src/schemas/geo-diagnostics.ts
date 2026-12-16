@@ -1,4 +1,6 @@
 import * as z from "zod";
+import { pageInput } from "./pagination.js";
+import { visibilityEnginesSchema } from "./geo-visibility.js";
 import { GEO_SENTIMENT_LABELS } from "../constants/geo.js";
 import { apiObjectOutputSchema, apiResponsePropertySchema } from "../utils/output-schema.js";
 import { trafficClassificationSchema } from "./geo-traffic.js";
@@ -6,6 +8,7 @@ import { geoResourceIdSchema, geoWindowShape, projectIdSchema } from "./geo-fiel
 
 export const getGeoSnapshotSchema = z.object({
   projectId: projectIdSchema,
+  limit: z.int().min(1).max(5).default(2).describe("Top items per diagnostic section, 1–5. Defaults to 2."),
   ...geoWindowShape,
 });
 
@@ -70,7 +73,7 @@ export const listGeoShelfSourcesSchema = z.object({
     .max(100_000)
     .default(0)
     .describe("Sources to skip. Pass nextOffset from the previous page; omit for the first page."),
-  limit: z.number().int().min(1).max(100).default(20).describe("Number of sources per page"),
+  limit: z.number().int().min(1).max(100).default(10).describe("Sources per page. Defaults to 10."),
 });
 
 const shelfEntryIdSchema = z
@@ -214,7 +217,7 @@ export const listCitedSourceScoresSchema = z.object({
     .describe(
       "Sort order, highest first. opportunity_score ranks what to work on first; score (the default) ranks how consistently answers cite a domain.",
     ),
-  limit: z.number().int().min(1).max(200).optional().describe("Domains to return, up to 200. Defaults to 50."),
+  ...pageInput,
   urlLimit: z
     .number()
     .int()
@@ -238,7 +241,7 @@ export const geoSnapshotOutputSchema = z.object({
     visibility: z.number(),
     visibilityRate: z.number(),
     avgPosition: z.number().nullable(),
-    engines: apiResponsePropertySchema("getGeoVisibilityOverview", "engines"),
+    engines: visibilityEnginesSchema,
   }),
   sentiment: apiResponsePropertySchema("getGeoSentiment", "summary").nullable(),
   changes: apiResponsePropertySchema("listGeoChanges", "summary").nullable(),

@@ -54,7 +54,11 @@ test("initialize describes only tools in this connection, even on concurrent req
   assert.equal((await rpc("initialize", init, "?toolsets=typo")).error.code, -32602);
 });
 
-test("tool discovery names confirmations, author lookup and the Search Console handoff", async () => {
+test("tool discovery names confirmations, author lookup and the Search Console handoff", async (t) => {
+  t.mock.method(globalThis, "fetch", async (url) => {
+    assert.equal(url, `${base}/v1/me/workspaces`);
+    return Response.json({});
+  });
   const {
     result: { tools },
   } = await rpc("tools/list");

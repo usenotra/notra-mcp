@@ -72,6 +72,7 @@ const totals = Object.fromEntries(
 before(
   async () => {
     api = createServer(async (req, res) => {
+      if (req.method === "GET" && req.url === "/v1/me/workspaces") return res.writeHead(200).end("{}");
       const requestUrl = new URL(req.url, "http://localhost");
       const path = requestUrl.pathname;
       apiRequests.push(requestUrl);
@@ -493,7 +494,10 @@ test("MCP reporting status distinguishes configuration and activity in the selec
 test("classification counts requests, including humans and unknowns, across the overview and snapshot", async () => {
   const expected = { totalRequests: 20, unknownRequests: 15, classifiedShare: 0.25 };
   assert.deepEqual((await call("get_geo_traffic_overview", "active")).classification, expected);
-  assert.deepEqual((await call("get_geo_snapshot", "active")).traffic.classification, expected);
+  const snapshot = await call("get_geo_snapshot", "active");
+  assert.deepEqual(snapshot.traffic.classification, expected);
+  assert.deepEqual(snapshot.window, { days: 30 });
+  assert.ok(snapshot.recommendedNextActions.some((item) => item.arguments?.project_id === "active"));
   assert.deepEqual((await call("get_geo_traffic_overview", "empty")).classification, {
     totalRequests: 0,
     unknownRequests: 0,

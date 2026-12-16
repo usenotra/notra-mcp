@@ -1,6 +1,11 @@
 import type { ToolRegistry } from "../types/server.js";
 import type { NotraClient } from "../notra-client.js";
-import { cancelPostScheduleSchema, postScheduleParamsSchema, schedulePostSchema } from "../schemas/post-schedule.js";
+import {
+  cancelPostScheduleSchema,
+  postScheduleOutput,
+  postScheduleParamsSchema,
+  schedulePostSchema,
+} from "../schemas/post-schedule.js";
 import { shareJsonSchema } from "../utils/json-schema-cache.js";
 import { handleError } from "../utils/mcp.js";
 import { apiOutputSchema } from "../utils/output-schema.js";
@@ -19,9 +24,13 @@ export function registerPostScheduleTools(server: ToolRegistry, client: NotraCli
         idempotentHint: true,
       },
       inputSchema: shareJsonSchema(postScheduleParamsSchema),
-      outputSchema: shareJsonSchema(apiOutputSchema("getPostSchedule")),
+      outputSchema: shareJsonSchema(postScheduleOutput),
     },
-    ({ postId }) => handleError(() => client.getPostSchedule(postId)),
+    ({ postId }) =>
+      handleError(async () => {
+        const result = await client.getPostSchedule(postId);
+        return { ...result, unavailable: result.schedule ? null : "not_scheduled" };
+      }),
   );
 
   server.tool(

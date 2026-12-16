@@ -5,6 +5,8 @@ import {
   listGithubActivitySchema,
 } from "../schemas/integration.js";
 import type { ToolRegistry } from "../types/server.js";
+import { page } from "../utils/pagination.js";
+import { pagedOutput } from "../schemas/pagination.js";
 import { shareJsonSchema } from "../utils/json-schema-cache.js";
 
 import type { NotraClient } from "../notra-client.js";
@@ -34,7 +36,7 @@ export function registerIntegrationTools(server: ToolRegistry, client: NotraClie
     {
       name: "list_github_activity",
       description:
-        "List what shipped in a connected GitHub repository: pull requests merged into the default branch (default), commits on it, or published releases, within a time window (default: last 7 days). Compact by default: each body is a short excerpt; pass detail full for whole descriptions, and search to keep only items whose title, body or labels contain a word. Returns integration (the repository read), type, since and until (the window used), items (ref, title, body, labels, author, url, occurredAt), pagination (page, nextPage) and the organization. Every item includes a labels array with the pull request’s label names. It is empty for commits and releases. Use it to decide what to write about, then write the post yourself with create_post, or let Notra draft it with generate_post. Reads GitHub live; follow pagination.nextPage until it is null, since a page can hold fewer items than the page size.",
+        "List what shipped in a connected GitHub repository: pull requests merged into the default branch (default), commits on it, or published releases, within a time window (default: last 7 days). With detail summary (the default), each body is a short excerpt; pass detail full for whole descriptions, and search to keep only items whose title, body or labels contain a word. Returns integration (the repository read), type, since and until (the window used), items (ref, title, body, labels, author, url, occurredAt), pagination (page, nextPage) and the organization. Every item includes a labels array with the pull request’s label names. It is empty for commits and releases. Use it to decide what to write about, then write the post yourself with create_post, or let Notra draft it with generate_post. Reads GitHub live; first exhaust nextCursor within this GitHub page (totalCount is for this page), then use pagination.nextPage with no cursor until it is null.",
       annotations: {
         title: "List GitHub Activity",
         readOnlyHint: true,
@@ -43,10 +45,14 @@ export function registerIntegrationTools(server: ToolRegistry, client: NotraClie
         idempotentHint: true,
       },
       inputSchema: shareJsonSchema(listGithubActivitySchema),
-      outputSchema: shareJsonSchema(apiOutputSchema("getGitHubActivity")),
+      outputSchema: shareJsonSchema(pagedOutput("getGitHubActivity")),
     },
-    ({ integrationId, detail, ...params }) =>
-      handleError(() => client.listGithubActivity(integrationId, { ...params, detail: detail ?? "summary" })),
+    ({ integrationId, detail, limit, cursor, ...params }) =>
+      handleError(async () => {
+        const result = await client.listGithubActivity(integrationId, { ...params, detail: detail ?? "summary" });
+        const { slice, metadata } = page(limit, cursor, result.items);
+        return { ...result, items: slice(result.items), ...metadata };
+      }),
   );
 
   server.tool(
@@ -78,7 +84,7 @@ export function registerIntegrationTools(server: ToolRegistry, client: NotraClie
         readOnlyHint: false,
         openWorldHint: false,
         destructiveHint: true,
-        idempotentHint: true,
+        idempotentHint: false,
       },
       inputSchema: shareJsonSchema(deleteIntegrationSchema),
       outputSchema: shareJsonSchema(apiOutputSchema("deleteIntegration")),

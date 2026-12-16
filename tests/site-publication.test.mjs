@@ -110,6 +110,7 @@ test("publish_post_to_site queues once, then follows the job to its pull request
   const calls = [];
   let reads = 0;
   const api = createServer((req, res) => {
+    if (req.method === "GET" && req.url === "/v1/me/workspaces") return res.writeHead(200).end("{}");
     calls.push(`${req.method} ${req.url}`);
     res.setHeader("content-type", "application/json");
     if (req.method === "POST" && req.url === "/v1/sites/site_1/publications") {
