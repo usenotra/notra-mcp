@@ -43,6 +43,11 @@ export const schedulePostRequestSchema = z.object({
           repositoryId: geoResourceIdSchema.describe(
             "GitHub integration ID from list_integrations; blog posts and changelogs only",
           ),
+          siteId: geoResourceIdSchema
+            .optional()
+            .describe(
+              "Site ID from list_sites for this repository. Select it when several Sites share the repository and the post has no previous Site.",
+            ),
           merge: z
             .boolean()
             .optional()

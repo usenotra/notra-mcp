@@ -212,10 +212,10 @@ Measured on December 16, 2026 with the local HTTP server, no workspace pinned, a
 
 | Toolsets    | Tools |   Bytes | Tokens |
 | ----------- | ----: | ------: | -----: |
-| All         |   213 | 422,905 | 98,109 |
+| All         |   213 | 423,128 | 98,165 |
 | `core`      |    14 |  33,698 |  7,709 |
 | `geo`       |   116 | 229,901 | 53,988 |
-| `content`   |    78 | 157,344 | 35,936 |
+| `content`   |    78 | 157,567 | 35,992 |
 | `autopilot` |    27 |  45,657 | 10,510 |
 | `settings`  |     7 |  11,891 |  2,565 |
 
@@ -331,7 +331,7 @@ Use OAuth, an account API key with a selected workspace, or an organization API 
 
 To turn a pull request into a post, call `generate_post` with `pull_request` (`owner`, `repo`, `number`) and optionally a `brief`, poll `get_post_generation_status` for the `postId`, then call `create_post_pull_request` to open a draft pull request with the post. It opens in the repository the post was generated from; when several repositories could take the post, pass `integration_id` from `list_integrations`. Calling it again updates that pull request. A `brief` also works on its own to say what a post from recent activity should cover.
 
-Post publishing schedules are separate from the content-generation schedules below. `schedule_post` requires an ISO 8601 `scheduled_at` timestamp, accepts an optional IANA `time_zone` (default `UTC`), and supports at most two external destinations. GitHub destinations use `repository_id` from `list_integrations` and an optional `merge` flag (default `true`); social destinations use a connected X or LinkedIn `account_id`. Omitting destinations schedules publishing in Notra only.
+Post publishing schedules are separate from the content-generation schedules below. `schedule_post` requires an ISO 8601 `scheduled_at` timestamp, accepts an optional IANA `time_zone` (default `UTC`), and supports at most two external destinations. GitHub destinations use `repository_id` from `list_integrations` and an optional `merge` flag (default `false`). Pass `site_id` from `list_sites` when multiple Sites share the repository and the post has no previous Site. Social destinations use a connected X or LinkedIn `account_id`. Omitting destinations schedules publishing in Notra only.
 
 ### Sites
 

@@ -36,6 +36,30 @@ async function rpc(method, params, query = "", agent = "test") {
 
 const call = (name, args, ...options) => rpc("tools/call", { name, arguments: args }, ...options);
 
+test("schedule_post forwards the selected GitHub site without changing merge behavior", async (t) => {
+  const requests = [];
+  t.mock.method(globalThis, "fetch", async (url, init) => {
+    requests.push([init.method, new URL(url).pathname, JSON.parse(init.body)]);
+    return Response.json({ organization, schedule: null });
+  });
+  const scheduled_at = "2027-01-01T08:30:00Z";
+  const destination = { destination: "github", repository_id: "int_1" };
+  const schedule = (fields) =>
+    call("schedule_post", { post_id: "post_1", scheduled_at, destinations: [{ ...destination, ...fields }] });
+  await schedule({ site_id: "site_1" });
+  await schedule({});
+  assert.equal((await schedule({ site_id: "bad/id" })).isError, true);
+  const expected = { destination: "github", repositoryId: "int_1" };
+  assert.deepEqual(requests, [
+    [
+      "POST",
+      "/v1/posts/post_1/schedule",
+      { scheduledAt: scheduled_at, destinations: [{ ...expected, siteId: "site_1" }] },
+    ],
+    ["POST", "/v1/posts/post_1/schedule", { scheduledAt: scheduled_at, destinations: [expected] }],
+  ]);
+});
+
 test("list_posts preserves publication timestamps, draft nulls and older API responses", async (t) => {
   const date = "2026-12-10T11:30:00.000Z";
   const base = {
