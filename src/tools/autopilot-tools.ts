@@ -22,6 +22,7 @@ import {
   stopAutopilotRunSchema,
   updateAutopilotSettingsSchema,
   updateAutopilotSettingsWithoutOutreachSchema,
+  writeAutopilotFindingSchema,
 } from "../schemas/autopilot.js";
 import type { ToolRegistry } from "../types/server.js";
 import { shareJsonSchema } from "../utils/json-schema-cache.js";
@@ -30,6 +31,8 @@ import { apiOutputSchema } from "../utils/output-schema.js";
 
 const READ = `Requires autopilot.read, through OAuth, an account API key with a selected workspace, or an organization API key; an organization key sees canManage false. ${AUTOPILOT_PROJECT}`;
 const WRITE = `Requires a workspace owner or admin, through OAuth or an account API key with a selected workspace, and autopilot.write; organization API keys are refused. ${AUTOPILOT_PROJECT}`;
+const DRAFT_ONLY =
+  "If the item has a destinationNotice, no blog/GitHub destination is connected: show it and ask the user. Pass draftOnly true only when the user explicitly asks to write a new idea as a Notra draft.";
 /** Without the outreach opt-in, pitches stay out of what the approval tools read. */
 function withoutPitches(items: unknown) {
   return Array.isArray(items)
@@ -161,7 +164,7 @@ export function registerAutopilotTools(server: ToolRegistry, client: NotraClient
   server.tool(
     {
       name: "write_autopilot_finding",
-      description: `Write a suggested idea now instead of waiting for the daily run. Uses AI credits and opens a pull request. Get explicit user confirmation first. ${WRITE}`,
+      description: `Write a suggested idea now instead of waiting for the daily run. Uses AI credits. ${DRAFT_ONLY} Get explicit user confirmation first. ${WRITE}`,
       annotations: {
         title: "Write Autopilot Finding",
         readOnlyHint: false,
@@ -169,10 +172,11 @@ export function registerAutopilotTools(server: ToolRegistry, client: NotraClient
         destructiveHint: false,
         idempotentHint: false,
       },
-      inputSchema: shareJsonSchema(autopilotFindingSchema),
+      inputSchema: shareJsonSchema(writeAutopilotFindingSchema),
       outputSchema: shareJsonSchema(apiOutputSchema("writeAutopilotFinding")),
     },
-    ({ projectId, findingId }) => handleError(() => client.writeAutopilotFinding(findingId, projectId)),
+    ({ projectId, findingId, draftOnly }) =>
+      handleError(() => client.writeAutopilotFinding(findingId, projectId, draftOnly)),
   );
 
   server.tool(
@@ -374,7 +378,7 @@ export function registerAutopilotTools(server: ToolRegistry, client: NotraClient
   server.tool(
     {
       name: "approve_autopilot_item",
-      description: `Approve one item exactly as its button in the daily brief does. merge: merges the pull request, which publishes it on the live site. write: writes the idea, using AI credits. publish: publishes the draft in Notra. open_pull_request: opens a pull request from the draft.${outreachEnabled ? " send: sends the outreach pitch shown in list_autopilot_approvals at the recipient's next weekday morning; pass its pitch.version." : ""} Pass the action you read; the call is refused with 409 when the item changed since, so read it again then. One item per call. Get explicit user confirmation for each item first. ${WRITE}`,
+      description: `Approve one item exactly as its button in the daily brief does. merge: merges the pull request, which publishes it on the live site. write: writes the idea, using AI credits. ${DRAFT_ONLY} This option is only valid for write. publish: an existing Notra draft without a blog; it's refused until the user connects one, so read the item again after that. open_pull_request: opens a pull request from the draft.${outreachEnabled ? " send: sends the outreach pitch shown in list_autopilot_approvals at the recipient's next weekday morning; pass its pitch.version." : ""} Pass the action you read; the call is refused with 409 when the item changed since, so read it again then. One item per call. Get explicit user confirmation for each item first. ${WRITE}`,
       annotations: {
         title: "Approve Autopilot Item",
         readOnlyHint: false,

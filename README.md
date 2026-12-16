@@ -212,11 +212,11 @@ Measured on December 16, 2026 with the local HTTP server, no workspace pinned, a
 
 | Toolsets    | Tools |   Bytes | Tokens |
 | ----------- | ----: | ------: | -----: |
-| All         |   213 | 428,268 | 99,405 |
+| All         |   213 | 429,229 | 99,612 |
 | `core`      |    14 |  33,782 |  7,733 |
 | `geo`       |   116 | 230,069 | 54,029 |
 | `content`   |    78 | 157,835 | 36,058 |
-| `autopilot` |    28 |  51,936 | 12,032 |
+| `autopilot` |    28 |  52,897 | 12,239 |
 | `settings`  |     7 |  11,916 |  2,575 |
 
 ```bash
@@ -270,6 +270,8 @@ Deploy the dashboard handler first, then the API and finally the MCP server. The
 ### Autopilot
 
 If the workspace runs one Autopilot, leave out `project_id`. If it runs several, pass the chosen project's `id` as `project_id` on each project-specific call, including outreach pitches. Find the ID with `list_projects` (requires `projects.read`) or ask the user for it if the connection only has Autopilot permissions. The outreach mailbox is shared: disconnecting it affects the entire workspace even when you pass a project ID.
+
+An item with a `destinationNotice` has no blog or GitHub destination connected. Show the notice and ask whether the user wants a Notra draft. Only after they explicitly choose a draft, pass `draft_only: true` to `write_autopilot_finding` or to `approve_autopilot_item` with `action: "write"`. Otherwise omit the flag. A missing destination isn't consent to draft.
 
 Outreach pitch and mailbox tools are off by default. Set `NOTRA_MCP_ENABLE_OUTREACH=true` in the stdio process or HTTP server environment before starting it to expose them and allow changes to `jobs.outreach` through `update_autopilot_settings`. The flag changes the MCP interface only; it doesn't change existing Notra workspace settings or stop scheduled outreach.
 
