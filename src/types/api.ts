@@ -438,6 +438,7 @@ type PublishDestination = "webflow" | "framer" | "custom";
 
 interface ScheduleCronConfig {
   frequency: ScheduleFrequency;
+  timezone?: string;
   hour: number;
   minute: number;
   dayOfWeek?: number;

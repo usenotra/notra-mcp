@@ -366,6 +366,13 @@ test("large successful writes return a receipt instead of inviting a duplicate r
   assert.equal(result.structuredContent.truncated, true);
   assert.equal(result.structuredContent.id, "saved");
   assert.equal(result.structuredContent.name, "example");
+  const brief = formatToolResult(
+    { content: [], structuredContent: { briefId: "brief-1", runId: null, brief: { content } } },
+    "plan_geo_content_brief",
+    true,
+    true,
+  );
+  assert.equal(brief.structuredContent.id, "brief-1");
 });
 
 test("core snapshots hand off unavailable next actions without suggesting hidden calls", async (t) => {

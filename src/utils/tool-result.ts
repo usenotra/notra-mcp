@@ -27,12 +27,22 @@ export function formatToolResult(
 
   if (isWrite && !result.isError && result.resultType !== "input_required") {
     const data = result.structuredContent as Record<string, unknown> | undefined;
-    const record = (data?.post ?? data?.skill ?? data) as Record<string, unknown> | undefined;
-    const id = record?.id ?? record?.runId ?? record?.jobId;
+    const record = (data?.post ?? data?.skill ?? data?.brief ?? data?.job ?? data) as
+      Record<string, unknown> | undefined;
+    const id =
+      record?.id ??
+      data?.briefId ??
+      data?.runId ??
+      data?.jobId ??
+      data?.scanId ??
+      data?.queuedScanId ??
+      data?.reportId ??
+      data?.findingId ??
+      data?.postId;
     const receipt = {
       completed: true,
       truncated: true,
-      message: `${name} succeeded. Result truncated; read the saved record instead of retrying.`,
+      message: `${name} succeeded. Result truncated; verify the change instead of retrying.`,
       id: typeof id === "string" && id.length <= 512 ? id : undefined,
       name: typeof record?.name === "string" && record.name.length <= 512 ? record.name : undefined,
     };

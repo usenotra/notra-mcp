@@ -212,10 +212,10 @@ Measured on December 16, 2026 with the local HTTP server, no workspace pinned, a
 
 | Toolsets    | Tools |   Bytes | Tokens |
 | ----------- | ----: | ------: | -----: |
-| All         |   213 | 423,128 | 98,165 |
+| All         |   213 | 423,340 | 98,213 |
 | `core`      |    14 |  33,698 |  7,709 |
 | `geo`       |   116 | 229,901 | 53,988 |
-| `content`   |    78 | 157,567 | 35,992 |
+| `content`   |    78 | 157,779 | 36,040 |
 | `autopilot` |    27 |  45,657 | 10,510 |
 | `settings`  |     7 |  11,891 |  2,565 |
 
