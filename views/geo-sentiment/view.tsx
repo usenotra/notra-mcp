@@ -1,5 +1,5 @@
 import { SplitBar, TimeChart } from "../shared/charts";
-import { formatCount, formatPercent } from "../shared/format";
+import { formatPercent, plural } from "../shared/format";
 import { engineFamily, isAnswerEngine } from "../shared/engines";
 import { Card, Kpis, NotraView } from "../shared/layout";
 import { SENTIMENT } from "../shared/palette";
@@ -68,9 +68,10 @@ export default function GeoSentiment() {
   return (
     <NotraView<Output>
       title="Brand sentiment"
-      subtitle={(output) => `${formatCount(output.summary.mentions)} mentions classified`}
+      subtitle={(output) => `${plural(output.summary.mentions, "mention")} classified`}
       isEmpty={(output) => !output.configured || output.summary.mentions === 0}
       emptyMessage="No classified mentions yet."
+      emptyHint="Sentiment appears once answer engines mention your brand."
     >
       {(output, theme) => {
         const points = [...output.points].sort((a, b) => a.day.localeCompare(b.day));
@@ -89,6 +90,7 @@ export default function GeoSentiment() {
                   value: output.summary.score === null ? "–" : `${Math.round(output.summary.score)}/100`,
                   current: output.summary.score ?? undefined,
                   previous: previous?.score,
+                  points: true,
                 },
                 { label: "Positive", value: formatPercent(output.summary.positiveShare) },
                 { label: "Negative", value: formatPercent(output.summary.negativeShare) },
@@ -100,6 +102,7 @@ export default function GeoSentiment() {
                 days={points.map((point) => point.day)}
                 variant="bar"
                 stacked
+                label="Mentions per day by sentiment"
                 series={parts(output.summary).map((part) => ({
                   key: part.label,
                   label: part.label,
@@ -108,19 +111,28 @@ export default function GeoSentiment() {
                 }))}
               />
             </Card>
-            <Card title="By engine">
-              <div className="nv-list">
+            <Card title="By engine" readout="Score /100">
+              <ul className="nv-list" aria-label="Sentiment score per engine">
                 {groupEngines(output.engines.filter((engine) => isAnswerEngine(engine.engine)))
-                  .filter((engine) => engine.score !== null)
+                  .filter((engine) => engine.mentions > 0)
                   .sort((a, b) => b.mentions - a.mentions)
                   .map((engine) => (
-                    <div className="nv-row" key={engine.engine}>
-                      <span className="nv-row-label">{engine.engine}</span>
+                    <li className="nv-row" key={engine.engine}>
+                      <span className="nv-row-label" title={engine.engine}>
+                        {engine.engine}
+                      </span>
                       <SplitBar parts={parts(engine)} />
-                      <span className="nv-row-value">{engine.score === null ? "–" : Math.round(engine.score)}</span>
-                    </div>
+                      <span
+                        className="nv-row-value"
+                        title={
+                          engine.score === null ? "Not enough classified mentions for a score" : "Score out of 100"
+                        }
+                      >
+                        {engine.score === null ? "–" : Math.round(engine.score)}
+                      </span>
+                    </li>
                   ))}
-              </div>
+              </ul>
             </Card>
           </>
         );

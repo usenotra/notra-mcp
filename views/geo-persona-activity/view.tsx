@@ -1,5 +1,5 @@
 import { TimeChart } from "../shared/charts";
-import { sortedDays, formatPercent } from "../shared/format";
+import { formatPercent, formatPeriod, plural, sortedDays } from "../shared/format";
 import { Card, NotraView } from "../shared/layout";
 import { seriesColor } from "../shared/palette";
 
@@ -14,9 +14,17 @@ export default function GeoPersonaActivity() {
   return (
     <NotraView<Output>
       title="Persona mention rate"
-      subtitle={(output) => `${new Set(output.points.map((point) => point.personaId)).size} personas`}
+      subtitle={(output) =>
+        [
+          plural(new Set(output.points.map((point) => point.personaId)).size, "persona"),
+          formatPeriod(sortedDays(output.points.map((point) => point.day))),
+        ]
+          .filter(Boolean)
+          .join(" · ")
+      }
       isEmpty={(output) => output.points.length === 0}
       emptyMessage="No persona runs in this period yet."
+      emptyHint="Personas run on the next scan after they are enabled."
     >
       {(output, theme) => {
         const days = sortedDays(output.points.map((point) => point.day));
@@ -30,14 +38,20 @@ export default function GeoPersonaActivity() {
           });
           return {
             key: persona,
-            label: names.get(persona) ?? `Persona ${persona.slice(0, 8)}`,
+            label: names.get(persona) || `Persona ${index + 1}`,
             color: seriesColor(index, theme),
             values,
           };
         });
         return (
           <Card title="Mention rate per day">
-            <TimeChart days={days} series={series} variant="line" format={(value) => formatPercent(value)} />
+            <TimeChart
+              days={days}
+              series={series}
+              variant="line"
+              label="Mention rate per persona per day"
+              format={(value) => formatPercent(value)}
+            />
           </Card>
         );
       }}

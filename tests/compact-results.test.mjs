@@ -207,6 +207,27 @@ test("the cap counts encoded bytes, not JS characters, and covers metadata and e
   }
 });
 
+test("a result that only fits as structuredContent drops the duplicate JSON text instead of failing", async (t) => {
+  const points = Array.from({ length: 700 }, (_, index) => ({
+    day: `2026-01-${String((index % 30) + 1).padStart(2, "0")}`,
+    engine: `engine-${index % 23}`,
+    checks: 10,
+    mentions: 3,
+    citations: 1,
+    visibility: 3,
+    avgPosition: 2.5,
+  }));
+  t.mock.method(globalThis, "fetch", async () => Response.json({ organization, configured: true, points }));
+  const result = await call("get_geo_visibility_timeseries", { project_id: "p" });
+  assert.equal(result.isError, undefined);
+  assert.equal(result.structuredContent.points.length, 700);
+  assert.match(
+    result.content[0].text,
+    /^get_geo_visibility_timeseries: configured: true, points: 700\..*left out to fit/,
+  );
+  assert.ok(Buffer.byteLength(JSON.stringify(result)) <= 96 * 1024);
+});
+
 test("overview labels retired engines and does not narrow a specific scan", async (t) => {
   const requests = [];
   t.mock.method(globalThis, "fetch", async (url) => {

@@ -88,6 +88,12 @@ export function registerGeoVisibilityTools(server: ToolRegistry, client: NotraCl
       },
       inputSchema: shareJsonSchema(getGeoContentCitationsSchema),
       outputSchema: shareJsonSchema(apiOutputSchema("getGeoContentCitations")),
+      ...chartView(
+        "geo-content-citations",
+        "Published posts and when AI answers first cited them",
+        "Loading content citations",
+        "Content citations ready",
+      ),
     },
     ({ projectId, ...params }) => handleError(() => client.getGeoContentCitations(projectId, params)),
   );

@@ -42,6 +42,12 @@ export function registerGeoDiagnosticTools(server: ToolRegistry, client: NotraCl
       },
       inputSchema: shareJsonSchema(getGeoSnapshotSchema),
       outputSchema: shareJsonSchema(geoSnapshotOutputSchema),
+      ...chartView(
+        "geo-snapshot",
+        "AI search diagnosis with next actions and signals",
+        "Diagnosing AI search",
+        "Diagnosis ready",
+      ),
     },
     ({ projectId, limit, ...window }) => handleError(() => loadGeoSnapshot(client, projectId, window, limit)),
   );
@@ -60,6 +66,7 @@ export function registerGeoDiagnosticTools(server: ToolRegistry, client: NotraCl
       },
       inputSchema: shareJsonSchema(listGeoWhatsNextSchema),
       outputSchema: shareJsonSchema(apiOutputSchema("listGeoWhatsNext")),
+      ...chartView("geo-whats-next", "Ranked list of what to do next", "Loading what's next", "What's next ready"),
     },
     ({ projectId }) => handleError(() => client.listGeoWhatsNext(projectId)),
   );

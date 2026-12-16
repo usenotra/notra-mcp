@@ -13,17 +13,41 @@ function summary(name: string, data: object) {
   return `${name}: ${counts.join(", ") || "completed"}. See structuredContent.`;
 }
 
+function narrowHint(name: string) {
+  if (name === "query_geo_search_console_analytics") return "row_limit and start_row";
+  if (name === "list_github_activity") return "limit, search or a shorter date range";
+  if (name === "get_geo_snapshot") return "limit or days";
+  return "a smaller limit, fewer days or more specific filters";
+}
+
+function withText(result: McpMiddlewareResult<"tools/call">, text: string): McpMiddlewareResult<"tools/call"> {
+  return { ...result, content: [{ type: "text" as const, text }] };
+}
+
+function fits(result: McpMiddlewareResult<"tools/call">) {
+  return Buffer.byteLength(JSON.stringify(result)) <= TOOL_RESULT_BYTES;
+}
+
 export function formatToolResult(
   result: McpMiddlewareResult<"tools/call">,
   name: string,
   shortText: boolean,
   isWrite = false,
 ): McpMiddlewareResult<"tools/call"> {
-  const output =
-    shortText && result.structuredContent && typeof result.structuredContent === "object" && !result.isError
-      ? { ...result, content: [{ type: "text" as const, text: summary(name, result.structuredContent) }] }
-      : result;
-  if (Buffer.byteLength(JSON.stringify(output)) <= TOOL_RESULT_BYTES) return output;
+  const structured =
+    result.structuredContent && typeof result.structuredContent === "object" && !result.isError
+      ? result.structuredContent
+      : undefined;
+  const output = shortText && structured ? withText(result, summary(name, structured)) : result;
+  if (fits(output)) return output;
+
+  if (structured && !shortText) {
+    const short = withText(
+      result,
+      `${summary(name, structured)} The JSON text was left out to fit the ${TOOL_RESULT_BYTES / 1024} KiB cap; if you can't read structuredContent, narrow with ${narrowHint(name)}.`,
+    );
+    if (fits(short)) return short;
+  }
 
   if (isWrite && !result.isError && result.resultType !== "input_required") {
     const data = result.structuredContent as Record<string, unknown> | undefined;
@@ -49,14 +73,7 @@ export function formatToolResult(
     return { content: [{ type: "text", text: JSON.stringify(receipt) }], structuredContent: receipt };
   }
 
-  const narrow =
-    name === "query_geo_search_console_analytics"
-      ? "row_limit and start_row"
-      : name === "list_github_activity"
-        ? "limit, search or a shorter date range"
-        : name === "get_geo_snapshot"
-          ? "limit or days"
-          : "a smaller limit, fewer days or more specific filters";
+  const narrow = narrowHint(name);
   const status = result.isError ? "Error details truncated" : "Tool completed, but the response was truncated";
   return {
     isError: true,

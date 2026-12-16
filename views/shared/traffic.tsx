@@ -1,8 +1,8 @@
 import { BarList, TimeChart } from "./charts";
 import { pivot } from "./data";
-import { formatCount, titleCase } from "./format";
+import { formatCount, formatPercent, titleCase } from "./format";
 import { Card } from "./layout";
-import { MUTED, pick, PRIMARY, REFERRAL, SECONDARY, seriesColor, type Theme } from "./palette";
+import { MUTED, pick, PRIMARY, REFERRAL, SECONDARY, type Theme } from "./palette";
 
 export type VisitorType = "crawler" | "ai_referral" | "human" | "unknown";
 
@@ -23,6 +23,8 @@ export const TYPE_LABELS: Record<VisitorType, string> = {
   unknown: "Unknown",
 };
 
+const TOP_SOURCES = 8;
+
 export function typeColor(type: VisitorType, theme: Theme): string {
   if (type === "crawler") return pick(PRIMARY, theme);
   if (type === "ai_referral") return pick(REFERRAL, theme);
@@ -34,10 +36,12 @@ export function TrafficCharts({
   points,
   sources,
   theme,
+  totalSources,
 }: {
   points: TrafficPoint[];
   sources: TrafficSource[];
   theme: Theme;
+  totalSources?: number;
 }) {
   const byType = pivot(
     points,
@@ -46,13 +50,15 @@ export function TrafficCharts({
     (point) => point.visits,
   );
   const types = (["crawler", "ai_referral", "human", "unknown"] as const).filter((type) => byType.groups.has(type));
-  const top = [...sources].sort((a, b) => b.visits - a.visits).slice(0, 8);
+  const top = [...sources].sort((a, b) => b.visits - a.visits).slice(0, TOP_SOURCES);
+  const total = totalSources ?? sources.length;
   return (
     <>
       <Card title="Visits per day">
         <TimeChart
           days={byType.days}
           stacked
+          label="Visits per day by visitor type"
           series={types.map((type) => ({
             key: type,
             label: TYPE_LABELS[type],
@@ -62,14 +68,27 @@ export function TrafficCharts({
         />
       </Card>
       {top.length ? (
-        <Card title="Top sources">
+        <Card
+          title="Top sources"
+          readout={total > top.length ? `Top ${top.length} of ${formatCount(total)}` : undefined}
+          footer="Bar colour shows the visitor type, as in the chart above."
+        >
           <BarList
-            rows={top.map((source, index) => ({
-              label: `${source.agent || titleCase(source.source)} · ${TYPE_LABELS[source.visitorType]}`,
-              value: source.visits,
-              display: formatCount(source.visits),
-              color: seriesColor(index, theme),
-            }))}
+            label="Visits per source"
+            rows={top.map((source) => {
+              const previous = source.previousVisits;
+              const changed = previous ? (source.visits - previous) / previous : null;
+              return {
+                label: source.agent || titleCase(source.source),
+                detail: TYPE_LABELS[source.visitorType],
+                value: source.visits,
+                display:
+                  changed === null || Math.abs(changed) < 0.005
+                    ? formatCount(source.visits)
+                    : `${formatCount(source.visits)} · ${changed > 0 ? "+" : "−"}${formatPercent(Math.abs(changed))}`,
+                color: typeColor(source.visitorType, theme),
+              };
+            })}
           />
         </Card>
       ) : null}
