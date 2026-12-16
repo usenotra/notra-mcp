@@ -1,3 +1,4 @@
+import { AUTOPILOT_PROJECT } from "../constants/autopilot.js";
 import type { NotraClient } from "../notra-client.js";
 import {
   addAutopilotRuleSchema,
@@ -27,10 +28,8 @@ import { shareJsonSchema } from "../utils/json-schema-cache.js";
 import { handleError } from "../utils/mcp.js";
 import { apiOutputSchema } from "../utils/output-schema.js";
 
-const READ =
-  "Requires autopilot.read, through OAuth, an account API key with a selected workspace, or an organization API key; an organization key sees canManage false.";
-const WRITE =
-  "Requires a workspace owner or admin, through OAuth or an account API key with a selected workspace, and autopilot.write; organization API keys are refused.";
+const READ = `Requires autopilot.read, through OAuth, an account API key with a selected workspace, or an organization API key; an organization key sees canManage false. ${AUTOPILOT_PROJECT}`;
+const WRITE = `Requires a workspace owner or admin, through OAuth or an account API key with a selected workspace, and autopilot.write; organization API keys are refused. ${AUTOPILOT_PROJECT}`;
 /** Without the outreach opt-in, pitches stay out of what the approval tools read. */
 function withoutPitches(items: unknown) {
   return Array.isArray(items)
@@ -38,8 +37,7 @@ function withoutPitches(items: unknown) {
     : items;
 }
 
-const RUN =
-  "Requires autopilot.write: a workspace owner or admin through OAuth or an account API key with a selected workspace, or an organization API key an owner or admin granted autopilot.write.";
+const RUN = `Requires autopilot.write: a workspace owner or admin through OAuth or an account API key with a selected workspace, or an organization API key an owner or admin granted autopilot.write. ${AUTOPILOT_PROJECT}`;
 
 export function registerAutopilotTools(server: ToolRegistry, client: NotraClient, outreachEnabled: boolean) {
   server.tool(
@@ -56,7 +54,7 @@ export function registerAutopilotTools(server: ToolRegistry, client: NotraClient
       inputSchema: shareJsonSchema(getAutopilotStatusSchema),
       outputSchema: shareJsonSchema(apiOutputSchema("getAutopilotStatus")),
     },
-    () => handleError(() => client.getAutopilotStatus()),
+    ({ projectId }) => handleError(() => client.getAutopilotStatus(projectId)),
   );
 
   server.tool(
@@ -73,7 +71,8 @@ export function registerAutopilotTools(server: ToolRegistry, client: NotraClient
       inputSchema: shareJsonSchema(runAutopilotSchema),
       outputSchema: shareJsonSchema(apiOutputSchema("startAutopilotRun")),
     },
-    ({ idempotencyKey, ...body }) => handleError(() => client.startAutopilotRun(body, idempotencyKey)),
+    ({ projectId, idempotencyKey, ...body }) =>
+      handleError(() => client.startAutopilotRun(body, idempotencyKey, projectId)),
   );
 
   server.tool(
@@ -90,7 +89,7 @@ export function registerAutopilotTools(server: ToolRegistry, client: NotraClient
       inputSchema: shareJsonSchema(stopAutopilotRunSchema),
       outputSchema: shareJsonSchema(apiOutputSchema("stopAutopilotRun")),
     },
-    ({ runId }) => handleError(() => client.stopAutopilotRun(runId)),
+    ({ projectId, runId }) => handleError(() => client.stopAutopilotRun(runId, projectId)),
   );
 
   server.tool(
@@ -107,8 +106,8 @@ export function registerAutopilotTools(server: ToolRegistry, client: NotraClient
       inputSchema: shareJsonSchema(runAutopilotWorkflowSchema),
       outputSchema: shareJsonSchema(apiOutputSchema("startAutopilotWorkflowRun")),
     },
-    ({ workflowId, input, idempotencyKey }) =>
-      handleError(() => client.startAutopilotWorkflowRun(workflowId, { input }, idempotencyKey)),
+    ({ projectId, workflowId, input, idempotencyKey }) =>
+      handleError(() => client.startAutopilotWorkflowRun(workflowId, { input }, idempotencyKey, projectId)),
   );
 
   const readOnly = {
@@ -134,7 +133,7 @@ export function registerAutopilotTools(server: ToolRegistry, client: NotraClient
       ),
       outputSchema: shareJsonSchema(apiOutputSchema("updateAutopilotSettings")),
     },
-    (body) => handleError(() => client.updateAutopilotSettings(body)),
+    ({ projectId, ...body }) => handleError(() => client.updateAutopilotSettings(body, projectId)),
   );
 
   server.tool(
@@ -156,7 +155,7 @@ export function registerAutopilotTools(server: ToolRegistry, client: NotraClient
       inputSchema: shareJsonSchema(autopilotFindingSchema),
       outputSchema: shareJsonSchema(apiOutputSchema("getAutopilotFinding")),
     },
-    ({ findingId }) => handleError(() => client.getAutopilotFinding(findingId)),
+    ({ projectId, findingId }) => handleError(() => client.getAutopilotFinding(findingId, projectId)),
   );
 
   server.tool(
@@ -173,7 +172,7 @@ export function registerAutopilotTools(server: ToolRegistry, client: NotraClient
       inputSchema: shareJsonSchema(autopilotFindingSchema),
       outputSchema: shareJsonSchema(apiOutputSchema("writeAutopilotFinding")),
     },
-    ({ findingId }) => handleError(() => client.writeAutopilotFinding(findingId)),
+    ({ projectId, findingId }) => handleError(() => client.writeAutopilotFinding(findingId, projectId)),
   );
 
   server.tool(
@@ -190,7 +189,8 @@ export function registerAutopilotTools(server: ToolRegistry, client: NotraClient
       inputSchema: shareJsonSchema(dismissAutopilotFindingSchema),
       outputSchema: shareJsonSchema(apiOutputSchema("dismissAutopilotFinding")),
     },
-    ({ findingId, ...body }) => handleError(() => client.dismissAutopilotFinding(findingId, body)),
+    ({ projectId, findingId, ...body }) =>
+      handleError(() => client.dismissAutopilotFinding(findingId, body, projectId)),
   );
 
   server.tool(
@@ -207,7 +207,7 @@ export function registerAutopilotTools(server: ToolRegistry, client: NotraClient
       inputSchema: shareJsonSchema(mergeAutopilotFindingSchema),
       outputSchema: shareJsonSchema(apiOutputSchema("mergeAutopilotFinding")),
     },
-    ({ findingId, ...body }) => handleError(() => client.mergeAutopilotFinding(findingId, body)),
+    ({ projectId, findingId, ...body }) => handleError(() => client.mergeAutopilotFinding(findingId, body, projectId)),
   );
 
   server.tool(
@@ -224,7 +224,7 @@ export function registerAutopilotTools(server: ToolRegistry, client: NotraClient
       inputSchema: shareJsonSchema(autopilotFindingSchema),
       outputSchema: shareJsonSchema(apiOutputSchema("holdAutopilotFinding")),
     },
-    ({ findingId }) => handleError(() => client.holdAutopilotFinding(findingId)),
+    ({ projectId, findingId }) => handleError(() => client.holdAutopilotFinding(findingId, projectId)),
   );
 
   server.tool(
@@ -241,7 +241,8 @@ export function registerAutopilotTools(server: ToolRegistry, client: NotraClient
       inputSchema: shareJsonSchema(requestAutopilotChangesSchema),
       outputSchema: shareJsonSchema(apiOutputSchema("requestAutopilotChanges")),
     },
-    ({ findingId, ...body }) => handleError(() => client.requestAutopilotChanges(findingId, body)),
+    ({ projectId, findingId, ...body }) =>
+      handleError(() => client.requestAutopilotChanges(findingId, body, projectId)),
   );
 
   server.tool(
@@ -258,7 +259,7 @@ export function registerAutopilotTools(server: ToolRegistry, client: NotraClient
       inputSchema: shareJsonSchema(addAutopilotRuleSchema),
       outputSchema: shareJsonSchema(apiOutputSchema("addAutopilotRule")),
     },
-    (body) => handleError(() => client.addAutopilotRule(body)),
+    ({ projectId, ...body }) => handleError(() => client.addAutopilotRule(body, projectId)),
   );
 
   server.tool(
@@ -275,7 +276,7 @@ export function registerAutopilotTools(server: ToolRegistry, client: NotraClient
       inputSchema: shareJsonSchema(deleteAutopilotRuleSchema),
       outputSchema: shareJsonSchema(apiOutputSchema("deleteAutopilotRule")),
     },
-    ({ ruleId }) => handleError(() => client.deleteAutopilotRule(ruleId)),
+    ({ projectId, ruleId }) => handleError(() => client.deleteAutopilotRule(ruleId, projectId)),
   );
 
   server.tool(
@@ -292,7 +293,8 @@ export function registerAutopilotTools(server: ToolRegistry, client: NotraClient
       inputSchema: shareJsonSchema(setAutopilotWorkflowEnabledSchema),
       outputSchema: shareJsonSchema(apiOutputSchema("setAutopilotWorkflowEnabled")),
     },
-    ({ workflowId, enabled }) => handleError(() => client.setAutopilotWorkflowEnabled(workflowId, enabled)),
+    ({ projectId, workflowId, enabled }) =>
+      handleError(() => client.setAutopilotWorkflowEnabled(workflowId, enabled, projectId)),
   );
 
   server.tool(
@@ -309,7 +311,7 @@ export function registerAutopilotTools(server: ToolRegistry, client: NotraClient
       inputSchema: shareJsonSchema(deleteAutopilotWorkflowSchema),
       outputSchema: shareJsonSchema(apiOutputSchema("deleteAutopilotWorkflow")),
     },
-    ({ workflowId }) => handleError(() => client.deleteAutopilotWorkflow(workflowId)),
+    ({ projectId, workflowId }) => handleError(() => client.deleteAutopilotWorkflow(workflowId, projectId)),
   );
 
   server.tool(
@@ -331,7 +333,7 @@ export function registerAutopilotTools(server: ToolRegistry, client: NotraClient
       inputSchema: shareJsonSchema(getAutopilotRunSchema),
       outputSchema: shareJsonSchema(apiOutputSchema("getAutopilotRun")),
     },
-    ({ runId }) => handleError(() => client.getAutopilotRun(runId)),
+    ({ projectId, runId }) => handleError(() => client.getAutopilotRun(runId, projectId)),
   );
 
   server.tool(
@@ -383,7 +385,7 @@ export function registerAutopilotTools(server: ToolRegistry, client: NotraClient
       inputSchema: shareJsonSchema(approveAutopilotItemSchema(outreachEnabled)),
       outputSchema: shareJsonSchema(apiOutputSchema("approveAutopilotItem")),
     },
-    ({ itemId, ...body }) => handleError(() => client.approveAutopilotItem(itemId, body)),
+    ({ projectId, itemId, ...body }) => handleError(() => client.approveAutopilotItem(itemId, body, projectId)),
   );
 
   server.tool(
@@ -400,6 +402,6 @@ export function registerAutopilotTools(server: ToolRegistry, client: NotraClient
       inputSchema: shareJsonSchema(declineAutopilotItemSchema(outreachEnabled)),
       outputSchema: shareJsonSchema(apiOutputSchema("declineAutopilotItem")),
     },
-    ({ itemId, ...body }) => handleError(() => client.declineAutopilotItem(itemId, body)),
+    ({ projectId, itemId, ...body }) => handleError(() => client.declineAutopilotItem(itemId, body, projectId)),
   );
 }

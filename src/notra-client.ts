@@ -439,35 +439,44 @@ export class NotraClient {
     return data as T;
   }
 
-  async getAutopilotStatus(): Promise<AutopilotStatusResponse> {
-    return this.request<AutopilotStatusResponse>("GET", "/v1/autopilot/status");
+  async getAutopilotStatus(projectId?: string): Promise<AutopilotStatusResponse> {
+    return this.request<AutopilotStatusResponse>("GET", "/v1/autopilot/status", { params: { projectId } });
   }
 
-  async startAutopilotRun(body: RunAutopilotRequest, idempotencyKey?: string): Promise<StartAutopilotRunResponse> {
+  async startAutopilotRun(
+    body: RunAutopilotRequest,
+    idempotencyKey?: string,
+    projectId?: string,
+  ): Promise<StartAutopilotRunResponse> {
     return this.request<StartAutopilotRunResponse, RunAutopilotRequest>("POST", "/v1/autopilot/runs", {
+      params: { projectId },
       body,
       idempotencyKey,
     });
   }
 
-  async stopAutopilotRun(runId: string): Promise<StopAutopilotRunResponse> {
-    return this.request<StopAutopilotRunResponse>("POST", `/v1/autopilot/runs/${encodeURIComponent(runId)}/stop`);
+  async stopAutopilotRun(runId: string, projectId?: string): Promise<StopAutopilotRunResponse> {
+    return this.request<StopAutopilotRunResponse>("POST", `/v1/autopilot/runs/${encodeURIComponent(runId)}/stop`, {
+      params: { projectId },
+    });
   }
 
   async startAutopilotWorkflowRun(
     workflowId: string,
     body: RunAutopilotWorkflowRequest = {},
     idempotencyKey?: string,
+    projectId?: string,
   ): Promise<StartAutopilotWorkflowRunResponse> {
     return this.request<StartAutopilotWorkflowRunResponse, RunAutopilotWorkflowRequest>(
       "POST",
       `/v1/autopilot/workflows/${encodeURIComponent(workflowId)}/run`,
-      { body: body.input === undefined ? undefined : body, idempotencyKey },
+      { params: { projectId }, body: body.input === undefined ? undefined : body, idempotencyKey },
     );
   }
 
-  async updateAutopilotSettings(body: UpdateAutopilotSettingsRequest): Promise<AutopilotApiObject> {
+  async updateAutopilotSettings(body: UpdateAutopilotSettingsRequest, projectId?: string): Promise<AutopilotApiObject> {
     return this.request<AutopilotApiObject, UpdateAutopilotSettingsRequest>("PATCH", "/v1/autopilot/settings", {
+      params: { projectId },
       body,
     });
   }
@@ -476,16 +485,23 @@ export class NotraClient {
     return this.request<AutopilotApiObject>("GET", "/v1/autopilot/findings", { params });
   }
 
-  async getAutopilotFinding(findingId: string): Promise<AutopilotApiObject> {
-    return this.request<AutopilotApiObject>("GET", autopilotFindingPath(findingId));
+  async getAutopilotFinding(findingId: string, projectId?: string): Promise<AutopilotApiObject> {
+    return this.request<AutopilotApiObject>("GET", autopilotFindingPath(findingId), { params: { projectId } });
   }
 
-  async writeAutopilotFinding(findingId: string): Promise<AutopilotApiObject> {
-    return this.request<AutopilotApiObject>("POST", `${autopilotFindingPath(findingId)}/write`);
+  async writeAutopilotFinding(findingId: string, projectId?: string): Promise<AutopilotApiObject> {
+    return this.request<AutopilotApiObject>("POST", `${autopilotFindingPath(findingId)}/write`, {
+      params: { projectId },
+    });
   }
 
-  async dismissAutopilotFinding(findingId: string, body: { reason?: string }): Promise<AutopilotApiObject> {
+  async dismissAutopilotFinding(
+    findingId: string,
+    body: { reason?: string },
+    projectId?: string,
+  ): Promise<AutopilotApiObject> {
     return this.request<AutopilotApiObject, { reason?: string }>("POST", `${autopilotFindingPath(findingId)}/dismiss`, {
+      params: { projectId },
       body,
     });
   }
@@ -493,75 +509,102 @@ export class NotraClient {
   async mergeAutopilotFinding(
     findingId: string,
     body: { method?: "squash" | "merge" | "rebase"; headSha: string },
+    projectId?: string,
   ): Promise<AutopilotApiObject> {
-    return this.request<AutopilotApiObject, typeof body>("POST", `${autopilotFindingPath(findingId)}/merge`, { body });
+    return this.request<AutopilotApiObject, typeof body>("POST", `${autopilotFindingPath(findingId)}/merge`, {
+      params: { projectId },
+      body,
+    });
   }
 
-  async holdAutopilotFinding(findingId: string): Promise<AutopilotApiObject> {
-    return this.request<AutopilotApiObject>("POST", `${autopilotFindingPath(findingId)}/hold`);
+  async holdAutopilotFinding(findingId: string, projectId?: string): Promise<AutopilotApiObject> {
+    return this.request<AutopilotApiObject>("POST", `${autopilotFindingPath(findingId)}/hold`, {
+      params: { projectId },
+    });
   }
 
-  async requestAutopilotChanges(findingId: string, body: { instruction: string }): Promise<AutopilotApiObject> {
+  async requestAutopilotChanges(
+    findingId: string,
+    body: { instruction: string },
+    projectId?: string,
+  ): Promise<AutopilotApiObject> {
     return this.request<AutopilotApiObject, { instruction: string }>(
       "POST",
       `${autopilotFindingPath(findingId)}/request-changes`,
-      { body },
+      { params: { projectId }, body },
     );
   }
 
-  async addAutopilotRule(body: { text: string }): Promise<AutopilotApiObject> {
-    return this.request<AutopilotApiObject, { text: string }>("POST", "/v1/autopilot/rules", { body });
+  async addAutopilotRule(body: { text: string }, projectId?: string): Promise<AutopilotApiObject> {
+    return this.request<AutopilotApiObject, { text: string }>("POST", "/v1/autopilot/rules", {
+      params: { projectId },
+      body,
+    });
   }
 
-  async deleteAutopilotRule(ruleId: string): Promise<AutopilotApiObject> {
-    return this.request<AutopilotApiObject>("DELETE", `/v1/autopilot/rules/${encodeURIComponent(ruleId)}`);
+  async deleteAutopilotRule(ruleId: string, projectId?: string): Promise<AutopilotApiObject> {
+    return this.request<AutopilotApiObject>("DELETE", `/v1/autopilot/rules/${encodeURIComponent(ruleId)}`, {
+      params: { projectId },
+    });
   }
 
-  async setAutopilotWorkflowEnabled(workflowId: string, enabled: boolean): Promise<AutopilotApiObject> {
+  async setAutopilotWorkflowEnabled(
+    workflowId: string,
+    enabled: boolean,
+    projectId?: string,
+  ): Promise<AutopilotApiObject> {
     return this.request<AutopilotApiObject, { enabled: boolean }>(
       "PATCH",
       `/v1/autopilot/workflows/${encodeURIComponent(workflowId)}`,
-      { body: { enabled } },
+      { params: { projectId }, body: { enabled } },
     );
   }
 
-  async deleteAutopilotWorkflow(workflowId: string): Promise<AutopilotApiObject> {
-    return this.request<AutopilotApiObject>("DELETE", `/v1/autopilot/workflows/${encodeURIComponent(workflowId)}`);
+  async deleteAutopilotWorkflow(workflowId: string, projectId?: string): Promise<AutopilotApiObject> {
+    return this.request<AutopilotApiObject>("DELETE", `/v1/autopilot/workflows/${encodeURIComponent(workflowId)}`, {
+      params: { projectId },
+    });
   }
 
-  async listAutopilotRuns(params: { limit?: number }): Promise<AutopilotApiObject> {
+  async listAutopilotRuns(params: { projectId?: string; limit?: number }): Promise<AutopilotApiObject> {
     return this.request<AutopilotApiObject>("GET", "/v1/autopilot/runs", { params });
   }
 
-  async getAutopilotRun(runId: string): Promise<AutopilotApiObject> {
-    return this.request<AutopilotApiObject>("GET", `/v1/autopilot/runs/${encodeURIComponent(runId)}`);
+  async getAutopilotRun(runId: string, projectId?: string): Promise<AutopilotApiObject> {
+    return this.request<AutopilotApiObject>("GET", `/v1/autopilot/runs/${encodeURIComponent(runId)}`, {
+      params: { projectId },
+    });
   }
 
-  async getAutopilotBrief(params: { date?: string }): Promise<AutopilotApiObject> {
+  async getAutopilotBrief(params: { projectId?: string; date?: string }): Promise<AutopilotApiObject> {
     return this.request<AutopilotApiObject>("GET", "/v1/autopilot/brief", { params });
   }
 
-  async listAutopilotApprovals(params: { limit?: number }): Promise<AutopilotApiObject> {
+  async listAutopilotApprovals(params: { projectId?: string; limit?: number }): Promise<AutopilotApiObject> {
     return this.request<AutopilotApiObject>("GET", "/v1/autopilot/approvals", { params });
   }
 
-  async approveAutopilotItem(itemId: string, body: ApproveAutopilotItemRequest): Promise<AutopilotApiObject> {
+  async approveAutopilotItem(
+    itemId: string,
+    body: ApproveAutopilotItemRequest,
+    projectId?: string,
+  ): Promise<AutopilotApiObject> {
     return this.request<AutopilotApiObject, ApproveAutopilotItemRequest>(
       "POST",
       `${autopilotApprovalPath(itemId)}/approve`,
-      {
-        body,
-      },
+      { params: { projectId }, body },
     );
   }
 
-  async declineAutopilotItem(itemId: string, body: DeclineAutopilotItemRequest): Promise<AutopilotApiObject> {
+  async declineAutopilotItem(
+    itemId: string,
+    body: DeclineAutopilotItemRequest,
+    projectId?: string,
+  ): Promise<AutopilotApiObject> {
     return this.request<AutopilotApiObject, DeclineAutopilotItemRequest>(
       "POST",
       `${autopilotApprovalPath(itemId)}/decline`,
-      {
-        body,
-      },
+      { params: { projectId }, body },
     );
   }
 
@@ -569,67 +612,81 @@ export class NotraClient {
     return this.request<AutopilotApiObject>("GET", "/v1/autopilot/outreach/pitches", { params });
   }
 
-  async logOutreachContact(body: LogOutreachContactRequest): Promise<AutopilotApiObject> {
+  async logOutreachContact(body: LogOutreachContactRequest, projectId?: string): Promise<AutopilotApiObject> {
     return this.request<AutopilotApiObject, LogOutreachContactRequest>("POST", "/v1/autopilot/outreach/pitches", {
+      params: { projectId },
       body,
     });
   }
 
-  async getOutreachPitch(pitchId: string): Promise<AutopilotApiObject> {
-    return this.request<AutopilotApiObject>("GET", outreachPitchPath(pitchId));
+  async getOutreachPitch(pitchId: string, projectId?: string): Promise<AutopilotApiObject> {
+    return this.request<AutopilotApiObject>("GET", outreachPitchPath(pitchId), { params: { projectId } });
   }
 
-  async editOutreachPitch(pitchId: string, body: EditOutreachPitchRequest): Promise<AutopilotApiObject> {
-    return this.request<AutopilotApiObject, EditOutreachPitchRequest>("PATCH", outreachPitchPath(pitchId), { body });
+  async editOutreachPitch(
+    pitchId: string,
+    body: EditOutreachPitchRequest,
+    projectId?: string,
+  ): Promise<AutopilotApiObject> {
+    return this.request<AutopilotApiObject, EditOutreachPitchRequest>("PATCH", outreachPitchPath(pitchId), {
+      params: { projectId },
+      body,
+    });
   }
 
-  async sendOutreachPitch(pitchId: string, body: { sendAt?: string }): Promise<AutopilotApiObject> {
+  async sendOutreachPitch(pitchId: string, body: { sendAt?: string }, projectId?: string): Promise<AutopilotApiObject> {
     return this.request<AutopilotApiObject, { sendAt?: string }>("POST", `${outreachPitchPath(pitchId)}/send`, {
+      params: { projectId },
       body,
     });
   }
 
-  async cancelOutreachPitch(pitchId: string): Promise<AutopilotApiObject> {
-    return this.request<AutopilotApiObject>("POST", `${outreachPitchPath(pitchId)}/cancel`);
+  async cancelOutreachPitch(pitchId: string, projectId?: string): Promise<AutopilotApiObject> {
+    return this.request<AutopilotApiObject>("POST", `${outreachPitchPath(pitchId)}/cancel`, { params: { projectId } });
   }
 
-  async markOutreachPitchSent(pitchId: string): Promise<AutopilotApiObject> {
-    return this.request<AutopilotApiObject>("POST", `${outreachPitchPath(pitchId)}/mark-sent`);
+  async markOutreachPitchSent(pitchId: string, projectId?: string): Promise<AutopilotApiObject> {
+    return this.request<AutopilotApiObject>("POST", `${outreachPitchPath(pitchId)}/mark-sent`, {
+      params: { projectId },
+    });
   }
 
-  async markOutreachPitchListed(pitchId: string): Promise<AutopilotApiObject> {
-    return this.request<AutopilotApiObject>("POST", `${outreachPitchPath(pitchId)}/mark-listed`);
+  async markOutreachPitchListed(pitchId: string, projectId?: string): Promise<AutopilotApiObject> {
+    return this.request<AutopilotApiObject>("POST", `${outreachPitchPath(pitchId)}/mark-listed`, {
+      params: { projectId },
+    });
   }
 
-  async laterOutreachPitch(pitchId: string): Promise<AutopilotApiObject> {
-    return this.request<AutopilotApiObject>("POST", `${outreachPitchPath(pitchId)}/later`);
+  async laterOutreachPitch(pitchId: string, projectId?: string): Promise<AutopilotApiObject> {
+    return this.request<AutopilotApiObject>("POST", `${outreachPitchPath(pitchId)}/later`, { params: { projectId } });
   }
 
-  async undoLaterOutreachPitch(pitchId: string): Promise<AutopilotApiObject> {
-    return this.request<AutopilotApiObject>("DELETE", `${outreachPitchPath(pitchId)}/later`);
+  async undoLaterOutreachPitch(pitchId: string, projectId?: string): Promise<AutopilotApiObject> {
+    return this.request<AutopilotApiObject>("DELETE", `${outreachPitchPath(pitchId)}/later`, { params: { projectId } });
   }
 
   async updateOutreachPitchDetails(
     pitchId: string,
     body: UpdateOutreachPitchDetailsRequest,
+    projectId?: string,
   ): Promise<AutopilotApiObject> {
     return this.request<AutopilotApiObject, UpdateOutreachPitchDetailsRequest>(
       "PATCH",
       `${outreachPitchPath(pitchId)}/details`,
-      { body },
+      { params: { projectId }, body },
     );
   }
 
-  async deleteOutreachPitch(pitchId: string): Promise<AutopilotApiObject> {
-    return this.request<AutopilotApiObject>("DELETE", outreachPitchPath(pitchId));
+  async deleteOutreachPitch(pitchId: string, projectId?: string): Promise<AutopilotApiObject> {
+    return this.request<AutopilotApiObject>("DELETE", outreachPitchPath(pitchId), { params: { projectId } });
   }
 
-  async getOutreachMailbox(): Promise<AutopilotApiObject> {
-    return this.request<AutopilotApiObject>("GET", "/v1/autopilot/outreach/mailbox");
+  async getOutreachMailbox(projectId?: string): Promise<AutopilotApiObject> {
+    return this.request<AutopilotApiObject>("GET", "/v1/autopilot/outreach/mailbox", { params: { projectId } });
   }
 
-  async disconnectOutreachMailbox(): Promise<AutopilotApiObject> {
-    return this.request<AutopilotApiObject>("DELETE", "/v1/autopilot/outreach/mailbox");
+  async disconnectOutreachMailbox(projectId?: string): Promise<AutopilotApiObject> {
+    return this.request<AutopilotApiObject>("DELETE", "/v1/autopilot/outreach/mailbox", { params: { projectId } });
   }
 
   async listPosts(params?: ListPostsParams): Promise<PostListResponse> {

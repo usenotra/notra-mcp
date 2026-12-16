@@ -218,14 +218,38 @@ before(async () => {
     if (req.method === "GET" && req.url === "/v1/me/workspaces") return res.writeHead(200).end("{}");
     let body = "";
     for await (const chunk of req) body += chunk;
-    const route = `${req.method} ${req.url}`;
     requests.push({
-      route,
+      route: `${req.method} ${req.url}`,
+      ...(req.headers["idempotency-key"] && { idempotencyKey: req.headers["idempotency-key"] }),
       authorization: req.headers.authorization,
       workspace: req.headers["x-notra-organization-id"],
       body: body ? JSON.parse(body) : undefined,
     });
+    const path = new URL(req.url, "http://localhost");
+    if (path.searchParams.get("projectId") === "unknown") {
+      return res
+        .writeHead(400, { "Content-Type": "application/json" })
+        .end(JSON.stringify({ error: "That project is not part of this workspace" }));
+    }
+    path.searchParams.delete("projectId");
+    const route = `${req.method} ${path.pathname}${path.search}`;
     const routes = {
+      "GET /v1/projects": [
+        200,
+        {
+          organization: { id: workspace, name: "Example", slug: "example", logo: null },
+          projects: [
+            {
+              id: "project-1",
+              name: "Docs",
+              brandSettingsId: "brand",
+              isPitch: false,
+              pitchEndsAt: null,
+              createdAt: "2026-01-01T00:00:00Z",
+            },
+          ],
+        },
+      ],
       "GET /v1/autopilot/status": [200, status],
       "POST /v1/autopilot/runs": [202, { runId: "run-1", alreadyRunning: false }],
       "POST /v1/autopilot/runs/run-1/stop": [200, { stopped: "autopilot" }],
@@ -305,6 +329,24 @@ function callTool(name, args = {}, options) {
   return rpc("tools/call", { name, arguments: args }, options);
 }
 
+async function assertScopedCall(tool, args, route, body, expected) {
+  const { result } = await callTool(tool, { ...args, project_id: " project-1 " }, { toolsets: "autopilot" });
+  assert.deepEqual(result.structuredContent, expected, `${tool}: ${JSON.stringify(result)}`);
+  const [method, path] = route.split(" ");
+  const scoped = new URL(path, "http://localhost");
+  scoped.searchParams.set("projectId", "project-1");
+  const actual = requests.at(-1);
+  const [actualMethod, actualPath] = actual.route.split(" ");
+  const url = new URL(actualPath, "http://localhost");
+  url.searchParams.sort();
+  scoped.searchParams.sort();
+  assert.equal(actualMethod, method, tool);
+  assert.equal(url.href, scoped.href, tool);
+  assert.deepEqual(actual.body, body, tool);
+  assert.equal(actual.authorization, bearer, tool);
+  assert.equal(actual.workspace, workspace, tool);
+}
+
 const READ_ONLY_TOOLS = [
   "get_autopilot_brief",
   "get_autopilot_finding",
@@ -376,6 +418,63 @@ test("discovers the Autopilot tools and enforces toolset filtering", async () =>
   const hidden = await callTool("get_autopilot_status", {}, { toolsets: "geo" });
   assert.equal(hidden.result.isError, true);
   assert.equal(requests.length, 0);
+});
+
+test("Autopilot-only connections can find a project and select it on every tool", async () => {
+  for (const endpointUrl of [defaultUrl, url]) {
+    const options = { toolsets: "autopilot", endpointUrl };
+    const {
+      result: { tools },
+    } = await rpc("tools/list", undefined, options);
+    assert.match(tools.find((tool) => tool.name === "list_projects").description, /projects\.read/);
+    assert.ok(!tools.some((tool) => tool.name === "create_project"));
+    for (const tool of tools.filter((tool) => isAutopilotTool(tool.name))) {
+      assert.equal(tool.inputSchema.properties.project_id.type, "string", tool.name);
+      assert.ok(!tool.inputSchema.required?.includes("project_id"), tool.name);
+      assert.match(
+        tool.description,
+        /project_id.*one Autopilot.*several.*list_projects.*projects\.read.*ask the user/i,
+        tool.name,
+      );
+      if (tool.name.endsWith("_mailbox")) assert.match(tool.description, /workspace-wide|entire workspace/);
+    }
+    const { result } = await callTool("list_projects", {}, options);
+    const projectId = result.structuredContent.projects[0].id;
+    const snapshot = await callTool("get_autopilot_status", { projectId }, options);
+    assert.deepEqual(snapshot.result.structuredContent, status);
+    assert.equal(requests.at(-1).route, "GET /v1/autopilot/status?projectId=project-1");
+  }
+});
+
+test("an unknown project returns the API error without retrying unscoped", async () => {
+  const before = requests.length;
+  const { result } = await callTool("get_autopilot_status", { project_id: "unknown" });
+  assert.equal(result.isError, true);
+  assert.match(result.content[0].text, /That project is not part of this workspace.*HTTP 400/s);
+  assert.equal(requests.length, before + 1);
+});
+
+test("concurrent workflow runs keep each project's query, idempotency key and input separate", async () => {
+  const before = requests.length;
+  const ids = ["a", "b"];
+  const results = await Promise.all(
+    ids.map((id) =>
+      callTool("run_autopilot_workflow", {
+        workflow_id: "workflow-1",
+        project_id: id,
+        idempotency_key: `key-${id}`,
+        input: { projectId: `input-${id}` },
+      }),
+    ),
+  );
+  for (const { result } of results) assert.deepEqual(result.structuredContent, { runId: "workflow-run-1" });
+  const runs = requests.slice(before);
+  assert.equal(runs.length, 2);
+  for (const id of ids) {
+    const run = runs.find((request) => request.idempotencyKey === `key-${id}`);
+    assert.equal(run.route, `POST /v1/autopilot/workflows/workflow-1/run?projectId=${id}`);
+    assert.deepEqual(run.body, { input: { projectId: `input-${id}` } });
+  }
 });
 
 test("does not advertise or dispatch outreach by default, even with the Autopilot toolset selected", async () => {
@@ -476,6 +575,7 @@ test("forwards status and run controls with the request's workspace and account 
     assert.deepEqual(result.structuredContent, expected, JSON.stringify(result));
     assert.deepEqual(JSON.parse(result.content[0].text), expected);
     assert.deepEqual(requests.at(-1), { route, body, authorization: bearer, workspace });
+    await assertScopedCall(tool, args, route, body, expected);
   }
 });
 
@@ -604,6 +704,7 @@ test("forwards settings, findings, rules, workflows, runs, the brief and outreac
     assert.notEqual(result.isError, true, `${tool}: ${JSON.stringify(result)}`);
     assert.deepEqual(result.structuredContent, manageRoutes[route], tool);
     assert.deepEqual(requests.at(-1), { route, body, authorization: bearer, workspace }, tool);
+    await assertScopedCall(tool, args, route, body, manageRoutes[route]);
   }
 });
 
@@ -621,6 +722,9 @@ test("rejects invalid inputs before calling the API and reports an API permissio
   const requestCount = requests.length;
   for (const [name, args] of [
     ["get_autopilot_status", { organizationId: "other" }],
+    ["get_autopilot_status", { project_id: "  " }],
+    ["get_autopilot_status", { projectId: "x".repeat(65) }],
+    ["update_autopilot_settings", { project_id: "project-1" }],
     ["run_autopilot", { kind: "bad-kind" }],
     ["stop_autopilot_run", { runId: "../escape" }],
     ["run_autopilot_workflow", {}],
