@@ -6,7 +6,7 @@ import type { OAuthAuthInfo } from "mcp-use/oauth";
 import { MCP_BASE_PATH } from "./constants/http.js";
 import { CORE_TOOLS } from "./constants/toolset.js";
 import { formatToolResult } from "./utils/tool-result.js";
-import { compactOutputSchema } from "./utils/output-schema.js";
+import { compactOutputSchema, withWriteReceipt } from "./utils/output-schema.js";
 import {
   serverInstructions,
   SERVER_DESCRIPTION,
@@ -182,6 +182,7 @@ export function createServer(options: CreateServerOptions = {}): NotraMcpServer 
 
   const client = new NotraClient(getRequestAuth);
   const toolOwners = new Map<string, Toolset | undefined>();
+  const writeTools = new Set<string>();
   const toolsets: [readonly Registrar[], Toolset | undefined][] = [
     [CONTENT_REGISTRARS, "content"],
     [GEO_REGISTRARS, "geo"],
@@ -206,7 +207,12 @@ export function createServer(options: CreateServerOptions = {}): NotraMcpServer 
     const registry: ToolRegistry = {
       tool: (definition, callback) => {
         toolOwners.set(definition.name, toolset);
-        return server.tool(snakeCaseTool(definition, allInputNames, allInputPaths), callback);
+        if (definition.annotations?.readOnlyHint === false) writeTools.add(definition.name);
+        const tool = snakeCaseTool(definition, allInputNames, allInputPaths);
+        if (tool.outputSchema && writeTools.has(tool.name)) {
+          return server.tool({ ...tool, outputSchema: withWriteReceipt(tool.outputSchema) }, callback);
+        }
+        return server.tool(tool, callback);
       },
     };
     for (const registrar of registrars) registrar(registry, client);
@@ -278,7 +284,12 @@ export function createServer(options: CreateServerOptions = {}): NotraMcpServer 
     const knownClient = /\b(?:claude-code|claude-cli|codex(?:_cli_rs)?|chatgpt)\b/i.test(
       ctx.req?.header("user-agent") ?? "",
     );
-    return formatToolResult(result, ctx.params.name, text === "summary" || (!text && knownClient));
+    return formatToolResult(
+      result,
+      ctx.params.name,
+      text === "summary" || (!text && knownClient),
+      writeTools.has(ctx.params.name),
+    );
   });
 
   return server;

@@ -17,12 +17,27 @@ export function formatToolResult(
   result: McpMiddlewareResult<"tools/call">,
   name: string,
   shortText: boolean,
+  isWrite = false,
 ): McpMiddlewareResult<"tools/call"> {
   const output =
     shortText && result.structuredContent && typeof result.structuredContent === "object" && !result.isError
       ? { ...result, content: [{ type: "text" as const, text: summary(name, result.structuredContent) }] }
       : result;
   if (Buffer.byteLength(JSON.stringify(output)) <= TOOL_RESULT_BYTES) return output;
+
+  if (isWrite && !result.isError && result.resultType !== "input_required") {
+    const data = result.structuredContent as Record<string, unknown> | undefined;
+    const record = (data?.post ?? data?.skill ?? data) as Record<string, unknown> | undefined;
+    const id = record?.id ?? record?.runId ?? record?.jobId;
+    const receipt = {
+      completed: true,
+      truncated: true,
+      message: `${name} succeeded. Result truncated; read the saved record instead of retrying.`,
+      id: typeof id === "string" && id.length <= 512 ? id : undefined,
+      name: typeof record?.name === "string" && record.name.length <= 512 ? record.name : undefined,
+    };
+    return { content: [{ type: "text", text: JSON.stringify(receipt) }], structuredContent: receipt };
+  }
 
   const narrow =
     name === "query_geo_search_console_analytics"

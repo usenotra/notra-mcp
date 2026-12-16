@@ -1,4 +1,5 @@
 import * as z from "zod";
+import { recordCursor } from "./pagination.js";
 
 const skillNameSchema = z
   .string()
@@ -22,6 +23,11 @@ export const skillPayloadSchema = z.object({
 export const listSkillsSchema = z.object({});
 
 export const getSkillSchema = z.object({
+  field: z
+    .enum(["content", "json"])
+    .optional()
+    .describe("Read instructions or the complete skill as JSON in chunks. Large skills default to JSON chunks."),
+  cursor: recordCursor,
   name: skillNameSchema.describe("Name of the skill to read, from list_skills"),
 });
 

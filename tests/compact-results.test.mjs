@@ -36,6 +36,30 @@ async function rpc(method, params, query = "", agent = "test") {
 
 const call = (name, args, ...options) => rpc("tools/call", { name, arguments: args }, ...options);
 
+test("list_posts preserves publication timestamps, draft nulls and older API responses", async (t) => {
+  const date = "2026-12-10T11:30:00.000Z";
+  const base = {
+    title: "Example",
+    slug: null,
+    markdown: "Text",
+    contentType: "blog_post",
+    createdAt: "2026-12-01T00:00:00Z",
+    updatedAt: "2026-12-12T00:00:00Z",
+  };
+  const posts = [
+    { ...base, id: "published", status: "published", publishedAt: date },
+    { ...base, id: "draft", status: "draft", publishedAt: null },
+    { ...base, id: "legacy", status: "published" },
+  ];
+  const pagination = { limit: 10, currentPage: 1, nextPage: null, previousPage: null, totalPages: 1, totalItems: 3 };
+  t.mock.method(globalThis, "fetch", async () => Response.json({ organization, posts, pagination }));
+  const result = await call("list_posts", {});
+  assert.deepEqual(
+    result.structuredContent.posts.map((post) => post.publishedAt),
+    [date, null, null],
+  );
+});
+
 test("compact discovery retains input schemas, isolates full discovery and enforces core on calls", async (t) => {
   const api = t.mock.method(globalThis, "fetch", async () => Response.json({}));
   const compact = await rpc("tools/list");
@@ -131,7 +155,10 @@ test("journey pages are ranked and opt into daily detail without changing chart 
   const full = (await call("get_geo_traffic_journey_stats", { ...args, detail: "full", cursor: first.nextCursor }))
     .structuredContent;
   assert.deepEqual(full.pages, [pages[0]]);
-  assert.deepEqual(full.sources, sources);
+  assert.deepEqual(full.sources, first.sources);
+  assert.deepEqual(full.sourceDetails, [sources[1]]);
+  const start = (await call("get_geo_traffic_journey_stats", { ...args, detail: "full" })).structuredContent;
+  assert.deepEqual([...start.sourceDetails, ...full.sourceDetails], sources);
   assert.deepEqual(journeyTotals([]), []);
   const points = sources.map(({ source, visitorType, journeys }) => ({
     day: "2026-01-01",
@@ -277,4 +304,75 @@ test("name identifies a skill unless current_name explicitly requests a rename",
     ["/v1/skills/example", { content: "Updated" }],
     ["/v1/skills/example", { name: "new-name" }],
   ]);
+});
+
+test("large records round trip as JSON or selected Unicode text without splitting a character", async (t) => {
+  const content = "a".repeat(5999) + "🚀" + "界".repeat(35000);
+  const skill = { id: "sk", name: "example", content, updatedAt: "2026-01-01T00:00:00Z" };
+  const post = { id: "p", markdown: content, content: `<p>${content}</p>`, updatedAt: skill.updatedAt };
+  t.mock.method(globalThis, "fetch", async (url) =>
+    Response.json(url.includes("/skills/") ? { skill } : { organization, post, githubSync: null }),
+  );
+  for (const [name, args, expected] of [
+    ["skill", { name: "example" }, JSON.stringify(skill)],
+    ["skill", { name: "example", field: "content" }, content],
+    ["post", { post_id: "p" }, JSON.stringify(post)],
+    ["post", { post_id: "p", field: "markdown" }, content],
+  ]) {
+    let cursor;
+    let joined = "";
+    do {
+      const result = await call(`get_${name}`, { ...args, cursor });
+      assert.ok(Buffer.byteLength(JSON.stringify(result)) < 96 * 1024);
+      const row = result.structuredContent[name];
+      assert.ok(row.chunk.length && !/[\ud800-\udbff]$/.test(row.chunk));
+      joined += row.chunk;
+      cursor = row.nextCursor;
+    } while (cursor !== null);
+    assert.equal(joined, expected);
+  }
+});
+
+test("large successful writes return a receipt instead of inviting a duplicate retry", async (t) => {
+  const content = "a".repeat(100000);
+  t.mock.method(globalThis, "fetch", async () => Response.json({ skill: { id: "saved", name: "example", content } }));
+  const result = await call("create_skill", { name: "example", description: "Test", content });
+  assert.ok(!result.isError);
+  assert.equal(result.structuredContent.completed, true);
+  assert.equal(result.structuredContent.truncated, true);
+  assert.equal(result.structuredContent.id, "saved");
+  assert.equal(result.structuredContent.name, "example");
+});
+
+test("core snapshots hand off unavailable next actions without suggesting hidden calls", async (t) => {
+  t.mock.method(globalThis, "fetch", async (url) =>
+    url.includes("/visibility/overview")
+      ? Response.json({ organization, configured: true, engines: [] })
+      : Response.json({ error: "Unavailable" }, { status: 503 }),
+  );
+  const result = await call("get_geo_snapshot", { project_id: "p" }, "?toolsets=core");
+  const [action] = result.structuredContent.recommendedNextActions;
+  assert.equal(action.tool, null);
+  assert.equal(action.arguments, null);
+  assert.match(action.reason, /enable the geo toolset/);
+});
+
+test("full traffic detail can page independently of the chart totals", async (t) => {
+  const points = ["a", "b"].map((source) => ({ source, day: "2026-01-01", visitorType: "crawler", visits: 7 }));
+  t.mock.method(globalThis, "fetch", async () =>
+    Response.json({
+      organization,
+      configured: true,
+      totals: { crawler: 14, aiReferral: 0, cited: 0, conversions: 0 },
+      previousConversions: 0,
+      sources: [],
+      points,
+    }),
+  );
+  const args = { project_id: "p", detail: "full", limit: 1 };
+  const first = (await call("get_geo_traffic_overview", args)).structuredContent;
+  const second = (await call("get_geo_traffic_overview", { ...args, cursor: first.nextCursor })).structuredContent;
+  assert.equal(first.points[0].visits, 14);
+  assert.deepEqual(first.points, second.points);
+  assert.deepEqual([...first.sourcePoints, ...second.sourcePoints], points);
 });

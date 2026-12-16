@@ -125,9 +125,9 @@ export function registerGeoSearchEngineTools(server: ToolRegistry, client: Notra
     ({ projectId }) =>
       handleError(async () => {
         const result = await client.getGeoSearchConsoleAiPerformance(projectId);
-        const unavailable =
-          result.performance === null ? searchConsoleUnavailable(await client.getGeoSearchConsole(projectId)) : null;
-        return { ...result, unavailable };
+        const state =
+          result.performance === null ? await client.getGeoSearchConsole(projectId).catch(() => null) : null;
+        return { ...result, unavailable: state ? searchConsoleUnavailable(state) : null };
       }),
   );
 

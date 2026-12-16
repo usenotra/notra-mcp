@@ -6,7 +6,7 @@ import {
   GEO_TRAFFIC_SITES_VALUES,
 } from "../constants/geo.js";
 import { geoResourceIdSchema, geoShortTextSchema, geoWindowShape, projectIdSchema } from "./geo-fields.js";
-import { apiObjectOutputSchema } from "../utils/output-schema.js";
+import { apiObjectOutputSchema, apiResponsePropertySchema } from "../utils/output-schema.js";
 import { pageInput, pageOutput, pagedOutput } from "./pagination.js";
 
 export const trafficClassificationSchema = z.object({
@@ -24,6 +24,7 @@ export const trafficClassificationSchema = z.object({
 
 export const geoTrafficOverviewOutputSchema = apiObjectOutputSchema("getGeoTrafficOverview").extend({
   ...pageOutput,
+  sourcePoints: apiResponsePropertySchema("getGeoTrafficOverview", "points").optional(),
   classification: trafficClassificationSchema,
 });
 
@@ -251,6 +252,7 @@ if (!(pages instanceof z.ZodArray && pages.element instanceof z.ZodObject)) {
 }
 export const geoJourneyStatsOutputSchema = stats.extend({
   pages: z.array(pages.element.partial({ daily: true })),
+  sourceDetails: apiResponsePropertySchema("getGeoTrafficJourneyStats", "sources").optional(),
 });
 
 export const geoProjectOnlySchema = z.object({ projectId: projectIdSchema });

@@ -212,12 +212,12 @@ Measured on December 16, 2026 with the local HTTP server, no workspace pinned, a
 
 | Toolsets    | Tools |   Bytes | Tokens |
 | ----------- | ----: | ------: | -----: |
-| All         |   213 | 391,130 | 90,529 |
-| `core`      |    14 |  32,203 |  7,361 |
-| `geo`       |   116 | 216,330 | 50,750 |
-| `content`   |    78 | 143,655 | 32,674 |
-| `autopilot` |    27 |  40,841 |  9,358 |
-| `settings`  |     7 |  11,289 |  2,421 |
+| All         |   213 | 422,905 | 98,109 |
+| `core`      |    14 |  33,698 |  7,709 |
+| `geo`       |   116 | 229,901 | 53,988 |
+| `content`   |    78 | 157,344 | 35,936 |
+| `autopilot` |    27 |  45,657 | 10,510 |
+| `settings`  |     7 |  11,891 |  2,565 |
 
 ```bash
 NOTRA_MCP_TOOLSETS=autopilot npx -y @usenotra/mcp
@@ -231,11 +231,13 @@ https://mcp.usenotra.com/mcp?toolsets=geo
 
 ### Reading results
 
-`tools/list` checks the API key, just like skill discovery. It strips output field descriptions and reduces large output schemas to their top-level fields. The server still uses the full schemas. On HTTP, add `?schemas=full` to request them.
+`tools/list` checks the API key, just like skill discovery. A rejected key returns 401. If the API cannot verify a key, discovery fails closed with 502; retry later. Discovery strips output field descriptions and reduces large output schemas to their top-level fields. The server still uses the full schemas. On HTTP, add `?schemas=full` to request them.
 
 `structuredContent` contains the data. Recognized Claude Code, Codex and ChatGPT HTTP clients get a short text summary. Cursor, unknown clients and stdio keep the JSON text fallback because some clients only read text. Use `?text=summary` or `?text=full` to override this on HTTP, for example `/mcp?toolsets=core&text=summary`. Errors always include text.
 
-Tool results are capped at 96 KiB, including text and metadata. If a read is too large, use the narrowing hint in the error. An oversized response does not undo a write: check the resulting state before retrying.
+Tool results are capped at 96 KiB, including text and metadata. If a read is too large, use the narrowing hint in the error. A successful write with an oversized result returns a small `completed: true, truncated: true` receipt. Read the saved record rather than retrying the write.
+
+- `get_post` and `get_skill` return large records as JSON chunks. For just the source, use `field: "markdown"` on posts or `field: "content"` on skills. Pass the record's `nextCursor` as `cursor` with the same field until it is null, then concatenate the `chunk` strings in order. For `field: "json"`, parse the joined string. Restart if `updatedAt` changes between pages.
 
 - `list_projects` accepts a case-insensitive `search` and sorts pitch and prospect projects last. `list_projects`, `list_brand_identities`, `list_geo_content_gaps`, `list_cited_source_scores`, `list_geo_traffic_journeys`, `get_geo_traffic_journey_stats`, `get_geo_traffic_overview` and `get_geo_mcp_analytics` accept `limit` and `cursor`. Pass `nextCursor` back with the same filters until it is null. For parallel lists the limit applies to each list and `totalCount` sums the available rows. Counts reflect the API's ranked results, not every historical row.
 - `list_github_activity` defaults to `detail: "summary"`. Exhaust `nextCursor` within the current GitHub page before advancing to `pagination.nextPage` without a cursor. `query_geo_search_console_analytics` uses `row_limit` and `start_row` instead. Follow `nextStartRow` to get the next page.
@@ -311,21 +313,21 @@ Use OAuth, an account API key with a selected workspace, or an organization API 
 
 ### Posts
 
-| Tool                         | Description                                                                                                 |
-| ---------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| `list_posts`                 | List post summaries with optional filters for sorting, pagination, status, content type, and brand identity |
-| `list_post_authors`          | Look up workspace author IDs to credit in `metadata.author_ids` on a blog post or changelog                 |
-| `get_post`                   | Get a single post by ID                                                                                     |
-| `get_post_agent_reach`       | AI crawler, citation and referral visits to a post's live page on its Notra Site                            |
-| `create_post`                | Create a post from your own title and markdown                                                              |
-| `update_post`                | Update a post's title, markdown, status, or credited authors                                                |
-| `delete_post`                | Delete a post                                                                                               |
-| `generate_post`              | Queue async post generation from GitHub activity, one pull request, or your own brief                       |
-| `get_post_generation_status` | Check the status of a post generation job                                                                   |
-| `create_post_pull_request`   | Open a draft GitHub pull request for a saved blog post or changelog                                         |
-| `get_post_schedule`          | Get a post's publishing schedule and per-destination status                                                 |
-| `schedule_post`              | Schedule an existing post for publishing in Notra and optionally GitHub, X, or LinkedIn                     |
-| `cancel_post_schedule`       | Cancel pending publishing destinations; pass `withdraw` to also close the post's open pull request          |
+| Tool                         | Description                                                                                        |
+| ---------------------------- | -------------------------------------------------------------------------------------------------- |
+| `list_posts`                 | List summaries including `publishedAt` (first publication, null for drafts or unavailable dates)   |
+| `list_post_authors`          | Look up workspace author IDs to credit in `metadata.author_ids` on a blog post or changelog        |
+| `get_post`                   | Get a single post by ID                                                                            |
+| `get_post_agent_reach`       | AI crawler, citation and referral visits to a post's live page on its Notra Site                   |
+| `create_post`                | Create a post from your own title and markdown                                                     |
+| `update_post`                | Update a post's title, markdown, status, or credited authors                                       |
+| `delete_post`                | Delete a post                                                                                      |
+| `generate_post`              | Queue async post generation from GitHub activity, one pull request, or your own brief              |
+| `get_post_generation_status` | Check the status of a post generation job                                                          |
+| `create_post_pull_request`   | Open a draft GitHub pull request for a saved blog post or changelog                                |
+| `get_post_schedule`          | Get a post's publishing schedule and per-destination status                                        |
+| `schedule_post`              | Schedule an existing post for publishing in Notra and optionally GitHub, X, or LinkedIn            |
+| `cancel_post_schedule`       | Cancel pending publishing destinations; pass `withdraw` to also close the post's open pull request |
 
 To turn a pull request into a post, call `generate_post` with `pull_request` (`owner`, `repo`, `number`) and optionally a `brief`, poll `get_post_generation_status` for the `postId`, then call `create_post_pull_request` to open a draft pull request with the post. It opens in the repository the post was generated from; when several repositories could take the post, pass `integration_id` from `list_integrations`. Calling it again updates that pull request. A `brief` also works on its own to say what a post from recent activity should cover.
 

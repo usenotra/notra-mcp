@@ -111,8 +111,9 @@ export function registerGeoPersonaTools(server: ToolRegistry, client: NotraClien
       handleError(async () => {
         const result = await client.getGeoPersonaResults(projectId, personaId, scanId);
         if (!result.results.length && !result.scans.length) {
-          const { personas } = await client.listGeoPersonas(projectId);
-          if (!personas.some(({ id }) => id === personaId)) throw new Error("Persona not found (HTTP 404)");
+          const list = await client.listGeoPersonas(projectId).catch(() => null);
+          if (list && !list.personas.some(({ id }) => id === personaId))
+            throw new Error("Persona not found (HTTP 404)");
         }
         return result;
       }),

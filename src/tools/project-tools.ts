@@ -94,7 +94,7 @@ export function registerProjectTools(server: ToolRegistry, client: NotraClient) 
         title: "Update Project",
         readOnlyHint: false,
         openWorldHint: false,
-        destructiveHint: false,
+        destructiveHint: true,
         idempotentHint: true,
       },
       inputSchema: shareJsonSchema(updateProjectSchema),

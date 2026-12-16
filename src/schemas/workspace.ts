@@ -10,7 +10,9 @@ export const getCreditsInputSchema = z.object({});
 export const getCreditsOutputSchema = z.object({
   organization: apiResponsePropertySchema("getCredits", "organization"),
   credits: z.union([
-    apiResponsePropertySchema("getCredits", "credits"),
+    apiResponsePropertySchema("getCredits", "credits").describe(
+      "AI credit wallet, or null when neither a wallet nor plan coverage was reported.",
+    ),
     z.object({ plan: z.string(), unlimited: z.boolean() }),
   ]),
 });

@@ -11,6 +11,8 @@ import { shareJsonSchema } from "../utils/json-schema-cache.js";
 import type { NotraClient } from "../notra-client.js";
 import { handleError } from "../utils/mcp.js";
 import { apiOutputSchema } from "../utils/output-schema.js";
+import { skillReadOutput } from "../schemas/pagination.js";
+import { readRecord } from "../utils/pagination.js";
 
 export function registerSkillTools(server: ToolRegistry, client: NotraClient) {
   server.tool(
@@ -35,7 +37,7 @@ export function registerSkillTools(server: ToolRegistry, client: NotraClient) {
     {
       name: "get_skill",
       description:
-        "Get one reusable writing skill by name. Returns skill (id, name, description, content with the full instructions, isSystem for built-in system skills, createdAt and updatedAt).",
+        "Get one reusable writing skill by name. Large records or an explicit field return skill.chunk instead. Pass skill.nextCursor as cursor with the same field until null. Join chunks before parsing JSON. Returns skill (id, name, description, content with the full instructions, isSystem for built-in system skills, createdAt and updatedAt).",
       annotations: {
         title: "Get Skill",
         readOnlyHint: true,
@@ -44,9 +46,13 @@ export function registerSkillTools(server: ToolRegistry, client: NotraClient) {
         idempotentHint: true,
       },
       inputSchema: shareJsonSchema(getSkillSchema),
-      outputSchema: shareJsonSchema(apiOutputSchema("getSkill")),
+      outputSchema: shareJsonSchema(skillReadOutput),
     },
-    ({ name }) => handleError(() => client.getSkill(name)),
+    ({ name, field, cursor }) =>
+      handleError(async () => {
+        const result = await client.getSkill(name);
+        return { ...result, skill: readRecord(result.skill, field, cursor) };
+      }),
   );
 
   server.tool(

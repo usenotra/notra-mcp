@@ -5,6 +5,7 @@ import type { GeoNextAction, GeoSnapshotResponse } from "../types/geo-diagnostic
 import { trafficClassification } from "./traffic-classification.js";
 import { withDailySeriesDefault } from "./geo-window.js";
 import { visibilityOverview } from "./visibility-overview.js";
+import { isToolVisible } from "./request-scope.js";
 
 function failureMessage(result: PromiseRejectedResult): string {
   return result.reason instanceof Error ? result.reason.message : String(result.reason);
@@ -144,7 +145,17 @@ export async function loadGeoSnapshot(
     tool: string | null,
     args: Record<string, unknown> | null,
     usesCredits = false,
-  ) => recommendedNextActions.push({ priority, action, reason, tool, arguments: args, usesCredits });
+  ) => {
+    const hidden = tool && !isToolVisible(tool);
+    recommendedNextActions.push({
+      priority,
+      action,
+      usesCredits,
+      reason: hidden ? `${reason} Use the dashboard or enable the geo toolset.` : reason,
+      tool: hidden ? null : tool,
+      arguments: hidden ? null : args,
+    });
+  };
   const projectArgs = { project_id: projectId };
   const windowArgs = { ...projectArgs, ...window };
 

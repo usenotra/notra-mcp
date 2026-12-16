@@ -4,7 +4,7 @@ import {
   GEO_COMPETITOR_SHARE_MAX_LIMIT,
   GEO_MAX_COMPETITORS,
 } from "../constants/geo.js";
-import { apiObjectOutputSchema, apiResponsePropertySchema } from "../utils/output-schema.js";
+import { apiObjectOutputSchema, apiResponseDescription, apiResponsePropertySchema } from "../utils/output-schema.js";
 import {
   checkDailySeriesWindow,
   geoDailySeriesWindowShape,
@@ -33,11 +33,13 @@ const engines = overview.shape.engines;
 if (!(engines instanceof z.ZodArray && engines.element instanceof z.ZodObject)) {
   throw new Error("Expected a list of visibility engines");
 }
-export const visibilityEnginesSchema = z.array(
-  engines.element.extend({
-    active: z.boolean().nullable().describe("Currently tracked. Null if project settings are unavailable."),
-  }),
-);
+export const visibilityEnginesSchema = z
+  .array(
+    engines.element.extend({
+      active: z.boolean().nullable().describe("Currently tracked. Null if project settings are unavailable."),
+    }),
+  )
+  .describe(apiResponseDescription("getGeoVisibilityOverview", "engines"));
 export const visibilityOverviewOutputSchema = overview.extend({ engines: visibilityEnginesSchema });
 
 export const getGeoVisibilityTimeseriesSchema = z

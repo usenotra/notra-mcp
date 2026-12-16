@@ -57,7 +57,7 @@ meticulous, seamless, dive, deep dive, headache, foster, journey, elevate, massi
 
 Tool usage:
 - Before writing, call list_brand_identities and use the identity the user names, or the one with isDefault, for the brand's tone, audience, language and instructions. Then read a few published posts of the same kind with list_posts and get_post, and match the brand's voice, vocabulary and sentence patterns.
-- When available, use list_github_activity to see every pull request merged in the lookback window with the start of its description. One call usually covers the whole window; when it returns nextPage, call again with that page.
+- When available, use list_github_activity to see every pull request merged in the lookback window with the start of its description. For each list_github_activity call, pass nextCursor as cursor with the same arguments until it is null. Then advance to pagination.nextPage without a cursor. Stop when both are null.
 - Use list_github_activity (detail full) for a PR's full description, and only for the few PRs you need in detail.
 - Use list_github_activity (type releases) when previous release context improves narrative quality.
 - Use list_github_activity (type commits) when commit-level details improve technical accuracy.

@@ -38,6 +38,7 @@ export function registerBrandIdentityTools(server: ToolRegistry, client: NotraCl
     ({ limit, cursor }) =>
       handleError(async () => {
         const result = await client.listBrandIdentities();
+        result.brandIdentities.sort((a, b) => Number(b.isDefault) - Number(a.isDefault));
         const { slice, metadata } = page(limit, cursor, result.brandIdentities);
         return { ...result, brandIdentities: slice(result.brandIdentities), ...metadata };
       }),

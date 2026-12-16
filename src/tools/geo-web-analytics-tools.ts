@@ -63,7 +63,7 @@ export function registerGeoWebAnalyticsTools(server: ToolRegistry, client: Notra
     {
       name: "get_geo_traffic_journey_stats",
       description:
-        "Get top pages by AI journeys in the last 30 days by default. Page through up to 500 ranked paths using nextCursor. totalCount counts available rows; totalPages covers all paths. Summary groups sources by visitor type. Set detail to full for individual sources and daily counts per page. Use list_geo_traffic_journeys for individual journeys. Requires website analytics.",
+        "Get top pages by AI journeys in the last 30 days by default. Page through up to 500 ranked paths using nextCursor. totalCount counts available rows; totalPages covers all paths. Summary groups sources by visitor type. Set detail to full to page through sourceDetails and daily counts per page. The sources totals always cover the full window. Use list_geo_traffic_journeys for individual journeys. Requires website analytics.",
       annotations: { title: "Get AI Journey Statistics", ...READ_ONLY },
       inputSchema: shareJsonSchema(getGeoTrafficJourneyStatsSchema),
       outputSchema: shareJsonSchema(geoJourneyStatsOutputSchema),
@@ -72,13 +72,14 @@ export function registerGeoWebAnalyticsTools(server: ToolRegistry, client: Notra
     ({ projectId, limit, cursor, detail, ...params }) =>
       handleError(async () => {
         const result = await client.getGeoTrafficJourneyStats(projectId, params);
-        const { slice, metadata } = page(limit, cursor, result.pages);
+        const { slice, metadata } = page(limit, cursor, result.pages, detail === "full" ? result.sources : []);
         const pages = slice(result.pages.sort((a, b) => b.journeys - a.journeys));
         return {
           ...result,
           ...metadata,
           pages: detail === "full" ? pages : pages.map(({ daily, ...row }) => row),
-          sources: detail === "full" ? result.sources : journeyTotals(result.sources),
+          sources: journeyTotals(result.sources),
+          sourceDetails: detail === "full" ? slice(result.sources) : undefined,
         };
       }),
   );

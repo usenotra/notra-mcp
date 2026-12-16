@@ -45,7 +45,7 @@ export function registerGeoCompetitorTools(server: ToolRegistry, client: NotraCl
         title: "Upsert GEO Competitor",
         readOnlyHint: false,
         openWorldHint: false,
-        destructiveHint: false,
+        destructiveHint: true,
         idempotentHint: true,
       },
       inputSchema: shareJsonSchema(upsertGeoCompetitorSchema),

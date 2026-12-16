@@ -177,6 +177,17 @@ function inputsNote(text) {
 
 function forMcp(name, content) {
   let text = content;
+  const githubPages =
+    "For each list_github_activity call, pass nextCursor as cursor with the same arguments until it is null. Then advance to pagination.nextPage without a cursor. Stop when both are null.";
+  text = text
+    .replace(
+      "One call usually covers the whole window; when it returns nextPage, call again with that startPage.",
+      githubPages,
+    )
+    .replace(
+      "If a result has nextPage, call it again with the same range and that startPage until no nextPage is left.",
+      githubPages,
+    );
   for (const [pattern, replacement] of STEP_REWRITES) text = text.replace(pattern, replacement);
   if (Object.hasOwn(CONTENT_TYPES, name)) {
     text = text.replace(/call createPost with:\n/g, `$&- content_type: ${CONTENT_TYPES[name]}\n`);

@@ -12,6 +12,7 @@ import {
 import { apiObjectOutputSchema, apiResponsePropertySchema } from "../utils/output-schema.js";
 import { idempotencyKeySchema } from "./api.js";
 import { geoWindowShape } from "./geo-fields.js";
+import { recordCursor } from "./pagination.js";
 import { brandIdentityIdFilterSchema, contentTypeFilterSchema, statusFilterSchema } from "./post-filters.js";
 
 export const listPostsSchema = z.object({
@@ -39,6 +40,10 @@ export const postSummaryListOutputSchema = z.object({
       imageUrl: z.string().nullable().describe("Rendered image URL for image posts, null otherwise"),
       contentType: z.enum(CONTENT_TYPE_VALUES),
       status: z.enum(POST_STATUS_VALUES),
+      publishedAt: z.iso
+        .datetime({ offset: true })
+        .nullable()
+        .describe("First publication time, or null for a draft or when the API did not report it."),
       createdAt: z.string(),
       updatedAt: z.string(),
     }),
@@ -63,6 +68,11 @@ export const postAuthorListOutputSchema = z.object({
 });
 
 export const getPostSchema = z.object({
+  field: z
+    .enum(["markdown", "content", "raw_html", "json"])
+    .optional()
+    .describe("Read only this field in chunks. For large posts the default is the complete post as JSON chunks."),
+  cursor: recordCursor,
   postId: z.string().min(1).describe("ID of the post to fetch, as returned by list_posts or create_post."),
 });
 

@@ -23,13 +23,15 @@ import { handleError } from "../utils/mcp.js";
 import { chartView } from "../utils/views.js";
 import { toPostSummaryList } from "../utils/post-summary.js";
 import { apiOutputSchema } from "../utils/output-schema.js";
+import { postReadOutput } from "../schemas/pagination.js";
+import { readRecord } from "../utils/pagination.js";
 
 export function registerPostTools(server: ToolRegistry, client: NotraClient) {
   server.tool(
     {
       name: "list_posts",
       description:
-        "List post summaries from Notra, drafts and published posts alike unless status narrows it, with optional filters for sorting, pagination, content type, and brand identity. Returns posts (id, title, slug, excerpt, imageUrl, contentType, status, createdAt, updatedAt), pagination (currentPage, nextPage, previousPage, totalPages, totalItems) and the organization. Use get_post for full content.",
+        "List post summaries from Notra, drafts and published posts alike unless status narrows it, with optional filters for sorting, pagination, content type, and brand identity. Returns posts (id, title, slug, excerpt, imageUrl, contentType, status, publishedAt, createdAt, updatedAt), pagination (currentPage, nextPage, previousPage, totalPages, totalItems) and the organization. publishedAt is the first publication time, null for drafts or when unavailable. Use get_post for full content.",
       annotations: {
         title: "List Posts",
         readOnlyHint: true,
@@ -70,7 +72,7 @@ export function registerPostTools(server: ToolRegistry, client: NotraClient) {
     {
       name: "get_post",
       description:
-        "Get a single post by its ID. Returns post (id, title, slug, contentType, status, timestamps; content holds rendered HTML for text posts or the image URL for image posts, markdown the source of text posts, htmlUrl and rawHtml the generated HTML of image posts, metadata the site metadata of blog posts and changelogs) and the organization. metadata.authors lists the credited authors; ids starting with site: are authors from the post's Notra Site (see list_site_authors). githubSync is the latest background sync of the post's edits to its GitHub pull request or branch (status queued, running, succeeded or failed, with error), or null.",
+        "Get a single post by its ID. Large records or an explicit field return post.chunk instead. Pass post.nextCursor as cursor with the same field until null. Join chunks before parsing JSON. Returns post (id, title, slug, contentType, status, timestamps; content holds rendered HTML for text posts or the image URL for image posts, markdown the source of text posts, htmlUrl and rawHtml the generated HTML of image posts, metadata the site metadata of blog posts and changelogs) and the organization. metadata.authors lists the credited authors; ids starting with site: are authors from the post's Notra Site (see list_site_authors). githubSync is the latest background sync of the post's edits to its GitHub pull request or branch (status queued, running, succeeded or failed, with error), or null.",
       annotations: {
         title: "Get Post",
         readOnlyHint: true,
@@ -79,9 +81,13 @@ export function registerPostTools(server: ToolRegistry, client: NotraClient) {
         idempotentHint: true,
       },
       inputSchema: shareJsonSchema(getPostSchema),
-      outputSchema: shareJsonSchema(apiOutputSchema("getPost")),
+      outputSchema: shareJsonSchema(postReadOutput),
     },
-    ({ postId }) => handleError(() => client.getPost(postId)),
+    ({ postId, field, cursor }) =>
+      handleError(async () => {
+        const result = await client.getPost(postId);
+        return { ...result, post: result.post && readRecord(result.post, field, cursor) };
+      }),
   );
 
   server.tool(
