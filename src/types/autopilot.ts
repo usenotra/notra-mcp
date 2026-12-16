@@ -12,19 +12,28 @@ import type {
   updateOutreachPitchDetailsSchema,
 } from "../schemas/autopilot.js";
 
-export type RunAutopilotRequest = Omit<z.infer<typeof runAutopilotSchema>, "idempotencyKey">;
+export type RunAutopilotRequest = Omit<z.infer<typeof runAutopilotSchema>, "projectId" | "idempotencyKey">;
 export type RunAutopilotWorkflowRequest = Omit<
   z.infer<typeof runAutopilotWorkflowSchema>,
-  "workflowId" | "idempotencyKey"
+  "workflowId" | "projectId" | "idempotencyKey"
 >;
-export type UpdateAutopilotSettingsRequest = z.infer<typeof updateAutopilotSettingsSchema>;
+export type UpdateAutopilotSettingsRequest = Omit<z.infer<typeof updateAutopilotSettingsSchema>, "projectId">;
 export type ListAutopilotFindingsParams = z.infer<typeof listAutopilotFindingsSchema>;
-export type ApproveAutopilotItemRequest = Omit<z.infer<ReturnType<typeof approveAutopilotItemSchema>>, "itemId">;
-export type DeclineAutopilotItemRequest = Omit<z.infer<ReturnType<typeof declineAutopilotItemSchema>>, "itemId">;
+export type ApproveAutopilotItemRequest = Omit<
+  z.infer<ReturnType<typeof approveAutopilotItemSchema>>,
+  "itemId" | "projectId"
+>;
+export type DeclineAutopilotItemRequest = Omit<
+  z.infer<ReturnType<typeof declineAutopilotItemSchema>>,
+  "itemId" | "projectId"
+>;
 export type ListOutreachPitchesParams = z.infer<typeof listOutreachPitchesSchema>;
-export type LogOutreachContactRequest = z.infer<typeof logOutreachContactSchema>;
-export type EditOutreachPitchRequest = Omit<z.infer<typeof editOutreachPitchSchema>, "pitchId">;
-export type UpdateOutreachPitchDetailsRequest = Omit<z.infer<typeof updateOutreachPitchDetailsSchema>, "pitchId">;
+export type LogOutreachContactRequest = Omit<z.infer<typeof logOutreachContactSchema>, "projectId">;
+export type EditOutreachPitchRequest = Omit<z.infer<typeof editOutreachPitchSchema>, "pitchId" | "projectId">;
+export type UpdateOutreachPitchDetailsRequest = Omit<
+  z.infer<typeof updateOutreachPitchDetailsSchema>,
+  "pitchId" | "projectId"
+>;
 
 /** A JSON object response; its shape is checked by the tool's generated output schema. */
 export type AutopilotApiObject = Record<string, unknown>;

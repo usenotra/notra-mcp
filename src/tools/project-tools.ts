@@ -25,7 +25,7 @@ export function registerProjectTools(server: ToolRegistry, client: NotraClient) 
     {
       name: "list_projects",
       description:
-        "Find GEO projects by name or ID. Pitch projects and names containing the word prospect sort last. Returns projects, totalCount and nextCursor. Use a project's id as projectId in other GEO tools.",
+        "Find projects by name or ID. Pitch projects and names containing the word prospect sort last. Returns projects, totalCount and nextCursor. Use a project's id as projectId in GEO and Autopilot tools.",
       annotations: {
         title: "List Projects",
         readOnlyHint: true,

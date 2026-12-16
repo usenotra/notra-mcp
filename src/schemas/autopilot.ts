@@ -1,6 +1,10 @@
 import * as z from "zod";
 import { idempotencyKeySchema } from "./api.js";
 
+const autopilotProjectSchema = z.strictObject({
+  projectId: z.string().trim().min(1).max(64).optional(),
+});
+
 const autopilotIdSchema = z
   .string()
   .trim()
@@ -8,9 +12,9 @@ const autopilotIdSchema = z
   .max(64)
   .regex(/^[A-Za-z0-9_-]+$/);
 
-export const getAutopilotStatusSchema = z.strictObject({});
+export const getAutopilotStatusSchema = autopilotProjectSchema;
 
-export const runAutopilotSchema = z.strictObject({
+export const runAutopilotSchema = autopilotProjectSchema.extend({
   idempotencyKey: idempotencyKeySchema,
   kind: z
     .enum(["readiness", "keywords", "commits", "refresh", "comparisons", "rendering", "links", "landing"])
@@ -20,11 +24,11 @@ export const runAutopilotSchema = z.strictObject({
     ),
 });
 
-export const stopAutopilotRunSchema = z.strictObject({
+export const stopAutopilotRunSchema = autopilotProjectSchema.extend({
   runId: autopilotIdSchema.describe("An active run's runId from get_autopilot_status."),
 });
 
-const workflowIdSchema = z.strictObject({
+const workflowIdSchema = autopilotProjectSchema.extend({
   workflowId: autopilotIdSchema.describe("A custom workflow's id from get_autopilot_status."),
 });
 
@@ -87,8 +91,8 @@ const repositorySchema = z
   .max(201)
   .regex(/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/);
 
-export const updateAutopilotSettingsSchema = z
-  .strictObject({
+export const updateAutopilotSettingsSchema = autopilotProjectSchema
+  .extend({
     enabled: z.boolean().optional().describe("false pauses Autopilot entirely, true turns it back on."),
     dailyBrief: z
       .boolean()
@@ -189,13 +193,13 @@ export const updateAutopilotSettingsSchema = z
         "Which pull requests the commits automation writes about. Each field named replaces its current value.",
       ),
   })
-  .refine((value) => Object.keys(value).length > 0, { message: "Change at least one setting" });
+  .refine((value) => Object.keys(value).some((key) => key !== "projectId"), { message: "Change at least one setting" });
 
 export const updateAutopilotSettingsWithoutOutreachSchema = updateAutopilotSettingsSchema.safeExtend({
   jobs: autopilotJobsSchema(false),
 });
 
-export const listAutopilotFindingsSchema = z.strictObject({
+export const listAutopilotFindingsSchema = autopilotProjectSchema.extend({
   status: z
     .enum(["suggested", "open", "proposed", "merged", "dismissed", "expired", "failed"])
     .optional()
@@ -211,7 +215,7 @@ export const listAutopilotFindingsSchema = z.strictObject({
   limit: z.number().int().min(1).max(100).optional().describe("How many to return, newest first. Defaults to 25."),
 });
 
-export const autopilotFindingSchema = z.strictObject({
+export const autopilotFindingSchema = autopilotProjectSchema.extend({
   findingId: longIdSchema.describe("A finding's id from list_autopilot_findings or get_autopilot_status."),
 });
 
@@ -252,15 +256,15 @@ export const requestAutopilotChangesSchema = autopilotFindingSchema.extend({
     ),
 });
 
-export const addAutopilotRuleSchema = z.strictObject({
+export const addAutopilotRuleSchema = autopilotProjectSchema.extend({
   text: z.string().trim().min(3).max(300).describe("A standing preference, e.g. 'Never write about pricing'."),
 });
 
-export const deleteAutopilotRuleSchema = z.strictObject({
+export const deleteAutopilotRuleSchema = autopilotProjectSchema.extend({
   ruleId: longIdSchema.describe("A rule's id from get_autopilot_status."),
 });
 
-export const deleteAutopilotWorkflowSchema = z.strictObject({
+export const deleteAutopilotWorkflowSchema = autopilotProjectSchema.extend({
   workflowId: longIdSchema.describe("A custom workflow's id from get_autopilot_status."),
 });
 
@@ -268,15 +272,15 @@ export const setAutopilotWorkflowEnabledSchema = deleteAutopilotWorkflowSchema.e
   enabled: z.boolean().describe("false stops the workflow's schedule."),
 });
 
-export const listAutopilotRunsSchema = z.strictObject({
+export const listAutopilotRunsSchema = autopilotProjectSchema.extend({
   limit: z.number().int().min(1).max(50).optional().describe("How many runs to return, newest first. Defaults to 10."),
 });
 
-export const getAutopilotRunSchema = z.strictObject({
+export const getAutopilotRunSchema = autopilotProjectSchema.extend({
   runId: longIdSchema.describe("A run's id from list_autopilot_runs or get_autopilot_status."),
 });
 
-export const getAutopilotBriefSchema = z.strictObject({
+export const getAutopilotBriefSchema = autopilotProjectSchema.extend({
   date: z.iso
     .date()
     .optional()
@@ -293,12 +297,12 @@ function approvalActionSchema(outreachEnabled: boolean) {
     );
 }
 
-export const listAutopilotApprovalsSchema = z.strictObject({
+export const listAutopilotApprovalsSchema = autopilotProjectSchema.extend({
   limit: z.number().int().min(1).max(100).optional().describe("How many to return, newest first. Defaults to 25."),
 });
 
 function approvalItemSchema(outreachEnabled: boolean) {
-  return z.strictObject({
+  return autopilotProjectSchema.extend({
     itemId: longIdSchema.describe("An item's id from list_autopilot_approvals or get_autopilot_brief."),
     action: approvalActionSchema(outreachEnabled),
   });
@@ -353,7 +357,7 @@ const stageSchema = z
   .enum(["drafted", "sent", "no_reply", "replied", "negotiating", "accepted", "declined"])
   .describe("Where the conversation stands; negotiating means they want payment.");
 
-export const listOutreachPitchesSchema = z.strictObject({
+export const listOutreachPitchesSchema = autopilotProjectSchema.extend({
   status: z
     .enum(["draft", "scheduled", "sent", "listed", "expired", "skipped"])
     .optional()
@@ -365,7 +369,7 @@ export const listOutreachPitchesSchema = z.strictObject({
   search: z.string().trim().max(200).optional().describe("Matches the contact, address, site, page title or subject."),
 });
 
-export const outreachPitchSchema = z.strictObject({ pitchId: pitchIdSchema });
+export const outreachPitchSchema = autopilotProjectSchema.extend({ pitchId: pitchIdSchema });
 
 const outreachNoteSchema = z
   .string()
@@ -373,7 +377,7 @@ const outreachNoteSchema = z
   .max(2000)
   .describe("The team's own notes on the contact, like how they know them or what was said.");
 
-export const logOutreachContactSchema = z.strictObject({
+export const logOutreachContactSchema = autopilotProjectSchema.extend({
   url: z
     .url({ protocol: /^https?$/ })
     .max(2000)
@@ -465,5 +469,5 @@ export const updateOutreachPitchDetailsSchema = outreachPitchSchema.extend({
   note: outreachNoteSchema.nullable().optional().describe("Replaces the contact's notes; null or empty clears them."),
 });
 
-export const getOutreachMailboxSchema = z.strictObject({});
-export const disconnectOutreachMailboxSchema = z.strictObject({});
+export const getOutreachMailboxSchema = autopilotProjectSchema;
+export const disconnectOutreachMailboxSchema = autopilotProjectSchema;

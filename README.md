@@ -203,7 +203,7 @@ All toolsets are exposed by default. The [Autopilot outreach tools](#autopilot) 
 | `core`      | Project lookup, snapshot, visibility, Search Console overview and queries, list/get/create/update posts   |
 | `content`   | Posts, Sites, brand identities, integrations, schedules, event triggers, webhooks, skills, feedback inbox |
 | `geo`       | Projects and every GEO tool                                                                               |
-| `autopilot` | Autopilot settings, findings, rules, workflows, runs, the daily brief and opt-in outreach                 |
+| `autopilot` | Project lookup, Autopilot settings, findings, rules, workflows, runs, the daily brief and opt-in outreach |
 | `settings`  | Workspace notification preferences                                                                        |
 
 Workspace discovery, `list_settings`, `get_credits` and `submit_feedback` are independent of toolset filters.
@@ -212,12 +212,12 @@ Measured on December 16, 2026 with the local HTTP server, no workspace pinned, a
 
 | Toolsets    | Tools |   Bytes | Tokens |
 | ----------- | ----: | ------: | -----: |
-| All         |   213 | 423,340 | 98,213 |
-| `core`      |    14 |  33,698 |  7,709 |
-| `geo`       |   116 | 229,901 | 53,988 |
-| `content`   |    78 | 157,779 | 36,040 |
-| `autopilot` |    27 |  45,657 | 10,510 |
-| `settings`  |     7 |  11,891 |  2,565 |
+| All         |   213 | 427,606 | 99,225 |
+| `core`      |    14 |  33,758 |  7,729 |
+| `geo`       |   116 | 230,045 | 54,025 |
+| `content`   |    78 | 157,835 | 36,058 |
+| `autopilot` |    28 |  51,274 | 11,852 |
+| `settings`  |     7 |  11,916 |  2,575 |
 
 ```bash
 NOTRA_MCP_TOOLSETS=autopilot npx -y @usenotra/mcp
@@ -268,6 +268,8 @@ On `/mcp`, an account key can use one connection for several workspaces: send `X
 Deploy the dashboard handler first, then the API and finally the MCP server. The API uses the existing internal dashboard connection. A missing or unavailable handler fails closed.
 
 ### Autopilot
+
+If the workspace runs one Autopilot, leave out `project_id`. If it runs several, call `list_projects` and pass the chosen project's `id` as `project_id` on each Autopilot call, including outreach pitches. The outreach mailbox is shared: disconnecting it affects the entire workspace even when you pass a project ID.
 
 Outreach pitch and mailbox tools are off by default. Set `NOTRA_MCP_ENABLE_OUTREACH=true` in the stdio process or HTTP server environment before starting it to expose them and allow changes to `jobs.outreach` through `update_autopilot_settings`. The flag changes the MCP interface only; it doesn't change existing Notra workspace settings or stop scheduled outreach.
 

@@ -232,6 +232,7 @@ export function createServer(options: CreateServerOptions = {}): NotraMcpServer 
   const isVisible = (name: string, enabled: ReadonlySet<Toolset>) => {
     if (!toolOwners.has(name)) return true;
     if (name === "list_workspaces" && getOrganizationScope() !== undefined) return false;
+    if (name === "list_projects" && enabled.has("autopilot")) return true;
     const toolset = toolOwners.get(name);
     return toolset === undefined || enabled.has(toolset) || (enabled.has("core") && CORE_TOOLS.has(name));
   };
