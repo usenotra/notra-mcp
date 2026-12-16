@@ -3310,6 +3310,11 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
                   type: "string",
                   enum: ["idea", "writing", "in_review", "published", "verified", "not_moving", "closed", "failed"],
                 },
+                destinationNotice: {
+                  type: "string",
+                  description:
+                    "When present, ask the user to choose a blog destination before writing or sending this item.",
+                },
                 action: {
                   type: ["string", "null"],
                   enum: ["merge", "write", "publish", "open_pull_request", "send", null],
@@ -3334,6 +3339,10 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
       finding: {
         type: "object",
         properties: {
+          destinationNotice: {
+            type: "string",
+            description: "When present, ask the user to choose a blog destination before writing or sending this item.",
+          },
           id: { type: "string", description: "Finding id, for the finding tools and routes" },
           kind: {
             type: "string",
@@ -12311,7 +12320,12 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
               type: "string",
               enum: ["merge", "write", "publish", "open_pull_request", "send"],
               description:
-                "What approving it does, as the brief's button does. merge: merge its pull request, which publishes it. write: write the idea, using AI credits. publish: publish its draft in Notra. open_pull_request: open a pull request from its draft. send: send the outreach pitch",
+                "What approval requests. merge: merge its pull request, which publishes it. write: write the idea, using AI credits. publish: an existing Notra draft without a blog; connect a blog and read again before approving. open_pull_request: open a pull request from its draft. send: send the outreach pitch",
+            },
+            destinationNotice: {
+              type: "string",
+              description:
+                "When present, ask the user to choose a blog destination before writing or sending this item.",
             },
             pullRequestUrl: { type: ["string", "null"] },
             headSha: {
@@ -12374,6 +12388,11 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
         items: {
           type: "object",
           properties: {
+            destinationNotice: {
+              type: "string",
+              description:
+                "When present, ask the user to choose a blog destination before writing or sending this item.",
+            },
             id: { type: "string", description: "Finding id, for the finding tools and routes" },
             kind: {
               type: "string",
