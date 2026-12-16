@@ -8,7 +8,7 @@
     "notra-mcp": "build/index.js"
   },
   "scripts": {
-    "build": "pnpm run build:server && node scripts/build-views.mjs && node scripts/build-snapshots.mjs --tool-schemas",
+    "build": "tsc && node scripts/build-views.mjs && node scripts/build-snapshots.mjs --tool-schemas",
     "start": "node build/index.js",
     "start:http": "node build/http.js",
     "prepublishOnly": "pnpm run build",
@@ -46,7 +46,7 @@
   },
   "homepage": "https://github.com/usenotra/notra-mcp#readme",
   "engines": {
-    "node": ">=20"
+    "node": ">=22.12.0"
   },
   "dependencies": {
     "@mcp-use/cli": "5.6.4",

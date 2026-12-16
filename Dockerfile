@@ -17,10 +17,10 @@ COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 RUN pnpm install --frozen-lockfile --prod
 COPY --from=builder --chown=node:node /app/build ./build
 COPY skills ./skills
+RUN chown -R node:node /app
+USER node
 ENV NODE_COMPILE_CACHE=/app/.cache/node-compile-cache
 RUN node --input-type=module -e 'await import("./build/server.js"); await import("./build/utils/auth.js"); await import("./build/utils/oauth-provider.js")'
-RUN chown -R node:node /app
 ENV PORT=3000
 EXPOSE 3000
-USER node
 CMD ["node", "build/http.js"]
