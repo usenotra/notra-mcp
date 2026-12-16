@@ -10,6 +10,7 @@ const post = {
   slug: "launch-notes",
   contentType: "blog_post",
   status: "draft",
+  publishedAt: null,
   createdAt: "2026-12-12T09:00:00.000Z",
   updatedAt: "2026-12-12T09:00:00.000Z",
   content: "<p>Launch notes</p>",
@@ -50,7 +51,7 @@ before(async () => {
     requests.push({ route, body });
     const routes = {
       "POST /v1/posts": [201, {}, { organization, post }],
-      "PATCH /v1/posts/post-1": [200, {}, { organization, post, githubSync: null }],
+      "PATCH /v1/posts/post-1": [200, {}, { organization, post, githubSync: null, siteRemoval: null }],
       "GET /v1/sites/site-1/publications/post-1": [200, {}, job("succeeded")],
     };
     const publish = route === "POST /v1/sites/site-1/publications" ? publishReplies.shift() : undefined;

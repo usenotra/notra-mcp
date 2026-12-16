@@ -13,7 +13,7 @@ export const getCreditsOutputSchema = z.object({
     apiResponsePropertySchema("getCredits", "credits").describe(
       "AI credit wallet, or null when neither a wallet nor plan coverage was reported.",
     ),
-    z.object({ plan: z.string(), unlimited: z.boolean() }),
+    apiResponsePropertySchema("getCredits", "includedAi"),
   ]),
 });
 

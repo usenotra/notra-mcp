@@ -1884,6 +1884,11 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
               "Publishing state of the post in Notra, where GET /v1/posts only returns published posts unless its status filter includes draft.",
           },
           createdAt: { type: "string", description: "When the post was created, as an ISO 8601 timestamp." },
+          publishedAt: {
+            type: ["string", "null"],
+            description:
+              "When the post first reached published status in Notra, as an ISO 8601 timestamp. For a Notra Site pull request, this is the day the post went live. Null for drafts. This is separate from creation (createdAt), the last change (updatedAt) and the date chosen for display (metadata.displayDate).",
+          },
           updatedAt: { type: "string", description: "When the post was last changed, as an ISO 8601 timestamp." },
         },
         required: [
@@ -1899,6 +1904,7 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
           "metadata",
           "status",
           "createdAt",
+          "publishedAt",
           "updatedAt",
         ],
         description: "The created post.",
@@ -3943,11 +3949,24 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
           },
         },
         required: ["remaining", "granted", "used", "unlimited", "overageAllowed", "nextResetAt"],
+        description: "Null when there is no AI credit balance. Check includedAi for plan coverage.",
+      },
+      includedAi: {
+        type: ["object", "null"],
+        properties: {
+          plan: { type: "string", description: "ID of the active plan that includes AI usage." },
+          unlimited: {
+            type: "boolean",
+            description:
+              "True only when long-form posts, image generations and GEO answers all have unlimited quotas. Other actions can have separate limits.",
+          },
+        },
+        required: ["plan", "unlimited"],
         description:
-          "Null when the workspace has no AI credits, for example on a plan that includes AI usage, or when billing is off in local development.",
+          "Plan coverage when there is no credit balance. Null when a balance exists, no plan includes AI, or billing is bypassed in local development.",
       },
     },
-    required: ["organization", "credits"],
+    required: ["organization", "credits", "includedAi"],
     description: "The workspace's AI credit balance, read-only.",
   },
   getEventTrigger: {
@@ -9874,6 +9893,11 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
               "Publishing state of the post in Notra, where GET /v1/posts only returns published posts unless its status filter includes draft.",
           },
           createdAt: { type: "string", description: "When the post was created, as an ISO 8601 timestamp." },
+          publishedAt: {
+            type: ["string", "null"],
+            description:
+              "When the post first reached published status in Notra, as an ISO 8601 timestamp. For a Notra Site pull request, this is the day the post went live. Null for drafts. This is separate from creation (createdAt), the last change (updatedAt) and the date chosen for display (metadata.displayDate).",
+          },
           updatedAt: { type: "string", description: "When the post was last changed, as an ISO 8601 timestamp." },
         },
         required: [
@@ -9889,6 +9913,7 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
           "metadata",
           "status",
           "createdAt",
+          "publishedAt",
           "updatedAt",
         ],
         description: "Null when no post with this ID exists in the organization; the response is still 200.",
@@ -16834,6 +16859,11 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
                 "Publishing state of the post in Notra, where GET /v1/posts only returns published posts unless its status filter includes draft.",
             },
             createdAt: { type: "string", description: "When the post was created, as an ISO 8601 timestamp." },
+            publishedAt: {
+              type: ["string", "null"],
+              description:
+                "When the post first reached published status in Notra, as an ISO 8601 timestamp. For a Notra Site pull request, this is the day the post went live. Null for drafts. This is separate from creation (createdAt), the last change (updatedAt) and the date chosen for display (metadata.displayDate).",
+            },
             updatedAt: { type: "string", description: "When the post was last changed, as an ISO 8601 timestamp." },
           },
           required: [
@@ -16849,6 +16879,7 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
             "metadata",
             "status",
             "createdAt",
+            "publishedAt",
             "updatedAt",
           ],
           description: "A post with its content and site metadata.",
@@ -22226,6 +22257,11 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
               "Publishing state of the post in Notra, where GET /v1/posts only returns published posts unless its status filter includes draft.",
           },
           createdAt: { type: "string", description: "When the post was created, as an ISO 8601 timestamp." },
+          publishedAt: {
+            type: ["string", "null"],
+            description:
+              "When the post first reached published status in Notra, as an ISO 8601 timestamp. For a Notra Site pull request, this is the day the post went live. Null for drafts. This is separate from creation (createdAt), the last change (updatedAt) and the date chosen for display (metadata.displayDate).",
+          },
           updatedAt: { type: "string", description: "When the post was last changed, as an ISO 8601 timestamp." },
         },
         required: [
@@ -22241,6 +22277,7 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
           "metadata",
           "status",
           "createdAt",
+          "publishedAt",
           "updatedAt",
         ],
         description: "The post after the update was saved.",
@@ -22301,8 +22338,21 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
           },
         ],
       },
+      siteRemoval: {
+        type: ["object", "null"],
+        properties: {
+          pullRequestUrl: {
+            type: ["string", "null"],
+            description:
+              "The pull request that removes the page once merged, when the branch needs a review. Null when the page is already gone.",
+          },
+        },
+        required: ["pullRequestUrl"],
+        description:
+          "Set when this update moved a published post on a Notra Site or GitHub to draft and took its page down. Null otherwise.",
+      },
     },
-    required: ["organization", "post", "githubSync"],
+    required: ["organization", "post", "githubSync", "siteRemoval"],
     description: "The updated post.",
   },
   updateProject: {
