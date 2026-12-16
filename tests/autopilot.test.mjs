@@ -426,12 +426,16 @@ test("Autopilot-only connections can find a project and select it on every tool"
     const {
       result: { tools },
     } = await rpc("tools/list", undefined, options);
-    assert.ok(tools.some((tool) => tool.name === "list_projects"));
+    assert.match(tools.find((tool) => tool.name === "list_projects").description, /projects\.read/);
     assert.ok(!tools.some((tool) => tool.name === "create_project"));
     for (const tool of tools.filter((tool) => isAutopilotTool(tool.name))) {
       assert.equal(tool.inputSchema.properties.project_id.type, "string", tool.name);
       assert.ok(!tool.inputSchema.required?.includes("project_id"), tool.name);
-      assert.match(tool.description, /project_id.*one Autopilot.*several.*list_projects/i, tool.name);
+      assert.match(
+        tool.description,
+        /project_id.*one Autopilot.*several.*list_projects.*projects\.read.*ask the user/i,
+        tool.name,
+      );
       if (tool.name.endsWith("_mailbox")) assert.match(tool.description, /workspace-wide|entire workspace/);
     }
     const { result } = await callTool("list_projects", {}, options);

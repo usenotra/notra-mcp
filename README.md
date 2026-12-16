@@ -212,11 +212,11 @@ Measured on December 16, 2026 with the local HTTP server, no workspace pinned, a
 
 | Toolsets    | Tools |   Bytes | Tokens |
 | ----------- | ----: | ------: | -----: |
-| All         |   213 | 427,606 | 99,225 |
-| `core`      |    14 |  33,758 |  7,729 |
-| `geo`       |   116 | 230,045 | 54,025 |
+| All         |   213 | 428,268 | 99,405 |
+| `core`      |    14 |  33,782 |  7,733 |
+| `geo`       |   116 | 230,069 | 54,029 |
 | `content`   |    78 | 157,835 | 36,058 |
-| `autopilot` |    28 |  51,274 | 11,852 |
+| `autopilot` |    28 |  51,936 | 12,032 |
 | `settings`  |     7 |  11,916 |  2,575 |
 
 ```bash
@@ -269,7 +269,7 @@ Deploy the dashboard handler first, then the API and finally the MCP server. The
 
 ### Autopilot
 
-If the workspace runs one Autopilot, leave out `project_id`. If it runs several, call `list_projects` and pass the chosen project's `id` as `project_id` on each Autopilot call, including outreach pitches. The outreach mailbox is shared: disconnecting it affects the entire workspace even when you pass a project ID.
+If the workspace runs one Autopilot, leave out `project_id`. If it runs several, pass the chosen project's `id` as `project_id` on each project-specific call, including outreach pitches. Find the ID with `list_projects` (requires `projects.read`) or ask the user for it if the connection only has Autopilot permissions. The outreach mailbox is shared: disconnecting it affects the entire workspace even when you pass a project ID.
 
 Outreach pitch and mailbox tools are off by default. Set `NOTRA_MCP_ENABLE_OUTREACH=true` in the stdio process or HTTP server environment before starting it to expose them and allow changes to `jobs.outreach` through `update_autopilot_settings`. The flag changes the MCP interface only; it doesn't change existing Notra workspace settings or stop scheduled outreach.
 
