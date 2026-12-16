@@ -92,6 +92,10 @@ export interface PostWithSyncResponse extends PostResponse {
   githubSync: PostGitHubSync | null;
 }
 
+export interface UpdatePostResponse extends PostWithSyncResponse {
+  siteRemoval: { pullRequestUrl: string | null } | null;
+}
+
 export interface PostDeleteResponse {
   id: string;
   organization: Organization;
