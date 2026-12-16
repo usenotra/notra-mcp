@@ -23,6 +23,7 @@ interface GeoContentClaimRef {
 }
 
 export interface GeoContentGapsResponse {
+  aiSearchGaps: Array<{ id: string; query: string; opportunity: number }>;
   promptGaps: Array<{
     id: string;
     prompt: string;

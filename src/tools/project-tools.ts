@@ -6,19 +6,26 @@ import {
   deleteProjectSchema,
 } from "../schemas/project.js";
 import type { ToolRegistry } from "../types/server.js";
+import { page } from "../utils/pagination.js";
+import { pagedOutput } from "../schemas/pagination.js";
 import { shareJsonSchema } from "../utils/json-schema-cache.js";
 
 import type { NotraClient } from "../notra-client.js";
 
 import { handleError } from "../utils/mcp.js";
 import { apiOutputSchema } from "../utils/output-schema.js";
+import type { ProjectListResponse } from "../types/project.js";
+
+function isProspect(project: ProjectListResponse["projects"][number]) {
+  return project.isPitch || /\bprospect\b/i.test(project.name);
+}
 
 export function registerProjectTools(server: ToolRegistry, client: NotraClient) {
   server.tool(
     {
       name: "list_projects",
       description:
-        "List the organization's GEO projects. Most GEO tools take a projectId; call this first to find it. Returns projects (id, name, brandSettingsId for the linked brand identity, createdAt) and the organization.",
+        "Find GEO projects by name or ID. Pitch projects and names containing the word prospect sort last. Returns projects, totalCount and nextCursor. Use a project's id as projectId in other GEO tools.",
       annotations: {
         title: "List Projects",
         readOnlyHint: true,
@@ -27,9 +34,19 @@ export function registerProjectTools(server: ToolRegistry, client: NotraClient) 
         idempotentHint: true,
       },
       inputSchema: shareJsonSchema(listProjectsSchema),
-      outputSchema: shareJsonSchema(apiOutputSchema("listProjects")),
+      outputSchema: shareJsonSchema(pagedOutput("listProjects")),
     },
-    () => handleError(() => client.listProjects()),
+    ({ search, limit, cursor }) =>
+      handleError(async () => {
+        const result = await client.listProjects();
+        const term = search?.toLowerCase();
+        const projects = result.projects.filter(
+          ({ name, id }) => !term || name.toLowerCase().includes(term) || id.toLowerCase().includes(term),
+        );
+        projects.sort((a, b) => Number(isProspect(a)) - Number(isProspect(b)));
+        const { slice, metadata } = page(limit, cursor, projects);
+        return { ...result, projects: slice(projects), ...metadata };
+      }),
   );
 
   server.tool(
@@ -77,7 +94,7 @@ export function registerProjectTools(server: ToolRegistry, client: NotraClient) 
         title: "Update Project",
         readOnlyHint: false,
         openWorldHint: false,
-        destructiveHint: true,
+        destructiveHint: false,
         idempotentHint: true,
       },
       inputSchema: shareJsonSchema(updateProjectSchema),
@@ -96,7 +113,7 @@ export function registerProjectTools(server: ToolRegistry, client: NotraClient) 
         readOnlyHint: false,
         openWorldHint: false,
         destructiveHint: true,
-        idempotentHint: true,
+        idempotentHint: false,
       },
       inputSchema: shareJsonSchema(deleteProjectSchema),
       outputSchema: shareJsonSchema(apiOutputSchema("deleteProject")),

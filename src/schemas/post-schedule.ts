@@ -1,5 +1,10 @@
 import * as z from "zod";
 import { geoResourceIdSchema } from "./geo-fields.js";
+import { apiObjectOutputSchema } from "../utils/output-schema.js";
+
+export const postScheduleOutput = apiObjectOutputSchema("getPostSchedule").extend({
+  unavailable: z.literal("not_scheduled").nullable(),
+});
 
 export const postScheduleParamsSchema = z.object({
   postId: geoResourceIdSchema.describe("The existing post ID (see list_posts)"),

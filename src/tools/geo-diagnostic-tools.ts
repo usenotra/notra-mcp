@@ -1,4 +1,6 @@
 import type { ToolRegistry } from "../types/server.js";
+import { page } from "../utils/pagination.js";
+import { pagedOutput } from "../schemas/pagination.js";
 import { shareJsonSchema } from "../utils/json-schema-cache.js";
 
 import type { NotraClient } from "../notra-client.js";
@@ -30,7 +32,7 @@ export function registerGeoDiagnosticTools(server: ToolRegistry, client: NotraCl
     {
       name: "get_geo_snapshot",
       description:
-        "Get a compact GEO diagnosis across visibility, sentiment, scan changes, competitors, content gaps, shelf sources, readiness and AI traffic. Without days or from, the visibility and competitor sections cover all stored history, while sentiment and traffic cover the last 30 days; days or from puts those four sections on the same window. Content gaps (last 30 days), scan changes (two latest scans), shelf sources and readiness keep their own scope. Returns generatedAt, the window, visibility totals, sections for sentiment, changes, competitors, contentGaps, shelf, agentReadiness and traffic (each null when it could not be loaded, with a matching entry in warnings), recommendedNextActions and the organization. Each recommended next action has a priority, action, reason, and names the tool and arguments to call, or tool null when it needs the Notra dashboard; confirm with the user before actions with usesCredits.",
+        "Get a compact GEO diagnosis across visibility, sentiment, scan changes, competitors, content gaps, shelf sources, readiness and AI traffic. Visibility, competitors, sentiment and traffic default to the same 30-day window. Retired engines have active false and sort last. Content gaps (last 30 days), scan changes (two latest scans), shelf sources and readiness keep their own scope. Returns generatedAt, the window, visibility totals, sections for sentiment, changes, competitors, contentGaps, shelf, agentReadiness and traffic (each null when it could not be loaded, with a matching entry in warnings), recommendedNextActions and the organization. Each recommended next action has a priority, action, reason, and names the tool and arguments to call, or tool null when it needs the Notra dashboard; confirm with the user before actions with usesCredits.",
       annotations: {
         title: "Get AI Search Diagnosis",
         readOnlyHint: true,
@@ -41,7 +43,7 @@ export function registerGeoDiagnosticTools(server: ToolRegistry, client: NotraCl
       inputSchema: shareJsonSchema(getGeoSnapshotSchema),
       outputSchema: shareJsonSchema(geoSnapshotOutputSchema),
     },
-    ({ projectId, ...window }) => handleError(() => loadGeoSnapshot(client, projectId, window)),
+    ({ projectId, limit, ...window }) => handleError(() => loadGeoSnapshot(client, projectId, window, limit)),
   );
 
   server.tool(
@@ -296,8 +298,13 @@ export function registerGeoDiagnosticTools(server: ToolRegistry, client: NotraCl
         idempotentHint: true,
       },
       inputSchema: shareJsonSchema(listCitedSourceScoresSchema),
-      outputSchema: shareJsonSchema(apiOutputSchema("listCitedSourceScores")),
+      outputSchema: shareJsonSchema(pagedOutput("listCitedSourceScores")),
     },
-    ({ projectId, ...params }) => handleError(() => client.listCitedSourceScores(projectId, params)),
+    ({ projectId, limit, cursor, ...params }) =>
+      handleError(async () => {
+        const result = await client.listCitedSourceScores(projectId, { ...params, limit: 200 });
+        const { slice, metadata } = page(limit, cursor, result.sources);
+        return { ...result, sources: slice(result.sources), ...metadata };
+      }),
   );
 }

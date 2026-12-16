@@ -71,7 +71,7 @@ export function registerSkillTools(server: ToolRegistry, client: NotraClient) {
     {
       name: "update_skill",
       description:
-        "Change a writing skill's name, description, or instructions, looked up by currentName. Only the fields you pass change; description and content are replaced in full and previous versions are not kept. Built-in system skills cannot be renamed. Returns the updated skill, with the same fields as get_skill.",
+        "Update a writing skill by name. To rename, supply currentName and use name for the new name. Only the fields you pass change; description and content are replaced in full and previous versions are not kept. Built-in system skills cannot be renamed. Returns the updated skill, with the same fields as get_skill.",
       annotations: {
         title: "Update Skill",
         readOnlyHint: false,
@@ -82,7 +82,8 @@ export function registerSkillTools(server: ToolRegistry, client: NotraClient) {
       inputSchema: shareJsonSchema(updateSkillSchema),
       outputSchema: shareJsonSchema(apiOutputSchema("patchSkill")),
     },
-    ({ currentName, ...body }) => handleError(() => client.updateSkill(currentName, body)),
+    ({ currentName, name, ...body }) =>
+      handleError(() => client.updateSkill(currentName ?? name!, currentName ? { ...body, name } : body)),
   );
 
   server.tool(
@@ -95,7 +96,7 @@ export function registerSkillTools(server: ToolRegistry, client: NotraClient) {
         readOnlyHint: false,
         openWorldHint: false,
         destructiveHint: true,
-        idempotentHint: true,
+        idempotentHint: false,
       },
       inputSchema: shareJsonSchema(deleteSkillSchema),
       outputSchema: shareJsonSchema(apiOutputSchema("deleteSkill")),

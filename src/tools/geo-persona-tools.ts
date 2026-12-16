@@ -107,7 +107,15 @@ export function registerGeoPersonaTools(server: ToolRegistry, client: NotraClien
       inputSchema: shareJsonSchema(getGeoPersonaResultsSchema),
       outputSchema: shareJsonSchema(apiOutputSchema("getGeoPersonaResults")),
     },
-    ({ projectId, personaId, scanId }) => handleError(() => client.getGeoPersonaResults(projectId, personaId, scanId)),
+    ({ projectId, personaId, scanId }) =>
+      handleError(async () => {
+        const result = await client.getGeoPersonaResults(projectId, personaId, scanId);
+        if (!result.results.length && !result.scans.length) {
+          const { personas } = await client.listGeoPersonas(projectId);
+          if (!personas.some(({ id }) => id === personaId)) throw new Error("Persona not found (HTTP 404)");
+        }
+        return result;
+      }),
   );
 
   server.tool(

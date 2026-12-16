@@ -1,0 +1,280 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { formatToolResult } from "../build/utils/tool-result.js";
+import { page } from "../build/utils/pagination.js";
+import { searchConsoleUnavailable } from "../build/utils/search-console.js";
+import { dailyTraffic, journeyTotals } from "../build/utils/traffic-summary.js";
+
+process.env.NOTRA_API_BASE = "http://127.0.0.1:1";
+delete process.env.NOTRA_MCP_TOOLSETS;
+delete process.env.NOTRA_MCP_ENABLE_OUTREACH;
+const { createServer } = await import("../build/server.js");
+const server = createServer();
+const organization = { id: "org", slug: "example", name: "Example", logo: null };
+let id = 0;
+
+async function rpc(method, params, query = "", agent = "test") {
+  const response = await server.fetch(
+    new Request(`http://localhost/mcp${query}`, {
+      method: "POST",
+      headers: {
+        Authorization: "Bearer test",
+        "User-Agent": agent,
+        Accept: "application/json, text/event-stream",
+        "Content-Type": "application/json",
+        "MCP-Protocol-Version": "2025-06-18",
+      },
+      body: JSON.stringify({ jsonrpc: "2.0", id: ++id, method, params }),
+    }),
+  );
+  const text = await response.text();
+  const line = text.split("\n").find((row) => row.startsWith("data:"));
+  const { result, error } = JSON.parse(line ? line.slice(5) : text);
+  assert.equal(error, undefined);
+  return result;
+}
+
+const call = (name, args, ...options) => rpc("tools/call", { name, arguments: args }, ...options);
+
+test("compact discovery retains input schemas, isolates full discovery and enforces core on calls", async (t) => {
+  const api = t.mock.method(globalThis, "fetch", async () => Response.json({}));
+  const compact = await rpc("tools/list");
+  const full = await rpc("tools/list", {}, "?schemas=full");
+  const core = await rpc("tools/list", {}, "?toolsets=core");
+  assert.ok(JSON.stringify(compact).length < JSON.stringify(full).length / 2);
+  assert.deepEqual(
+    compact.tools.map((tool) => tool.inputSchema),
+    full.tools.map((tool) => tool.inputSchema),
+  );
+  const names = core.tools.map(({ name }) => name);
+  for (const name of ["whoami", "list_projects", "get_geo_snapshot", "get_geo_search_console", "list_posts"]) {
+    assert.ok(names.includes(name));
+  }
+  assert.equal(names.includes("delete_post"), false);
+  assert.equal((await call("delete_post", { post_id: "never" }, "?toolsets=core")).isError, true);
+  assert.equal(api.mock.callCount(), 1);
+  for (const tool of compact.tools) {
+    if (tool.name.startsWith("create_")) assert.equal(tool.annotations.destructiveHint, false, tool.name);
+    if (tool.name.startsWith("delete_")) assert.equal(tool.annotations.idempotentHint, false, tool.name);
+  }
+});
+
+test("projects sort prospects last and page after filtering; text-only clients retain the data", async (t) => {
+  const projects = ["Prospect — Main", "YC F26 prospect", "Main", "Partner"].map((name, index) => ({
+    id: `p${index}`,
+    name,
+    isPitch: index === 3,
+    brandSettingsId: "brand",
+    pitchEndsAt: null,
+    createdAt: "2026-01-01T00:00:00Z",
+  }));
+  t.mock.method(globalThis, "fetch", async () => Response.json({ organization, projects }));
+  const args = { search: "mAin", limit: 1 };
+  const first = await call("list_projects", args, "", "Cursor/1.0");
+  assert.deepEqual(JSON.parse(first.content[0].text), first.structuredContent);
+  assert.equal(first.structuredContent.projects[0].id, "p2");
+  assert.equal(first.structuredContent.totalCount, 2);
+  const second = await call("list_projects", { ...args, cursor: first.structuredContent.nextCursor }, "?text=summary");
+  assert.equal(second.structuredContent.projects[0].id, "p0");
+  assert.equal(second.structuredContent.nextCursor, null);
+  assert.match(second.content[0].text, /projects: 1/);
+  assert.equal((await call("list_projects", { cursor: "-1" })).isError, true);
+  for (const client of ["codex_cli_rs/1.0", "claude-cli/2.0", "ChatGPT/1.0"]) {
+    const summary = await call("list_projects", {}, "", client);
+    assert.match(summary.content[0].text, /structuredContent/);
+    const full = await call("list_projects", {}, "?text=full", client);
+    assert.deepEqual(JSON.parse(full.content[0].text), summary.structuredContent);
+  }
+});
+
+test("multiple lists page independently until the longest list ends", () => {
+  const a = [1, 2],
+    b = [3, 4, 5];
+  const first = page(2, undefined, a, b);
+  assert.deepEqual(first.metadata, { totalCount: 5, nextCursor: "2" });
+  const second = page(2, first.metadata.nextCursor, a, b);
+  assert.deepEqual(second.slice(a), []);
+  assert.deepEqual(second.slice(b), [5]);
+  assert.equal(second.metadata.nextCursor, null);
+});
+
+test("journey pages are ranked and opt into daily detail without changing chart totals", async (t) => {
+  const sources = [2, 5].map((journeys) => ({
+    source: `source-${journeys}`,
+    visitorType: "crawler",
+    journeys,
+    pages: 1,
+    previousJourneys: 0,
+    singleFetch: 0,
+    deepCrawls: 0,
+    lastSeenAt: null,
+    daily: [{ day: "2026-01-01", journeys }],
+  }));
+  const pages = sources.map(({ journeys, daily }) => ({
+    path: `/${journeys}`,
+    entries: 1,
+    journeys,
+    previousJourneys: 0,
+    lastSeenAt: null,
+    daily,
+  }));
+  t.mock.method(globalThis, "fetch", async () =>
+    Response.json({ organization, configured: true, totalPages: 5, previousTotalPages: 1, sources, pages }),
+  );
+  const args = { project_id: "p", limit: 1 };
+  const first = (await call("get_geo_traffic_journey_stats", args)).structuredContent;
+  assert.equal(first.pages[0].path, "/5");
+  assert.equal(first.pages[0].daily, undefined);
+  assert.equal(first.sources[0].daily[0].journeys, 7);
+  assert.equal(first.totalCount, 2);
+  assert.equal(first.totalPages, 5);
+  const full = (await call("get_geo_traffic_journey_stats", { ...args, detail: "full", cursor: first.nextCursor }))
+    .structuredContent;
+  assert.deepEqual(full.pages, [pages[0]]);
+  assert.deepEqual(full.sources, sources);
+  assert.deepEqual(journeyTotals([]), []);
+  const points = sources.map(({ source, visitorType, journeys }) => ({
+    day: "2026-01-01",
+    visitorType,
+    visits: journeys,
+    source,
+  }));
+  assert.deepEqual(dailyTraffic(points), [{ ...points[0], source: "all", visits: 7 }]);
+});
+
+test("the cap counts encoded bytes, not JS characters, and covers metadata and errors", () => {
+  const large = "界".repeat(35000);
+  for (const result of [
+    { content: [{ type: "text", text: large }], isError: true },
+    { content: [], structuredContent: { rows: [large] } },
+    { content: [], _meta: { graph: large } },
+  ]) {
+    const reply = formatToolResult(result, "query_geo_search_console_analytics", true);
+    assert.equal(reply.isError, true);
+    assert.match(reply.content[0].text, /truncated.*narrow with row_limit/);
+    assert.ok(Buffer.byteLength(JSON.stringify(reply)) < 1024);
+  }
+});
+
+test("overview labels retired engines and does not narrow a specific scan", async (t) => {
+  const requests = [];
+  t.mock.method(globalThis, "fetch", async (url) => {
+    if (url.endsWith("/settings")) return Response.json({ settings: { engines: ["live"] } });
+    requests.push(new URL(url).searchParams);
+    const engines = ["old", "live"].map((engine) => ({
+      engine,
+      checks: 1,
+      mentions: 0,
+      mentionRate: 0,
+      citations: 0,
+      visibility: 0,
+      visibilityRate: 0,
+      avgPosition: null,
+      lastCheckedAt: "2026-01-01T00:00:00Z",
+    }));
+    return Response.json({ organization, configured: true, engines });
+  });
+  const overview = await call("get_geo_visibility_overview", { project_id: "p" });
+  assert.deepEqual(
+    overview.structuredContent.engines.map(({ engine, active }) => [engine, active]),
+    [
+      ["live", true],
+      ["old", false],
+    ],
+  );
+  assert.equal(requests[0].get("days"), "30");
+  await call("get_geo_visibility_overview", { project_id: "p", scan_id: "past" });
+  assert.equal(requests[1].has("days"), false);
+});
+
+test("Search Console and AI performance agree about an unselected property", async (t) => {
+  const state = {
+    organization,
+    connected: true,
+    status: "active",
+    siteUrl: null,
+    lastSyncedAt: null,
+    lastError: null,
+    dataEnabled: true,
+    queries: [],
+  };
+  t.mock.method(globalThis, "fetch", async (url) =>
+    Response.json(url.endsWith("ai-performance") ? { organization, performance: null } : state),
+  );
+  const args = { project_id: "p" };
+  const synced = (await call("get_geo_search_console", args)).structuredContent;
+  assert.equal(synced.connected, false);
+  assert.equal(synced.unavailable, "no_property");
+  assert.equal(
+    (await call("get_geo_search_console_ai_performance", args)).structuredContent.unavailable,
+    "no_property",
+  );
+  assert.equal(searchConsoleUnavailable({ ...state, connected: false }), "not_connected");
+  assert.equal(searchConsoleUnavailable({ ...state, status: "reauth_required" }), "reauth_required");
+  assert.equal(
+    searchConsoleUnavailable({ ...state, siteUrl: "sc-domain:example.com", dataEnabled: false }),
+    "data_disabled",
+  );
+});
+
+test("plan coverage never converts a missing or capped balance into unlimited credits", async (t) => {
+  for (const includedAi of [null, { plan: "starter", unlimited: false }, { plan: "enterprise", unlimited: true }]) {
+    t.mock.method(globalThis, "fetch", async () => Response.json({ organization, credits: null, includedAi }));
+    const result = await call("get_credits", {});
+    assert.deepEqual(result.structuredContent, { organization, credits: includedAi });
+  }
+});
+
+test("feature gates report 403 without relabeling ordinary missing resources", async (t) => {
+  let error = "Keywords is not available for this workspace yet.";
+  t.mock.method(globalThis, "fetch", async () => Response.json({ error }, { status: 404 }));
+  const keywords = () => call("list_geo_keywords", { project_id: "p" });
+  assert.match((await keywords()).content[0].text, /HTTP 403: feature/);
+  error = "Project not found";
+  assert.match((await keywords()).content[0].text, /HTTP 404/);
+});
+
+test("tools/call caps an oversized result and tells the caller how to recover", async (t) => {
+  const projects = [
+    {
+      id: "p",
+      name: "界".repeat(35000),
+      isPitch: false,
+      pitchEndsAt: null,
+      brandSettingsId: "b",
+      createdAt: "2026-01-01T00:00:00Z",
+    },
+  ];
+  t.mock.method(globalThis, "fetch", async () => Response.json({ organization, projects }));
+  const result = await call("list_projects", {}, "?text=summary");
+  assert.equal(result.isError, true);
+  assert.match(result.content[0].text, /truncated.*narrow with/);
+  assert.ok(Buffer.byteLength(JSON.stringify(result)) < 1024);
+});
+
+test("empty persona results distinguish unknown IDs from personas awaiting their first scan", async (t) => {
+  t.mock.method(globalThis, "fetch", async (url) =>
+    Response.json(
+      url.endsWith("/personas")
+        ? { organization, personas: [{ id: "known" }] }
+        : { organization, scans: [], results: [], selectedScanId: null },
+    ),
+  );
+  const persona = (persona_id) => call("get_geo_persona_results", { project_id: "p", persona_id });
+  assert.deepEqual((await persona("known")).structuredContent.results, []);
+  assert.match((await persona("unknown")).content[0].text, /HTTP 404/);
+});
+
+test("name identifies a skill unless current_name explicitly requests a rename", async (t) => {
+  const requests = [];
+  t.mock.method(globalThis, "fetch", async (url, init) => {
+    requests.push([new URL(url).pathname, JSON.parse(init.body)]);
+    return Response.json({ error: "Fixture" }, { status: 404 });
+  });
+  await call("update_skill", { name: "example", content: "Updated" });
+  await call("update_skill", { current_name: "example", name: "new-name" });
+  assert.deepEqual(requests, [
+    ["/v1/skills/example", { content: "Updated" }],
+    ["/v1/skills/example", { name: "new-name" }],
+  ]);
+});

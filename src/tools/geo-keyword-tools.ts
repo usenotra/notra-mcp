@@ -12,7 +12,7 @@ export function registerGeoKeywordTools(server: ToolRegistry, client: NotraClien
     {
       name: "list_geo_keywords",
       description:
-        "List a GEO project's keyword clusters: what people search on Google (Search Console), Bing (Webmaster Tools) and through AI engines, grouped into clusters one page could answer, strongest first. Each cluster has impressions, AI searches, the tracked prompt that asks for the same thing with its mention rate per engine, the ranking page, SEO metrics (null until an SEO data provider reports them; seo says which exist), nextAction and idea (the Autopilot idea already on it). nextAction fix_page or write_page: queue it with queue_geo_keyword_autopilot. track_prompt: track suggestedPrompt with create_geo_prompt. covered: its gap is in list_geo_content_gaps. Returns 404 while Keywords (beta) is off for the workspace.",
+        "List a GEO project's keyword clusters: what people search on Google (Search Console), Bing (Webmaster Tools) and through AI engines, grouped into clusters one page could answer, strongest first. Each cluster has impressions, AI searches, the tracked prompt that asks for the same thing with its mention rate per engine, the ranking page, SEO metrics (null until an SEO data provider reports them; seo says which exist), nextAction and idea (the Autopilot idea already on it). nextAction fix_page or write_page: queue it with queue_geo_keyword_autopilot. track_prompt: track suggestedPrompt with create_geo_prompt. covered: its gap is in list_geo_content_gaps. Returns 403 while Keywords (beta) is off for the workspace.",
       annotations: {
         title: "List GEO Keywords",
         readOnlyHint: true,

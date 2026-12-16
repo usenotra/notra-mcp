@@ -1,4 +1,5 @@
 import * as z from "zod";
+import { pageInput } from "./pagination.js";
 import {
   GEO_BRIEF_SOURCE_KIND_VALUES,
   GEO_CLAIM_AGENT_MAX_LENGTH,
@@ -12,6 +13,8 @@ import {
 import { geoResourceIdSchema, projectIdSchema } from "./geo-fields.js";
 
 export const listGeoContentGapsSchema = z.object({
+  ...pageInput,
+  limit: pageInput.limit.default(5).describe("Rows per gap type. Defaults to 5."),
   projectId: projectIdSchema,
 });
 

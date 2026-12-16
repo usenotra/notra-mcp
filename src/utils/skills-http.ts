@@ -61,7 +61,7 @@ async function readMessages(c: Context): Promise<RpcMessage[]> {
 
 /**
  * mcp-use only checks that an API key is non-empty, and every tool call is
- * checked by the Notra API. Skill methods never reach the API, so ask it once
+ * checked by the Notra API. Skill and tool discovery never reach the API, so ask it once
  * per key and remember a valid answer for a few minutes.
  */
 async function apiKeyStatus(token: string): Promise<"valid" | "invalid" | "unknown"> {
@@ -168,13 +168,14 @@ async function rewriteResponse(response: Response, rewrite: (message: unknown) =
 }
 
 /**
- * Skill requests need a key the Notra API accepts, like every tool call.
+ * Skill requests and tool discovery need a key the Notra API accepts.
  * OAuth tokens are verified by mcp-use against AuthKit; a missing or
  * malformed token is refused by mcp-use itself.
  */
 export async function skillsHttpMiddleware(c: Context, next: Next) {
-  const messages = (await readMessages(c)).filter(readsSkills);
-  if (messages.length === 0) return next();
+  const requests = await readMessages(c);
+  const messages = requests.filter(readsSkills);
+  if (!messages.length && !requests.some(({ method }) => method === "tools/list")) return next();
 
   const token = parseBearerToken(c.req.header("authorization"));
   const auth = token ? await authenticateBearerToken(token, getOAuthConfig()).catch(() => undefined) : undefined;

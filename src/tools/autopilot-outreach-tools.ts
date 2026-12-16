@@ -171,7 +171,7 @@ export function registerAutopilotOutreachTools(server: ToolRegistry, client: Not
         readOnlyHint: false,
         openWorldHint: true,
         destructiveHint: true,
-        idempotentHint: true,
+        idempotentHint: false,
       },
       inputSchema: shareJsonSchema(outreachPitchSchema),
       outputSchema: shareJsonSchema(apiOutputSchema("deleteOutreachPitch")),

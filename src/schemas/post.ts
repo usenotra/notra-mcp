@@ -9,7 +9,7 @@ import {
   POST_STATUS_VALUES,
   POST_TITLE_MAX_LENGTH,
 } from "../constants/post.js";
-import { apiResponsePropertySchema } from "../utils/output-schema.js";
+import { apiObjectOutputSchema, apiResponsePropertySchema } from "../utils/output-schema.js";
 import { idempotencyKeySchema } from "./api.js";
 import { geoWindowShape } from "./geo-fields.js";
 import { brandIdentityIdFilterSchema, contentTypeFilterSchema, statusFilterSchema } from "./post-filters.js";
@@ -64,6 +64,10 @@ export const postAuthorListOutputSchema = z.object({
 
 export const getPostSchema = z.object({
   postId: z.string().min(1).describe("ID of the post to fetch, as returned by list_posts or create_post."),
+});
+
+export const postAgentReachOutput = apiObjectOutputSchema("getPostAgentReach").extend({
+  unavailable: z.literal("not_live_on_notra_site").nullable(),
 });
 
 export const getPostAgentReachSchema = z.object({

@@ -259,8 +259,15 @@ test("an unreachable key check fails closed without serving skills", async () =>
 
 test("tool calls keep going to the API without a skills key check", async () => {
   const checks = keyChecks.length;
-  await rpc("tools/list", {}, { key: "garbage-key-for-tools" });
+  await rpc("tools/call", { name: "list_projects", arguments: {} }, { key: "garbage-key-for-tools" });
   assert.equal(keyChecks.length, checks);
+});
+
+test("tool discovery rejects invalid keys before returning a catalog", async () => {
+  const response = await fetch(url, requestInit("tools/list", {}, { key: "garbage-key-for-tools" }));
+  assert.equal(response.status, 401);
+  assert.match(response.headers.get("www-authenticate"), /invalid_token/);
+  assert.doesNotMatch(await response.text(), /list_projects/);
 });
 
 test("a SKILL.md without or with bad frontmatter is skipped with a warning", async () => {

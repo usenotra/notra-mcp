@@ -127,7 +127,7 @@ export function registerFeedbackInboxTools(server: ToolRegistry, client: NotraCl
         title: "Update Feedback",
         readOnlyHint: false,
         openWorldHint: false,
-        destructiveHint: true,
+        destructiveHint: false,
         idempotentHint: true,
       },
       inputSchema: shareJsonSchema(updateFeedbackSchema),

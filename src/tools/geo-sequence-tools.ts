@@ -78,7 +78,7 @@ export function registerGeoSequenceTools(server: ToolRegistry, client: NotraClie
         readOnlyHint: false,
         openWorldHint: false,
         destructiveHint: true,
-        idempotentHint: true,
+        idempotentHint: false,
       },
       inputSchema: shareJsonSchema(deleteGeoSequenceSchema),
       outputSchema: shareJsonSchema(apiOutputSchema("deleteGeoSequence")),

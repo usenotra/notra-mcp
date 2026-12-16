@@ -4,6 +4,7 @@ import {
   postAuthorListOutputSchema,
   getPostSchema,
   getPostAgentReachSchema,
+  postAgentReachOutput,
   createPostSchema,
   updatePostSchema,
   deletePostSchema,
@@ -96,7 +97,7 @@ export function registerPostTools(server: ToolRegistry, client: NotraClient) {
         idempotentHint: true,
       },
       inputSchema: shareJsonSchema(getPostAgentReachSchema),
-      outputSchema: shareJsonSchema(apiOutputSchema("getPostAgentReach")),
+      outputSchema: shareJsonSchema(postAgentReachOutput),
       ...chartView(
         "post-agent-reach",
         "AI crawler, citation and referral traffic for one post",
@@ -104,7 +105,11 @@ export function registerPostTools(server: ToolRegistry, client: NotraClient) {
         "Post reach ready",
       ),
     },
-    ({ postId, ...params }) => handleError(() => client.getPostAgentReach(postId, params)),
+    ({ postId, ...params }) =>
+      handleError(async () => {
+        const result = await client.getPostAgentReach(postId, params);
+        return { ...result, unavailable: result.agentReach ? null : "not_live_on_notra_site" };
+      }),
   );
 
   server.tool(
@@ -116,7 +121,7 @@ export function registerPostTools(server: ToolRegistry, client: NotraClient) {
         title: "Create Post",
         readOnlyHint: false,
         openWorldHint: true,
-        destructiveHint: true,
+        destructiveHint: false,
         idempotentHint: false,
       },
       inputSchema: shareJsonSchema(createPostSchema),
@@ -159,7 +164,7 @@ export function registerPostTools(server: ToolRegistry, client: NotraClient) {
         readOnlyHint: false,
         openWorldHint: true,
         destructiveHint: true,
-        idempotentHint: true,
+        idempotentHint: false,
       },
       inputSchema: shareJsonSchema(deletePostSchema),
       outputSchema: shareJsonSchema(apiOutputSchema("deletePost")),

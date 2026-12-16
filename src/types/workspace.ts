@@ -34,6 +34,7 @@ export interface WorkspaceListResponse {
 
 export interface CreditsResponse {
   organization: Organization;
+  includedAi?: { plan: string; unlimited: boolean } | null;
   credits: {
     remaining: number;
     granted: number;

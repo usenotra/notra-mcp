@@ -26,11 +26,11 @@ export const getSkillSchema = z.object({
 });
 
 const updateSkillInput = z.strictObject({
-  currentName: skillNameSchema.describe("Existing name of the skill to change, from list_skills"),
+  currentName: skillNameSchema.optional().describe("Existing skill name. Required when renaming."),
   name: skillNameSchema
     .optional()
     .describe(
-      "New name to rename the skill to. Omit to keep the current name; built-in system skills cannot be renamed.",
+      "Skill to update, or the new name when currentName is supplied. Built-in system skills cannot be renamed.",
     ),
   description: z
     .string()
@@ -48,10 +48,13 @@ const updateSkillInput = z.strictObject({
     ),
 });
 
-export const updateSkillSchema = updateSkillInput.refine(
-  ({ currentName, ...changes }) => Object.values(changes).some((value) => value !== undefined),
-  { message: "Provide at least one field to update" },
-);
+export const updateSkillSchema = updateSkillInput
+  .refine(({ currentName, name }) => currentName !== undefined || name !== undefined, "Provide name or current_name")
+  .refine(
+    ({ currentName, name, description, content }) =>
+      (currentName !== undefined && name !== undefined) || description !== undefined || content !== undefined,
+    { message: "Provide at least one field to update" },
+  );
 
 export const deleteSkillSchema = z.object({
   name: skillNameSchema.describe("Name of the skill to delete, from list_skills"),

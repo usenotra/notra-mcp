@@ -24,6 +24,9 @@ import { handleError } from "../utils/mcp.js";
 import { chartView } from "../utils/views.js";
 import { apiOutputSchema } from "../utils/output-schema.js";
 import { trafficClassification } from "../utils/traffic-classification.js";
+import { dailyTraffic } from "../utils/traffic-summary.js";
+import { page } from "../utils/pagination.js";
+import { pagedOutput } from "../schemas/pagination.js";
 import { inputRequired } from "mcp-use";
 import { GEO_TRACKING_TOKEN_ENV } from "../constants/geo.js";
 import {
@@ -41,7 +44,7 @@ export function registerGeoTrafficTools(server: ToolRegistry, client: NotraClien
     {
       name: "get_geo_traffic_overview",
       description:
-        "Get AI traffic totals for a project's website. Filter by host, exact page path, or leave out Notra Sites traffic. Without days or from, covers the last 30 days; explicit from/to ranges can span at most 366 days. Returns configured, classification (totalRequests, unknownRequests and classifiedShare from 0 to 1; null without traffic), totals (crawler, cited, aiReferral and conversions), previousConversions, sources (per AI source and visitor type: agent, category, visits, markdownVisits and paths, each with its previous-window value, and lastSeenAt), points (daily visits per source and visitor type) and the organization. Metric definitions: notra://geo/glossary.",
+        "Get AI traffic totals for a project's website. Filter by host, exact page path, or leave out Notra Sites traffic. Without days or from, covers the last 30 days; explicit from/to ranges can span at most 366 days. Returns configured, classification (totalRequests, unknownRequests and classifiedShare from 0 to 1; null without traffic), totals (crawler, cited, aiReferral and conversions), previousConversions, sources (per AI source and visitor type: agent, category, visits, markdownVisits and paths, each with its previous-window value, and lastSeenAt), points (daily visits by visitor type; detail full pages through per-source points) and the organization. Metric definitions: notra://geo/glossary.",
       annotations: {
         title: "Get AI Traffic Overview",
         readOnlyHint: true,
@@ -58,10 +61,19 @@ export function registerGeoTrafficTools(server: ToolRegistry, client: NotraClien
         "AI traffic ready",
       ),
     },
-    ({ projectId, ...params }) =>
+    ({ projectId, limit, cursor, detail, ...params }) =>
       handleError(async () => {
         const overview = await client.getGeoTrafficOverview(projectId, params);
-        return { classification: trafficClassification(overview.points), ...overview };
+        const { sources, points } = overview;
+        sources.sort((a, b) => b.visits - a.visits);
+        const { slice, metadata } = page(limit, cursor, sources, detail === "full" ? points : []);
+        return {
+          ...overview,
+          classification: trafficClassification(points),
+          ...metadata,
+          sources: slice(sources),
+          points: detail === "full" ? slice(points) : dailyTraffic(points),
+        };
       }),
   );
 
@@ -87,7 +99,7 @@ export function registerGeoTrafficTools(server: ToolRegistry, client: NotraClien
     {
       name: "list_geo_traffic_journeys",
       description:
-        "List AI traffic journeys: sessions grouped by agent. Without days or from, covers the last 30 days. Returns configured, journeys (per journey: journeyId, source, visitorType, pages read, distinctPaths, firstSeenAt, lastSeenAt, entryPath and samplePaths) and the organization. Pass a journeyId to get_geo_traffic_journey for the journey's events, up to the first 200.",
+        "Page through the 100 most recent AI traffic journeys: sessions grouped by agent. Without days or from, covers the last 30 days. Returns configured, journeys (per journey: journeyId, source, visitorType, pages read, distinctPaths, firstSeenAt, lastSeenAt, entryPath and samplePaths) and the organization. Pass a journeyId to get_geo_traffic_journey for the journey's events, up to the first 200.",
       annotations: {
         title: "List AI Traffic Journeys",
         readOnlyHint: true,
@@ -96,9 +108,14 @@ export function registerGeoTrafficTools(server: ToolRegistry, client: NotraClien
         idempotentHint: true,
       },
       inputSchema: shareJsonSchema(listGeoTrafficJourneysSchema),
-      outputSchema: shareJsonSchema(apiOutputSchema("listGeoTrafficJourneys")),
+      outputSchema: shareJsonSchema(pagedOutput("listGeoTrafficJourneys")),
     },
-    ({ projectId, ...params }) => handleError(() => client.listGeoTrafficJourneys(projectId, params)),
+    ({ projectId, limit, cursor, ...params }) =>
+      handleError(async () => {
+        const result = await client.listGeoTrafficJourneys(projectId, { ...params, limit: 100 });
+        const { slice, metadata } = page(limit, cursor, result.journeys);
+        return { ...result, journeys: slice(result.journeys), ...metadata };
+      }),
   );
 
   server.tool(
@@ -159,7 +176,7 @@ export function registerGeoTrafficTools(server: ToolRegistry, client: NotraClien
         "MCP analytics ready",
       ),
     },
-    ({ projectId, ...params }) =>
+    ({ projectId, limit, cursor, ...params }) =>
       handleError(async () => {
         const analytics = await client.getGeoMcpAnalytics(projectId, params);
         const reportingStatus = !analytics.configured
@@ -167,7 +184,32 @@ export function registerGeoTrafficTools(server: ToolRegistry, client: NotraClien
           : analytics.totals.requests > 0
             ? "reporting"
             : "no_requests_in_window";
-        return { reportingStatus, ...analytics };
+        const { tools, clients, errorRequests, models, intents, elicitations, uiRenders, catalog } = analytics;
+        const { slice, metadata } = page(
+          limit,
+          cursor,
+          tools,
+          clients,
+          errorRequests,
+          models,
+          intents,
+          elicitations,
+          uiRenders,
+          catalog?.unusedTools ?? [],
+        );
+        return {
+          reportingStatus,
+          ...analytics,
+          ...metadata,
+          tools: slice(tools),
+          clients: slice(clients),
+          errorRequests: slice(errorRequests),
+          models: slice(models),
+          intents: slice(intents),
+          elicitations: slice(elicitations),
+          uiRenders: slice(uiRenders),
+          catalog: catalog && { ...catalog, unusedTools: slice(catalog.unusedTools) },
+        };
       }),
   );
 
@@ -186,7 +228,15 @@ export function registerGeoTrafficTools(server: ToolRegistry, client: NotraClien
       inputSchema: shareJsonSchema(getGeoMcpToolAnalyticsSchema),
       outputSchema: shareJsonSchema(apiOutputSchema("getGeoMcpToolDetail")),
     },
-    ({ projectId, toolName, ...params }) => handleError(() => client.getGeoMcpToolDetail(projectId, toolName, params)),
+    ({ projectId, toolName, ...params }) =>
+      handleError(async () => {
+        const result = await client.getGeoMcpToolDetail(projectId, toolName, params);
+        return {
+          ...result,
+          before: result.before.filter(({ tool }) => tool.trim()),
+          after: result.after.filter(({ tool }) => tool.trim()),
+        };
+      }),
   );
 
   server.tool(
@@ -250,10 +300,10 @@ export function registerGeoTrafficTools(server: ToolRegistry, client: NotraClien
       description: `Have the user add a project's tracking token to the codebase's environment as ${GEO_TRACKING_TOKEN_ENV}, which the server tracker, log drains and MCP tracker need. This server never returns the token, because it is a write credential that must not pass through the chat. Clients that support URL elicitation show the user a link to the project's Tracking settings in the Notra dashboard. Every client also gets the link and a notra CLI command that writes the token to envFile without printing it: run it in the repository yourself when you can run shell commands, or give it to the user. Returns status (opened when the user accepted the link, declined, or manual when the client can't open links), url, command, envName, envFile and message. Never read the token back from the env file, print it or ask the user to paste it into the chat.`,
       annotations: {
         title: "Request Tracking Token",
-        readOnlyHint: true,
-        openWorldHint: false,
+        readOnlyHint: false,
+        openWorldHint: true,
         destructiveHint: false,
-        idempotentHint: true,
+        idempotentHint: false,
       },
       inputSchema: shareJsonSchema(requestGeoTrackingTokenSchema),
       outputSchema: shareJsonSchema(geoTrackingTokenOutputSchema),

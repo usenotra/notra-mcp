@@ -3,8 +3,8 @@ import type { NotraClient } from "../notra-client.js";
 import type { GeoWindowParams } from "../types/geo-common.js";
 import type { GeoNextAction, GeoSnapshotResponse } from "../types/geo-diagnostics.js";
 import { trafficClassification } from "./traffic-classification.js";
-
-const SNAPSHOT_ITEM_LIMIT = 5;
+import { withDailySeriesDefault } from "./geo-window.js";
+import { visibilityOverview } from "./visibility-overview.js";
 
 function failureMessage(result: PromiseRejectedResult): string {
   return result.reason instanceof Error ? result.reason.message : String(result.reason);
@@ -13,9 +13,11 @@ function failureMessage(result: PromiseRejectedResult): string {
 export async function loadGeoSnapshot(
   client: NotraClient,
   projectId: string,
-  window: GeoWindowParams,
+  params: GeoWindowParams,
+  limit: number,
 ): Promise<GeoSnapshotResponse> {
-  const overviewPromise = client.getGeoVisibilityOverview(projectId, window);
+  const window = withDailySeriesDefault(params);
+  const overviewPromise = visibilityOverview(client, projectId, window);
   // Optional sections are useless without the overview, so stop them when it fails.
   const optionalController = new AbortController();
   const timeout = { timeoutMs: GEO_SNAPSHOT_OPTIONAL_TIMEOUT_MS, signal: optionalController.signal };
@@ -26,7 +28,7 @@ export async function loadGeoSnapshot(
     client.getGeoTrafficOverview(projectId, window, timeout),
     client.getGeoSentiment(projectId, window, timeout),
     client.getGeoChanges(projectId, timeout),
-    client.listGeoShelfSources(projectId, { limit: SNAPSHOT_ITEM_LIMIT }, timeout),
+    client.listGeoShelfSources(projectId, { limit }, timeout),
   ]);
   let overview: Awaited<typeof overviewPromise>;
   try {
@@ -45,7 +47,8 @@ export async function loadGeoSnapshot(
           tracked: competitorResult.value.points.length,
           leaders: [...competitorResult.value.points]
             .sort((left, right) => right.mentions - left.mentions)
-            .slice(0, SNAPSHOT_ITEM_LIMIT),
+            .slice(0, limit)
+            .map(({ brand, mentions }) => ({ brand, mentions })),
         }
       : null;
   if (competitorResult.status === "rejected") {
@@ -60,10 +63,10 @@ export async function loadGeoSnapshot(
           searchGapCount: gapsResult.value.searchGaps.length,
           topPromptGaps: [...gapsResult.value.promptGaps]
             .sort((left, right) => right.opportunity - left.opportunity)
-            .slice(0, SNAPSHOT_ITEM_LIMIT),
+            .slice(0, limit),
           topSearchGaps: [...gapsResult.value.searchGaps]
             .sort((left, right) => (right.impressions ?? -1) - (left.impressions ?? -1))
-            .slice(0, SNAPSHOT_ITEM_LIMIT),
+            .slice(0, limit),
         }
       : null;
   if (gapsResult.status === "rejected") {
@@ -79,7 +82,7 @@ export async function loadGeoSnapshot(
           status: readinessScan?.status ?? readinessReport?.status ?? ("not_scanned" as const),
           score: readinessReport?.score ?? null,
           scoreLabel: readinessReport?.scoreLabel ?? null,
-          topIssues: (readinessReport?.issues ?? []).slice(0, SNAPSHOT_ITEM_LIMIT),
+          topIssues: (readinessReport?.issues ?? []).slice(0, limit),
         }
       : null;
   if (readinessResult.status === "rejected") {
@@ -94,7 +97,7 @@ export async function loadGeoSnapshot(
           totals: trafficResult.value.totals,
           topSources: [...trafficResult.value.sources]
             .sort((left, right) => right.visits - left.visits)
-            .slice(0, SNAPSHOT_ITEM_LIMIT),
+            .slice(0, limit),
         }
       : null;
   if (trafficResult.status === "rejected") {
@@ -142,8 +145,8 @@ export async function loadGeoSnapshot(
     args: Record<string, unknown> | null,
     usesCredits = false,
   ) => recommendedNextActions.push({ priority, action, reason, tool, arguments: args, usesCredits });
-  const projectArgs = { projectId };
-  const windowArgs = { projectId, ...window };
+  const projectArgs = { project_id: projectId };
+  const windowArgs = { ...projectArgs, ...window };
 
   if (!overview.configured) {
     next("high", "configure_visibility", "The visibility analytics backend is not configured.", null, null);

@@ -141,6 +141,19 @@ async function collectSourceFiles(dir) {
 async function listRegisteredTools() {
   delete process.env.NOTRA_MCP_TOOLSETS;
   process.env.NOTRA_MCP_ENABLE_OUTREACH = "true";
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async (url) => {
+    if (new URL(url).pathname !== "/v1/me/workspaces") throw new Error("Unexpected request during discovery");
+    return Response.json({});
+  };
+  try {
+    return await discoverTools();
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+}
+
+async function discoverTools() {
   const response = await createServer().fetch(
     new Request("http://localhost/mcp", {
       method: "POST",

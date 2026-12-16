@@ -100,7 +100,7 @@ export function registerSiteTools(server: ToolRegistry, client: NotraClient) {
         readOnlyHint: false,
         openWorldHint: false,
         destructiveHint: true,
-        idempotentHint: true,
+        idempotentHint: false,
       },
       inputSchema: shareJsonSchema(deleteSiteAuthorSchema),
       outputSchema: shareJsonSchema(apiOutputSchema("deleteSiteAuthor")),

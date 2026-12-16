@@ -6,6 +6,9 @@ export function serverInstructions(enabled: ReadonlySet<Toolset>, outreach: bool
     "Notra: start with `whoami` to check the workspace. Use only tools listed for this connection. Before deleting anything, confirm the workspace and exact items with the user. Prefer reversible pauses. For writes that accept `idempotency_key`, choose a unique key before the first call and reuse it only to retry the same request.",
     "Use `list_settings` to find settings tools or hand off to the dashboard. Confirm the workspace and exact notification changes with the user before updating. Never ask for keys or login codes.",
     "Only call `submit_feedback` when the user explicitly asks, with content they approved. Never send secrets, credentials, payment or health data, or unrelated personal information through tool inputs.",
+    enabled.has("core") &&
+      !(enabled.has("content") && enabled.has("geo")) &&
+      "Core: start with `list_projects`, then `get_geo_snapshot` or `get_geo_search_console`. Use `list_posts` and `get_post` to read posts. Confirm before publishing with `update_post`.",
     enabled.has("content") &&
       "Content: `list_integrations`, then `list_github_activity` shows what shipped. Draft with `create_post` or let Notra draft with `generate_post`. Look up workspace author ids with `list_post_authors`. Confirm before publishing with `update_post` or `schedule_post`.",
     enabled.has("content") &&
@@ -52,6 +55,7 @@ export const SERVER_CARD_CONTENT_TYPE = "application/mcp-server-card+json";
 export const AI_CATALOG_CONTENT_TYPE = "application/ai-catalog+json";
 /** Pre-connection summary for the server card, by toolset. Tool lists still come from tools/list. */
 export const SERVER_CAPABILITY_SUMMARY = {
+  core: "Workspace discovery, GEO snapshot, visibility, Search Console and post reading and editing.",
   content:
     "Posts, AI post generation from GitHub and Linear activity, scheduling, hosted Notra Sites with previews and publishing, brand identities, integrations, schedules, event triggers, webhooks, skills and the feedback inbox.",
   geo: "GEO projects, prompts, sequences and personas, scans, visibility, share of voice, sentiment, content gaps and briefs, cited sources and shelf space, ChatGPT Shopping, agent readiness, AI traffic, website and MCP server analytics.",

@@ -4,6 +4,9 @@ import type { HonoRequest } from "hono";
 import { MCPServer, registerSkills, registerViews } from "mcp-use";
 import type { OAuthAuthInfo } from "mcp-use/oauth";
 import { MCP_BASE_PATH } from "./constants/http.js";
+import { CORE_TOOLS } from "./constants/toolset.js";
+import { formatToolResult } from "./utils/tool-result.js";
+import { compactOutputSchema } from "./utils/output-schema.js";
 import {
   serverInstructions,
   SERVER_DESCRIPTION,
@@ -223,7 +226,7 @@ export function createServer(options: CreateServerOptions = {}): NotraMcpServer 
     if (!toolOwners.has(name)) return true;
     if (name === "list_workspaces" && getOrganizationScope() !== undefined) return false;
     const toolset = toolOwners.get(name);
-    return toolset === undefined || enabled.has(toolset);
+    return toolset === undefined || enabled.has(toolset) || (enabled.has("core") && CORE_TOOLS.has(name));
   };
 
   if (options.trackUsage) {
@@ -251,7 +254,11 @@ export function createServer(options: CreateServerOptions = {}): NotraMcpServer 
 
   server.use("mcp:tools/list", async (ctx, next) => {
     const enabled = getRequestToolsets() ?? requestToolsets(ctx.req);
-    return (await next()).filter((tool) => isVisible(tool.name, enabled));
+    const tools = (await next()).filter((tool) => isVisible(tool.name, enabled));
+    if (ctx.req?.query("schemas") === "full") return tools;
+    return tools.map((tool) =>
+      tool.outputSchema ? { ...tool, outputSchema: compactOutputSchema(tool.outputSchema) } : tool,
+    );
   });
 
   server.use("mcp:tools/call", async (ctx, next) => {
@@ -259,7 +266,7 @@ export function createServer(options: CreateServerOptions = {}): NotraMcpServer 
     if (!isVisible(ctx.params.name, enabled)) {
       return { isError: true, content: [{ type: "text", text: `Tool ${ctx.params.name} not found` }] };
     }
-    return runInRequestScope(
+    const result = await runInRequestScope(
       {
         auth: requestAuth(ctx.auth, ctx.req?.raw.headers),
         signal: ctx.req?.raw.signal,
@@ -267,6 +274,11 @@ export function createServer(options: CreateServerOptions = {}): NotraMcpServer 
       },
       next,
     );
+    const text = ctx.req?.query("text");
+    const knownClient = /\b(?:claude-code|claude-cli|codex(?:_cli_rs)?|chatgpt)\b/i.test(
+      ctx.req?.header("user-agent") ?? "",
+    );
+    return formatToolResult(result, ctx.params.name, text === "summary" || (!text && knownClient));
   });
 
   return server;

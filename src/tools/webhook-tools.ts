@@ -40,7 +40,7 @@ export function registerWebhookTools(server: ToolRegistry, client: NotraClient) 
         readOnlyHint: false,
         openWorldHint: false,
         destructiveHint: true,
-        idempotentHint: true,
+        idempotentHint: false,
       },
       inputSchema: shareJsonSchema(deleteWebhookEndpointSchema),
       outputSchema: shareJsonSchema(apiOutputSchema("deleteWebhookEndpoint")),

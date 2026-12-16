@@ -4,6 +4,32 @@ import { API_RESPONSE_SCHEMAS, type ApiOperationId } from "../schemas/api-respon
 
 const cache = new Map<string, z.ZodType>();
 
+const compactSchemas = new WeakMap<object, JSONSchema.BaseSchema>();
+
+export function compactOutputSchema(schema: Record<string, unknown>) {
+  const cached = compactSchemas.get(schema);
+  if (cached) return cached;
+  const json = JSON.stringify(schema, (key, value) =>
+    key === "description" && typeof value === "string" ? undefined : value,
+  );
+  const shape: JSONSchema.BaseSchema = JSON.parse(json);
+  const compact: JSONSchema.BaseSchema =
+    json.length <= 1024
+      ? shape
+      : {
+          type: "object",
+          required: shape.required,
+          properties: Object.fromEntries(
+            Object.entries(shape.properties ?? {}).map(([name, field]) => [
+              name,
+              typeof field === "object" ? { type: field.type, enum: field.enum } : field,
+            ]),
+          ),
+        };
+  compactSchemas.set(schema, compact);
+  return compact;
+}
+
 function memoize(key: string, build: () => z.ZodType): z.ZodType {
   let schema = cache.get(key);
   if (!schema) {

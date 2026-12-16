@@ -21,6 +21,9 @@ export function describeApiError(response: Response, data: unknown, describeMess
   const body = apiErrorSchema.safeParse(data).data;
   const fallback = `HTTP ${response.status}: ${response.statusText}`;
   const message = readApiErrorMessage(data) ?? fallback;
+  if (response.status === 404 && /^.+ is not available for this workspace(?: yet)?\.?$/.test(message)) {
+    return `${message} (HTTP 403: feature not enabled for this workspace or plan)`;
+  }
   const described = describeMessage(message);
   // Workspace-selection errors are already rewritten into full instructions.
   if (described !== message) {

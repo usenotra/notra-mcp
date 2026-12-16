@@ -196,16 +196,28 @@ Without a token, tracking is disabled. OAuth calls are attributed to the WorkOS 
 
 ## Toolsets
 
-All toolsets are exposed by default. The [Autopilot outreach tools](#autopilot) require an opt-in. The `geo` and `content` toolsets use about 14k and 11k tokens of agent context, respectively. To load only what you need, pick toolsets with `NOTRA_MCP_TOOLSETS` (stdio and HTTP) or the `toolsets` query parameter on the remote endpoint:
+All toolsets are exposed by default. The [Autopilot outreach tools](#autopilot) require an opt-in. Start with `core` for the smallest general-purpose catalog. Pick toolsets with `NOTRA_MCP_TOOLSETS` (stdio and HTTP) or the `toolsets` query parameter on the remote endpoint:
 
 | Toolset     | Tools                                                                                                     |
 | ----------- | --------------------------------------------------------------------------------------------------------- |
+| `core`      | Project lookup, snapshot, visibility, Search Console overview and queries, list/get/create/update posts   |
 | `content`   | Posts, Sites, brand identities, integrations, schedules, event triggers, webhooks, skills, feedback inbox |
 | `geo`       | Projects and every GEO tool                                                                               |
 | `autopilot` | Autopilot settings, findings, rules, workflows, runs, the daily brief and opt-in outreach                 |
 | `settings`  | Workspace notification preferences                                                                        |
 
 Workspace discovery, `list_settings`, `get_credits` and `submit_feedback` are independent of toolset filters.
+
+Measured on December 16, 2026 with the local HTTP server, no workspace pinned, and outreach disabled. Counts include the shared tools. Tokens use `o200k_base` on the entire uncompressed `tools/list` response (protocol 2025-06-18), not just descriptions. Clients may load tools lazily or omit fields.
+
+| Toolsets    | Tools |   Bytes | Tokens |
+| ----------- | ----: | ------: | -----: |
+| All         |   213 | 391,130 | 90,529 |
+| `core`      |    14 |  32,203 |  7,361 |
+| `geo`       |   116 | 216,330 | 50,750 |
+| `content`   |    78 | 143,655 | 32,674 |
+| `autopilot` |    27 |  40,841 |  9,358 |
+| `settings`  |     7 |  11,289 |  2,421 |
 
 ```bash
 NOTRA_MCP_TOOLSETS=autopilot npx -y @usenotra/mcp
@@ -217,9 +229,23 @@ https://mcp.usenotra.com/mcp?toolsets=geo
 
 ## Tools
 
+### Reading results
+
+`tools/list` checks the API key, just like skill discovery. It strips output field descriptions and reduces large output schemas to their top-level fields. The server still uses the full schemas. On HTTP, add `?schemas=full` to request them.
+
+`structuredContent` contains the data. Recognized Claude Code, Codex and ChatGPT HTTP clients get a short text summary. Cursor, unknown clients and stdio keep the JSON text fallback because some clients only read text. Use `?text=summary` or `?text=full` to override this on HTTP, for example `/mcp?toolsets=core&text=summary`. Errors always include text.
+
+Tool results are capped at 96 KiB, including text and metadata. If a read is too large, use the narrowing hint in the error. An oversized response does not undo a write: check the resulting state before retrying.
+
+- `list_projects` accepts a case-insensitive `search` and sorts pitch and prospect projects last. `list_projects`, `list_brand_identities`, `list_geo_content_gaps`, `list_cited_source_scores`, `list_geo_traffic_journeys`, `get_geo_traffic_journey_stats`, `get_geo_traffic_overview` and `get_geo_mcp_analytics` accept `limit` and `cursor`. Pass `nextCursor` back with the same filters until it is null. For parallel lists the limit applies to each list and `totalCount` sums the available rows. Counts reflect the API's ranked results, not every historical row.
+- `list_github_activity` defaults to `detail: "summary"`. Exhaust `nextCursor` within the current GitHub page before advancing to `pagination.nextPage` without a cursor. `query_geo_search_console_analytics` uses `row_limit` and `start_row` instead. Follow `nextStartRow` to get the next page.
+- `get_geo_visibility_overview` and `get_geo_snapshot` default to 30 days. Retired engines have `active: false` and sort last. Use `scan_id` on the overview for one older scan. The snapshot's `limit` controls the top items per section.
+- `get_geo_traffic_journey_stats` ranks pages and groups source totals by visitor type. Use `detail: "full"` for daily page counts and individual sources. Traffic overview also accepts `detail: "full"` for daily rows by source.
+- `get_credits` returns the wallet when present. On plans with included usage and no wallet, `credits` contains `plan` and `unlimited`. Unlimited applies to long-form posts, images and GEO answers, not every feature. A null balance without plan information does not imply unlimited usage. Generation and scan results do not currently report final billed credits.
+
 ### Retrying writes
 
-`create_post`, `generate_post`, `create_geo_scan`, `rescan_geo_prompt`, `run_autopilot` and `run_autopilot_workflow` accept an optional `idempotencyKey`. Choose a new unique value (for example, a UUID) before the first request. Retry the same operation with the same arguments, key, workspace and credential. The API can replay a stored success for 24 hours. A different request using the same key fails; a request still in progress needs time to finish. Storage is best effort, so check the result before retrying an uncertain write.
+`create_post`, `generate_post`, `create_geo_scan`, `rescan_geo_prompt`, `run_autopilot` and `run_autopilot_workflow` accept an optional `idempotency_key`. Choose a new unique value (for example, a UUID) before the first request. Retry the same operation with the same arguments, key, workspace and credential. The API can replay a stored success for 24 hours. A different request using the same key fails; a request still in progress needs time to finish. Storage is best effort, so check the result before retrying an uncertain write.
 
 ### Workspace
 
@@ -235,7 +261,7 @@ On `/mcp`, an account key can use one connection for several workspaces: send `X
 
 `list_settings` returns dashboard links and related tools for the selected workspace, filtered by the connection's toolsets. It does not grant access. If `selectionRequired` is true, select a workspace first. For account security, API keys, member changes, billing, marketing consent and other actions without tools, give the user the dashboard link. Never request secrets.
 
-`get_notification_settings` requires `notifications.read`. After confirming the workspace and changes with the user, call `update_notification_settings` with e.g. `{"expectedWorkspaceId":"ws_example","changes":{"dailySummary":false}}`. Use the ID from `list_settings` or `whoami`. The ID is a guard, not a selector. Only supplied toggles change. Writes require `notifications.write`, an active subscription and the current owner's OAuth connection or account key, not an organization key. Confirmation is an agent instruction, not an interactive approval gate.
+`get_notification_settings` requires `notifications.read`. After confirming the workspace and changes with the user, call `update_notification_settings` with e.g. `{"expected_workspace_id":"ws_example","changes":{"daily_summary":false}}`. Use the ID from `list_settings` or `whoami`. The ID is a guard, not a selector. Only supplied toggles change. Writes require `notifications.write`, an active subscription and the current owner's OAuth connection or account key, not an organization key. Confirmation is an agent instruction, not an interactive approval gate.
 
 Deploy the dashboard handler first, then the API and finally the MCP server. The API uses the existing internal dashboard connection. A missing or unavailable handler fails closed.
 
@@ -288,7 +314,7 @@ Use OAuth, an account API key with a selected workspace, or an organization API 
 | Tool                         | Description                                                                                                 |
 | ---------------------------- | ----------------------------------------------------------------------------------------------------------- |
 | `list_posts`                 | List post summaries with optional filters for sorting, pagination, status, content type, and brand identity |
-| `list_post_authors`          | Look up workspace author IDs to credit in `metadata.authorIds` on a blog post or changelog                  |
+| `list_post_authors`          | Look up workspace author IDs to credit in `metadata.author_ids` on a blog post or changelog                 |
 | `get_post`                   | Get a single post by ID                                                                                     |
 | `get_post_agent_reach`       | AI crawler, citation and referral visits to a post's live page on its Notra Site                            |
 | `create_post`                | Create a post from your own title and markdown                                                              |
@@ -301,9 +327,9 @@ Use OAuth, an account API key with a selected workspace, or an organization API 
 | `schedule_post`              | Schedule an existing post for publishing in Notra and optionally GitHub, X, or LinkedIn                     |
 | `cancel_post_schedule`       | Cancel pending publishing destinations; pass `withdraw` to also close the post's open pull request          |
 
-To turn a pull request into a post, call `generate_post` with `pullRequest` (`owner`, `repo`, `number`) and optionally a `brief`, poll `get_post_generation_status` for the `postId`, then call `create_post_pull_request` to open a draft pull request with the post. It opens in the repository the post was generated from; when several repositories could take the post, pass `integrationId` from `list_integrations`. Calling it again updates that pull request. A `brief` also works on its own to say what a post from recent activity should cover.
+To turn a pull request into a post, call `generate_post` with `pull_request` (`owner`, `repo`, `number`) and optionally a `brief`, poll `get_post_generation_status` for the `postId`, then call `create_post_pull_request` to open a draft pull request with the post. It opens in the repository the post was generated from; when several repositories could take the post, pass `integration_id` from `list_integrations`. Calling it again updates that pull request. A `brief` also works on its own to say what a post from recent activity should cover.
 
-Post publishing schedules are separate from the content-generation schedules below. `schedule_post` requires an ISO 8601 `scheduledAt` timestamp, accepts an optional IANA `timeZone` (default `UTC`), and supports at most two external destinations. GitHub destinations use `repositoryId` from `list_integrations` and an optional `merge` flag (default `true`); social destinations use a connected X or LinkedIn `accountId`. Omitting destinations schedules publishing in Notra only.
+Post publishing schedules are separate from the content-generation schedules below. `schedule_post` requires an ISO 8601 `scheduled_at` timestamp, accepts an optional IANA `time_zone` (default `UTC`), and supports at most two external destinations. GitHub destinations use `repository_id` from `list_integrations` and an optional `merge` flag (default `true`); social destinations use a connected X or LinkedIn `account_id`. Omitting destinations schedules publishing in Notra only.
 
 ### Sites
 
@@ -318,7 +344,7 @@ Notra Sites are hosted blogs and changelogs built from a GitHub repository. Sett
 | `deploy_site`              | Build and publish the newest commit on the production branch                                      |
 | `redeploy_site_deployment` | Rebuild the same commit, for example to retry a failed build                                      |
 | `preview_post_on_site`     | Build a private preview of a Site with a saved post added, without touching the repository        |
-| `get_site_post_preview`    | Get the status and URL of a post's preview; `waitSeconds` waits up to 20 s for the build          |
+| `get_site_post_preview`    | Get the status and URL of a post's preview; `wait_seconds` waits up to 20 s for the build         |
 | `list_commented_posts`     | Find posts with open comments, or the one a preview or post link points at                        |
 | `list_post_comments`       | Read a post's comment threads from the editor and its site preview                                |
 | `reply_to_post_comment`    | Answer a comment thread as the signed-in user                                                     |
@@ -326,16 +352,16 @@ Notra Sites are hosted blogs and changelogs built from a GitHub repository. Sett
 | `publish_post_to_site`     | Open or update a pull request that adds a post to the Site's repository; it goes live once merged |
 | `get_site_publication`     | Read a `publish_post_to_site` job, waiting up to 20 s; call again while it is queued or running   |
 | `list_site_authors`        | List a site's blog.json authors, unpublished changes included, with post usage                    |
-| `upsert_site_author`       | Create or replace a site author, or rename one with `previousId`                                  |
+| `upsert_site_author`       | Create or replace a site author, or rename one with `previous_id`                                 |
 | `delete_site_author`       | Remove a site author                                                                              |
 | `import_site_authors`      | Copy Notra authors into a site's blog.json                                                        |
 | `set_site_author_page`     | Set the author page layout (`inline` or `stacked`)                                                |
 | `update_site_sections`     | Choose which of the blog and changelog the Site serves, and their paths                           |
 | `publish_site_design`      | Publish the site's unpublished blog.json changes and deploy it                                    |
 
-`publish_post_to_site` always opens or updates a pull request, even when the repository publishes directly from the dashboard. It runs as a background job: the call waits up to 20 s for it, and `get_site_publication` follows it after that. Calling it again while the job runs returns the same job, never a second pull request, and a failed attempt deletes the empty branch it created. A job fails when the repository already has a file at the post's path that Notra didn't publish; `updateExisting: true` replaces that file through the pull request instead. When another request holds the post (HTTP 409 with `Retry-After`), the call retries once if the lock frees within its wait, and otherwise returns the error with the delay to retry after.
+`publish_post_to_site` always opens or updates a pull request, even when the repository publishes directly from the dashboard. It runs as a background job: the call waits up to 20 s for it, and `get_site_publication` follows it after that. Calling it again while the job runs returns the same job, never a second pull request, and a failed attempt deletes the empty branch it created. A job fails when the repository already has a file at the post's path that Notra didn't publish; `update_existing: true` replaces that file through the pull request instead. When another request holds the post (HTTP 409 with `Retry-After`), the call retries once if the lock frees within its wait, and otherwise returns the error with the delay to retry after.
 
-Author changes are saved to the site's `blog.json` as unpublished Design changes, the same draft the dashboard's Design tab shows, and go live with `publish_site_design` or the dashboard's Publish. Author ids are 1 to 40 lowercase letters, digits and dashes, and links must be `https://` URLs. Renaming or deleting an author that is live or credited on posts needs `force`. `publish_site_design` refuses while other files on the site have unpublished changes. To credit a site author on a blog post, pass its `site:<id>` ref in `update_post`'s `authorIds`.
+Author changes are saved to the site's `blog.json` as unpublished Design changes, the same draft the dashboard's Design tab shows, and go live with `publish_site_design` or the dashboard's Publish. Author ids are 1 to 40 lowercase letters, digits and dashes, and links must be `https://` URLs. Renaming or deleting an author that is live or credited on posts needs `force`. `publish_site_design` refuses while other files on the site have unpublished changes. To credit a site author on a blog post, pass its `site:<id>` ref in `update_post`'s `author_ids`.
 
 ### Brand Identities
 
@@ -412,7 +438,7 @@ Author changes are saved to the site's `blog.json` as unpublished Design changes
 
 ### Projects
 
-GEO features are scoped to a project. Most GEO tools take a `projectId`; call `list_projects` first to find it. GEO tools need a workspace to act in (OAuth, an organization API key, or an account API key with a selected workspace) and the GEO plan.
+GEO features are scoped to a project. Most GEO tools take a `project_id`; call `list_projects` first to find it. GEO tools need a workspace to act in (OAuth, an organization API key, or an account API key with a selected workspace) and the GEO plan.
 
 | Tool             | Description                                                                                                           |
 | ---------------- | --------------------------------------------------------------------------------------------------------------------- |
@@ -493,36 +519,36 @@ GEO features are scoped to a project. Most GEO tools take a `projectId`; call `l
 
 ### GEO scans and visibility
 
-| Tool                               | Description                                                                                                         |
-| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| `create_geo_scan`                  | Trigger a billed scan; use `oneShot: true` while paused or `includeSequences: false` to skip sequences              |
-| `rescan_geo_prompt`                | Scan a single prompt again (uses AI credits)                                                                        |
-| `list_geo_scans`                   | List scans with pagination                                                                                          |
-| `get_geo_scan`                     | Get a scan and its status                                                                                           |
-| `get_geo_snapshot`                 | Compact cross-signal diagnosis and recommended next actions                                                         |
-| `list_geo_whats_next`              | Everything waiting on a person, ranked by what to do first                                                          |
-| `list_geo_shelf`                   | Shelf Space pages with their next step, why and action                                                              |
-| `list_geo_shelf_next`              | The few Shelf Space pages worth the most work right now                                                             |
-| `get_geo_shelf_entry`              | One page: citing prompts, contacts on the page, outreach                                                            |
-| `update_geo_shelf_entry`           | Open, assign, schedule or close a Shelf Space ticket                                                                |
-| `add_geo_shelf_entry`              | Add a page to Shelf Space by hand                                                                                   |
-| `get_geo_changes`                  | Changes between the two latest scans                                                                                |
-| `get_geo_visibility_overview`      | Mention rates per answer engine                                                                                     |
-| `get_geo_visibility_timeseries`    | Daily mention counts per engine                                                                                     |
-| `get_geo_content_citations`        | Published posts, their first AI citation and prompt lift                                                            |
-| `list_geo_prompt_result_summaries` | Filtered, paginated results without full answers or URLs                                                            |
-| `get_geo_prompt_result_detail`     | Full answer and sources for one check                                                                               |
-| `get_geo_prompt_history`           | Compact historical checks for one prompt                                                                            |
-| `get_geo_sentiment`                | Sentiment and period comparison. `includeDaily: true` adds daily rows to text; structured data always includes them |
-| `get_geo_sentiment_analysis`       | Stored thematic sentiment analysis                                                                                  |
-| `list_geo_sentiment_evidence`      | Negative (default), positive, neutral or all mentions                                                               |
-| `list_geo_shelf_sources`           | Paginated citation shelf and opportunity state                                                                      |
-| `list_cited_source_scores`         | Cited domains scored and ranked, with outreach targets                                                              |
-| `get_geo_competitor_share`         | Top brands by share of voice, with brand filter and limit                                                           |
-| `get_geo_language_share`           | Mention rates per tracked language                                                                                  |
-| `get_geo_competitor_detail`        | One competitor's mention history and the prompts driving it                                                         |
+| Tool                               | Description                                                                                                          |
+| ---------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `create_geo_scan`                  | Trigger a billed scan; use `one_shot: true` while paused or `include_sequences: false` to skip sequences             |
+| `rescan_geo_prompt`                | Scan a single prompt again (uses AI credits)                                                                         |
+| `list_geo_scans`                   | List scans with pagination                                                                                           |
+| `get_geo_scan`                     | Get a scan and its status                                                                                            |
+| `get_geo_snapshot`                 | Compact cross-signal diagnosis and recommended next actions                                                          |
+| `list_geo_whats_next`              | Everything waiting on a person, ranked by what to do first                                                           |
+| `list_geo_shelf`                   | Shelf Space pages with their next step, why and action                                                               |
+| `list_geo_shelf_next`              | The few Shelf Space pages worth the most work right now                                                              |
+| `get_geo_shelf_entry`              | One page: citing prompts, contacts on the page, outreach                                                             |
+| `update_geo_shelf_entry`           | Open, assign, schedule or close a Shelf Space ticket                                                                 |
+| `add_geo_shelf_entry`              | Add a page to Shelf Space by hand                                                                                    |
+| `get_geo_changes`                  | Changes between the two latest scans                                                                                 |
+| `get_geo_visibility_overview`      | Mention rates per answer engine                                                                                      |
+| `get_geo_visibility_timeseries`    | Daily mention counts per engine                                                                                      |
+| `get_geo_content_citations`        | Published posts, their first AI citation and prompt lift                                                             |
+| `list_geo_prompt_result_summaries` | Filtered, paginated results without full answers or URLs                                                             |
+| `get_geo_prompt_result_detail`     | Full answer and sources for one check                                                                                |
+| `get_geo_prompt_history`           | Compact historical checks for one prompt                                                                             |
+| `get_geo_sentiment`                | Sentiment and period comparison. `include_daily: true` adds daily rows to text; structured data always includes them |
+| `get_geo_sentiment_analysis`       | Stored thematic sentiment analysis                                                                                   |
+| `list_geo_sentiment_evidence`      | Negative (default), positive, neutral or all mentions                                                                |
+| `list_geo_shelf_sources`           | Paginated citation shelf and opportunity state                                                                       |
+| `list_cited_source_scores`         | Cited domains scored and ranked, with outreach targets                                                               |
+| `get_geo_competitor_share`         | Top brands by share of voice, with brand filter and limit                                                            |
+| `get_geo_language_share`           | Mention rates per tracked language                                                                                   |
+| `get_geo_competitor_detail`        | One competitor's mention history and the prompts driving it                                                          |
 
-Use `list_geo_sentiment_evidence` with `{"projectId":"active","sentiment":"all","days":14}` for all classified mentions. Each answer retains its `positive`, `neutral` or `negative` label. Pass `nextCursor` as `cursor` without changing the project, window or sentiment; stop when it is `null`.
+Use `list_geo_sentiment_evidence` with `{"project_id":"active","sentiment":"all","days":14}` for all classified mentions. Each answer retains its `positive`, `neutral` or `negative` label. Pass `nextCursor` as `cursor` without changing the project, window or sentiment; stop when it is `null`.
 
 ### ChatGPT Shopping
 
@@ -591,17 +617,17 @@ Use `list_geo_content_gaps` for search gaps from Google and Bing. `engine` ident
 
 Queries from Google Search Console and Bing Webmaster Tools, plus Google AI Overview performance. Connect accounts and turn Google data on or off in the dashboard.
 
-| Tool                                      | Description                                                                                                                      |
-| ----------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| `get_geo_search_console`                  | Search Console connection and synced queries, with AI Overview clicks and impressions; filter by `minPosition` and `maxPosition` |
-| `get_geo_search_console_ai_performance`   | Live AI Overviews and AI Mode totals, pages and queries for the last 28 days                                                     |
-| `query_geo_search_console_analytics`      | Live performance by dimension, filters, dates and comparison window                                                              |
-| `list_geo_search_console_declining_pages` | Pages losing clicks                                                                                                              |
-| `list_geo_search_console_opportunities`   | Query and page pairs near page one                                                                                               |
-| `inspect_geo_search_console_url`          | Read Google's indexing diagnosis for a URL, cached by default                                                                    |
-| `get_geo_search_console_sitemaps`         | Read submitted sitemaps and their errors                                                                                         |
-| `list_geo_search_console_sites`           | List properties readable by the connected Google account                                                                         |
-| `get_geo_bing_webmaster`                  | Bing Webmaster Tools connection and synced queries                                                                               |
+| Tool                                      | Description                                                                                                                        |
+| ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `get_geo_search_console`                  | Search Console connection and synced queries, with AI Overview clicks and impressions; filter by `min_position` and `max_position` |
+| `get_geo_search_console_ai_performance`   | Live AI Overviews and AI Mode totals, pages and queries for the last 28 days                                                       |
+| `query_geo_search_console_analytics`      | Live performance by dimension, filters, dates and comparison window                                                                |
+| `list_geo_search_console_declining_pages` | Pages losing clicks                                                                                                                |
+| `list_geo_search_console_opportunities`   | Query and page pairs near page one                                                                                                 |
+| `inspect_geo_search_console_url`          | Read Google's indexing diagnosis for a URL, cached by default                                                                      |
+| `get_geo_search_console_sitemaps`         | Read submitted sitemaps and their errors                                                                                           |
+| `list_geo_search_console_sites`           | List properties readable by the connected Google account                                                                           |
+| `get_geo_bing_webmaster`                  | Bing Webmaster Tools connection and synced queries                                                                                 |
 
 ### MCP server analytics
 
