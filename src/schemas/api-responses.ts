@@ -2101,7 +2101,8 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
                     type: "integer",
                     minimum: 0,
                     maximum: 23,
-                    description: "Hour of the day to run, in UTC (0-23).",
+                    description:
+                      "Hour of the day to run (0-23), on the clock of `timezone`, or UTC when it is omitted.",
                   },
                   minute: {
                     type: "integer",
@@ -2132,11 +2133,19 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
                   anchorDate: {
                     type: "string",
                     pattern: "^\\d{4}-\\d{2}-\\d{2}$",
-                    description: "UTC calendar date (YYYY-MM-DD) a custom interval counts from. Defaults to today.",
+                    description:
+                      "Calendar date (YYYY-MM-DD) a custom interval counts from, on the clock of `timezone`. Defaults to today.",
+                  },
+                  timezone: {
+                    type: "string",
+                    minLength: 1,
+                    maxLength: 64,
+                    description:
+                      "IANA time zone the hour and days are read in, e.g. Europe/Berlin. Omit it to keep UTC. Daylight saving time is followed.",
                   },
                 },
                 required: ["frequency", "hour", "minute"],
-                description: "When the schedule runs, in UTC.",
+                description: "When the schedule runs, in `timezone` (UTC when it is omitted).",
               },
             },
             required: ["cron"],
@@ -3604,7 +3613,10 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
           properties: {
             id: { type: "string" },
             name: { type: "string" },
-            enabled: { type: "boolean", description: "On means it runs every day with the daily Autopilot run" },
+            enabled: {
+              type: "boolean",
+              description: "On means it runs on its own, daily or weekly, at the daily Autopilot run's hour",
+            },
             lastRunAt: { type: ["string", "null"], format: "date-time" },
           },
           required: ["id", "name", "enabled", "lastRunAt"],
@@ -4830,6 +4842,23 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
                       required: ["domain", "engines"],
                     },
                     description: "Domains cited in the answers, with the number of engines citing each.",
+                  },
+                  ownRetrievedPages: {
+                    type: "array",
+                    items: {
+                      type: "object",
+                      properties: {
+                        url: { type: "string", description: "Page URL." },
+                        title: { type: "string", description: "Page title." },
+                        engines: {
+                          type: "number",
+                          description: "Engines that retrieved this page while searching without citing it.",
+                        },
+                      },
+                      required: ["url", "title", "engines"],
+                    },
+                    description:
+                      "Pages on your website or tracked domains that engines retrieved while searching but did not cite.",
                   },
                   capturedAt: { type: ["string", "null"], description: "ISO timestamp of the newest answer used." },
                 },
@@ -6267,6 +6296,21 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
             },
             description: "Grounding sources the answer cited, deduplicated by URL.",
           },
+          retrievedSources: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: {
+                title: { type: "string", description: "Source title, falling back to its domain or URL." },
+                url: { type: "string", description: "Source page URL." },
+                domain: { type: "string", description: "Source domain; empty when it cannot be derived from the URL." },
+                owned: { type: "boolean", description: "Whether the page is on your website or tracked domains." },
+              },
+              required: ["title", "url", "domain", "owned"],
+            },
+            description:
+              "Pages the engine retrieved while searching but did not cite. Reported for ChatGPT, Perplexity and Copilot.",
+          },
           lastCheckedAt: { type: "string", description: "ISO timestamp when this answer was captured." },
           finishReason: {
             type: ["string", "null"],
@@ -6303,6 +6347,7 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
           "excerpt",
           "searchQueries",
           "sources",
+          "retrievedSources",
           "lastCheckedAt",
           "finishReason",
           "promptTokens",
@@ -8813,6 +8858,24 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
               },
               description: "Grounding sources the answer cited, deduplicated by URL.",
             },
+            retrievedSources: {
+              type: "array",
+              items: {
+                type: "object",
+                properties: {
+                  title: { type: "string", description: "Source title, falling back to its domain or URL." },
+                  url: { type: "string", description: "Source page URL." },
+                  domain: {
+                    type: "string",
+                    description: "Source domain; empty when it cannot be derived from the URL.",
+                  },
+                  owned: { type: "boolean", description: "Whether the page is on your website or tracked domains." },
+                },
+                required: ["title", "url", "domain", "owned"],
+              },
+              description:
+                "Pages the engine retrieved while searching but did not cite. Reported for ChatGPT, Perplexity and Copilot.",
+            },
             lastCheckedAt: { type: "string", description: "ISO timestamp when this answer was captured." },
           },
           required: [
@@ -8828,6 +8891,7 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
             "excerpt",
             "searchQueries",
             "sources",
+            "retrievedSources",
             "lastCheckedAt",
           ],
         },
@@ -16929,7 +16993,8 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
                       type: "integer",
                       minimum: 0,
                       maximum: 23,
-                      description: "Hour of the day to run, in UTC (0-23).",
+                      description:
+                        "Hour of the day to run (0-23), on the clock of `timezone`, or UTC when it is omitted.",
                     },
                     minute: {
                       type: "integer",
@@ -16960,11 +17025,19 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
                     anchorDate: {
                       type: "string",
                       pattern: "^\\d{4}-\\d{2}-\\d{2}$",
-                      description: "UTC calendar date (YYYY-MM-DD) a custom interval counts from. Defaults to today.",
+                      description:
+                        "Calendar date (YYYY-MM-DD) a custom interval counts from, on the clock of `timezone`. Defaults to today.",
+                    },
+                    timezone: {
+                      type: "string",
+                      minLength: 1,
+                      maxLength: 64,
+                      description:
+                        "IANA time zone the hour and days are read in, e.g. Europe/Berlin. Omit it to keep UTC. Daylight saving time is followed.",
                     },
                   },
                   required: ["frequency", "hour", "minute"],
-                  description: "When the schedule runs, in UTC.",
+                  description: "When the schedule runs, in `timezone` (UTC when it is omitted).",
                 },
               },
               required: ["cron"],
@@ -18201,6 +18274,23 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
                   required: ["domain", "engines"],
                 },
                 description: "Domains cited in the answers, with the number of engines citing each.",
+              },
+              ownRetrievedPages: {
+                type: "array",
+                items: {
+                  type: "object",
+                  properties: {
+                    url: { type: "string", description: "Page URL." },
+                    title: { type: "string", description: "Page title." },
+                    engines: {
+                      type: "number",
+                      description: "Engines that retrieved this page while searching without citing it.",
+                    },
+                  },
+                  required: ["url", "title", "engines"],
+                },
+                description:
+                  "Pages on your website or tracked domains that engines retrieved while searching but did not cite.",
               },
               capturedAt: { type: ["string", "null"], description: "ISO timestamp of the newest answer used." },
             },
@@ -21009,6 +21099,23 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
                     },
                     description: "Domains cited in the answers, with the number of engines citing each.",
                   },
+                  ownRetrievedPages: {
+                    type: "array",
+                    items: {
+                      type: "object",
+                      properties: {
+                        url: { type: "string", description: "Page URL." },
+                        title: { type: "string", description: "Page title." },
+                        engines: {
+                          type: "number",
+                          description: "Engines that retrieved this page while searching without citing it.",
+                        },
+                      },
+                      required: ["url", "title", "engines"],
+                    },
+                    description:
+                      "Pages on your website or tracked domains that engines retrieved while searching but did not cite.",
+                  },
                   capturedAt: { type: ["string", "null"], description: "ISO timestamp of the newest answer used." },
                 },
                 required: [
@@ -22258,7 +22365,8 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
                     type: "integer",
                     minimum: 0,
                     maximum: 23,
-                    description: "Hour of the day to run, in UTC (0-23).",
+                    description:
+                      "Hour of the day to run (0-23), on the clock of `timezone`, or UTC when it is omitted.",
                   },
                   minute: {
                     type: "integer",
@@ -22289,11 +22397,19 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema>
                   anchorDate: {
                     type: "string",
                     pattern: "^\\d{4}-\\d{2}-\\d{2}$",
-                    description: "UTC calendar date (YYYY-MM-DD) a custom interval counts from. Defaults to today.",
+                    description:
+                      "Calendar date (YYYY-MM-DD) a custom interval counts from, on the clock of `timezone`. Defaults to today.",
+                  },
+                  timezone: {
+                    type: "string",
+                    minLength: 1,
+                    maxLength: 64,
+                    description:
+                      "IANA time zone the hour and days are read in, e.g. Europe/Berlin. Omit it to keep UTC. Daylight saving time is followed.",
                   },
                 },
                 required: ["frequency", "hour", "minute"],
-                description: "When the schedule runs, in UTC.",
+                description: "When the schedule runs, in `timezone` (UTC when it is omitted).",
               },
             },
             required: ["cron"],

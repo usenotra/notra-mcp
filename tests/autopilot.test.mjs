@@ -215,6 +215,7 @@ let nextId = 1;
 
 before(async () => {
   upstream = createHttpServer(async (req, res) => {
+    if (req.method === "GET" && req.url === "/v1/me/workspaces") return res.writeHead(200).end("{}");
     let body = "";
     for await (const chunk of req) body += chunk;
     const route = `${req.method} ${req.url}`;

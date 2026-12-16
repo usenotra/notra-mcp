@@ -1139,8 +1139,8 @@ export class NotraClient {
     return this.request<ProjectDeleteResponse>("DELETE", `/v1/projects/${encodeURIComponent(projectId)}`);
   }
 
-  async getGeoSettings(projectId: string): Promise<GeoSettingsResponse> {
-    return this.request<GeoSettingsResponse>("GET", this.geoPath(projectId, "/settings"));
+  async getGeoSettings(projectId: string, options?: RequestTimeoutOptions): Promise<GeoSettingsResponse> {
+    return this.request<GeoSettingsResponse>("GET", this.geoPath(projectId, "/settings"), options);
   }
 
   async listGeoEngines(projectId: string): Promise<GeoEngineListResponse> {

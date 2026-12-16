@@ -32,6 +32,7 @@ let nextId = 1;
 
 before(async () => {
   upstream = createHttpServer(async (req, res) => {
+    if (req.method === "GET" && req.url === "/v1/me/workspaces") return res.writeHead(200).end("{}");
     let body = "";
     for await (const chunk of req) body += chunk;
     const { pathname, searchParams } = new URL(req.url, "http://localhost");
@@ -161,7 +162,7 @@ test("live Search Console tools make scoped GETs and preserve unavailable result
       "query_geo_search_console_analytics",
       "analytics",
       { dimensions: ["page", "query"], filters, startRow: 0 },
-      { dimensions: "page,query", filters: JSON.stringify(filters), startRow: "0" },
+      { dimensions: "page,query", filters: JSON.stringify(filters), startRow: "0", rowLimit: "25" },
     ],
     ["list_geo_search_console_declining_pages", "declining-pages", { minClicks: 12 }, { minClicks: "12" }],
     ["list_geo_search_console_opportunities", "opportunities", { limit: 7 }, { limit: "7" }],
@@ -251,7 +252,11 @@ test("passes through params the API accepts", async () => {
   ];
   for (const [name, args, query] of cases) {
     await callTool(name, args);
-    assert.deepEqual(requests.at(-1).query, query, name);
+    const request =
+      name === "get_geo_visibility_overview"
+        ? requests.findLast(({ pathname }) => pathname.endsWith("/visibility/overview"))
+        : requests.at(-1);
+    assert.deepEqual(request.query, query, name);
   }
 
   await callTool("rescan_geo_prompt", { projectId: "project-1", promptId: "prompt-1", oneShot: true });
@@ -346,6 +351,7 @@ test("the server card carries the instructions and a capability summary", async 
   const card = getServerCard("https://mcp.example", "0.0.0");
   assert.equal(card._meta["com.usenotra/instructions"], SERVER_INSTRUCTIONS);
   assert.deepEqual(Object.keys(card._meta["com.usenotra/capabilitySummary"]), [
+    "core",
     "content",
     "geo",
     "autopilot",

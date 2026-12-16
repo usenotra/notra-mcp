@@ -11,6 +11,8 @@ import { shareJsonSchema } from "../utils/json-schema-cache.js";
 import type { NotraClient } from "../notra-client.js";
 import { handleError } from "../utils/mcp.js";
 import { apiOutputSchema } from "../utils/output-schema.js";
+import { skillReadOutput } from "../schemas/pagination.js";
+import { readRecord } from "../utils/pagination.js";
 
 export function registerSkillTools(server: ToolRegistry, client: NotraClient) {
   server.tool(
@@ -35,7 +37,7 @@ export function registerSkillTools(server: ToolRegistry, client: NotraClient) {
     {
       name: "get_skill",
       description:
-        "Get one reusable writing skill by name. Returns skill (id, name, description, content with the full instructions, isSystem for built-in system skills, createdAt and updatedAt).",
+        "Get one reusable writing skill by name. Large records or an explicit field return skill.chunk instead. Pass skill.nextCursor as cursor with the same field until null. Join chunks before parsing JSON. Returns skill (id, name, description, content with the full instructions, isSystem for built-in system skills, createdAt and updatedAt).",
       annotations: {
         title: "Get Skill",
         readOnlyHint: true,
@@ -44,9 +46,13 @@ export function registerSkillTools(server: ToolRegistry, client: NotraClient) {
         idempotentHint: true,
       },
       inputSchema: shareJsonSchema(getSkillSchema),
-      outputSchema: shareJsonSchema(apiOutputSchema("getSkill")),
+      outputSchema: shareJsonSchema(skillReadOutput),
     },
-    ({ name }) => handleError(() => client.getSkill(name)),
+    ({ name, field, cursor }) =>
+      handleError(async () => {
+        const result = await client.getSkill(name);
+        return { ...result, skill: readRecord(result.skill, field, cursor) };
+      }),
   );
 
   server.tool(
@@ -71,7 +77,7 @@ export function registerSkillTools(server: ToolRegistry, client: NotraClient) {
     {
       name: "update_skill",
       description:
-        "Change a writing skill's name, description, or instructions, looked up by currentName. Only the fields you pass change; description and content are replaced in full and previous versions are not kept. Built-in system skills cannot be renamed. Returns the updated skill, with the same fields as get_skill.",
+        "Update a writing skill by name. To rename, supply currentName and use name for the new name. Only the fields you pass change; description and content are replaced in full and previous versions are not kept. Built-in system skills cannot be renamed. Returns the updated skill, with the same fields as get_skill.",
       annotations: {
         title: "Update Skill",
         readOnlyHint: false,
@@ -82,7 +88,8 @@ export function registerSkillTools(server: ToolRegistry, client: NotraClient) {
       inputSchema: shareJsonSchema(updateSkillSchema),
       outputSchema: shareJsonSchema(apiOutputSchema("patchSkill")),
     },
-    ({ currentName, ...body }) => handleError(() => client.updateSkill(currentName, body)),
+    ({ currentName, name, ...body }) =>
+      handleError(() => client.updateSkill(currentName ?? name!, currentName ? { ...body, name } : body)),
   );
 
   server.tool(
@@ -95,7 +102,7 @@ export function registerSkillTools(server: ToolRegistry, client: NotraClient) {
         readOnlyHint: false,
         openWorldHint: false,
         destructiveHint: true,
-        idempotentHint: true,
+        idempotentHint: false,
       },
       inputSchema: shareJsonSchema(deleteSkillSchema),
       outputSchema: shareJsonSchema(apiOutputSchema("deleteSkill")),

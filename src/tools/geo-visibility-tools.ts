@@ -1,5 +1,6 @@
 import {
   getGeoVisibilityOverviewSchema,
+  visibilityOverviewOutputSchema,
   getGeoVisibilityTimeseriesSchema,
   getGeoContentCitationsSchema,
   getGeoPromptResultDetailSchema,
@@ -20,6 +21,7 @@ import { GEO_SHARE_OF_VOICE_CHECKS_TIMEOUT_MS } from "../constants/geo.js";
 import { shareOfVoiceViewMeta } from "../utils/geo-share-of-voice-view.js";
 import { chartView } from "../utils/views.js";
 import { withDailySeriesDefault } from "../utils/geo-window.js";
+import { visibilityOverview } from "../utils/visibility-overview.js";
 import { apiOutputSchema } from "../utils/output-schema.js";
 
 export function registerGeoVisibilityTools(server: ToolRegistry, client: NotraClient) {
@@ -27,7 +29,7 @@ export function registerGeoVisibilityTools(server: ToolRegistry, client: NotraCl
     {
       name: "get_geo_visibility_overview",
       description:
-        "Get GEO mention and visibility rates per answer engine for every engine the project tracks. Without days or from, covers all stored history; pass scanId to read one scan on its own. Returns configured, engines (per engine: engine ID, checks, mentions, mentionRate, citations, visibility, visibilityRate, avgPosition and lastCheckedAt) and the organization. Metric definitions: notra://geo/glossary.",
+        "Get GEO mention and visibility rates per answer engine. Defaults to 30 days; pass scanId to read one scan on its own. Currently tracked engines come first. Retired engines have active false, and active is null if settings are unavailable. Returns checks, mentions, mentionRate, citations, visibility, visibilityRate, avgPosition and lastCheckedAt per engine. Metric definitions: notra://geo/glossary.",
       annotations: {
         title: "Get GEO Visibility Overview",
         readOnlyHint: true,
@@ -36,7 +38,7 @@ export function registerGeoVisibilityTools(server: ToolRegistry, client: NotraCl
         idempotentHint: true,
       },
       inputSchema: shareJsonSchema(getGeoVisibilityOverviewSchema),
-      outputSchema: shareJsonSchema(apiOutputSchema("getGeoVisibilityOverview")),
+      outputSchema: shareJsonSchema(visibilityOverviewOutputSchema),
       ...chartView(
         "geo-visibility-overview",
         "Mention rate per AI engine",
@@ -44,7 +46,7 @@ export function registerGeoVisibilityTools(server: ToolRegistry, client: NotraCl
         "Engine visibility ready",
       ),
     },
-    ({ projectId, ...params }) => handleError(() => client.getGeoVisibilityOverview(projectId, params)),
+    ({ projectId, ...params }) => handleError(() => visibilityOverview(client, projectId, params)),
   );
 
   server.tool(
@@ -184,7 +186,7 @@ export function registerGeoVisibilityTools(server: ToolRegistry, client: NotraCl
     {
       name: "get_geo_competitor_detail",
       description:
-        "Get one competitor's GEO mention history. Use the brand names reported by get_geo_competitor_share. Without days or from, covers the last 30 days (the API's default, like get_geo_visibility_timeseries and get_geo_language_share, unlike the all-history default of get_geo_visibility_overview and get_geo_competitor_share); pass days or from to match them. Returns configured, points (daily mentions and checks), prompts (the prompts behind them with promptId, prompt, engine, capturedAt, mentioned and position) and the organization.",
+        "Get one competitor's GEO mention history. Use the brand names reported by get_geo_competitor_share. Without days or from, covers the last 30 days (the API's default, like get_geo_visibility_timeseries and get_geo_language_share, unlike the all-history default of get_geo_competitor_share); pass days or from to match them. Returns configured, points (daily mentions and checks), prompts (the prompts behind them with promptId, prompt, engine, capturedAt, mentioned and position) and the organization.",
       annotations: {
         title: "Get GEO Competitor Detail",
         readOnlyHint: true,

@@ -17,6 +17,7 @@ function toPostSummary(post: Post): PostSummary {
     imageUrl: isImage ? post.content || null : null,
     contentType: post.contentType,
     status: post.status,
+    publishedAt: post.publishedAt ?? null,
     createdAt: post.createdAt,
     updatedAt: post.updatedAt,
   };

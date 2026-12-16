@@ -199,6 +199,22 @@ test("update_schedule forwards a new Site target", async () => {
   assert.deepEqual(onlyRequest().body, { outputConfig: { site: { siteId: "site-1" } } });
 });
 
+test("schedule writes preserve the timezone when replacing cron settings", async () => {
+  const sourceConfig = { cron: { frequency: "daily", hour: 9, minute: 0, timezone: "Europe/Berlin" } };
+  await callTool("create_schedule", {
+    name: schedule.name,
+    sourceType: "cron",
+    sourceConfig,
+    targets: { repositoryIds: ["repo-1"] },
+    outputType: "changelog",
+    enabled: true,
+  });
+  assert.deepEqual(onlyRequest().body.sourceConfig, sourceConfig);
+  await callTool("update_schedule", { scheduleId: "schedule-1", sourceConfig });
+  assert.equal(requests.length, 2);
+  assert.deepEqual(requests[1].body, { sourceConfig });
+});
+
 const triggerBody = {
   name: eventTrigger.name,
   sourceType: "github_webhook",

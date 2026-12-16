@@ -2,6 +2,7 @@ import type { ToolRegistry } from "../types/server.js";
 import type { NotraClient } from "../notra-client.js";
 import {
   geoProjectOnlySchema,
+  geoJourneyStatsOutputSchema,
   getGeoTrafficJourneyStatsSchema,
   getGeoWebAnalyticsSchema,
   getGeoWebAnalyticsUtmSchema,
@@ -10,6 +11,8 @@ import { shareJsonSchema } from "../utils/json-schema-cache.js";
 import { handleError } from "../utils/mcp.js";
 import { chartView } from "../utils/views.js";
 import { apiOutputSchema } from "../utils/output-schema.js";
+import { page } from "../utils/pagination.js";
+import { journeyTotals } from "../utils/traffic-summary.js";
 
 const READ_ONLY = { readOnlyHint: true, openWorldHint: false, destructiveHint: false, idempotentHint: true } as const;
 
@@ -60,13 +63,25 @@ export function registerGeoWebAnalyticsTools(server: ToolRegistry, client: Notra
     {
       name: "get_geo_traffic_journey_stats",
       description:
-        "Get AI journey statistics. Without days or from, covers the last 30 days. Returns configured, sources (per AI source and visitor type: journeys and previousJourneys, pages, singleFetch, deepCrawls, lastSeenAt and daily counts), pages (per path: journeys and previousJourneys, entries as journeys that started there, lastSeenAt and daily counts), totalPages, previousTotalPages and the organization. Use list_geo_traffic_journeys for individual journeys. Available with website analytics (private beta).",
+        "Get top pages by AI journeys in the last 30 days by default. Page through up to 500 ranked paths using nextCursor. totalCount counts available rows; totalPages covers all paths. Summary groups sources by visitor type. Set detail to full to page through sourceDetails and daily counts per page. The sources totals always cover the full window. Use list_geo_traffic_journeys for individual journeys. Requires website analytics.",
       annotations: { title: "Get AI Journey Statistics", ...READ_ONLY },
       inputSchema: shareJsonSchema(getGeoTrafficJourneyStatsSchema),
-      outputSchema: shareJsonSchema(apiOutputSchema("getGeoTrafficJourneyStats")),
+      outputSchema: shareJsonSchema(geoJourneyStatsOutputSchema),
       ...chartView("geo-journeys", "AI journeys per day and top pages", "Loading AI journeys", "AI journeys ready"),
     },
-    ({ projectId, ...params }) => handleError(() => client.getGeoTrafficJourneyStats(projectId, params)),
+    ({ projectId, limit, cursor, detail, ...params }) =>
+      handleError(async () => {
+        const result = await client.getGeoTrafficJourneyStats(projectId, params);
+        const { slice, metadata } = page(limit, cursor, result.pages, detail === "full" ? result.sources : []);
+        const pages = slice(result.pages.sort((a, b) => b.journeys - a.journeys));
+        return {
+          ...result,
+          ...metadata,
+          pages: detail === "full" ? pages : pages.map(({ daily, ...row }) => row),
+          sources: journeyTotals(result.sources),
+          sourceDetails: detail === "full" ? slice(result.sources) : undefined,
+        };
+      }),
   );
 
   server.tool(

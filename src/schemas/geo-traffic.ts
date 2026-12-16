@@ -6,7 +6,8 @@ import {
   GEO_TRAFFIC_SITES_VALUES,
 } from "../constants/geo.js";
 import { geoResourceIdSchema, geoShortTextSchema, geoWindowShape, projectIdSchema } from "./geo-fields.js";
-import { apiObjectOutputSchema } from "../utils/output-schema.js";
+import { apiObjectOutputSchema, apiResponsePropertySchema } from "../utils/output-schema.js";
+import { pageInput, pageOutput, pagedOutput } from "./pagination.js";
 
 export const trafficClassificationSchema = z.object({
   totalRequests: z.number().int(),
@@ -22,10 +23,13 @@ export const trafficClassificationSchema = z.object({
 });
 
 export const geoTrafficOverviewOutputSchema = apiObjectOutputSchema("getGeoTrafficOverview").extend({
+  ...pageOutput,
+  sourcePoints: apiResponsePropertySchema("getGeoTrafficOverview", "points").optional(),
   classification: trafficClassificationSchema,
 });
 
 export const geoMcpAnalyticsOutputSchema = apiObjectOutputSchema("getGeoMcpAnalytics").extend({
+  ...pageOutput,
   reportingStatus: z.enum(["not_configured", "no_requests_in_window", "reporting"]),
 });
 
@@ -66,6 +70,13 @@ const geoTrafficFilterShape = {
 };
 
 export const getGeoTrafficOverviewSchema = z.object({
+  ...pageInput,
+  detail: z
+    .enum(["summary", "full"])
+    .default("summary")
+    .describe(
+      "Summary groups daily visits by visitor type. Full pages through source-level daily points as well as sources.",
+    ),
   projectId: projectIdSchema,
   ...geoTrafficWindowShape,
   ...geoTrafficFilterShape,
@@ -99,13 +110,8 @@ export const getGeoTrafficLogSchema = z.object({
 
 export const listGeoTrafficJourneysSchema = z.object({
   projectId: projectIdSchema,
-  limit: z
-    .number()
-    .int()
-    .min(1)
-    .max(100)
-    .optional()
-    .describe("Number of journeys to return, most recent first. Defaults to 25."),
+  cursor: pageInput.cursor,
+  limit: z.int().min(1).max(100).default(5).describe("Journeys per page, most recent first. Defaults to 5."),
   ...geoTrafficWindowShape,
 });
 
@@ -228,13 +234,31 @@ export const getGeoWebAnalyticsUtmSchema = z.object({
 });
 
 export const getGeoTrafficJourneyStatsSchema = z.object({
+  ...pageInput,
+  detail: z
+    .enum(["summary", "full"])
+    .default("summary")
+    .describe(
+      "Summary returns top pages and totals by visitor type. Full adds page-level daily counts and individual sources.",
+    ),
   projectId: projectIdSchema,
   ...geoTrafficWindowShape,
+});
+
+const stats = pagedOutput("getGeoTrafficJourneyStats");
+const pages = stats.shape.pages;
+if (!(pages instanceof z.ZodArray && pages.element instanceof z.ZodObject)) {
+  throw new Error("Expected a list of traffic pages");
+}
+export const geoJourneyStatsOutputSchema = stats.extend({
+  pages: z.array(pages.element.partial({ daily: true })),
+  sourceDetails: apiResponsePropertySchema("getGeoTrafficJourneyStats", "sources").optional(),
 });
 
 export const geoProjectOnlySchema = z.object({ projectId: projectIdSchema });
 
 export const getGeoMcpAnalyticsSchema = z.object({
+  ...pageInput,
   projectId: projectIdSchema,
   ...geoMcpWindowShape,
 });

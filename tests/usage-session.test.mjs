@@ -65,7 +65,8 @@ before(async () => {
     return new Response(null, { status: 202 });
   };
 
-  upstream = createHttpServer((_req, res) => {
+  upstream = createHttpServer((req, res) => {
+    if (req.method === "GET" && req.url === "/v1/me/workspaces") return res.writeHead(200).end("{}");
     res.writeHead(404, { "Content-Type": "application/json" }).end(JSON.stringify({ error: "Not found" }));
   }).listen(0, "127.0.0.1");
   await once(upstream, "listening");

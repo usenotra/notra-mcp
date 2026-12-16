@@ -1,7 +1,11 @@
 import * as z from "zod";
+import { pageInput } from "./pagination.js";
 import { geoResourceIdSchema, geoShortTextSchema, projectIdSchema } from "./geo-fields.js";
 
-export const listProjectsSchema = z.object({});
+export const listProjectsSchema = z.object({
+  ...pageInput,
+  search: geoShortTextSchema.optional().describe("Match part of a project name or ID, ignoring case."),
+});
 
 export const getProjectSchema = z.object({
   projectId: projectIdSchema,
