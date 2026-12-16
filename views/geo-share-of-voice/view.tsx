@@ -73,11 +73,13 @@ function BrandList({
       <Table className="table-fixed">
         <TableHeader>
           <TableRow>
-            <TableHead scope="col">Brand</TableHead>
-            <TableHead scope="col" className="w-20 text-right">
+            <TableHead scope="col" className="pr-1">
+              Brand
+            </TableHead>
+            <TableHead scope="col" className="w-16 px-1 text-right @md:w-20">
               {metric === "visibility" ? "Visibility" : "Share"}
             </TableHead>
-            <TableHead scope="col" className="w-[5.5rem] text-right">
+            <TableHead scope="col" className="w-[4.75rem] pl-1 text-right @md:w-[5.5rem]">
               Change
             </TableHead>
           </TableRow>
@@ -88,8 +90,8 @@ function BrandList({
             const delta = metric === "visibility" ? brand.visibilityDelta : brand.shareDelta;
             return (
               <TableRow key={brand.key}>
-                <TableCell>
-                  <label className="flex min-w-0 cursor-pointer items-center gap-3">
+                <TableCell className="pr-1">
+                  <label className="flex min-w-0 cursor-pointer items-center gap-2 @md:gap-3">
                     <input
                       type="checkbox"
                       aria-label={`Show ${brand.brand} in the chart`}
@@ -103,8 +105,8 @@ function BrandList({
                     </span>
                   </label>
                 </TableCell>
-                <TableCell className="text-right text-sm tabular-nums">{formatRate(value)}</TableCell>
-                <TableCell className="text-right">
+                <TableCell className="px-1 text-right text-sm tabular-nums">{formatRate(value)}</TableCell>
+                <TableCell className="pl-1 text-right">
                   <DeltaPill value={delta} />
                 </TableCell>
               </TableRow>
