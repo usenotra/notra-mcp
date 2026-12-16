@@ -210,14 +210,14 @@ Workspace discovery, `list_settings`, `get_credits` and `submit_feedback` are in
 
 Measured on December 16, 2026 with the local HTTP server, no workspace pinned, and outreach disabled. Counts include the shared tools. Tokens use `o200k_base` on the entire uncompressed `tools/list` response (protocol 2025-06-18), not just descriptions. Clients may load tools lazily or omit fields.
 
-| Toolsets    | Tools |   Bytes | Tokens |
-| ----------- | ----: | ------: | -----: |
-| All         |   213 | 428,268 | 99,405 |
-| `core`      |    14 |  33,782 |  7,733 |
-| `geo`       |   116 | 230,069 | 54,029 |
-| `content`   |    78 | 157,835 | 36,058 |
-| `autopilot` |    28 |  51,936 | 12,032 |
-| `settings`  |     7 |  11,916 |  2,575 |
+| Toolsets    | Tools |   Bytes |  Tokens |
+| ----------- | ----: | ------: | ------: |
+| All         |   213 | 432,943 | 100,613 |
+| `core`      |    14 |  33,782 |   7,733 |
+| `geo`       |   116 | 232,712 |  54,711 |
+| `content`   |    78 | 159,867 |  36,584 |
+| `autopilot` |    28 |  51,936 |  12,032 |
+| `settings`  |     7 |  11,916 |   2,575 |
 
 ```bash
 NOTRA_MCP_TOOLSETS=autopilot npx -y @usenotra/mcp
@@ -464,7 +464,7 @@ GEO features are scoped to a project. Most GEO tools take a `project_id`; call `
 
 | Tool                            | Description                                                      |
 | ------------------------------- | ---------------------------------------------------------------- |
-| `list_geo_prompts`              | List tracked prompts (custom and auto-derived)                   |
+| `list_geo_prompts`              | Page tracked prompts (custom and auto); compact for IDs only     |
 | `create_geo_prompt`             | Track a new prompt                                               |
 | `update_geo_prompt`             | Enable or disable a tracked prompt                               |
 | `delete_geo_prompt`             | Stop tracking a prompt                                           |

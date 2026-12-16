@@ -1,5 +1,5 @@
 import * as z from "zod";
-import { RESULT_PAGE_SIZE } from "../constants/results.js";
+import { LIST_PAGE_SIZE, RESULT_PAGE_SIZE } from "../constants/results.js";
 import type { ApiOperationId } from "./api-responses.js";
 import { apiObjectOutputSchema, apiResponsePropertySchema } from "../utils/output-schema.js";
 
@@ -10,6 +10,14 @@ export const pageInput = {
     .regex(/^(0|[1-9]\d{0,8})$/)
     .optional()
     .describe("Pass nextCursor with the same filters."),
+};
+
+/** For lists the API returns whole: the MCP pages them so no response hits the size cap. */
+export const listPageInput = {
+  limit: pageInput.limit
+    .default(LIST_PAGE_SIZE)
+    .describe(`Rows per page, up to 200. Defaults to ${LIST_PAGE_SIZE}. A page ends early when its rows get large.`),
+  cursor: pageInput.cursor.describe("Pass nextCursor from the previous page until it is null."),
 };
 
 export const pageOutput = {

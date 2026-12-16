@@ -10,13 +10,15 @@ import {
 } from "../schemas/event-trigger.js";
 import { handleError } from "../utils/mcp.js";
 import { apiOutputSchema } from "../utils/output-schema.js";
+import { pagedOutput } from "../schemas/pagination.js";
+import { pageList } from "../utils/pagination.js";
 
 export function registerEventTriggerTools(server: ToolRegistry, client: NotraClient) {
   server.tool(
     {
       name: "list_event_triggers",
       description:
-        "List event triggers that generate content automatically from GitHub releases or pushes, with each trigger's ID, name, event types, target repositories, output type, publishing settings and enabled and autoPublish flags. repositoryMap labels each targeted GitHub integration ID with its owner/repo. Returns eventTriggers, repositoryMap and the organization.",
+        "List event triggers that generate content automatically from GitHub releases or pushes, with each trigger's ID, name, event types, target repositories, output type, publishing settings and enabled and autoPublish flags. repositoryMap labels each targeted GitHub integration ID with its owner/repo. Returns eventTriggers, repositoryMap and the organization. Pages with limit and cursor: pass nextCursor until it is null; totalCount counts every row.",
       annotations: {
         title: "List Event Triggers",
         readOnlyHint: true,
@@ -25,9 +27,12 @@ export function registerEventTriggerTools(server: ToolRegistry, client: NotraCli
         idempotentHint: true,
       },
       inputSchema: shareJsonSchema(listEventTriggersSchema),
-      outputSchema: shareJsonSchema(apiOutputSchema("listEventTriggers")),
+      outputSchema: shareJsonSchema(pagedOutput("listEventTriggers")),
     },
-    (params) => handleError(() => client.listEventTriggers(params)),
+    ({ repositoryIds, limit, cursor }) =>
+      handleError(async () =>
+        pageList(await client.listEventTriggers({ repositoryIds }), "eventTriggers", limit, cursor),
+      ),
   );
 
   server.tool(

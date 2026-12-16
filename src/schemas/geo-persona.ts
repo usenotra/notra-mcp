@@ -7,6 +7,7 @@ import {
 } from "../constants/geo.js";
 import { geoResourceIdSchema, geoWindowShape, projectIdSchema } from "./geo-fields.js";
 import { apiObjectOutputSchema } from "../utils/output-schema.js";
+import { listPageInput } from "./pagination.js";
 
 const personaIdSchema = geoResourceIdSchema.describe("ID of the GEO persona to act on. Get it from list_geo_personas.");
 
@@ -16,6 +17,7 @@ const personaProfileListSchema = z.array(personaFieldSchema).max(GEO_PERSONA_PRO
 
 export const listGeoPersonasSchema = z.object({
   projectId: projectIdSchema,
+  ...listPageInput,
 });
 
 export const updateGeoPersonaSchema = z

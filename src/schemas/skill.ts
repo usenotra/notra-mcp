@@ -1,5 +1,5 @@
 import * as z from "zod";
-import { recordCursor } from "./pagination.js";
+import { listPageInput, recordCursor } from "./pagination.js";
 
 const skillNameSchema = z
   .string()
@@ -20,7 +20,7 @@ export const skillPayloadSchema = z.object({
     .describe("The full instructions the skill carries, usually Markdown, such as style rules and examples to follow"),
 });
 
-export const listSkillsSchema = z.object({});
+export const listSkillsSchema = z.object(listPageInput);
 
 export const getSkillSchema = z.object({
   field: z
