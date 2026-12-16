@@ -1,5 +1,4 @@
 import "zod/compile";
-import { fileURLToPath } from "node:url";
 import type { HonoRequest } from "hono";
 import { MCPServer, registerSkills, registerViews } from "mcp-use";
 import type { OAuthAuthInfo } from "mcp-use/oauth";
@@ -60,7 +59,8 @@ import { getOAuthConfig } from "./utils/oauth-config.js";
 import { createOAuthProvider } from "./utils/oauth-provider.js";
 import { selectRequestOrganization } from "./utils/organization.js";
 import { getOrganizationScope, getRequestAuth, getRequestToolsets, runInRequestScope } from "./utils/request-scope.js";
-import { loadSkills } from "./utils/skills.js";
+import { readSkillsSnapshot } from "./utils/skills-snapshot.js";
+import { primeToolSchemas } from "./utils/tool-schema-snapshot.js";
 import { skillsHttpMiddleware } from "./utils/skills-http.js";
 import { loadViewsManifest, withWidgetDomain } from "./utils/views.js";
 import { inputVocabulary, snakeCaseTool } from "./utils/snake-case-input.js";
@@ -166,7 +166,7 @@ export function createServer(options: CreateServerOptions = {}): NotraMcpServer 
     publicLandingPage: true,
     logging: { enabled: false },
   });
-  server[registerSkills](loadSkills(fileURLToPath(new URL("..", import.meta.url))));
+  if (!options.withoutSkills) server[registerSkills](readSkillsSnapshot());
   server.use(MCP_BASE_PATH, skillsHttpMiddleware);
 
   server.use(MCP_BASE_PATH, async (c, next) => {
@@ -196,6 +196,7 @@ export function createServer(options: CreateServerOptions = {}): NotraMcpServer 
   const allInputPaths = new Set<string>();
   const collector = {
     tool: (definition: Parameters<ToolRegistry["tool"]>[0]) => {
+      primeToolSchemas(definition, outreachEnabled);
       const { names, paths } = inputVocabulary(definition);
       for (const name of names) allInputNames.add(name);
       for (const path of paths) allInputPaths.add(path);

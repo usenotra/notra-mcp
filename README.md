@@ -40,7 +40,7 @@ Views live in [`views/`](views) and are built with [mcp-use](https://github.com/
 
 You can generate an API key from your [Notra workspace dashboard](https://app.usenotra.com) under Developer > API Keys.
 
-Node.js 20 or newer is required. Node 24 is recommended.
+Node.js 22.12 or newer is required. Node 24 is recommended.
 
 ### Claude Desktop
 

@@ -1,4 +1,4 @@
-import type { JSONSchema } from "zod/v4/core";
+import * as z from "zod";
 
 export type ApiOperationId =
   | "acceptGeoNameCollision"
@@ -240,7 +240,7 @@ export type ApiOperationId =
   | "upsertSiteAuthor"
   | "writeAutopilotFinding";
 
-export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, JSONSchema.BaseSchema> = {
+export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.BaseSchema> = {
   acceptGeoNameCollision: {
     type: "object",
     properties: {

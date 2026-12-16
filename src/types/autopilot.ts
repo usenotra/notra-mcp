@@ -1,4 +1,4 @@
-import type { infer as Infer } from "zod";
+import * as z from "zod";
 import type {
   approveAutopilotItemSchema,
   declineAutopilotItemSchema,
@@ -12,19 +12,19 @@ import type {
   updateOutreachPitchDetailsSchema,
 } from "../schemas/autopilot.js";
 
-export type RunAutopilotRequest = Omit<Infer<typeof runAutopilotSchema>, "idempotencyKey">;
+export type RunAutopilotRequest = Omit<z.infer<typeof runAutopilotSchema>, "idempotencyKey">;
 export type RunAutopilotWorkflowRequest = Omit<
-  Infer<typeof runAutopilotWorkflowSchema>,
+  z.infer<typeof runAutopilotWorkflowSchema>,
   "workflowId" | "idempotencyKey"
 >;
-export type UpdateAutopilotSettingsRequest = Infer<typeof updateAutopilotSettingsSchema>;
-export type ListAutopilotFindingsParams = Infer<typeof listAutopilotFindingsSchema>;
-export type ApproveAutopilotItemRequest = Omit<Infer<ReturnType<typeof approveAutopilotItemSchema>>, "itemId">;
-export type DeclineAutopilotItemRequest = Omit<Infer<ReturnType<typeof declineAutopilotItemSchema>>, "itemId">;
-export type ListOutreachPitchesParams = Infer<typeof listOutreachPitchesSchema>;
-export type LogOutreachContactRequest = Infer<typeof logOutreachContactSchema>;
-export type EditOutreachPitchRequest = Omit<Infer<typeof editOutreachPitchSchema>, "pitchId">;
-export type UpdateOutreachPitchDetailsRequest = Omit<Infer<typeof updateOutreachPitchDetailsSchema>, "pitchId">;
+export type UpdateAutopilotSettingsRequest = z.infer<typeof updateAutopilotSettingsSchema>;
+export type ListAutopilotFindingsParams = z.infer<typeof listAutopilotFindingsSchema>;
+export type ApproveAutopilotItemRequest = Omit<z.infer<ReturnType<typeof approveAutopilotItemSchema>>, "itemId">;
+export type DeclineAutopilotItemRequest = Omit<z.infer<ReturnType<typeof declineAutopilotItemSchema>>, "itemId">;
+export type ListOutreachPitchesParams = z.infer<typeof listOutreachPitchesSchema>;
+export type LogOutreachContactRequest = z.infer<typeof logOutreachContactSchema>;
+export type EditOutreachPitchRequest = Omit<z.infer<typeof editOutreachPitchSchema>, "pitchId">;
+export type UpdateOutreachPitchDetailsRequest = Omit<z.infer<typeof updateOutreachPitchDetailsSchema>, "pitchId">;
 
 /** A JSON object response; its shape is checked by the tool's generated output schema. */
 export type AutopilotApiObject = Record<string, unknown>;

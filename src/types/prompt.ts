@@ -1,4 +1,4 @@
-import type { z } from "zod";
+import * as z from "zod";
 import type { Toolset } from "./toolset.js";
 
 export type PromptDefinition<S extends z.ZodObject> = {

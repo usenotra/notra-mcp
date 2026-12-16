@@ -1,4 +1,4 @@
-import type * as z from "zod";
+import * as z from "zod";
 import type { schedulePostRequestSchema } from "../schemas/post-schedule.js";
 import type { Organization } from "./api.js";
 
