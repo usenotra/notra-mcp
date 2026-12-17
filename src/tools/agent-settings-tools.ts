@@ -110,12 +110,12 @@ export function registerWorkspaceSettingsTools(server: ToolRegistry, client: Not
   server.tool(
     {
       name: "update_alert",
-      description: `Replace an alert's name, source, actions and enabled state, like saving the dashboard form. Read it from list_alerts first and send name, source and actions; omitted emailRecipients and enabled keep their saved values. Set enabled false to pause it. ${MEMBER_WRITE} Requires alerts.write.`,
+      description: `Replace an alert's name, source, actions and enabled state, like saving the dashboard form. Read it from list_alerts first and send name, source and actions; omitted emailRecipients and enabled keep their saved values. Set enabled false to pause it. Show the user the new values and pass confirm true only after they agreed. ${MEMBER_WRITE} Requires alerts.write.`,
       annotations: { title: "Update Alert", ...WRITE, destructiveHint: true },
       inputSchema: shareJsonSchema(updateAlertSchema),
       outputSchema: shareJsonSchema(apiOutputSchema("updateAlert")),
     },
-    ({ alertId, ...body }) => handleError(() => client.updateAlert(alertId, body)),
+    ({ alertId, confirm: _confirm, ...body }) => handleError(() => client.updateAlert(alertId, body)),
   );
 
   server.tool(

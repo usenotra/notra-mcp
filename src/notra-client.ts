@@ -362,6 +362,7 @@ async function workspaceChoices(
 }
 
 function promptTranslationPath(language: string, promptId: string, suffix = "") {
+  if (language === "." || language === "..") throw new Error("Provide a tracked language name");
   return `/prompts/translations/${encodeURIComponent(language)}/${encodeURIComponent(promptId)}${suffix}`;
 }
 

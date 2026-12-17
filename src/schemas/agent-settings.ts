@@ -125,7 +125,12 @@ export const configureAlertSchema = z.strictObject({
     .describe("false saves the alert paused. Omitted, a new alert is on and a replaced one keeps its state."),
 });
 
-export const updateAlertSchema = configureAlertSchema.extend({ alertId: alertIdSchema });
+export const updateAlertSchema = configureAlertSchema.extend({
+  alertId: alertIdSchema,
+  confirm: z
+    .literal(true)
+    .describe("Must be true, and only after the user confirmed replacing the alert with exactly these values"),
+});
 export const deleteAlertSchema = z.strictObject({ alertId: alertIdSchema });
 
 const productIdSchema = geoResourceIdSchema.describe("ID of the product, from list_geo_products");
@@ -160,6 +165,7 @@ const translationTarget = {
   language: z
     .string()
     .min(1)
+    .refine((language) => language !== "." && language !== "..", "Provide a tracked language name")
     .describe("A tracked language other than the prompt language, as list_geo_prompt_translations names it"),
   promptId: geoResourceIdSchema.describe("ID of the prompt, from list_geo_prompt_translations"),
 };
