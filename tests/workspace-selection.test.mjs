@@ -86,7 +86,9 @@ async function serveNotraApi(req, res) {
       overageAllowed: false,
       nextResetAt: "2027-01-01T00:00:00.000Z",
     };
-    return json(res, 200, { organization: selected ?? memberships[0], credits });
+    // Older API releases sent the organization without its category.
+    const { category: _category, ...organization } = selected ?? memberships[0];
+    return json(res, 200, { organization, credits });
   }
   return json(res, 404, { error: "Not found" });
 }

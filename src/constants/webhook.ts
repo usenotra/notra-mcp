@@ -16,6 +16,7 @@ export const WEBHOOK_EVENT_VALUES = [
   "autopilot.finding.proposed",
   "autopilot.brief.ready",
   "feedback.received",
+  "site.content.published",
 ] as const;
 export const WEBHOOK_DELIVERY_STATUS_VALUES = [
   "pending",

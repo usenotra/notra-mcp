@@ -76,7 +76,7 @@ export function registerGetCreditsTool(server: ToolRegistry, client: NotraClient
     async () => {
       return handleError(async () => {
         const { organization, credits, includedAi } = await client.getCredits();
-        return { organization, credits: credits ?? includedAi ?? null };
+        return { organization: projectOrganization(organization), credits: credits ?? includedAi ?? null };
       });
     },
   );
@@ -87,7 +87,7 @@ export function registerWhoAmITool(server: ToolRegistry, client: NotraClient) {
     {
       name: "whoami",
       description:
-        "Show the current Notra workspace and authenticated account. Use this to confirm which workspace this MCP connection operates against. Returns workspace (id, slug, name, logo), selectionRequired and authentication, whose type is apiKey or oauth; OAuth connections also include accountId and the granted scopes. When an account API key reaches several workspaces and none is selected, workspace is null and selectionRequired is true: ask the user which workspace to use (list_workspaces shows them) before calling other tools.",
+        "Show the current Notra workspace and authenticated account. Use this to confirm which workspace this MCP connection operates against. Returns workspace (id, slug, name, logo, category), selectionRequired and authentication, whose type is apiKey or oauth; OAuth connections also include accountId and the granted scopes. When an account API key reaches several workspaces and none is selected, workspace is null and selectionRequired is true: ask the user which workspace to use (list_workspaces shows them) before calling other tools.",
       annotations: {
         title: "Who Am I",
         readOnlyHint: true,
