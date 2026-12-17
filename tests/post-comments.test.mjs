@@ -3,7 +3,7 @@ import { once } from "node:events";
 import { createServer as createHttpServer } from "node:http";
 import { after, before, test } from "node:test";
 
-const organization = { id: "workspace-test", slug: "acme", name: "Acme", logo: null };
+const organization = { id: "workspace-test", slug: "acme", name: "Acme", logo: null, category: null };
 const thread = {
   id: "thread-1",
   quote: "A first draft is a guess",

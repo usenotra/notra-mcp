@@ -11,6 +11,7 @@ export interface Organization {
   slug: string;
   name: string;
   logo: string | null;
+  category?: string | null;
 }
 
 interface SourceMetadata {

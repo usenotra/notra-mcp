@@ -6,7 +6,7 @@ process.env.NOTRA_API_BASE = base;
 delete process.env.NOTRA_MCP_TOOLSETS;
 const { createServer } = await import("../build/server.js");
 const server = createServer();
-const organization = { id: "org_1", name: "Acme", slug: "acme co", logo: null };
+const organization = { id: "org_1", name: "Acme", slug: "acme co", logo: null, category: null };
 const project = { id: "proj_1", name: "Acme", brandSettingsId: "brand_1", createdAt: "2026-12-01T00:00:00.000Z" };
 const MODERN = "2026-07-28";
 let id = 0;

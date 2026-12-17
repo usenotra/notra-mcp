@@ -3,7 +3,7 @@ import { once } from "node:events";
 import { createServer as createHttpServer } from "node:http";
 import { after, before, test } from "node:test";
 
-const organization = { id: "workspace-test", slug: "acme", name: "Acme", logo: null };
+const organization = { id: "workspace-test", slug: "acme", name: "Acme", logo: null, category: null };
 const sample = { runs: 12, runsWithProducts: 3, prompts: 4, organization };
 const brands = [
   { brand: "Acme", own: true, runs: 2, visibilityRate: 0.1667, avgPosition: 2, products: 1, carded: 2, mentioned: 0 },

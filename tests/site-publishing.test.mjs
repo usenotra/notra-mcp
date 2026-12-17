@@ -3,7 +3,7 @@ import { once } from "node:events";
 import { createServer as createHttpServer } from "node:http";
 import { after, before, beforeEach, test } from "node:test";
 
-const organization = { id: "workspace-test", slug: "workspace-test", name: "Workspace", logo: null };
+const organization = { id: "workspace-test", slug: "workspace-test", name: "Workspace", logo: null, category: null };
 const timestamps = { createdAt: "2026-12-12T09:00:00.000Z", updatedAt: "2026-12-12T09:00:00.000Z" };
 const schedule = {
   id: "schedule-1",
