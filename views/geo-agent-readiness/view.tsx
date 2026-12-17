@@ -52,7 +52,8 @@ function ScanNotice({ scan }: { scan: Report | null }) {
   if (scan?.status === "failed")
     return (
       <Notice>
-        The latest scan failed{scan.errorMessage ? `: ${scan.errorMessage}` : "."} Showing the last completed scan.
+        The latest scan failed{scan.errorMessage ? `: ${scan.errorMessage.replace(/\.?$/, ".")}` : "."} Showing the last
+        completed scan.
       </Notice>
     );
   return null;
@@ -60,8 +61,10 @@ function ScanNotice({ scan }: { scan: Report | null }) {
 
 function Changes({ comparison }: { comparison: NonNullable<Output["comparison"]> }) {
   const groups = [
-    { label: "Fixed", tone: "good" as const, items: [...comparison.resolved, ...comparison.improved] },
-    { label: "New", tone: "bad" as const, items: [...comparison.added, ...comparison.worsened] },
+    { label: "Fixed", tone: "good" as const, items: comparison.resolved },
+    { label: "Improved", tone: "warn" as const, items: comparison.improved },
+    { label: "New", tone: "bad" as const, items: comparison.added },
+    { label: "Worsened", tone: "bad" as const, items: comparison.worsened },
   ].filter((group) => group.items.length);
   if (!groups.length) return null;
   return (
@@ -194,7 +197,7 @@ export default function GeoAgentReadiness() {
                 footer={report.reportUrl ? <ExternalLink href={report.reportUrl}>Full report</ExternalLink> : undefined}
               />
             ) : (
-              <Notice tone="neutral">Every check passes.</Notice>
+              <Notice tone="neutral">No open issues in this report.</Notice>
             )}
           </>
         );

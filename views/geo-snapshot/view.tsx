@@ -1,16 +1,17 @@
 import { BarList } from "../shared/charts";
 import { engineFamily, isAnswerEngine } from "../shared/engines";
-import { formatCount, formatPercent, formatPosition, plural, sentenceCase } from "../shared/format";
+import { formatCount, formatPercent, formatPosition, plural, sentenceCase, sumBy } from "../shared/format";
 import { Card, FollowUp, Kpis, Notice, NotraView, Pill, type Tone } from "../shared/layout";
 import { engineColor } from "../shared/palette";
 
-type Engine = { engine: string; checks: number; mentions: number; active?: boolean };
+type Engine = { engine: string; checks: number; mentions: number; citations: number; active?: boolean | null };
 
 type NextAction = {
   priority: "high" | "medium" | "low";
   action: string;
   reason: string;
   tool: string | null;
+  arguments: Record<string, unknown> | null;
   usesCredits: boolean;
 };
 
@@ -43,10 +44,13 @@ const SECTIONS: Record<string, string> = {
 const PRIORITY: Record<NextAction["priority"], Tone> = { high: "bad", medium: "warn", low: "neutral" };
 const ENGINES_SHOWN = 6;
 
+function trackedEngines(engines: Engine[]) {
+  return engines.filter((row) => isAnswerEngine(row.engine) && row.active !== false);
+}
+
 function engineRows(engines: Engine[]) {
   const totals = new Map<string, { checks: number; mentions: number }>();
-  for (const row of engines) {
-    if (!isAnswerEngine(row.engine) || row.active === false) continue;
+  for (const row of trackedEngines(engines)) {
     const family = engineFamily(row.engine);
     const total = totals.get(family) ?? { checks: 0, mentions: 0 };
     total.checks += row.checks;
@@ -130,7 +134,7 @@ function Signals({ output }: { output: Output }) {
         ) : null}
         {leader ? (
           <Signal
-            label="Top competitor"
+            label="Most mentioned brand"
             value={leader.brand}
             detail={`${plural(leader.mentions, "mention")} · ${plural(competitors!.tracked, "brand")} tracked`}
           />
@@ -145,7 +149,12 @@ export default function GeoSnapshot() {
     <NotraView<Output>
       title="AI search diagnosis"
       subtitle={(output) =>
-        output.visibility.configured ? `${plural(output.visibility.checks, "answer")} checked` : undefined
+        output.visibility.configured
+          ? `${plural(
+              sumBy(trackedEngines(output.visibility.engines), (row) => row.checks),
+              "answer",
+            )} checked`
+          : undefined
       }
       isEmpty={(output) => !output.visibility.configured}
       emptyMessage="Visibility tracking isn't set up for this project."
@@ -153,15 +162,18 @@ export default function GeoSnapshot() {
     >
       {(output, theme) => {
         const { visibility } = output;
+        const tracked = trackedEngines(visibility.engines);
+        const checks = sumBy(tracked, (row) => row.checks);
+        const mentions = sumBy(tracked, (row) => row.mentions);
         const engines = engineRows(visibility.engines);
         const actions = output.recommendedNextActions;
         return (
           <>
             <Kpis
               items={[
-                { label: "Mention rate", value: formatPercent(visibility.checks ? visibility.mentionRate : null) },
-                { label: "Mentions", value: formatCount(visibility.mentions) },
-                { label: "Citations", value: formatCount(visibility.citations) },
+                { label: "Mention rate", value: formatPercent(checks ? mentions / checks : null) },
+                { label: "Mentions", value: formatCount(mentions) },
+                { label: "Citations", value: formatCount(sumBy(tracked, (row) => row.citations)) },
                 { label: "Avg. position", value: formatPosition(visibility.avgPosition) },
               ]}
             />
@@ -180,7 +192,7 @@ export default function GeoSnapshot() {
                       </div>
                       {action.tool ? (
                         <FollowUp
-                          prompt={`From my GEO diagnosis: ${sentenceCase(action.action).toLowerCase()}. ${action.reason}${action.usesCredits ? " Confirm the credit cost with me first." : ""}`}
+                          prompt={`From my GEO diagnosis: ${sentenceCase(action.action).toLowerCase()}. ${action.reason} Use ${action.tool}${action.arguments ? ` with ${JSON.stringify(action.arguments)}` : ""}.${action.usesCredits ? " Confirm the credit cost with me first." : ""}`}
                         >
                           Do it
                         </FollowUp>

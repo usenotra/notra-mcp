@@ -1,6 +1,6 @@
 import { BarList, TimeChart } from "./charts";
 import { pivot } from "./data";
-import { formatCount, formatPercent, titleCase } from "./format";
+import { change, formatCount, formatPercent, titleCase } from "./format";
 import { Card } from "./layout";
 import { MUTED, pick, PRIMARY, REFERRAL, SECONDARY, type Theme } from "./palette";
 
@@ -76,9 +76,9 @@ export function TrafficCharts({
           <BarList
             label="Visits per source"
             rows={top.map((source) => {
-              const previous = source.previousVisits;
-              const changed = previous ? (source.visits - previous) / previous : null;
+              const changed = change(source.visits, source.previousVisits);
               return {
+                key: `${source.source}-${source.agent}-${source.visitorType}`,
                 label: source.agent || titleCase(source.source),
                 detail: TYPE_LABELS[source.visitorType],
                 value: source.visits,

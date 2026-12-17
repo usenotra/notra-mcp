@@ -24,6 +24,7 @@ type Output = {
   daily: { day: string; toolsCall: number; resourcesRead: number; promptsGet: number; other: number; errors: number }[];
   tools: { name: string; calls: number; errors: number; users?: number; p95Ms: number }[];
   catalog?: { unusedTools: { name: string }[] } | null;
+  nextCursor?: string | null;
 };
 
 export default function GeoMcpAnalytics() {
@@ -87,7 +88,7 @@ export default function GeoMcpAnalytics() {
                 {
                   label: "p95 latency",
                   value: totals.requests ? formatMs(totals.p95Ms) : "–",
-                  current: totals.p95Ms,
+                  current: totals.requests ? totals.p95Ms : undefined,
                   previous: totals.previousP95Ms,
                   lowerIsBetter: true,
                 },
@@ -125,7 +126,11 @@ export default function GeoMcpAnalytics() {
               <DataTable
                 title="Top tools"
                 readout={
-                  output.tools.length > tools.length ? `Top ${tools.length} of ${output.tools.length}` : undefined
+                  output.nextCursor
+                    ? `Top ${tools.length}`
+                    : output.tools.length > tools.length
+                      ? `Top ${tools.length} of ${output.tools.length}`
+                      : undefined
                 }
                 columns={[
                   { label: "Tool", wrap: true },
@@ -150,12 +155,17 @@ export default function GeoMcpAnalytics() {
             ) : null}
             {unused.length ? (
               <Notice tone="neutral">
-                {unused.length === 1 ? "1 listed tool was" : `${unused.length} listed tools were`} never called:{" "}
+                {output.nextCursor
+                  ? "Listed tools never called include"
+                  : unused.length === 1
+                    ? "1 listed tool was never called:"
+                    : `${unused.length} listed tools were never called:`}{" "}
                 {unused
                   .slice(0, 6)
                   .map((tool) => tool.name)
                   .join(", ")}
-                {unused.length > 6 ? ` and ${unused.length - 6} more` : ""}.
+                {unused.length > 6 ? ` and ${unused.length - 6} more` : ""}
+                {output.nextCursor ? ", with more on the next page." : "."}
               </Notice>
             ) : null}
           </>

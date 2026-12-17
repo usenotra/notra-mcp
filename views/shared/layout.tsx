@@ -14,7 +14,7 @@ type ViewProps<T> = {
   subtitle?: (output: T, input: Record<string, unknown> | undefined) => string | undefined;
   isEmpty?: (output: T) => boolean;
   emptyMessage?: string | ((output: T) => string);
-  emptyHint?: string;
+  emptyHint?: string | ((output: T) => string);
   children: (output: T, theme: Theme, meta: Record<string, unknown> | undefined) => ReactNode;
 };
 
@@ -56,7 +56,10 @@ function ViewBody<T>({
     const message = typeof emptyMessage === "function" ? emptyMessage(output) : emptyMessage;
     body =
       isEmpty?.(output) === true ? (
-        <State message={message ?? "No data for this period yet."} hint={emptyHint} />
+        <State
+          message={message ?? "No data for this period yet."}
+          hint={typeof emptyHint === "function" ? emptyHint(output) : emptyHint}
+        />
       ) : (
         children(output, theme, context.meta)
       );

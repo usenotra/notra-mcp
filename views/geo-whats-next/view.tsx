@@ -50,7 +50,7 @@ function ItemRow({ item, position }: { item: Item; position: number }) {
           </FollowUp>
           {item.url ? (
             <ExternalLink href={item.url} className="text-xs">
-              Open
+              Open<span className="sr-only"> {item.title}</span>
             </ExternalLink>
           ) : null}
         </div>
@@ -84,13 +84,15 @@ export default function GeoWhatsNext() {
                 ))}
               </ul>
             </Card>
-            {shown.length ? (
+            {rest.length ? (
               <Card title="Then" footer={hidden ? `${plural(hidden, "more item")} further down the list.` : undefined}>
-                <ul className="divide-border divide-y">
-                  {shown.map((item, index) => (
-                    <ItemRow key={item.key} item={item} position={first.length + index + 1} />
-                  ))}
-                </ul>
+                {shown.length ? (
+                  <ul className="divide-border divide-y">
+                    {shown.map((item, index) => (
+                      <ItemRow key={item.key} item={item} position={first.length + index + 1} />
+                    ))}
+                  </ul>
+                ) : null}
               </Card>
             ) : null}
           </>

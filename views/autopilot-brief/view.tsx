@@ -69,15 +69,17 @@ function ItemRow({ item }: { item: Item }) {
         </div>
         {item.destinationNotice ? <p className="mt-1.5 text-xs text-[var(--warn)]">{item.destinationNotice}</p> : null}
       </div>
-      {item.action ? (
+      {item.action || item.destinationNotice ? (
         <FollowUp
           prompt={
             item.destinationNotice
               ? `Help me choose a blog destination for the Autopilot item "${item.title}" (${item.id}) before approving it.`
-              : `Approve the Autopilot item "${item.title}" (${item.id}) with action ${item.action}.`
+              : item.action === "publish"
+                ? `Check that a blog is connected for the Autopilot item "${item.title}" (${item.id}), read it again, then approve it with action publish.`
+                : `Approve the Autopilot item "${item.title}" (${item.id}) with action ${item.action}.`
           }
         >
-          {item.destinationNotice ? "Choose blog" : ACTIONS[item.action]}
+          {item.destinationNotice || !item.action ? "Choose blog" : ACTIONS[item.action]}
         </FollowUp>
       ) : null}
     </li>

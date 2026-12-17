@@ -65,9 +65,17 @@ export default function GeoSearchConsole() {
       }
       isEmpty={(output) => output.unavailable !== null || output.queries.length === 0}
       emptyMessage={(output) =>
-        output.unavailable ? UNAVAILABLE[output.unavailable].message : "No queries synced yet."
+        output.unavailable
+          ? UNAVAILABLE[output.unavailable].message
+          : output.lastError
+            ? `The last sync failed: ${output.lastError}`
+            : "No queries synced yet."
       }
-      emptyHint="Queries sync once a day after Search Console is connected."
+      emptyHint={(output) =>
+        output.unavailable
+          ? UNAVAILABLE[output.unavailable].hint
+          : "Queries sync once a day after Search Console is connected."
+      }
     >
       {(output) => {
         const clicks = sumBy(output.queries, (query) => query.clicks);

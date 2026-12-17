@@ -41,7 +41,7 @@ export function formatToolResult(
   const output = shortText && structured ? withText(result, summary(name, structured)) : result;
   if (fits(output)) return output;
 
-  if (structured && !shortText) {
+  if (structured && !shortText && !isWrite) {
     const short = withText(
       result,
       `${summary(name, structured)} The JSON text was left out to fit the ${TOOL_RESULT_BYTES / 1024} KiB cap; if you can't read structuredContent, narrow with ${narrowHint(name)}.`,

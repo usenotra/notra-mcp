@@ -74,7 +74,7 @@ export default function GeoJourneys() {
             {output.pages.length ? (
               <Card
                 title="Top pages"
-                readout={output.pages.length > 8 ? `Top 8 of ${formatCount(output.pages.length)}` : undefined}
+                readout={output.totalPages > 8 ? `Top 8 of ${formatCount(output.totalPages)}` : undefined}
               >
                 <BarList
                   label="Journeys per page"

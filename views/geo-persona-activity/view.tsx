@@ -38,7 +38,7 @@ export default function GeoPersonaActivity() {
           });
           return {
             key: persona,
-            label: names.get(persona) || `Persona ${index + 1}`,
+            label: names.get(persona) || `Persona ${persona.slice(0, 8)}`,
             color: seriesColor(index, theme),
             values,
           };

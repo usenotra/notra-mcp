@@ -71,7 +71,9 @@ export default function GeoVisibilityOverview() {
             ) : (
               <Card
                 title="Mention rate per engine"
-                footer={hidden ? `${hidden} more ${hidden === 1 ? "engine" : "engines"} with fewer checks` : undefined}
+                footer={
+                  hidden ? `${hidden} more ${hidden === 1 ? "engine" : "engines"} with lower mention rates` : undefined
+                }
               >
                 <BarList
                   label="Mention rate per engine"

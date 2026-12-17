@@ -394,6 +394,15 @@ test("large successful writes return a receipt instead of inviting a duplicate r
     true,
   );
   assert.equal(brief.structuredContent.id, "brief-1");
+  const record = { id: "saved", name: "example", content: "a".repeat(60000) };
+  const written = formatToolResult(
+    { content: [{ type: "text", text: JSON.stringify({ skill: record }) }], structuredContent: { skill: record } },
+    "create_skill",
+    false,
+    true,
+  );
+  assert.equal(written.structuredContent.truncated, true);
+  assert.match(written.content[0].text, /verify the change instead of retrying/);
 });
 
 test("core snapshots hand off unavailable next actions without suggesting hidden calls", async (t) => {

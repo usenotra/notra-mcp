@@ -17,8 +17,11 @@ function isBalance(credits: Output["credits"]): credits is Balance {
 }
 
 function BalanceCard({ credits }: { credits: Balance }) {
-  const used = credits.granted > 0 ? Math.min(1, credits.used / credits.granted) : 0;
-  const low = !credits.unlimited && credits.granted > 0 && credits.remaining / credits.granted < 0.1;
+  const ratio = credits.granted > 0 ? credits.used / credits.granted : credits.used > 0 ? 1 : 0;
+  const used = Math.min(1, ratio);
+  const low =
+    !credits.unlimited &&
+    (credits.remaining <= 0 || (credits.granted > 0 && credits.remaining / credits.granted < 0.1));
   return (
     <Card>
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -52,7 +55,8 @@ function BalanceCard({ credits }: { credits: Balance }) {
             <div className="flex gap-1">
               <dt>Used</dt>
               <dd className="text-foreground tabular-nums">
-                {formatMoney(credits.used)} of {formatMoney(credits.granted)} ({formatPercent(used)})
+                {formatMoney(credits.used)} of {formatMoney(credits.granted)}
+                {credits.granted > 0 ? ` (${formatPercent(ratio)})` : ""}
               </dd>
             </div>
             {credits.nextResetAt ? (
@@ -86,8 +90,10 @@ export default function Credits() {
               {credits.unlimited ? "Unlimited" : "Included quota"}
             </p>
             <p className="text-muted-foreground mt-2 text-xs">
-              Covered by the {credits.plan} plan.{" "}
-              {credits.unlimited ? "" : "The quota is limited, and some features can still cost extra."}
+              {credits.unlimited
+                ? `The ${credits.plan} plan has no limit on long-form posts, images and GEO answers.`
+                : `Covered by the ${credits.plan} plan, with limited quotas.`}{" "}
+              Other features can still have their own limits or cost extra.
             </p>
           </Card>
         );

@@ -10,14 +10,19 @@ type Output = {
   sources: TrafficSource[];
   points: TrafficPoint[];
   totalCount?: number;
+  sourcePoints?: unknown[];
 };
+
+function sourceTotal(output: Output) {
+  return output.sourcePoints || output.totalCount === undefined ? output.sources.length : output.totalCount;
+}
 
 export default function GeoAiTraffic() {
   return (
     <NotraView<Output>
       title="AI traffic"
       subtitle={(output) => {
-        const sources = plural(output.totalCount ?? output.sources.length, "source");
+        const sources = plural(sourceTotal(output), "source");
         const share = output.classification?.classifiedShare;
         return share === null || share === undefined
           ? sources
@@ -46,7 +51,7 @@ export default function GeoAiTraffic() {
             points={output.points}
             sources={output.sources}
             theme={theme}
-            totalSources={output.totalCount}
+            totalSources={sourceTotal(output)}
           />
         </>
       )}

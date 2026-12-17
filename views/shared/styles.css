@@ -422,7 +422,13 @@
     gap: 8px;
   }
 
+  .nv-row-label:has(.nv-row-name) {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
   .nv-row-detail {
-    display: none;
+    margin-left: 0;
+    line-height: 1.2;
   }
 }

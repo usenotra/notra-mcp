@@ -33,7 +33,7 @@ function niceMax(value: number, whole: boolean): number {
   if (value <= 0) return whole ? 4 : 1;
   if (whole && value <= 4) return 4;
   const magnitude = 10 ** Math.floor(Math.log10(value));
-  const steps = whole && magnitude === 1 ? [1, 2, 4, 6, 8, 10] : [1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10];
+  const steps = whole ? [1, 2, 4, 6, 8, 10] : [1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10];
   const step = steps.find((candidate) => candidate * magnitude >= value) ?? 10;
   return step * magnitude;
 }
@@ -170,7 +170,10 @@ export function TimeChart({
         role="img"
         aria-label={days.length ? `${summary}, ${formatDay(days[0])} to ${formatDay(days[days.length - 1])}` : summary}
         onPointerMove={onMove}
-        onPointerLeave={() => setHover(null)}
+        onPointerDown={onMove}
+        onPointerLeave={(event) => {
+          if (event.pointerType === "mouse") setHover(null);
+        }}
       >
         {[0, 0.5, 1].map((fraction) => {
           const tick = min + (max - min) * fraction;
@@ -300,14 +303,22 @@ export function TimeChart({
   );
 }
 
-export type BarRow = { label: string; value: number; max?: number; display: string; color: string; detail?: string };
+export type BarRow = {
+  key?: string;
+  label: string;
+  value: number;
+  max?: number;
+  display: string;
+  color: string;
+  detail?: string;
+};
 
 export function BarList({ rows, label }: { rows: BarRow[]; label?: string }) {
   const max = Math.max(...rows.map((row) => row.max ?? row.value), 1);
   return (
     <ul className="nv-list" aria-label={label}>
       {rows.map((row) => (
-        <li className="nv-row" key={row.label}>
+        <li className="nv-row" key={row.key ?? row.label}>
           <span className="nv-row-label" title={row.detail ? `${row.label} · ${row.detail}` : row.label}>
             <span className="nv-row-name" title={row.label}>
               {row.label}

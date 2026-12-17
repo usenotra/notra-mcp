@@ -73,8 +73,8 @@ export default function GeoContentCitations() {
               readout={output.posts.length > SHOWN ? `${SHOWN} of ${output.posts.length}` : undefined}
               columns={[
                 { label: "Post", wrap: true },
-                { label: "First cited", numeric: true },
                 { label: "Lift", numeric: true, optional: true },
+                { label: "First cited", numeric: true },
               ]}
               rows={posts.map((post) => ({
                 key: post.postId,
@@ -89,6 +89,7 @@ export default function GeoContentCitations() {
                     )}
                     <div className="text-muted-foreground mt-0.5 text-xs">Published {formatDay(post.publishedDay)}</div>
                   </div>,
+                  <Lift key="lift" impact={post.impact} />,
                   post.firstCitedDay ? (
                     <div key="cited" className="whitespace-normal">
                       <div className="text-foreground">{formatDay(post.firstCitedDay)}</div>
@@ -106,7 +107,6 @@ export default function GeoContentCitations() {
                   ) : (
                     "Not yet"
                   ),
-                  <Lift key="lift" impact={post.impact} />,
                 ],
               }))}
               footer="Lift compares the targeted prompt's visibility with all other prompts, 14 days before and after publishing."
