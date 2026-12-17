@@ -12,6 +12,8 @@ import {
   getPostGenerationStatusSchema,
   createPostPullRequestSchema,
   postSummaryListOutputSchema,
+  setPostCoverSchema,
+  uploadPostImageSchema,
 } from "../schemas/post.js";
 import { POST_STATUS_VALUES } from "../constants/post.js";
 import type { ToolRegistry } from "../types/server.js";
@@ -157,6 +159,45 @@ export function registerPostTools(server: ToolRegistry, client: NotraClient) {
           postId,
           authorIds === undefined ? { ...body, metadata } : { ...body, metadata: { ...metadata, authorIds } },
         ),
+      ),
+  );
+
+  server.tool(
+    {
+      name: "upload_image",
+      description:
+        "Store an image in the workspace and get a public https URL for it, to use in a post's markdown as ![alt text](url) or as its cover with set_post_cover. Pass exactly one of url (a public https image Notra downloads; prefer it, it costs no context) or base64 (for a local or generated image, up to about 3 MB). JPEG, PNG, GIF, WebP, AVIF and HEIC are accepted, SVG is not; images are optimized like dashboard uploads and HEIC becomes JPEG. The URL is public and permanent even while the post is a draft, so don't upload anything private. Returns image (url, mimeType, bytes) and the organization.",
+      annotations: {
+        title: "Upload Image",
+        readOnlyHint: false,
+        openWorldHint: true,
+        destructiveHint: false,
+        idempotentHint: false,
+      },
+      inputSchema: shareJsonSchema(uploadPostImageSchema),
+      outputSchema: shareJsonSchema(apiOutputSchema("uploadPostImage")),
+    },
+    (body) => handleError(() => client.uploadPostImage(body)),
+  );
+
+  server.tool(
+    {
+      name: "set_post_cover",
+      description:
+        "Set or remove the cover image of a blog post or changelog, shown on post cards, at the top of the post on its Site and in social previews. Pass url (usually from upload_image) with alt text, or url null to remove the cover. Same as update_post with metadata.coverImage, including the GitHub sync of a linked post. Returns the updated post in the same shape as get_post, with githubSync and the organization.",
+      annotations: {
+        title: "Set Post Cover",
+        readOnlyHint: false,
+        openWorldHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+      },
+      inputSchema: shareJsonSchema(setPostCoverSchema),
+      outputSchema: shareJsonSchema(apiOutputSchema("updatePost")),
+    },
+    ({ postId, url, alt }) =>
+      handleError(() =>
+        client.updatePost(postId, { metadata: { coverImage: url === null ? null : { url, alt: alt ?? "" } } }),
       ),
   );
 

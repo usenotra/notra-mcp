@@ -3,6 +3,8 @@ import {
   CONTENT_TYPE_VALUES,
   CREATABLE_CONTENT_TYPE_VALUES,
   GENERATABLE_CONTENT_TYPE_VALUES,
+  POST_IMAGE_BASE64_MAX_LENGTH,
+  POST_IMAGE_URL_MAX_LENGTH,
   POST_MARKDOWN_MAX_LENGTH,
   POST_SLUG_MAX_LENGTH,
   POST_SLUG_PATTERN,
@@ -465,4 +467,48 @@ export const createPostPullRequestSchema = z
 
 export const getPostGenerationStatusSchema = z.object({
   jobId: z.string().min(1).describe("ID of the job to check, from job.id in the generate_post response"),
+});
+
+export const uploadPostImageSchema = z
+  .strictObject({
+    url: z
+      .url({ protocol: /^https$/, error: "Use a public https URL" })
+      .max(POST_IMAGE_URL_MAX_LENGTH)
+      .optional()
+      .describe(
+        "Public https URL of the image for Notra to download. Prefer this whenever the image is online: it costs no context. Redirects are followed up to 3 times and every hop must be public https.",
+      ),
+    base64: z
+      .string()
+      .trim()
+      .min(1)
+      .max(POST_IMAGE_BASE64_MAX_LENGTH)
+      .optional()
+      .describe(
+        "Image bytes as base64 or a data: URL, for an image that is only local or that you generated. Up to about 3 MB of image; host anything larger and pass url instead.",
+      ),
+  })
+  .refine(({ url, base64 }) => Boolean(url) !== Boolean(base64), {
+    message: "Pass exactly one of url or base64",
+  });
+
+const coverImageUrlSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(2048)
+  .refine((value) => value.startsWith("/api/uploads/") || isHttpsUrl(value), {
+    error: "Use an https URL, such as one upload_image returned",
+  });
+
+export const setPostCoverSchema = z.strictObject({
+  postId: z.string().min(1).describe("ID of the blog post or changelog, as returned by list_posts or create_post."),
+  url: coverImageUrlSchema
+    .nullable()
+    .describe("https URL of the cover, usually the url upload_image returned. null removes the cover."),
+  alt: z
+    .string()
+    .max(300)
+    .optional()
+    .describe("Alt text describing the cover for screen readers and search engines. Ignored when url is null."),
 });

@@ -10,7 +10,7 @@ export function serverInstructions(enabled: ReadonlySet<Toolset>, outreach: bool
       !(enabled.has("content") && enabled.has("geo")) &&
       "Core: start with `list_projects`, then `get_geo_snapshot` or `get_geo_search_console`. Use `list_posts` and `get_post` to read posts. Confirm before publishing with `update_post`.",
     enabled.has("content") &&
-      "Content: `list_integrations`, then `list_github_activity` shows what shipped. Draft with `create_post` or let Notra draft with `generate_post`. Look up workspace author ids with `list_post_authors`. Confirm before publishing with `update_post` or `schedule_post`.",
+      "Content: `list_integrations`, then `list_github_activity` shows what shipped. Draft with `create_post` or let Notra draft with `generate_post`. Look up workspace author ids with `list_post_authors`. Add images with `upload_image` (prefer a public url over base64) and use the returned url in markdown or with `set_post_cover`. Confirm before publishing with `update_post` or `schedule_post`.",
     enabled.has("content") &&
       "Sites (hosted blogs and changelogs): start with `list_sites`. `preview_post_on_site` builds a private preview, `publish_post_to_site` opens a publishing pull request, `get_site_deployment` explains failed builds. Author edits stay unpublished until `publish_site_design`; credit a site author with its `site:<id>` ref in `update_post`'s `author_ids`. Confirm before `publish_site_design` or `force`.",
     enabled.has("autopilot") &&

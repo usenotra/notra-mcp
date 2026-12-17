@@ -23,3 +23,13 @@ export const POST_SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
 /** The API gives opening a post's pull request up to 150 seconds. */
 export const POST_PULL_REQUEST_TIMEOUT_MS = 160_000;
+
+/** Images are optimized like dashboard editor uploads, so the API accepts the same 20 MB. */
+export const POST_IMAGE_URL_MAX_LENGTH = 2048;
+/**
+ * Base64 must fit in one MCP request (MCP_JSON_BODY_LIMIT_BYTES, 4 MiB), so the
+ * tool caps it below the API's own limit: about 3 MB of image.
+ */
+export const POST_IMAGE_BASE64_MAX_LENGTH = 4_000_000;
+/** Downloading and optimizing a large image takes a while on the API side. */
+export const POST_IMAGE_UPLOAD_TIMEOUT_MS = 120_000;
