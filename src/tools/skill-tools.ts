@@ -11,15 +11,15 @@ import { shareJsonSchema } from "../utils/json-schema-cache.js";
 import type { NotraClient } from "../notra-client.js";
 import { handleError } from "../utils/mcp.js";
 import { apiOutputSchema } from "../utils/output-schema.js";
-import { skillReadOutput } from "../schemas/pagination.js";
-import { readRecord } from "../utils/pagination.js";
+import { pagedOutput, skillReadOutput } from "../schemas/pagination.js";
+import { pageList, readRecord } from "../utils/pagination.js";
 
 export function registerSkillTools(server: ToolRegistry, client: NotraClient) {
   server.tool(
     {
       name: "list_skills",
       description:
-        "List your organization's reusable writing skills with each skill's ID, name, description, whether it is a built-in system skill, and last update time. Returns skills (id, name, description, isSystem, updatedAt). Use get_skill for a skill's full instructions.",
+        "List your organization's reusable writing skills with each skill's ID, name, description, whether it is a built-in system skill, and last update time. Returns skills (id, name, description, isSystem, updatedAt). Use get_skill for a skill's full instructions. Pages with limit and cursor: pass nextCursor until it is null; totalCount counts every row.",
       annotations: {
         title: "List Skills",
         readOnlyHint: true,
@@ -28,9 +28,9 @@ export function registerSkillTools(server: ToolRegistry, client: NotraClient) {
         idempotentHint: true,
       },
       inputSchema: shareJsonSchema(listSkillsSchema),
-      outputSchema: shareJsonSchema(apiOutputSchema("listSkills")),
+      outputSchema: shareJsonSchema(pagedOutput("listSkills")),
     },
-    () => handleError(() => client.listSkills()),
+    ({ limit, cursor }) => handleError(async () => pageList(await client.listSkills(), "skills", limit, cursor)),
   );
 
   server.tool(

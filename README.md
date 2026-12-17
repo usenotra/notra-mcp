@@ -212,11 +212,11 @@ Measured on December 16, 2026 with the local HTTP server, no workspace pinned, a
 
 | Toolsets    | Tools |   Bytes |  Tokens |
 | ----------- | ----: | ------: | ------: |
-| All         |   214 | 431,160 | 100,072 |
+| All         |   214 | 436,061 | 101,298 |
 | `core`      |    14 |  33,782 |   7,733 |
-| `geo`       |   116 | 230,069 |  54,029 |
-| `content`   |    78 | 157,835 |  36,058 |
-| `autopilot` |    29 |  54,828 |  12,699 |
+| `geo`       |   116 | 232,574 |  54,652 |
+| `content`   |    78 | 160,195 |  36,652 |
+| `autopilot` |    29 |  54,864 |  12,708 |
 | `settings`  |     7 |  11,916 |   2,575 |
 
 ```bash
@@ -482,7 +482,7 @@ GEO features are scoped to a project. Most GEO tools take a `project_id`; call `
 
 | Tool                            | Description                                                      |
 | ------------------------------- | ---------------------------------------------------------------- |
-| `list_geo_prompts`              | List tracked prompts (custom and auto-derived)                   |
+| `list_geo_prompts`              | Page tracked prompts (custom and auto); compact for IDs only     |
 | `create_geo_prompt`             | Track a new prompt                                               |
 | `update_geo_prompt`             | Enable or disable a tracked prompt                               |
 | `delete_geo_prompt`             | Stop tracking a prompt                                           |

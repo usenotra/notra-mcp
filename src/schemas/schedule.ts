@@ -1,5 +1,6 @@
 import * as z from "zod";
 import { GENERATABLE_CONTENT_TYPE_VALUES } from "../constants/post.js";
+import { listPageInput } from "./pagination.js";
 
 const scheduleCronConfigSchema = z
   .object({
@@ -129,6 +130,7 @@ export const listSchedulesSchema = z.object({
     .describe(
       "Only return schedules that read from these GitHub integration IDs, from the github array of list_integrations. Omit to list all schedules.",
     ),
+  ...listPageInput,
 });
 
 export const updateScheduleSchema = z

@@ -2,9 +2,11 @@ import * as z from "zod";
 import { GEO_COMPETITOR_KIND_VALUES, GEO_COMPETITOR_MAX_SYNONYMS } from "../constants/geo.js";
 import { apiResponsePropertySchema } from "../utils/output-schema.js";
 import { geoShortTextSchema, projectIdSchema } from "./geo-fields.js";
+import { listPageInput } from "./pagination.js";
 
 export const listGeoCompetitorsSchema = z.object({
   projectId: projectIdSchema,
+  ...listPageInput,
 });
 
 export const upsertGeoCompetitorSchema = z.object({

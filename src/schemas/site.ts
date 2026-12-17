@@ -8,6 +8,7 @@ import {
   SITE_AUTHOR_PAGE_LAYOUT_VALUES,
   SITE_PATH_PATTERN,
 } from "../constants/site.js";
+import { listPageInput } from "./pagination.js";
 
 const siteIdSchema = z
   .string()
@@ -30,7 +31,7 @@ const httpsLinkSchema = (label: string) =>
     .optional()
     .describe(`${label} linked from the author page, as a full https:// URL. Leave it out to show no link.`);
 
-export const listSitesSchema = z.object({});
+export const listSitesSchema = z.object(listPageInput);
 
 export const listSiteAuthorsSchema = z.object({
   siteId: siteIdSchema,
