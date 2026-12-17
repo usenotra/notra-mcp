@@ -13,10 +13,12 @@ export type ApiOperationId =
   | "cancelPostSchedule"
   | "claimGeoContent"
   | "createAgentSession"
+  | "createAlert"
   | "createBrandColor"
   | "createBrandIdentity"
   | "createEventTrigger"
   | "createGeoHandoff"
+  | "createGeoProduct"
   | "createGeoPrompt"
   | "createGeoPromptScan"
   | "createGeoScan"
@@ -32,12 +34,14 @@ export type ApiOperationId =
   | "createSkill"
   | "createWebhookEndpoint"
   | "declineAutopilotItem"
+  | "deleteAlert"
   | "deleteAutopilotRule"
   | "deleteAutopilotWorkflow"
   | "deleteBrandColor"
   | "deleteBrandIdentity"
   | "deleteEventTrigger"
   | "deleteGeoCompetitor"
+  | "deleteGeoProduct"
   | "deleteGeoPrompt"
   | "deleteGeoSequence"
   | "deleteIntegration"
@@ -48,6 +52,8 @@ export type ApiOperationId =
   | "deleteSiteAuthor"
   | "deleteSkill"
   | "deleteWebhookEndpoint"
+  | "disconnectGeoBingWebmaster"
+  | "disconnectGeoSearchConsole"
   | "disconnectOutreachMailbox"
   | "dismissAutopilotFinding"
   | "dismissGeoNameCollision"
@@ -132,6 +138,8 @@ export type ApiOperationId =
   | "issueGeoIngestToken"
   | "laterOutreachPitch"
   | "listAgentChats"
+  | "listAlertDestinations"
+  | "listAlerts"
   | "listAutopilotApprovals"
   | "listAutopilotFindings"
   | "listAutopilotRuns"
@@ -144,17 +152,21 @@ export type ApiOperationId =
   | "listEventTriggers"
   | "listFeedback"
   | "listGeoAnalyticsImports"
+  | "listGeoBingWebmasterSites"
   | "listGeoChanges"
   | "listGeoCompetitors"
   | "listGeoContentBriefs"
   | "listGeoContentGaps"
   | "listGeoEngines"
   | "listGeoKeywords"
+  | "listGeoLanguages"
   | "listGeoNameCollisions"
   | "listGeoPersonas"
+  | "listGeoProducts"
   | "listGeoPromptResultSummaries"
   | "listGeoPrompts"
   | "listGeoPromptSuggestions"
+  | "listGeoPromptTranslations"
   | "listGeoScans"
   | "listGeoSearchConsoleDecliningPages"
   | "listGeoSearchConsoleOpportunities"
@@ -168,6 +180,8 @@ export type ApiOperationId =
   | "listGeoTrafficPages"
   | "listGeoWhatsNext"
   | "listIntegrations"
+  | "listInvitations"
+  | "listMembers"
   | "listOutreachPitches"
   | "listPostAuthors"
   | "listPostComments"
@@ -198,6 +212,7 @@ export type ApiOperationId =
   | "replyToPostComment"
   | "reportGeoContentAgentFailure"
   | "requestAutopilotChanges"
+  | "resetGeoPromptTranslation"
   | "resolvePostComments"
   | "restoreGeoPersona"
   | "retryWebhookDelivery"
@@ -206,9 +221,14 @@ export type ApiOperationId =
   | "runGeoSequence"
   | "runSchedule"
   | "schedulePost"
+  | "selectGeoBingWebmasterSite"
+  | "selectGeoPromptTranslation"
+  | "selectGeoSearchConsoleProperty"
   | "sendAgentSessionMessage"
   | "sendOutreachPitch"
   | "setAutopilotWorkflowEnabled"
+  | "setGeoCompetitorIgnored"
+  | "setGeoSearchConsoleData"
   | "startAutopilotRun"
   | "startAutopilotWorkflowRun"
   | "startGeoAgentReadinessScan"
@@ -217,7 +237,11 @@ export type ApiOperationId =
   | "submitFeedback"
   | "submitOrganizationFeedback"
   | "suggestGeoCompetitors"
+  | "syncGeoBingWebmaster"
+  | "syncGeoSearchConsole"
+  | "translateGeoPrompts"
   | "undoLaterOutreachPitch"
+  | "updateAlert"
   | "updateAutopilotSettings"
   | "updateBrandColor"
   | "updateBrandIdentity"
@@ -226,7 +250,9 @@ export type ApiOperationId =
   | "updateGeoContentBrief"
   | "updateGeoContentGap"
   | "updateGeoPersona"
+  | "updateGeoProduct"
   | "updateGeoPrompt"
+  | "updateGeoPromptTranslation"
   | "updateGeoSequence"
   | "updateGeoSettings"
   | "updateGeoShelfEntry"
@@ -237,6 +263,7 @@ export type ApiOperationId =
   | "updateSchedule"
   | "updateSiteAuthorPage"
   | "updateSiteSections"
+  | "updateSiteSettings"
   | "upsertGeoCompetitor"
   | "upsertSiteAuthor"
   | "writeAutopilotFinding";
@@ -1037,6 +1064,123 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
     required: ["ok", "sessionId"],
     description: "The newly started agent session.",
   },
+  createAlert: {
+    type: "object",
+    properties: {
+      alert: {
+        type: "object",
+        properties: {
+          id: { type: "string", description: "The alert's ID." },
+          name: { type: "string", description: "Name shown in the dashboard." },
+          source: {
+            type: "object",
+            properties: {
+              signal: {
+                type: "string",
+                enum: [
+                  "visibility_drop",
+                  "mention_lost",
+                  "competitor_gain",
+                  "citation_lost",
+                  "scan_failed",
+                  "scan_summary",
+                  "feedback_received",
+                ],
+                description:
+                  "What the alert watches. visibility_drop: the brand's mention rate fell by at least threshold points (default 10). mention_lost: at least threshold prompts stopped mentioning the brand. competitor_gain: a competitor appeared where the brand did not. citation_lost: the brand's site stopped being cited. scan_failed and scan_summary: a GEO scan failed or finished. feedback_received: agent feedback arrived; bugs and negative feedback go out right away.",
+              },
+              projectId: {
+                type: ["string", "null"],
+                description: "GEO project the alert watches, or null for every project in the workspace.",
+              },
+              threshold: {
+                type: "integer",
+                minimum: 1,
+                maximum: 100,
+                description:
+                  "Minimum change that fires the alert, for visibility_drop (points), mention_lost, competitor_gain and citation_lost. Omitted uses the default; other signals take none.",
+              },
+              feedbackScope: {
+                type: "string",
+                enum: ["important", "all"],
+                description:
+                  "feedback_received only. important sends bugs and negative feedback; all also sends an hourly digest of the rest. Defaults to all.",
+              },
+            },
+            required: ["signal", "projectId"],
+          },
+          actions: {
+            type: "object",
+            properties: {
+              slack: {
+                type: "boolean",
+                description: "Post in the workspace's Slack notification channel. See GET /v1/alerts/destinations.",
+              },
+              email: {
+                type: "boolean",
+                description: "Email emailRecipients, or the workspace owners when that list is empty.",
+              },
+              webhook: {
+                type: "boolean",
+                description:
+                  "Send a geo.alert.triggered event to the workspace's webhooks that subscribe to it. Feedback alerts can't use webhooks; subscribe to feedback.received instead.",
+              },
+            },
+            required: ["slack", "email", "webhook"],
+          },
+          emailRecipients: {
+            type: "array",
+            items: { type: "string" },
+            description: "User IDs of the members the alert emails. Empty emails the workspace owners.",
+          },
+          enabled: { type: "boolean", description: "false pauses the alert." },
+          createdAt: { type: "string", description: "ISO 8601 timestamp." },
+          updatedAt: { type: "string", description: "ISO 8601 timestamp." },
+        },
+        required: ["id", "name", "source", "actions", "emailRecipients", "enabled", "createdAt", "updatedAt"],
+      },
+      organization: {
+        type: "object",
+        properties: {
+          id: {
+            type: "string",
+            description: "Workspace ID. Account API keys can send it, or the slug, as X-Notra-Organization-Id.",
+          },
+          slug: { type: "string", description: "URL-safe workspace handle, unique across Notra." },
+          name: { type: "string", description: "Workspace display name." },
+          logo: { type: ["string", "null"], description: "Workspace logo image URL. Null when none is set." },
+          category: {
+            type: ["string", "null"],
+            enum: [
+              "developer_tools",
+              "saas",
+              "ecommerce",
+              "accommodation",
+              "airline",
+              "travel",
+              "food_and_beverage",
+              "fintech",
+              "healthcare",
+              "education",
+              "real_estate",
+              "media",
+              "gaming",
+              "professional_services",
+              "nonprofit",
+              "agency",
+              "other",
+              null,
+            ],
+            description:
+              "Industry category of the workspace. Notra picks it from the workspace website and members can change it in settings. Null until one is set.",
+          },
+        },
+        required: ["id", "slug", "name", "logo", "category"],
+        description: "Workspace the request ran in.",
+      },
+    },
+    required: ["alert", "organization"],
+  },
   createBrandColor: {
     type: "object",
     properties: {
@@ -1522,6 +1666,66 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
       "scan",
       "mcp",
     ],
+  },
+  createGeoProduct: {
+    type: "object",
+    properties: {
+      product: {
+        type: "object",
+        properties: {
+          id: { type: "string", description: "The product's ID." },
+          name: { type: "string", description: "Product name, unique per project." },
+          niche: {
+            type: ["string", "null"],
+            description: "What the product does, in a few words. Helps file prompts under the right product.",
+          },
+          position: { type: "integer", description: "Order in the list; the main product comes first." },
+        },
+        required: ["id", "name", "niche", "position"],
+      },
+      sortedPrompts: { type: "integer", description: "Prompts without a product that were filed under it." },
+      organization: {
+        type: "object",
+        properties: {
+          id: {
+            type: "string",
+            description: "Workspace ID. Account API keys can send it, or the slug, as X-Notra-Organization-Id.",
+          },
+          slug: { type: "string", description: "URL-safe workspace handle, unique across Notra." },
+          name: { type: "string", description: "Workspace display name." },
+          logo: { type: ["string", "null"], description: "Workspace logo image URL. Null when none is set." },
+          category: {
+            type: ["string", "null"],
+            enum: [
+              "developer_tools",
+              "saas",
+              "ecommerce",
+              "accommodation",
+              "airline",
+              "travel",
+              "food_and_beverage",
+              "fintech",
+              "healthcare",
+              "education",
+              "real_estate",
+              "media",
+              "gaming",
+              "professional_services",
+              "nonprofit",
+              "agency",
+              "other",
+              null,
+            ],
+            description:
+              "Industry category of the workspace. Notra picks it from the workspace website and members can change it in settings. Null until one is set.",
+          },
+        },
+        required: ["id", "slug", "name", "logo", "category"],
+        description: "Workspace the request ran in.",
+      },
+    },
+    required: ["product", "sortedPrompts", "organization"],
+    description: "The product that was added.",
   },
   createGeoPrompt: {
     type: "object",
@@ -3051,6 +3255,52 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
     },
     required: ["status"],
   },
+  deleteAlert: {
+    type: "object",
+    properties: {
+      success: { type: "boolean", enum: [true] },
+      organization: {
+        type: "object",
+        properties: {
+          id: {
+            type: "string",
+            description: "Workspace ID. Account API keys can send it, or the slug, as X-Notra-Organization-Id.",
+          },
+          slug: { type: "string", description: "URL-safe workspace handle, unique across Notra." },
+          name: { type: "string", description: "Workspace display name." },
+          logo: { type: ["string", "null"], description: "Workspace logo image URL. Null when none is set." },
+          category: {
+            type: ["string", "null"],
+            enum: [
+              "developer_tools",
+              "saas",
+              "ecommerce",
+              "accommodation",
+              "airline",
+              "travel",
+              "food_and_beverage",
+              "fintech",
+              "healthcare",
+              "education",
+              "real_estate",
+              "media",
+              "gaming",
+              "professional_services",
+              "nonprofit",
+              "agency",
+              "other",
+              null,
+            ],
+            description:
+              "Industry category of the workspace. Notra picks it from the workspace website and members can change it in settings. Null until one is set.",
+          },
+        },
+        required: ["id", "slug", "name", "logo", "category"],
+        description: "Workspace the request ran in.",
+      },
+    },
+    required: ["success", "organization"],
+  },
   deleteAutopilotRule: {
     type: "object",
     properties: { success: { type: "boolean", enum: [true] } },
@@ -3315,6 +3565,54 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
     },
     required: ["competitors", "organization"],
     description: "The project's tracked competitors and the workspace they belong to.",
+  },
+  deleteGeoProduct: {
+    type: "object",
+    properties: {
+      unfiledPrompts: { type: "integer", description: "Prompts that lost their product. They stay tracked." },
+      refiledPrompts: { type: "integer", description: "Of those, how many were filed under another product." },
+      organization: {
+        type: "object",
+        properties: {
+          id: {
+            type: "string",
+            description: "Workspace ID. Account API keys can send it, or the slug, as X-Notra-Organization-Id.",
+          },
+          slug: { type: "string", description: "URL-safe workspace handle, unique across Notra." },
+          name: { type: "string", description: "Workspace display name." },
+          logo: { type: ["string", "null"], description: "Workspace logo image URL. Null when none is set." },
+          category: {
+            type: ["string", "null"],
+            enum: [
+              "developer_tools",
+              "saas",
+              "ecommerce",
+              "accommodation",
+              "airline",
+              "travel",
+              "food_and_beverage",
+              "fintech",
+              "healthcare",
+              "education",
+              "real_estate",
+              "media",
+              "gaming",
+              "professional_services",
+              "nonprofit",
+              "agency",
+              "other",
+              null,
+            ],
+            description:
+              "Industry category of the workspace. Notra picks it from the workspace website and members can change it in settings. Null until one is set.",
+          },
+        },
+        required: ["id", "slug", "name", "logo", "category"],
+        description: "Workspace the request ran in.",
+      },
+    },
+    required: ["unfiledPrompts", "refiledPrompts", "organization"],
+    description: "What happened to the product's prompts.",
   },
   deleteGeoPrompt: {
     type: "object",
@@ -3769,6 +4067,104 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
     },
     required: ["id"],
     description: "Confirms which resource the request acted on.",
+  },
+  disconnectGeoBingWebmaster: {
+    type: "object",
+    properties: {
+      disconnected: {
+        type: "boolean",
+        description: "true when the connection was removed, false when nothing was connected.",
+      },
+      organization: {
+        type: "object",
+        properties: {
+          id: {
+            type: "string",
+            description: "Workspace ID. Account API keys can send it, or the slug, as X-Notra-Organization-Id.",
+          },
+          slug: { type: "string", description: "URL-safe workspace handle, unique across Notra." },
+          name: { type: "string", description: "Workspace display name." },
+          logo: { type: ["string", "null"], description: "Workspace logo image URL. Null when none is set." },
+          category: {
+            type: ["string", "null"],
+            enum: [
+              "developer_tools",
+              "saas",
+              "ecommerce",
+              "accommodation",
+              "airline",
+              "travel",
+              "food_and_beverage",
+              "fintech",
+              "healthcare",
+              "education",
+              "real_estate",
+              "media",
+              "gaming",
+              "professional_services",
+              "nonprofit",
+              "agency",
+              "other",
+              null,
+            ],
+            description:
+              "Industry category of the workspace. Notra picks it from the workspace website and members can change it in settings. Null until one is set.",
+          },
+        },
+        required: ["id", "slug", "name", "logo", "category"],
+        description: "Workspace the request ran in.",
+      },
+    },
+    required: ["disconnected", "organization"],
+  },
+  disconnectGeoSearchConsole: {
+    type: "object",
+    properties: {
+      disconnected: {
+        type: "boolean",
+        description: "true when the connection was removed, false when nothing was connected.",
+      },
+      organization: {
+        type: "object",
+        properties: {
+          id: {
+            type: "string",
+            description: "Workspace ID. Account API keys can send it, or the slug, as X-Notra-Organization-Id.",
+          },
+          slug: { type: "string", description: "URL-safe workspace handle, unique across Notra." },
+          name: { type: "string", description: "Workspace display name." },
+          logo: { type: ["string", "null"], description: "Workspace logo image URL. Null when none is set." },
+          category: {
+            type: ["string", "null"],
+            enum: [
+              "developer_tools",
+              "saas",
+              "ecommerce",
+              "accommodation",
+              "airline",
+              "travel",
+              "food_and_beverage",
+              "fintech",
+              "healthcare",
+              "education",
+              "real_estate",
+              "media",
+              "gaming",
+              "professional_services",
+              "nonprofit",
+              "agency",
+              "other",
+              null,
+            ],
+            description:
+              "Industry category of the workspace. Notra picks it from the workspace website and members can change it in settings. Null until one is set.",
+          },
+        },
+        required: ["id", "slug", "name", "logo", "category"],
+        description: "Workspace the request ran in.",
+      },
+    },
+    required: ["disconnected", "organization"],
   },
   disconnectOutreachMailbox: {
     type: "object",
@@ -14641,6 +15037,204 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
     required: ["sessions"],
     description: "Recent agent sessions in the workspace.",
   },
+  listAlertDestinations: {
+    type: "object",
+    properties: {
+      slackConnected: {
+        type: "boolean",
+        description: "Slack is connected and has a notification channel, so slack: true posts there.",
+      },
+      slackChannelMissing: {
+        type: "boolean",
+        description: "Slack is connected but no notification channel is set; set one in the dashboard.",
+      },
+      ownerCount: { type: "integer", description: "Owners an email alert reaches when emailRecipients is empty." },
+      webhookEndpointCount: { type: "integer", description: "Enabled webhooks subscribed to geo.alert.triggered." },
+      members: {
+        type: "array",
+        items: {
+          type: "object",
+          properties: {
+            userId: { type: "string" },
+            name: { type: "string" },
+            email: { type: "string" },
+            role: { type: "string" },
+          },
+          required: ["userId", "name", "email", "role"],
+        },
+        description:
+          "Members who can receive alert emails: those who see every project. Use their userId in emailRecipients.",
+      },
+      organization: {
+        type: "object",
+        properties: {
+          id: {
+            type: "string",
+            description: "Workspace ID. Account API keys can send it, or the slug, as X-Notra-Organization-Id.",
+          },
+          slug: { type: "string", description: "URL-safe workspace handle, unique across Notra." },
+          name: { type: "string", description: "Workspace display name." },
+          logo: { type: ["string", "null"], description: "Workspace logo image URL. Null when none is set." },
+          category: {
+            type: ["string", "null"],
+            enum: [
+              "developer_tools",
+              "saas",
+              "ecommerce",
+              "accommodation",
+              "airline",
+              "travel",
+              "food_and_beverage",
+              "fintech",
+              "healthcare",
+              "education",
+              "real_estate",
+              "media",
+              "gaming",
+              "professional_services",
+              "nonprofit",
+              "agency",
+              "other",
+              null,
+            ],
+            description:
+              "Industry category of the workspace. Notra picks it from the workspace website and members can change it in settings. Null until one is set.",
+          },
+        },
+        required: ["id", "slug", "name", "logo", "category"],
+        description: "Workspace the request ran in.",
+      },
+    },
+    required: [
+      "slackConnected",
+      "slackChannelMissing",
+      "ownerCount",
+      "webhookEndpointCount",
+      "members",
+      "organization",
+    ],
+  },
+  listAlerts: {
+    type: "object",
+    properties: {
+      alerts: {
+        type: "array",
+        items: {
+          type: "object",
+          properties: {
+            id: { type: "string", description: "The alert's ID." },
+            name: { type: "string", description: "Name shown in the dashboard." },
+            source: {
+              type: "object",
+              properties: {
+                signal: {
+                  type: "string",
+                  enum: [
+                    "visibility_drop",
+                    "mention_lost",
+                    "competitor_gain",
+                    "citation_lost",
+                    "scan_failed",
+                    "scan_summary",
+                    "feedback_received",
+                  ],
+                  description:
+                    "What the alert watches. visibility_drop: the brand's mention rate fell by at least threshold points (default 10). mention_lost: at least threshold prompts stopped mentioning the brand. competitor_gain: a competitor appeared where the brand did not. citation_lost: the brand's site stopped being cited. scan_failed and scan_summary: a GEO scan failed or finished. feedback_received: agent feedback arrived; bugs and negative feedback go out right away.",
+                },
+                projectId: {
+                  type: ["string", "null"],
+                  description: "GEO project the alert watches, or null for every project in the workspace.",
+                },
+                threshold: {
+                  type: "integer",
+                  minimum: 1,
+                  maximum: 100,
+                  description:
+                    "Minimum change that fires the alert, for visibility_drop (points), mention_lost, competitor_gain and citation_lost. Omitted uses the default; other signals take none.",
+                },
+                feedbackScope: {
+                  type: "string",
+                  enum: ["important", "all"],
+                  description:
+                    "feedback_received only. important sends bugs and negative feedback; all also sends an hourly digest of the rest. Defaults to all.",
+                },
+              },
+              required: ["signal", "projectId"],
+            },
+            actions: {
+              type: "object",
+              properties: {
+                slack: {
+                  type: "boolean",
+                  description: "Post in the workspace's Slack notification channel. See GET /v1/alerts/destinations.",
+                },
+                email: {
+                  type: "boolean",
+                  description: "Email emailRecipients, or the workspace owners when that list is empty.",
+                },
+                webhook: {
+                  type: "boolean",
+                  description:
+                    "Send a geo.alert.triggered event to the workspace's webhooks that subscribe to it. Feedback alerts can't use webhooks; subscribe to feedback.received instead.",
+                },
+              },
+              required: ["slack", "email", "webhook"],
+            },
+            emailRecipients: {
+              type: "array",
+              items: { type: "string" },
+              description: "User IDs of the members the alert emails. Empty emails the workspace owners.",
+            },
+            enabled: { type: "boolean", description: "false pauses the alert." },
+            createdAt: { type: "string", description: "ISO 8601 timestamp." },
+            updatedAt: { type: "string", description: "ISO 8601 timestamp." },
+          },
+          required: ["id", "name", "source", "actions", "emailRecipients", "enabled", "createdAt", "updatedAt"],
+        },
+        description: "Newest first.",
+      },
+      organization: {
+        type: "object",
+        properties: {
+          id: {
+            type: "string",
+            description: "Workspace ID. Account API keys can send it, or the slug, as X-Notra-Organization-Id.",
+          },
+          slug: { type: "string", description: "URL-safe workspace handle, unique across Notra." },
+          name: { type: "string", description: "Workspace display name." },
+          logo: { type: ["string", "null"], description: "Workspace logo image URL. Null when none is set." },
+          category: {
+            type: ["string", "null"],
+            enum: [
+              "developer_tools",
+              "saas",
+              "ecommerce",
+              "accommodation",
+              "airline",
+              "travel",
+              "food_and_beverage",
+              "fintech",
+              "healthcare",
+              "education",
+              "real_estate",
+              "media",
+              "gaming",
+              "professional_services",
+              "nonprofit",
+              "agency",
+              "other",
+              null,
+            ],
+            description:
+              "Industry category of the workspace. Notra picks it from the workspace website and members can change it in settings. Null until one is set.",
+          },
+        },
+        required: ["id", "slug", "name", "logo", "category"],
+        description: "Workspace the request ran in.",
+      },
+    },
+    required: ["alerts", "organization"],
+  },
   listAutopilotApprovals: {
     type: "object",
     properties: {
@@ -15993,6 +16587,61 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
     required: ["imports", "organization"],
     description: "Analytics history imports for the project and their progress.",
   },
+  listGeoBingWebmasterSites: {
+    type: "object",
+    properties: {
+      sites: {
+        type: "array",
+        items: {
+          type: "object",
+          properties: {
+            siteUrl: { type: "string", description: "A verified site the connected Microsoft account can read." },
+          },
+          required: ["siteUrl"],
+        },
+      },
+      organization: {
+        type: "object",
+        properties: {
+          id: {
+            type: "string",
+            description: "Workspace ID. Account API keys can send it, or the slug, as X-Notra-Organization-Id.",
+          },
+          slug: { type: "string", description: "URL-safe workspace handle, unique across Notra." },
+          name: { type: "string", description: "Workspace display name." },
+          logo: { type: ["string", "null"], description: "Workspace logo image URL. Null when none is set." },
+          category: {
+            type: ["string", "null"],
+            enum: [
+              "developer_tools",
+              "saas",
+              "ecommerce",
+              "accommodation",
+              "airline",
+              "travel",
+              "food_and_beverage",
+              "fintech",
+              "healthcare",
+              "education",
+              "real_estate",
+              "media",
+              "gaming",
+              "professional_services",
+              "nonprofit",
+              "agency",
+              "other",
+              null,
+            ],
+            description:
+              "Industry category of the workspace. Notra picks it from the workspace website and members can change it in settings. Null until one is set.",
+          },
+        },
+        required: ["id", "slug", "name", "logo", "category"],
+        description: "Workspace the request ran in.",
+      },
+    },
+    required: ["sites", "organization"],
+  },
   listGeoChanges: {
     type: "object",
     properties: {
@@ -17185,6 +17834,94 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
     description:
       "What people search on Google, Bing and through AI engines, grouped into clusters one page could answer, strongest first, each with its next step.",
   },
+  listGeoLanguages: {
+    type: "object",
+    properties: {
+      languages: {
+        type: "array",
+        items: {
+          type: "string",
+          enum: [
+            "English",
+            "Spanish",
+            "French",
+            "German",
+            "Portuguese",
+            "Dutch",
+            "Italian",
+            "Japanese",
+            "Korean",
+            "Chinese",
+            "Arabic",
+            "Hindi",
+            "Russian",
+            "Turkish",
+            "Polish",
+            "Swedish",
+            "Danish",
+            "Norwegian",
+            "Finnish",
+            "Czech",
+            "Romanian",
+            "Hungarian",
+            "Greek",
+            "Thai",
+            "Vietnamese",
+            "Indonesian",
+            "Ukrainian",
+            "Hebrew",
+          ],
+        },
+        description:
+          "Every language a project can track, as the English names `languages` and `promptLanguage` accept in PATCH /v1/projects/{projectId}/geo/settings.",
+      },
+      maxLanguages: {
+        type: "integer",
+        description: "Most languages a project can track, the prompt language included.",
+      },
+      organization: {
+        type: "object",
+        properties: {
+          id: {
+            type: "string",
+            description: "Workspace ID. Account API keys can send it, or the slug, as X-Notra-Organization-Id.",
+          },
+          slug: { type: "string", description: "URL-safe workspace handle, unique across Notra." },
+          name: { type: "string", description: "Workspace display name." },
+          logo: { type: ["string", "null"], description: "Workspace logo image URL. Null when none is set." },
+          category: {
+            type: ["string", "null"],
+            enum: [
+              "developer_tools",
+              "saas",
+              "ecommerce",
+              "accommodation",
+              "airline",
+              "travel",
+              "food_and_beverage",
+              "fintech",
+              "healthcare",
+              "education",
+              "real_estate",
+              "media",
+              "gaming",
+              "professional_services",
+              "nonprofit",
+              "agency",
+              "other",
+              null,
+            ],
+            description:
+              "Industry category of the workspace. Notra picks it from the workspace website and members can change it in settings. Null until one is set.",
+          },
+        },
+        required: ["id", "slug", "name", "logo", "category"],
+        description: "Workspace the request ran in.",
+      },
+    },
+    required: ["languages", "maxLanguages", "organization"],
+    description: "The languages a project's scans can run in.",
+  },
   listGeoNameCollisions: {
     type: "object",
     properties: {
@@ -17432,6 +18169,69 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
     },
     required: ["configured", "personas", "organization"],
     description: "The project's personas and the workspace they belong to.",
+  },
+  listGeoProducts: {
+    type: "object",
+    properties: {
+      products: {
+        type: "array",
+        items: {
+          type: "object",
+          properties: {
+            id: { type: "string", description: "The product's ID." },
+            name: { type: "string", description: "Product name, unique per project." },
+            niche: {
+              type: ["string", "null"],
+              description: "What the product does, in a few words. Helps file prompts under the right product.",
+            },
+            position: { type: "integer", description: "Order in the list; the main product comes first." },
+          },
+          required: ["id", "name", "niche", "position"],
+        },
+        description: "The project's products, main product first. At most 10.",
+      },
+      organization: {
+        type: "object",
+        properties: {
+          id: {
+            type: "string",
+            description: "Workspace ID. Account API keys can send it, or the slug, as X-Notra-Organization-Id.",
+          },
+          slug: { type: "string", description: "URL-safe workspace handle, unique across Notra." },
+          name: { type: "string", description: "Workspace display name." },
+          logo: { type: ["string", "null"], description: "Workspace logo image URL. Null when none is set." },
+          category: {
+            type: ["string", "null"],
+            enum: [
+              "developer_tools",
+              "saas",
+              "ecommerce",
+              "accommodation",
+              "airline",
+              "travel",
+              "food_and_beverage",
+              "fintech",
+              "healthcare",
+              "education",
+              "real_estate",
+              "media",
+              "gaming",
+              "professional_services",
+              "nonprofit",
+              "agency",
+              "other",
+              null,
+            ],
+            description:
+              "Industry category of the workspace. Notra picks it from the workspace website and members can change it in settings. Null until one is set.",
+          },
+        },
+        required: ["id", "slug", "name", "logo", "category"],
+        description: "Workspace the request ran in.",
+      },
+    },
+    required: ["products", "organization"],
+    description: "What the brand sells. Prompts are filed under products.",
   },
   listGeoPromptResultSummaries: {
     type: "object",
@@ -17764,6 +18564,90 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
     },
     required: ["suggestions", "organization"],
     description: "Pending prompt suggestions and the workspace they belong to.",
+  },
+  listGeoPromptTranslations: {
+    type: "object",
+    properties: {
+      promptLanguage: { type: "string", description: "Language the prompts are written in." },
+      limit: { type: "integer", description: "Most prompts scanned per translated language." },
+      languages: {
+        type: "array",
+        items: {
+          type: "object",
+          properties: {
+            language: { type: "string" },
+            defaulted: {
+              type: "boolean",
+              description: "Nobody picked prompts for this language yet, so these are the default picks.",
+            },
+            entries: {
+              type: "array",
+              items: {
+                type: "object",
+                properties: {
+                  promptId: { type: "string" },
+                  sourceText: { type: "string", description: "The prompt as written in the prompt language." },
+                  text: {
+                    type: ["string", "null"],
+                    description: "The translation scans ask. Null until it is translated.",
+                  },
+                  edited: { type: "boolean", description: "Written by hand; kept when the prompt changes later." },
+                  needsTranslation: {
+                    type: "boolean",
+                    description:
+                      "Missing or made from an older version of the prompt. The next scan translates it, or POST .../translations/translate does it now.",
+                  },
+                },
+                required: ["promptId", "sourceText", "text", "edited", "needsTranslation"],
+              },
+              description: "Prompts scanned in this language, in prompt order.",
+            },
+          },
+          required: ["language", "defaulted", "entries"],
+        },
+      },
+      organization: {
+        type: "object",
+        properties: {
+          id: {
+            type: "string",
+            description: "Workspace ID. Account API keys can send it, or the slug, as X-Notra-Organization-Id.",
+          },
+          slug: { type: "string", description: "URL-safe workspace handle, unique across Notra." },
+          name: { type: "string", description: "Workspace display name." },
+          logo: { type: ["string", "null"], description: "Workspace logo image URL. Null when none is set." },
+          category: {
+            type: ["string", "null"],
+            enum: [
+              "developer_tools",
+              "saas",
+              "ecommerce",
+              "accommodation",
+              "airline",
+              "travel",
+              "food_and_beverage",
+              "fintech",
+              "healthcare",
+              "education",
+              "real_estate",
+              "media",
+              "gaming",
+              "professional_services",
+              "nonprofit",
+              "agency",
+              "other",
+              null,
+            ],
+            description:
+              "Industry category of the workspace. Notra picks it from the workspace website and members can change it in settings. Null until one is set.",
+          },
+        },
+        required: ["id", "slug", "name", "logo", "category"],
+        description: "Workspace the request ran in.",
+      },
+    },
+    required: ["promptLanguage", "limit", "languages", "organization"],
+    description: "Which prompts each translated language scans, and their wording.",
   },
   listGeoScans: {
     type: "object",
@@ -19765,6 +20649,146 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
     },
     required: ["github", "slack", "linear", "organization"],
     description: "The organization's connected integrations.",
+  },
+  listInvitations: {
+    type: "object",
+    properties: {
+      organization: {
+        type: "object",
+        properties: {
+          id: {
+            type: "string",
+            description: "Workspace ID. Account API keys can send it, or the slug, as X-Notra-Organization-Id.",
+          },
+          slug: { type: "string", description: "URL-safe workspace handle, unique across Notra." },
+          name: { type: "string", description: "Workspace display name." },
+          logo: { type: ["string", "null"], description: "Workspace logo image URL. Null when none is set." },
+          category: {
+            type: ["string", "null"],
+            enum: [
+              "developer_tools",
+              "saas",
+              "ecommerce",
+              "accommodation",
+              "airline",
+              "travel",
+              "food_and_beverage",
+              "fintech",
+              "healthcare",
+              "education",
+              "real_estate",
+              "media",
+              "gaming",
+              "professional_services",
+              "nonprofit",
+              "agency",
+              "other",
+              null,
+            ],
+            description:
+              "Industry category of the workspace. Notra picks it from the workspace website and members can change it in settings. Null until one is set.",
+          },
+        },
+        required: ["id", "slug", "name", "logo", "category"],
+        description: "Workspace the request ran in.",
+      },
+      invitations: {
+        type: "array",
+        items: {
+          type: "object",
+          properties: {
+            id: { type: "string", description: "The invitation's ID." },
+            email: { type: "string", description: "Who was invited." },
+            role: { type: ["string", "null"], description: "Role they get on accepting." },
+            expiresAt: { type: "string", description: "ISO 8601 timestamp." },
+            createdAt: { type: "string", description: "ISO 8601 timestamp." },
+          },
+          required: ["id", "email", "role", "expiresAt", "createdAt"],
+        },
+        description: "Invitations nobody accepted yet that haven't expired.",
+      },
+    },
+    required: ["organization", "invitations"],
+  },
+  listMembers: {
+    type: "object",
+    properties: {
+      organization: {
+        type: "object",
+        properties: {
+          id: {
+            type: "string",
+            description: "Workspace ID. Account API keys can send it, or the slug, as X-Notra-Organization-Id.",
+          },
+          slug: { type: "string", description: "URL-safe workspace handle, unique across Notra." },
+          name: { type: "string", description: "Workspace display name." },
+          logo: { type: ["string", "null"], description: "Workspace logo image URL. Null when none is set." },
+          category: {
+            type: ["string", "null"],
+            enum: [
+              "developer_tools",
+              "saas",
+              "ecommerce",
+              "accommodation",
+              "airline",
+              "travel",
+              "food_and_beverage",
+              "fintech",
+              "healthcare",
+              "education",
+              "real_estate",
+              "media",
+              "gaming",
+              "professional_services",
+              "nonprofit",
+              "agency",
+              "other",
+              null,
+            ],
+            description:
+              "Industry category of the workspace. Notra picks it from the workspace website and members can change it in settings. Null until one is set.",
+          },
+        },
+        required: ["id", "slug", "name", "logo", "category"],
+        description: "Workspace the request ran in.",
+      },
+      members: {
+        type: "array",
+        items: {
+          type: "object",
+          properties: {
+            id: { type: "string", description: "The membership's ID." },
+            userId: {
+              type: "string",
+              description: "The member's user ID. Use it to assign Shelf Space pages or to email alerts to them.",
+            },
+            name: { type: "string", description: "The member's name." },
+            email: { type: "string", description: "The member's email address." },
+            image: { type: ["string", "null"], description: "URL of the member's profile picture, if any." },
+            role: { type: "string", description: "owner, admin or member." },
+            projectAccess: {
+              type: "string",
+              enum: ["all", "restricted"],
+              description:
+                "all sees every project. restricted is a client who only sees the projects in projectGrants.",
+            },
+            projectGrants: {
+              type: "array",
+              items: {
+                type: "object",
+                properties: { projectId: { type: "string" }, role: { type: "string", enum: ["viewer", "editor"] } },
+                required: ["projectId", "role"],
+              },
+              description: "Projects a restricted member can open, and how.",
+            },
+            createdAt: { type: "string", description: "When they joined, as an ISO 8601 timestamp." },
+          },
+          required: ["id", "userId", "name", "email", "image", "role", "projectAccess", "projectGrants", "createdAt"],
+        },
+        description: "Newest first.",
+      },
+    },
+    required: ["organization", "members"],
   },
   listOutreachPitches: {
     type: "object",
@@ -22878,6 +23902,90 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
     },
     required: ["status"],
   },
+  resetGeoPromptTranslation: {
+    type: "object",
+    properties: {
+      promptLanguage: { type: "string", description: "Language the prompts are written in." },
+      limit: { type: "integer", description: "Most prompts scanned per translated language." },
+      languages: {
+        type: "array",
+        items: {
+          type: "object",
+          properties: {
+            language: { type: "string" },
+            defaulted: {
+              type: "boolean",
+              description: "Nobody picked prompts for this language yet, so these are the default picks.",
+            },
+            entries: {
+              type: "array",
+              items: {
+                type: "object",
+                properties: {
+                  promptId: { type: "string" },
+                  sourceText: { type: "string", description: "The prompt as written in the prompt language." },
+                  text: {
+                    type: ["string", "null"],
+                    description: "The translation scans ask. Null until it is translated.",
+                  },
+                  edited: { type: "boolean", description: "Written by hand; kept when the prompt changes later." },
+                  needsTranslation: {
+                    type: "boolean",
+                    description:
+                      "Missing or made from an older version of the prompt. The next scan translates it, or POST .../translations/translate does it now.",
+                  },
+                },
+                required: ["promptId", "sourceText", "text", "edited", "needsTranslation"],
+              },
+              description: "Prompts scanned in this language, in prompt order.",
+            },
+          },
+          required: ["language", "defaulted", "entries"],
+        },
+      },
+      organization: {
+        type: "object",
+        properties: {
+          id: {
+            type: "string",
+            description: "Workspace ID. Account API keys can send it, or the slug, as X-Notra-Organization-Id.",
+          },
+          slug: { type: "string", description: "URL-safe workspace handle, unique across Notra." },
+          name: { type: "string", description: "Workspace display name." },
+          logo: { type: ["string", "null"], description: "Workspace logo image URL. Null when none is set." },
+          category: {
+            type: ["string", "null"],
+            enum: [
+              "developer_tools",
+              "saas",
+              "ecommerce",
+              "accommodation",
+              "airline",
+              "travel",
+              "food_and_beverage",
+              "fintech",
+              "healthcare",
+              "education",
+              "real_estate",
+              "media",
+              "gaming",
+              "professional_services",
+              "nonprofit",
+              "agency",
+              "other",
+              null,
+            ],
+            description:
+              "Industry category of the workspace. Notra picks it from the workspace website and members can change it in settings. Null until one is set.",
+          },
+        },
+        required: ["id", "slug", "name", "logo", "category"],
+        description: "Workspace the request ran in.",
+      },
+    },
+    required: ["promptLanguage", "limit", "languages", "organization"],
+    description: "Which prompts each translated language scans, and their wording.",
+  },
   resolvePostComments: {
     type: "object",
     properties: {
@@ -23623,6 +24731,205 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
     required: ["organization", "schedule"],
     description: "The post's current schedule, if any.",
   },
+  selectGeoBingWebmasterSite: {
+    type: "object",
+    properties: {
+      status: {
+        type: "string",
+        enum: ["started"],
+        description:
+          "Connecting the site runs in the background. Read GET /v1/projects/{projectId}/geo/bing-webmaster until siteUrl is set and lastSyncedAt appears.",
+      },
+      organization: {
+        type: "object",
+        properties: {
+          id: {
+            type: "string",
+            description: "Workspace ID. Account API keys can send it, or the slug, as X-Notra-Organization-Id.",
+          },
+          slug: { type: "string", description: "URL-safe workspace handle, unique across Notra." },
+          name: { type: "string", description: "Workspace display name." },
+          logo: { type: ["string", "null"], description: "Workspace logo image URL. Null when none is set." },
+          category: {
+            type: ["string", "null"],
+            enum: [
+              "developer_tools",
+              "saas",
+              "ecommerce",
+              "accommodation",
+              "airline",
+              "travel",
+              "food_and_beverage",
+              "fintech",
+              "healthcare",
+              "education",
+              "real_estate",
+              "media",
+              "gaming",
+              "professional_services",
+              "nonprofit",
+              "agency",
+              "other",
+              null,
+            ],
+            description:
+              "Industry category of the workspace. Notra picks it from the workspace website and members can change it in settings. Null until one is set.",
+          },
+        },
+        required: ["id", "slug", "name", "logo", "category"],
+        description: "Workspace the request ran in.",
+      },
+    },
+    required: ["status", "organization"],
+  },
+  selectGeoPromptTranslation: {
+    type: "object",
+    properties: {
+      promptLanguage: { type: "string", description: "Language the prompts are written in." },
+      limit: { type: "integer", description: "Most prompts scanned per translated language." },
+      languages: {
+        type: "array",
+        items: {
+          type: "object",
+          properties: {
+            language: { type: "string" },
+            defaulted: {
+              type: "boolean",
+              description: "Nobody picked prompts for this language yet, so these are the default picks.",
+            },
+            entries: {
+              type: "array",
+              items: {
+                type: "object",
+                properties: {
+                  promptId: { type: "string" },
+                  sourceText: { type: "string", description: "The prompt as written in the prompt language." },
+                  text: {
+                    type: ["string", "null"],
+                    description: "The translation scans ask. Null until it is translated.",
+                  },
+                  edited: { type: "boolean", description: "Written by hand; kept when the prompt changes later." },
+                  needsTranslation: {
+                    type: "boolean",
+                    description:
+                      "Missing or made from an older version of the prompt. The next scan translates it, or POST .../translations/translate does it now.",
+                  },
+                },
+                required: ["promptId", "sourceText", "text", "edited", "needsTranslation"],
+              },
+              description: "Prompts scanned in this language, in prompt order.",
+            },
+          },
+          required: ["language", "defaulted", "entries"],
+        },
+      },
+      organization: {
+        type: "object",
+        properties: {
+          id: {
+            type: "string",
+            description: "Workspace ID. Account API keys can send it, or the slug, as X-Notra-Organization-Id.",
+          },
+          slug: { type: "string", description: "URL-safe workspace handle, unique across Notra." },
+          name: { type: "string", description: "Workspace display name." },
+          logo: { type: ["string", "null"], description: "Workspace logo image URL. Null when none is set." },
+          category: {
+            type: ["string", "null"],
+            enum: [
+              "developer_tools",
+              "saas",
+              "ecommerce",
+              "accommodation",
+              "airline",
+              "travel",
+              "food_and_beverage",
+              "fintech",
+              "healthcare",
+              "education",
+              "real_estate",
+              "media",
+              "gaming",
+              "professional_services",
+              "nonprofit",
+              "agency",
+              "other",
+              null,
+            ],
+            description:
+              "Industry category of the workspace. Notra picks it from the workspace website and members can change it in settings. Null until one is set.",
+          },
+        },
+        required: ["id", "slug", "name", "logo", "category"],
+        description: "Workspace the request ran in.",
+      },
+    },
+    required: ["promptLanguage", "limit", "languages", "organization"],
+    description: "Which prompts each translated language scans, and their wording.",
+  },
+  selectGeoSearchConsoleProperty: {
+    allOf: [
+      {
+        type: "object",
+        properties: {
+          status: {
+            type: "string",
+            enum: ["completed", "skipped", "failed", "invalid_payload"],
+            description:
+              "`completed` when the sync ran. `skipped` when there was nothing to sync, for example no property picked or the data turned off; `reason` says why.",
+          },
+          keywords: { type: "integer", description: "Queries stored by the sync." },
+          suggestionsAdded: { type: "integer", description: "New prompt suggestions made from the queries." },
+          reason: { type: "string", description: "Why the sync was skipped or failed." },
+        },
+        required: ["status"],
+      },
+      {
+        type: "object",
+        properties: {
+          organization: {
+            type: "object",
+            properties: {
+              id: {
+                type: "string",
+                description: "Workspace ID. Account API keys can send it, or the slug, as X-Notra-Organization-Id.",
+              },
+              slug: { type: "string", description: "URL-safe workspace handle, unique across Notra." },
+              name: { type: "string", description: "Workspace display name." },
+              logo: { type: ["string", "null"], description: "Workspace logo image URL. Null when none is set." },
+              category: {
+                type: ["string", "null"],
+                enum: [
+                  "developer_tools",
+                  "saas",
+                  "ecommerce",
+                  "accommodation",
+                  "airline",
+                  "travel",
+                  "food_and_beverage",
+                  "fintech",
+                  "healthcare",
+                  "education",
+                  "real_estate",
+                  "media",
+                  "gaming",
+                  "professional_services",
+                  "nonprofit",
+                  "agency",
+                  "other",
+                  null,
+                ],
+                description:
+                  "Industry category of the workspace. Notra picks it from the workspace website and members can change it in settings. Null until one is set.",
+              },
+            },
+            required: ["id", "slug", "name", "logo", "category"],
+            description: "Workspace the request ran in.",
+          },
+        },
+        required: ["organization"],
+      },
+    ],
+  },
   sendAgentSessionMessage: {
     type: "object",
     description: "The agent service's response to the message, passed through unchanged.",
@@ -23784,6 +25091,127 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
       enabled: { type: "boolean", description: "Whether the workflow now runs with the daily Autopilot run" },
     },
     required: ["enabled"],
+  },
+  setGeoCompetitorIgnored: {
+    type: "object",
+    properties: {
+      ignoredCompetitors: {
+        type: "array",
+        items: { type: "string" },
+        description: "Brands hidden from competitor suggestions, lowercased. Tracked competitors are not affected.",
+      },
+      organization: {
+        type: "object",
+        properties: {
+          id: {
+            type: "string",
+            description: "Workspace ID. Account API keys can send it, or the slug, as X-Notra-Organization-Id.",
+          },
+          slug: { type: "string", description: "URL-safe workspace handle, unique across Notra." },
+          name: { type: "string", description: "Workspace display name." },
+          logo: { type: ["string", "null"], description: "Workspace logo image URL. Null when none is set." },
+          category: {
+            type: ["string", "null"],
+            enum: [
+              "developer_tools",
+              "saas",
+              "ecommerce",
+              "accommodation",
+              "airline",
+              "travel",
+              "food_and_beverage",
+              "fintech",
+              "healthcare",
+              "education",
+              "real_estate",
+              "media",
+              "gaming",
+              "professional_services",
+              "nonprofit",
+              "agency",
+              "other",
+              null,
+            ],
+            description:
+              "Industry category of the workspace. Notra picks it from the workspace website and members can change it in settings. Null until one is set.",
+          },
+        },
+        required: ["id", "slug", "name", "logo", "category"],
+        description: "Workspace the request ran in.",
+      },
+    },
+    required: ["ignoredCompetitors", "organization"],
+    description: "The brands hidden from competitor suggestions.",
+  },
+  setGeoSearchConsoleData: {
+    type: "object",
+    properties: {
+      enabled: { type: "boolean", description: "Whether GEO now uses this project's Google Search data." },
+      sync: {
+        allOf: [
+          {
+            type: "object",
+            properties: {
+              status: {
+                type: "string",
+                enum: ["completed", "skipped", "failed", "invalid_payload"],
+                description:
+                  "`completed` when the sync ran. `skipped` when there was nothing to sync, for example no property picked or the data turned off; `reason` says why.",
+              },
+              keywords: { type: "integer", description: "Queries stored by the sync." },
+              suggestionsAdded: { type: "integer", description: "New prompt suggestions made from the queries." },
+              reason: { type: "string", description: "Why the sync was skipped or failed." },
+            },
+            required: ["status"],
+          },
+          {
+            type: ["object", "null"],
+            description:
+              "The sync that ran after turning the data on. Null when turning it off, when no property is picked yet, or when the sync budget is used up; the daily sync picks it up then.",
+          },
+        ],
+      },
+      organization: {
+        type: "object",
+        properties: {
+          id: {
+            type: "string",
+            description: "Workspace ID. Account API keys can send it, or the slug, as X-Notra-Organization-Id.",
+          },
+          slug: { type: "string", description: "URL-safe workspace handle, unique across Notra." },
+          name: { type: "string", description: "Workspace display name." },
+          logo: { type: ["string", "null"], description: "Workspace logo image URL. Null when none is set." },
+          category: {
+            type: ["string", "null"],
+            enum: [
+              "developer_tools",
+              "saas",
+              "ecommerce",
+              "accommodation",
+              "airline",
+              "travel",
+              "food_and_beverage",
+              "fintech",
+              "healthcare",
+              "education",
+              "real_estate",
+              "media",
+              "gaming",
+              "professional_services",
+              "nonprofit",
+              "agency",
+              "other",
+              null,
+            ],
+            description:
+              "Industry category of the workspace. Notra picks it from the workspace website and members can change it in settings. Null until one is set.",
+          },
+        },
+        required: ["id", "slug", "name", "logo", "category"],
+        description: "Workspace the request ran in.",
+      },
+    },
+    required: ["enabled", "sync", "organization"],
   },
   startAutopilotRun: {
     type: "object",
@@ -24337,6 +25765,218 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
     required: ["domain", "field", "competitors", "organization"],
     description: "Competitors suggested for a website domain, which Notra does not save.",
   },
+  syncGeoBingWebmaster: {
+    allOf: [
+      {
+        type: "object",
+        properties: {
+          status: {
+            type: "string",
+            enum: ["completed", "skipped", "failed", "invalid_payload"],
+            description:
+              "`completed` when the sync ran. `skipped` when there was nothing to sync, for example no property picked or the data turned off; `reason` says why.",
+          },
+          keywords: { type: "integer", description: "Queries stored by the sync." },
+          suggestionsAdded: { type: "integer", description: "New prompt suggestions made from the queries." },
+          reason: { type: "string", description: "Why the sync was skipped or failed." },
+        },
+        required: ["status"],
+      },
+      {
+        type: "object",
+        properties: {
+          organization: {
+            type: "object",
+            properties: {
+              id: {
+                type: "string",
+                description: "Workspace ID. Account API keys can send it, or the slug, as X-Notra-Organization-Id.",
+              },
+              slug: { type: "string", description: "URL-safe workspace handle, unique across Notra." },
+              name: { type: "string", description: "Workspace display name." },
+              logo: { type: ["string", "null"], description: "Workspace logo image URL. Null when none is set." },
+              category: {
+                type: ["string", "null"],
+                enum: [
+                  "developer_tools",
+                  "saas",
+                  "ecommerce",
+                  "accommodation",
+                  "airline",
+                  "travel",
+                  "food_and_beverage",
+                  "fintech",
+                  "healthcare",
+                  "education",
+                  "real_estate",
+                  "media",
+                  "gaming",
+                  "professional_services",
+                  "nonprofit",
+                  "agency",
+                  "other",
+                  null,
+                ],
+                description:
+                  "Industry category of the workspace. Notra picks it from the workspace website and members can change it in settings. Null until one is set.",
+              },
+            },
+            required: ["id", "slug", "name", "logo", "category"],
+            description: "Workspace the request ran in.",
+          },
+        },
+        required: ["organization"],
+      },
+    ],
+  },
+  syncGeoSearchConsole: {
+    allOf: [
+      {
+        type: "object",
+        properties: {
+          status: {
+            type: "string",
+            enum: ["completed", "skipped", "failed", "invalid_payload"],
+            description:
+              "`completed` when the sync ran. `skipped` when there was nothing to sync, for example no property picked or the data turned off; `reason` says why.",
+          },
+          keywords: { type: "integer", description: "Queries stored by the sync." },
+          suggestionsAdded: { type: "integer", description: "New prompt suggestions made from the queries." },
+          reason: { type: "string", description: "Why the sync was skipped or failed." },
+        },
+        required: ["status"],
+      },
+      {
+        type: "object",
+        properties: {
+          organization: {
+            type: "object",
+            properties: {
+              id: {
+                type: "string",
+                description: "Workspace ID. Account API keys can send it, or the slug, as X-Notra-Organization-Id.",
+              },
+              slug: { type: "string", description: "URL-safe workspace handle, unique across Notra." },
+              name: { type: "string", description: "Workspace display name." },
+              logo: { type: ["string", "null"], description: "Workspace logo image URL. Null when none is set." },
+              category: {
+                type: ["string", "null"],
+                enum: [
+                  "developer_tools",
+                  "saas",
+                  "ecommerce",
+                  "accommodation",
+                  "airline",
+                  "travel",
+                  "food_and_beverage",
+                  "fintech",
+                  "healthcare",
+                  "education",
+                  "real_estate",
+                  "media",
+                  "gaming",
+                  "professional_services",
+                  "nonprofit",
+                  "agency",
+                  "other",
+                  null,
+                ],
+                description:
+                  "Industry category of the workspace. Notra picks it from the workspace website and members can change it in settings. Null until one is set.",
+              },
+            },
+            required: ["id", "slug", "name", "logo", "category"],
+            description: "Workspace the request ran in.",
+          },
+        },
+        required: ["organization"],
+      },
+    ],
+  },
+  translateGeoPrompts: {
+    type: "object",
+    properties: {
+      promptLanguage: { type: "string", description: "Language the prompts are written in." },
+      limit: { type: "integer", description: "Most prompts scanned per translated language." },
+      languages: {
+        type: "array",
+        items: {
+          type: "object",
+          properties: {
+            language: { type: "string" },
+            defaulted: {
+              type: "boolean",
+              description: "Nobody picked prompts for this language yet, so these are the default picks.",
+            },
+            entries: {
+              type: "array",
+              items: {
+                type: "object",
+                properties: {
+                  promptId: { type: "string" },
+                  sourceText: { type: "string", description: "The prompt as written in the prompt language." },
+                  text: {
+                    type: ["string", "null"],
+                    description: "The translation scans ask. Null until it is translated.",
+                  },
+                  edited: { type: "boolean", description: "Written by hand; kept when the prompt changes later." },
+                  needsTranslation: {
+                    type: "boolean",
+                    description:
+                      "Missing or made from an older version of the prompt. The next scan translates it, or POST .../translations/translate does it now.",
+                  },
+                },
+                required: ["promptId", "sourceText", "text", "edited", "needsTranslation"],
+              },
+              description: "Prompts scanned in this language, in prompt order.",
+            },
+          },
+          required: ["language", "defaulted", "entries"],
+        },
+      },
+      organization: {
+        type: "object",
+        properties: {
+          id: {
+            type: "string",
+            description: "Workspace ID. Account API keys can send it, or the slug, as X-Notra-Organization-Id.",
+          },
+          slug: { type: "string", description: "URL-safe workspace handle, unique across Notra." },
+          name: { type: "string", description: "Workspace display name." },
+          logo: { type: ["string", "null"], description: "Workspace logo image URL. Null when none is set." },
+          category: {
+            type: ["string", "null"],
+            enum: [
+              "developer_tools",
+              "saas",
+              "ecommerce",
+              "accommodation",
+              "airline",
+              "travel",
+              "food_and_beverage",
+              "fintech",
+              "healthcare",
+              "education",
+              "real_estate",
+              "media",
+              "gaming",
+              "professional_services",
+              "nonprofit",
+              "agency",
+              "other",
+              null,
+            ],
+            description:
+              "Industry category of the workspace. Notra picks it from the workspace website and members can change it in settings. Null until one is set.",
+          },
+        },
+        required: ["id", "slug", "name", "logo", "category"],
+        description: "Workspace the request ran in.",
+      },
+    },
+    required: ["promptLanguage", "limit", "languages", "organization"],
+    description: "Which prompts each translated language scans, and their wording.",
+  },
   undoLaterOutreachPitch: {
     type: "object",
     properties: {
@@ -24482,6 +26122,123 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
       },
     },
     required: ["pitch"],
+  },
+  updateAlert: {
+    type: "object",
+    properties: {
+      alert: {
+        type: "object",
+        properties: {
+          id: { type: "string", description: "The alert's ID." },
+          name: { type: "string", description: "Name shown in the dashboard." },
+          source: {
+            type: "object",
+            properties: {
+              signal: {
+                type: "string",
+                enum: [
+                  "visibility_drop",
+                  "mention_lost",
+                  "competitor_gain",
+                  "citation_lost",
+                  "scan_failed",
+                  "scan_summary",
+                  "feedback_received",
+                ],
+                description:
+                  "What the alert watches. visibility_drop: the brand's mention rate fell by at least threshold points (default 10). mention_lost: at least threshold prompts stopped mentioning the brand. competitor_gain: a competitor appeared where the brand did not. citation_lost: the brand's site stopped being cited. scan_failed and scan_summary: a GEO scan failed or finished. feedback_received: agent feedback arrived; bugs and negative feedback go out right away.",
+              },
+              projectId: {
+                type: ["string", "null"],
+                description: "GEO project the alert watches, or null for every project in the workspace.",
+              },
+              threshold: {
+                type: "integer",
+                minimum: 1,
+                maximum: 100,
+                description:
+                  "Minimum change that fires the alert, for visibility_drop (points), mention_lost, competitor_gain and citation_lost. Omitted uses the default; other signals take none.",
+              },
+              feedbackScope: {
+                type: "string",
+                enum: ["important", "all"],
+                description:
+                  "feedback_received only. important sends bugs and negative feedback; all also sends an hourly digest of the rest. Defaults to all.",
+              },
+            },
+            required: ["signal", "projectId"],
+          },
+          actions: {
+            type: "object",
+            properties: {
+              slack: {
+                type: "boolean",
+                description: "Post in the workspace's Slack notification channel. See GET /v1/alerts/destinations.",
+              },
+              email: {
+                type: "boolean",
+                description: "Email emailRecipients, or the workspace owners when that list is empty.",
+              },
+              webhook: {
+                type: "boolean",
+                description:
+                  "Send a geo.alert.triggered event to the workspace's webhooks that subscribe to it. Feedback alerts can't use webhooks; subscribe to feedback.received instead.",
+              },
+            },
+            required: ["slack", "email", "webhook"],
+          },
+          emailRecipients: {
+            type: "array",
+            items: { type: "string" },
+            description: "User IDs of the members the alert emails. Empty emails the workspace owners.",
+          },
+          enabled: { type: "boolean", description: "false pauses the alert." },
+          createdAt: { type: "string", description: "ISO 8601 timestamp." },
+          updatedAt: { type: "string", description: "ISO 8601 timestamp." },
+        },
+        required: ["id", "name", "source", "actions", "emailRecipients", "enabled", "createdAt", "updatedAt"],
+      },
+      organization: {
+        type: "object",
+        properties: {
+          id: {
+            type: "string",
+            description: "Workspace ID. Account API keys can send it, or the slug, as X-Notra-Organization-Id.",
+          },
+          slug: { type: "string", description: "URL-safe workspace handle, unique across Notra." },
+          name: { type: "string", description: "Workspace display name." },
+          logo: { type: ["string", "null"], description: "Workspace logo image URL. Null when none is set." },
+          category: {
+            type: ["string", "null"],
+            enum: [
+              "developer_tools",
+              "saas",
+              "ecommerce",
+              "accommodation",
+              "airline",
+              "travel",
+              "food_and_beverage",
+              "fintech",
+              "healthcare",
+              "education",
+              "real_estate",
+              "media",
+              "gaming",
+              "professional_services",
+              "nonprofit",
+              "agency",
+              "other",
+              null,
+            ],
+            description:
+              "Industry category of the workspace. Notra picks it from the workspace website and members can change it in settings. Null until one is set.",
+          },
+        },
+        required: ["id", "slug", "name", "logo", "category"],
+        description: "Workspace the request ran in.",
+      },
+    },
+    required: ["alert", "organization"],
   },
   updateAutopilotSettings: {
     type: "object",
@@ -25430,6 +27187,65 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
     required: ["persona", "organization"],
     description: "The updated or restored persona and the workspace it belongs to.",
   },
+  updateGeoProduct: {
+    type: "object",
+    properties: {
+      product: {
+        type: "object",
+        properties: {
+          id: { type: "string", description: "The product's ID." },
+          name: { type: "string", description: "Product name, unique per project." },
+          niche: {
+            type: ["string", "null"],
+            description: "What the product does, in a few words. Helps file prompts under the right product.",
+          },
+          position: { type: "integer", description: "Order in the list; the main product comes first." },
+        },
+        required: ["id", "name", "niche", "position"],
+      },
+      organization: {
+        type: "object",
+        properties: {
+          id: {
+            type: "string",
+            description: "Workspace ID. Account API keys can send it, or the slug, as X-Notra-Organization-Id.",
+          },
+          slug: { type: "string", description: "URL-safe workspace handle, unique across Notra." },
+          name: { type: "string", description: "Workspace display name." },
+          logo: { type: ["string", "null"], description: "Workspace logo image URL. Null when none is set." },
+          category: {
+            type: ["string", "null"],
+            enum: [
+              "developer_tools",
+              "saas",
+              "ecommerce",
+              "accommodation",
+              "airline",
+              "travel",
+              "food_and_beverage",
+              "fintech",
+              "healthcare",
+              "education",
+              "real_estate",
+              "media",
+              "gaming",
+              "professional_services",
+              "nonprofit",
+              "agency",
+              "other",
+              null,
+            ],
+            description:
+              "Industry category of the workspace. Notra picks it from the workspace website and members can change it in settings. Null until one is set.",
+          },
+        },
+        required: ["id", "slug", "name", "logo", "category"],
+        description: "Workspace the request ran in.",
+      },
+    },
+    required: ["product", "organization"],
+    description: "The saved product.",
+  },
   updateGeoPrompt: {
     type: "object",
     properties: {
@@ -25544,6 +27360,90 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
     },
     required: ["prompt", "organization"],
     description: "The created, updated or accepted prompt and the workspace it belongs to.",
+  },
+  updateGeoPromptTranslation: {
+    type: "object",
+    properties: {
+      promptLanguage: { type: "string", description: "Language the prompts are written in." },
+      limit: { type: "integer", description: "Most prompts scanned per translated language." },
+      languages: {
+        type: "array",
+        items: {
+          type: "object",
+          properties: {
+            language: { type: "string" },
+            defaulted: {
+              type: "boolean",
+              description: "Nobody picked prompts for this language yet, so these are the default picks.",
+            },
+            entries: {
+              type: "array",
+              items: {
+                type: "object",
+                properties: {
+                  promptId: { type: "string" },
+                  sourceText: { type: "string", description: "The prompt as written in the prompt language." },
+                  text: {
+                    type: ["string", "null"],
+                    description: "The translation scans ask. Null until it is translated.",
+                  },
+                  edited: { type: "boolean", description: "Written by hand; kept when the prompt changes later." },
+                  needsTranslation: {
+                    type: "boolean",
+                    description:
+                      "Missing or made from an older version of the prompt. The next scan translates it, or POST .../translations/translate does it now.",
+                  },
+                },
+                required: ["promptId", "sourceText", "text", "edited", "needsTranslation"],
+              },
+              description: "Prompts scanned in this language, in prompt order.",
+            },
+          },
+          required: ["language", "defaulted", "entries"],
+        },
+      },
+      organization: {
+        type: "object",
+        properties: {
+          id: {
+            type: "string",
+            description: "Workspace ID. Account API keys can send it, or the slug, as X-Notra-Organization-Id.",
+          },
+          slug: { type: "string", description: "URL-safe workspace handle, unique across Notra." },
+          name: { type: "string", description: "Workspace display name." },
+          logo: { type: ["string", "null"], description: "Workspace logo image URL. Null when none is set." },
+          category: {
+            type: ["string", "null"],
+            enum: [
+              "developer_tools",
+              "saas",
+              "ecommerce",
+              "accommodation",
+              "airline",
+              "travel",
+              "food_and_beverage",
+              "fintech",
+              "healthcare",
+              "education",
+              "real_estate",
+              "media",
+              "gaming",
+              "professional_services",
+              "nonprofit",
+              "agency",
+              "other",
+              null,
+            ],
+            description:
+              "Industry category of the workspace. Notra picks it from the workspace website and members can change it in settings. Null until one is set.",
+          },
+        },
+        required: ["id", "slug", "name", "logo", "category"],
+        description: "Workspace the request ran in.",
+      },
+    },
+    required: ["promptLanguage", "limit", "languages", "organization"],
+    description: "Which prompts each translated language scans, and their wording.",
   },
   updateGeoSequence: {
     type: "object",
@@ -26991,6 +28891,195 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
     },
     required: ["site", "sections", "liveSections", "hasUnpublishedChanges"],
     description: "The Site's blog and changelog paths after the update, next to the paths live now.",
+  },
+  updateSiteSettings: {
+    type: "object",
+    properties: {
+      site: {
+        type: "object",
+        properties: {
+          id: { type: "string", description: "The Site's ID." },
+          projectId: {
+            type: "string",
+            description: "Notra project the Site belongs to. Use it as projectId in /v1/projects/{projectId}.",
+          },
+          name: { type: "string", description: "Display name of the Site." },
+          slug: { type: "string", description: "Used in the Site's Notra-hosted addresses." },
+          status: { type: "string", enum: ["active", "suspended"], description: "suspended while the Site is paused." },
+          suspendedReason: {
+            type: ["string", "null"],
+            description: "Why the Site is suspended. Null while active or when no reason was given.",
+          },
+          repository: {
+            type: ["object", "null"],
+            properties: {
+              id: { type: ["string", "null"], description: "GitHub's ID for the repository." },
+              owner: { type: "string", description: "GitHub user or organization that owns the repository." },
+              name: { type: "string", description: "Repository name." },
+            },
+            required: ["id", "owner", "name"],
+            description: "GitHub repository the Site builds from, or null when none is connected.",
+          },
+          productionBranch: { type: "string", description: "Branch that production deployments build from." },
+          rootDirectory: { type: "string", description: "Directory in the repository that holds blog.json." },
+          liveUrl: { type: "string", description: "Public URL of the Site's first section." },
+          publicOrigin: {
+            type: "string",
+            description:
+              "Origin the Site is served from: the primary custom domain, or the Notra-hosted address when there is none.",
+          },
+          aliasOrigin: { type: "string", description: "Notra-hosted address that always serves the Site." },
+          mounts: {
+            type: "object",
+            properties: {
+              blog: { type: "string", description: "Path the blog is served under, or absent when the blog is off." },
+              changelog: {
+                type: "string",
+                description: "Path the changelog is served under, or absent when the changelog is off.",
+              },
+            },
+            description: "Paths the blog and changelog are served under. A missing key means that section is off.",
+          },
+          mountsFromConfig: {
+            type: "boolean",
+            description:
+              "True when the live build's blog.json sets the sections, so the dashboard can't change them. Change them with PATCH /v1/sites/{siteId}/sections or in blog.json.",
+          },
+          previewsEnabled: { type: "boolean", description: "Whether preview deployments are built and served." },
+          previewVisibility: {
+            type: "string",
+            enum: ["public", "protected"],
+            description:
+              "public previews open for anyone; protected previews need a workspace sign-in or the preview's password.",
+          },
+          smartDeployments: {
+            type: "boolean",
+            description:
+              "Pushes and pull requests whose site inputs are unchanged from an existing build are not rebuilt; their deployments end as skipped.",
+          },
+          analyticsEnabled: {
+            type: "boolean",
+            description:
+              "Whether the live production site serves Notra's cookieless notra.js script and counts visitors and AI agent visits into the project's AI traffic and web analytics. On by default; previews are never counted.",
+          },
+          previewCommentsEnabled: {
+            type: "boolean",
+            description: "Whether signed-in workspace members can comment on preview deployments.",
+          },
+          showBranding: {
+            type: "boolean",
+            description: "Whether the Site shows the small Powered by Notra badge. Turning it off needs a paid plan.",
+          },
+          headlessEnabled: {
+            type: "boolean",
+            description:
+              "Whether builds also publish the content API, so your own frontend can read posts from contentApiUrl with a content key.",
+          },
+          hostedSiteEnabled: {
+            type: "boolean",
+            description:
+              "Whether Notra still serves the hosted pages. A headless Site can turn them off once its own frontend is live.",
+          },
+          frontendOrigin: {
+            type: ["string", "null"],
+            description:
+              "Origin of a headless Site's own frontend, used for links in previews and emails. Null when none is set.",
+          },
+          contentApiUrl: {
+            type: "string",
+            description: "Base URL of the Site's content API. Only serves content while headlessEnabled is true.",
+          },
+          liveDeploymentId: {
+            type: ["string", "null"],
+            description: "Production deployment serving visitors now, or null when nothing is live.",
+          },
+          rollbackActive: {
+            type: "boolean",
+            description:
+              "Production is pinned to an older build; new builds finish but don't go live until someone promotes one in the dashboard.",
+          },
+          liveSince: { type: ["string", "null"], description: "When the live production deployment started serving." },
+          createdAt: { type: "string", description: "When the Site was created, as an ISO 8601 timestamp." },
+        },
+        required: [
+          "id",
+          "projectId",
+          "name",
+          "slug",
+          "status",
+          "suspendedReason",
+          "repository",
+          "productionBranch",
+          "rootDirectory",
+          "liveUrl",
+          "publicOrigin",
+          "aliasOrigin",
+          "mounts",
+          "mountsFromConfig",
+          "previewsEnabled",
+          "previewVisibility",
+          "smartDeployments",
+          "analyticsEnabled",
+          "previewCommentsEnabled",
+          "showBranding",
+          "headlessEnabled",
+          "hostedSiteEnabled",
+          "frontendOrigin",
+          "contentApiUrl",
+          "liveDeploymentId",
+          "rollbackActive",
+          "liveSince",
+          "createdAt",
+        ],
+        description: "The Site and its settings.",
+      },
+      rebuilding: {
+        type: "boolean",
+        description:
+          "A production build was queued because the change affects the built Site, like a new branch, root directory, sections, branding or headless mode.",
+      },
+      organization: {
+        type: "object",
+        properties: {
+          id: {
+            type: "string",
+            description: "Workspace ID. Account API keys can send it, or the slug, as X-Notra-Organization-Id.",
+          },
+          slug: { type: "string", description: "URL-safe workspace handle, unique across Notra." },
+          name: { type: "string", description: "Workspace display name." },
+          logo: { type: ["string", "null"], description: "Workspace logo image URL. Null when none is set." },
+          category: {
+            type: ["string", "null"],
+            enum: [
+              "developer_tools",
+              "saas",
+              "ecommerce",
+              "accommodation",
+              "airline",
+              "travel",
+              "food_and_beverage",
+              "fintech",
+              "healthcare",
+              "education",
+              "real_estate",
+              "media",
+              "gaming",
+              "professional_services",
+              "nonprofit",
+              "agency",
+              "other",
+              null,
+            ],
+            description:
+              "Industry category of the workspace. Notra picks it from the workspace website and members can change it in settings. Null until one is set.",
+          },
+        },
+        required: ["id", "slug", "name", "logo", "category"],
+        description: "Workspace the request ran in.",
+      },
+    },
+    required: ["site", "rebuilding", "organization"],
+    description: "The Site with its saved settings.",
   },
   upsertGeoCompetitor: {
     type: "object",

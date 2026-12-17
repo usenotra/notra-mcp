@@ -60,7 +60,54 @@ const MANUAL_COVERAGE = {
 };
 
 /** Client routes the production API has not shipped yet. Remove entries once they appear in the spec. */
-const PENDING_API_ROUTES = {};
+const PENDING_API_ROUTES = {
+  "PATCH /v1/sites/{siteId}/settings": "Site settings awaiting API deployment (usenotra/notra#4037)",
+  "GET /v1/members": "Members and invitations awaiting API deployment (usenotra/notra#4037)",
+  "GET /v1/invitations": "Members and invitations awaiting API deployment (usenotra/notra#4037)",
+  "GET /v1/alerts": "Alerts awaiting API deployment (usenotra/notra#4037)",
+  "GET /v1/alerts/destinations": "Alerts awaiting API deployment (usenotra/notra#4037)",
+  "POST /v1/alerts": "Alerts awaiting API deployment (usenotra/notra#4037)",
+  "PUT /v1/alerts/{alertId}": "Alerts awaiting API deployment (usenotra/notra#4037)",
+  "DELETE /v1/alerts/{alertId}": "Alerts awaiting API deployment (usenotra/notra#4037)",
+  "GET /v1/projects/{projectId}/geo/languages":
+    "GEO languages and products awaiting API deployment (usenotra/notra#4037)",
+  "GET /v1/projects/{projectId}/geo/products":
+    "GEO languages and products awaiting API deployment (usenotra/notra#4037)",
+  "POST /v1/projects/{projectId}/geo/products":
+    "GEO languages and products awaiting API deployment (usenotra/notra#4037)",
+  "PATCH /v1/projects/{projectId}/geo/products/{productId}":
+    "GEO languages and products awaiting API deployment (usenotra/notra#4037)",
+  "DELETE /v1/projects/{projectId}/geo/products/{productId}":
+    "GEO languages and products awaiting API deployment (usenotra/notra#4037)",
+  "PUT /v1/projects/{projectId}/geo/competitors/ignored":
+    "Ignored competitors awaiting API deployment (usenotra/notra#4037)",
+  "GET /v1/projects/{projectId}/geo/prompts/translations":
+    "Prompt translations awaiting API deployment (usenotra/notra#4037)",
+  "PUT /v1/projects/{projectId}/geo/prompts/translations/{language}/{promptId}/selected":
+    "Prompt translations awaiting API deployment (usenotra/notra#4037)",
+  "PUT /v1/projects/{projectId}/geo/prompts/translations/{language}/{promptId}":
+    "Prompt translations awaiting API deployment (usenotra/notra#4037)",
+  "DELETE /v1/projects/{projectId}/geo/prompts/translations/{language}/{promptId}":
+    "Prompt translations awaiting API deployment (usenotra/notra#4037)",
+  "POST /v1/projects/{projectId}/geo/prompts/translations/translate":
+    "Prompt translations awaiting API deployment (usenotra/notra#4037)",
+  "PUT /v1/projects/{projectId}/geo/search-console/property":
+    "Search engine actions awaiting API deployment (usenotra/notra#4037)",
+  "PUT /v1/projects/{projectId}/geo/search-console/data":
+    "Search engine actions awaiting API deployment (usenotra/notra#4037)",
+  "POST /v1/projects/{projectId}/geo/search-console/sync":
+    "Search engine actions awaiting API deployment (usenotra/notra#4037)",
+  "DELETE /v1/projects/{projectId}/geo/search-console/connection":
+    "Search engine actions awaiting API deployment (usenotra/notra#4037)",
+  "GET /v1/projects/{projectId}/geo/bing-webmaster/sites":
+    "Search engine actions awaiting API deployment (usenotra/notra#4037)",
+  "PUT /v1/projects/{projectId}/geo/bing-webmaster/site":
+    "Search engine actions awaiting API deployment (usenotra/notra#4037)",
+  "POST /v1/projects/{projectId}/geo/bing-webmaster/sync":
+    "Search engine actions awaiting API deployment (usenotra/notra#4037)",
+  "DELETE /v1/projects/{projectId}/geo/bing-webmaster/connection":
+    "Search engine actions awaiting API deployment (usenotra/notra#4037)",
+};
 
 function normalizeSpecPath(specPath) {
   return specPath.replace(/\{[^}]+\}/g, PLACEHOLDER);

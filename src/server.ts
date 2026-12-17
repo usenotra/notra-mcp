@@ -15,6 +15,12 @@ import {
   SERVER_WEBSITE_URL,
 } from "./constants/server.js";
 import { NOTRA_API_BASE, NotraClient } from "./notra-client.js";
+import {
+  registerGeoBrandTools,
+  registerSearchEngineActionTools,
+  registerSiteSettingsTools,
+  registerWorkspaceSettingsTools,
+} from "./tools/agent-settings-tools.js";
 import { registerAutopilotOutreachTools } from "./tools/autopilot-outreach-tools.js";
 import { registerAutopilotTools } from "./tools/autopilot-tools.js";
 import { registerBrandIdentityTools } from "./tools/brand-identity-tools.js";
@@ -76,6 +82,7 @@ const CONTENT_REGISTRARS: readonly Registrar[] = [
   registerPostCommentTools,
   registerPostScheduleTools,
   registerSiteTools,
+  registerSiteSettingsTools,
   registerBrandIdentityTools,
   registerIntegrationTools,
   registerScheduleTools,
@@ -104,6 +111,8 @@ const GEO_REGISTRARS: readonly Registrar[] = [
   registerGeoTrafficTools,
   registerGeoWebAnalyticsTools,
   registerGeoSearchEngineTools,
+  registerGeoBrandTools,
+  registerSearchEngineActionTools,
 ];
 
 const SHARED_REGISTRARS: readonly Registrar[] = [
@@ -186,7 +195,7 @@ export function createServer(options: CreateServerOptions = {}): NotraMcpServer 
   const toolsets: [readonly Registrar[], Toolset | undefined][] = [
     [CONTENT_REGISTRARS, "content"],
     [GEO_REGISTRARS, "geo"],
-    [[registerNotificationTools], "settings"],
+    [[registerNotificationTools, registerWorkspaceSettingsTools], "settings"],
     [[(registry, client) => registerAutopilotTools(registry, client, outreachEnabled)], "autopilot"],
     ...(outreachEnabled ? [[[registerAutopilotOutreachTools], "autopilot"] as [readonly Registrar[], Toolset]] : []),
     [SHARED_REGISTRARS, undefined],
