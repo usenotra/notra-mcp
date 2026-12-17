@@ -3634,7 +3634,7 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
           },
           directMessage: {
             type: ["string", "null"],
-            enum: ["me"],
+            enum: ["me", null],
             description:
               "Use as channelId to send the brief to yourself. Requires a verified Notra email matching a Slack member.",
           },

@@ -135,7 +135,7 @@ export const updateAutopilotSettingsSchema = autopilotProjectSchema
       .nullable()
       .optional()
       .describe(
-        "Use IDs from the Slack options. The channelId me sends a welcome DM and selects the verified caller. Use null to clear the destination.",
+        "Use IDs from the Slack options. channelId `me` sends a welcome DM and selects the verified caller. Use null to clear the destination.",
       ),
     resetOnboarding: z
       .literal(true)

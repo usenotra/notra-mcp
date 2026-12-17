@@ -119,6 +119,20 @@ const manageRoutes = {
       members: [{ id: "U123", name: "Alex" }],
     },
   },
+  "GET /v1/autopilot/settings?options=slack": {
+    projectId: "project-1",
+    canManage: true,
+    canResetOnboarding: false,
+    outreachAvailable: false,
+    settings: null,
+    slack: {
+      integrations: [],
+      integrationId: null,
+      channels: [],
+      directMessage: null,
+      broadcasts: ["here", "channel"],
+    },
+  },
   "PATCH /v1/autopilot/settings": { success: true },
   "GET /v1/autopilot/findings?status=proposed&limit=5": { findings: [] },
   "GET /v1/autopilot/findings/finding-1": { finding },
@@ -608,6 +622,7 @@ test("forwards settings, findings, rules, workflows, runs, the brief and outreac
       { options: "slack", integration_id: "slack-1", channel_id: "C123" },
       "GET /v1/autopilot/settings?options=slack&integrationId=slack-1&channelId=C123",
     ],
+    ["get_autopilot_settings", { options: "slack" }, "GET /v1/autopilot/settings?options=slack"],
     [
       "update_autopilot_settings",
       {
