@@ -218,12 +218,12 @@ Measured on December 17, 2026 with the local HTTP server, no workspace pinned, a
 
 | Toolsets    | Tools |   Bytes |  Tokens |
 | ----------- | ----: | ------: | ------: |
-| All         |   241 | 447,851 | 103,248 |
+| All         |   241 | 448,895 | 103,476 |
 | `core`      |    14 |  32,537 |   7,409 |
 | `geo`       |   135 | 240,049 |  55,911 |
 | `content`   |    79 | 153,670 |  34,869 |
-| `autopilot` |    29 |  53,379 |  12,329 |
-| `settings`  |    14 |  20,129 |   4,374 |
+| `autopilot` |    29 |  54,302 |  12,528 |
+| `settings`  |    14 |  20,250 |   4,403 |
 
 ```bash
 NOTRA_MCP_TOOLSETS=autopilot npx -y @usenotra/mcp
@@ -305,6 +305,8 @@ After confirming the change, pass the IDs to `update_autopilot_settings` and rea
 ```
 
 `channel_id: "me"` opens a direct message and sends a welcome to the verified caller. `slack: null` clears the destination. Changing `timezone` affects the whole workspace. A selected `site_id` sets the publishing repository and folder; unlink it with `site_id: null` to supply your own. Only send `reset_onboarding: true` by itself (plus `project_id`), after confirming that the user wants to pause Autopilot and restart setup.
+
+An item with a `destinationNotice` has no blog or GitHub destination connected. Show the notice and ask whether the user wants a Notra draft. Only after they explicitly choose a draft, pass `draft_only: true` to `write_autopilot_finding` or to `approve_autopilot_item` with `action: "write"`. Otherwise omit the flag. A missing destination isn't consent to draft.
 
 Outreach pitch and mailbox tools are off by default. Set `NOTRA_MCP_ENABLE_OUTREACH=true` in the stdio process or HTTP server environment before starting it to expose them and allow changes to `jobs.outreach` through `update_autopilot_settings`. The flag changes the MCP interface only; it doesn't change existing Notra workspace settings or stop scheduled outreach.
 

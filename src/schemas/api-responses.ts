@@ -24875,7 +24875,7 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
             type: "string",
             enum: ["completed", "skipped", "failed", "invalid_payload"],
             description:
-              "`completed` when the sync ran. `skipped` when there was nothing to sync, for example no property picked or the data turned off; `reason` says why.",
+              "`completed` when the sync ran. `skipped` when a sync route ran but nothing was synced, for example no property or site picked yet; `reason` says why. PUT .../search-console/data never returns a skipped sync: it returns `sync: null` when it did not sync.",
           },
           keywords: { type: "integer", description: "Queries stored by the sync." },
           suggestionsAdded: { type: "integer", description: "New prompt suggestions made from the queries." },
@@ -25156,7 +25156,7 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
                 type: "string",
                 enum: ["completed", "skipped", "failed", "invalid_payload"],
                 description:
-                  "`completed` when the sync ran. `skipped` when there was nothing to sync, for example no property picked or the data turned off; `reason` says why.",
+                  "`completed` when the sync ran. `skipped` when a sync route ran but nothing was synced, for example no property or site picked yet; `reason` says why. PUT .../search-console/data never returns a skipped sync: it returns `sync: null` when it did not sync.",
               },
               keywords: { type: "integer", description: "Queries stored by the sync." },
               suggestionsAdded: { type: "integer", description: "New prompt suggestions made from the queries." },
@@ -25772,7 +25772,7 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
             type: "string",
             enum: ["completed", "skipped", "failed", "invalid_payload"],
             description:
-              "`completed` when the sync ran. `skipped` when there was nothing to sync, for example no property picked or the data turned off; `reason` says why.",
+              "`completed` when the sync ran. `skipped` when a sync route ran but nothing was synced, for example no property or site picked yet; `reason` says why. PUT .../search-console/data never returns a skipped sync: it returns `sync: null` when it did not sync.",
           },
           keywords: { type: "integer", description: "Queries stored by the sync." },
           suggestionsAdded: { type: "integer", description: "New prompt suggestions made from the queries." },
@@ -25836,7 +25836,7 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
             type: "string",
             enum: ["completed", "skipped", "failed", "invalid_payload"],
             description:
-              "`completed` when the sync ran. `skipped` when there was nothing to sync, for example no property picked or the data turned off; `reason` says why.",
+              "`completed` when the sync ran. `skipped` when a sync route ran but nothing was synced, for example no property or site picked yet; `reason` says why. PUT .../search-console/data never returns a skipped sync: it returns `sync: null` when it did not sync.",
           },
           keywords: { type: "integer", description: "Queries stored by the sync." },
           suggestionsAdded: { type: "integer", description: "New prompt suggestions made from the queries." },

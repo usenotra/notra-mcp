@@ -498,9 +498,10 @@ export class NotraClient {
     return this.request<AutopilotApiObject>("GET", autopilotFindingPath(findingId), { params: { projectId } });
   }
 
-  async writeAutopilotFinding(findingId: string, projectId?: string): Promise<AutopilotApiObject> {
-    return this.request<AutopilotApiObject>("POST", `${autopilotFindingPath(findingId)}/write`, {
+  async writeAutopilotFinding(findingId: string, projectId?: string, draftOnly?: true): Promise<AutopilotApiObject> {
+    return this.request<AutopilotApiObject, { draftOnly: true }>("POST", `${autopilotFindingPath(findingId)}/write`, {
       params: { projectId },
+      ...(draftOnly === true ? { body: { draftOnly } } : {}),
     });
   }
 

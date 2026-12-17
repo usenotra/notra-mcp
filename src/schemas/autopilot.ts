@@ -272,6 +272,15 @@ export const autopilotFindingSchema = autopilotProjectSchema.extend({
   findingId: longIdSchema.describe("A finding's id from list_autopilot_findings or get_autopilot_status."),
 });
 
+const draftOnlySchema = z
+  .literal(true)
+  .optional()
+  .describe(
+    "Set only for an explicit request to write as a Notra draft because no blog/GitHub destination is connected. Never infer this from a missing destination.",
+  );
+
+export const writeAutopilotFindingSchema = autopilotFindingSchema.extend({ draftOnly: draftOnlySchema });
+
 export const dismissAutopilotFindingSchema = autopilotFindingSchema.extend({
   reason: z
     .string()
@@ -372,8 +381,11 @@ const approvalHeadShaSchema = z
   );
 
 export function approveAutopilotItemSchema(outreachEnabled: boolean) {
-  const schema = approvalItemSchema(outreachEnabled).extend({ headSha: approvalHeadShaSchema });
-  return outreachEnabled
+  const schema = approvalItemSchema(outreachEnabled).extend({
+    headSha: approvalHeadShaSchema,
+    draftOnly: draftOnlySchema,
+  });
+  const approval = outreachEnabled
     ? schema.extend({
         version: z
           .string()
@@ -386,6 +398,10 @@ export function approveAutopilotItemSchema(outreachEnabled: boolean) {
           ),
       })
     : schema;
+  return approval.refine(({ action, draftOnly }) => !draftOnly || action === "write", {
+    message: "draft_only is only available for the write action",
+    path: ["draftOnly"],
+  });
 }
 
 export function declineAutopilotItemSchema(outreachEnabled: boolean) {
