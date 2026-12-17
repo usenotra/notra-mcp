@@ -105,7 +105,10 @@ export const configureAlertSchema = z.strictObject({
     .max(50)
     .optional()
     .describe("userId values from list_alert_destinations; empty emails the owners. Omit on update to keep the list."),
-  enabled: z.boolean().optional().describe("false saves the alert paused; defaults to true"),
+  enabled: z
+    .boolean()
+    .optional()
+    .describe("false saves the alert paused. Omitted, a new alert is on and a replaced one keeps its state."),
 });
 
 export const updateAlertSchema = configureAlertSchema.extend({ alertId: alertIdSchema });
