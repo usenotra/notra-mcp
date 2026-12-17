@@ -29,7 +29,7 @@ async function rpc(method, params) {
   return result;
 }
 
-const organization = { id: "org", slug: "example", name: "Example", logo: null };
+const organization = { id: "org", slug: "example", name: "Example", logo: null, category: null };
 
 test("every view in views/ is attached to a tool and served as a resource", async (t) => {
   t.mock.method(globalThis, "fetch", async () => Response.json({ organization }));

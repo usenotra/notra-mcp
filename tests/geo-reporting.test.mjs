@@ -77,7 +77,7 @@ before(
       const path = requestUrl.pathname;
       apiRequests.push(requestUrl);
       const slug = req.headers["x-notra-organization-id"];
-      const organization = { id: `org_${slug}`, slug, name: slug, logo: null };
+      const organization = { id: `org_${slug}`, slug, name: slug, logo: null, category: null };
       const configured = !path.includes("/disabled/");
       const active = path.includes("/active/");
       let data;
@@ -392,8 +392,8 @@ test("declines standalone SSE without breaking OAuth discovery or stateless POST
   }
 });
 
-async function rpc(method, params, workspace = "alpha", path = "") {
-  const res = await fetch(`${endpoint}${path}?toolsets=geo`, {
+async function rpc(method, params, workspace = "alpha", path = "", query = "") {
+  const res = await fetch(`${endpoint}${path}?toolsets=geo${query}`, {
     method: "POST",
     headers: {
       Authorization: "Bearer fixture-key",
@@ -506,7 +506,7 @@ test("classification counts requests, including humans and unknowns, across the 
 });
 
 test("sentiment evidence accepts all only as a filter and keeps actual labels across pages", async () => {
-  const { tools } = await rpc("tools/list", {});
+  const { tools } = await rpc("tools/list", {}, "alpha", "", "&schemas=full");
   const tool = tools.find(({ name }) => name === "list_geo_sentiment_evidence");
   assert.deepEqual(tool.inputSchema.properties.sentiment.enum, ["negative", "positive", "neutral", "all"]);
   const row = tool.outputSchema.properties.items.items;

@@ -7,9 +7,9 @@ const SELECTION_REQUIRED =
   "Organization selection required: send X-Notra-Organization-Id for the workspace this request should act on";
 const ACCOUNT_KEY = "account-key";
 const ORGANIZATION_KEY = "organization-key";
-const PERSONAL = { id: "ws_personal", slug: "personal", name: "Personal", logo: null };
-const BREW = { id: "ws_brew", slug: "brew", name: "Brew", logo: null };
-const HOPLITE = { id: "ws_hoplite", slug: "hoplite", name: "Hoplite", logo: null };
+const PERSONAL = { id: "ws_personal", slug: "personal", name: "Personal", logo: null, category: null };
+const BREW = { id: "ws_brew", slug: "brew", name: "Brew", logo: null, category: null };
+const HOPLITE = { id: "ws_hoplite", slug: "hoplite", name: "Hoplite", logo: null, category: null };
 
 let upstream;
 let server;
@@ -86,7 +86,9 @@ async function serveNotraApi(req, res) {
       overageAllowed: false,
       nextResetAt: "2027-01-01T00:00:00.000Z",
     };
-    return json(res, 200, { organization: selected ?? memberships[0], credits });
+    // Older API releases sent the organization without its category.
+    const { category: _category, ...organization } = selected ?? memberships[0];
+    return json(res, 200, { organization, credits });
   }
   return json(res, 404, { error: "Not found" });
 }
@@ -301,6 +303,7 @@ test("the selection error caps the named workspaces and falls back to list_works
     slug: `team-${index}`,
     name: `Team ${index}`,
     logo: null,
+    category: null,
   }));
 
   const capped = describeOrganizationError(SELECTION_REQUIRED, auth, many);

@@ -17,7 +17,8 @@ import { getRequestAuth } from "../utils/request-scope.js";
 import { chartView } from "../utils/views.js";
 
 function projectOrganization(organization: Organization): Organization {
-  return { id: organization.id, slug: organization.slug, name: organization.name, logo: organization.logo };
+  const { id, slug, name, logo, category = null } = organization;
+  return { id, slug, name, logo, category };
 }
 
 /**
@@ -75,7 +76,7 @@ export function registerGetCreditsTool(server: ToolRegistry, client: NotraClient
     async () => {
       return handleError(async () => {
         const { organization, credits, includedAi } = await client.getCredits();
-        return { organization, credits: credits ?? includedAi ?? null };
+        return { organization: projectOrganization(organization), credits: credits ?? includedAi ?? null };
       });
     },
   );
@@ -86,7 +87,7 @@ export function registerWhoAmITool(server: ToolRegistry, client: NotraClient) {
     {
       name: "whoami",
       description:
-        "Show the current Notra workspace and authenticated account. Use this to confirm which workspace this MCP connection operates against. Returns workspace (id, slug, name, logo), selectionRequired and authentication, whose type is apiKey or oauth; OAuth connections also include accountId and the granted scopes. When an account API key reaches several workspaces and none is selected, workspace is null and selectionRequired is true: ask the user which workspace to use (list_workspaces shows them) before calling other tools.",
+        "Show the current Notra workspace and authenticated account. Use this to confirm which workspace this MCP connection operates against. Returns workspace (id, slug, name, logo, category), selectionRequired and authentication, whose type is apiKey or oauth; OAuth connections also include accountId and the granted scopes. When an account API key reaches several workspaces and none is selected, workspace is null and selectionRequired is true: ask the user which workspace to use (list_workspaces shows them) before calling other tools.",
       annotations: {
         title: "Who Am I",
         readOnlyHint: true,
@@ -109,7 +110,7 @@ export function registerListWorkspacesTool(server: ToolRegistry, client: NotraCl
     {
       name: "list_workspaces",
       description:
-        "List accepted and pending Notra workspaces available to the authenticated account. Organization API keys only return their current workspace. Account API keys return every workspace their user belongs to; the user picks the one other tools act on with NOTRA_ORGANIZATION_ID (stdio), or the /mcp/<workspace> URL or X-Notra-Organization-Id header (HTTP). Returns currentWorkspace (id, slug, name, logo), selectionRequired, workspaces (each with id, slug, name, logo, role, status and isCurrent), and authentication, whose type is apiKey or oauth; OAuth connections also include accountId and the granted scopes. While selectionRequired is true, currentWorkspace is null, no workspace is current and other tools fail until a workspace is selected.",
+        "List accepted and pending Notra workspaces available to the authenticated account. Organization API keys only return their current workspace. Account API keys return every workspace their user belongs to; the user picks the one other tools act on with NOTRA_ORGANIZATION_ID (stdio), or the /mcp/<workspace> URL or X-Notra-Organization-Id header (HTTP). Returns currentWorkspace (id, slug, name, logo, category), selectionRequired, workspaces (each with id, slug, name, logo, category, role, status and isCurrent), and authentication, whose type is apiKey or oauth; OAuth connections also include accountId and the granted scopes. While selectionRequired is true, currentWorkspace is null, no workspace is current and other tools fail until a workspace is selected.",
       annotations: {
         title: "List Workspaces",
         readOnlyHint: true,
