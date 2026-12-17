@@ -1,5 +1,5 @@
 import type { ToolRegistry } from "../types/server.js";
-import { page } from "../utils/pagination.js";
+import { page, pageList } from "../utils/pagination.js";
 import { pagedOutput } from "../schemas/pagination.js";
 import { shareJsonSchema } from "../utils/json-schema-cache.js";
 
@@ -50,7 +50,7 @@ export function registerGeoDiagnosticTools(server: ToolRegistry, client: NotraCl
     {
       name: "list_geo_whats_next",
       description:
-        "List everything in a GEO project waiting on a person, ranked by what it returns for the time it takes, so the first items are the ones to do first: blockers, settings that clear a queue, Autopilot site fixes and drafts to review, failing readiness checks, other to-dos, content gaps and checks that only matter to API agents. Leaves out items dismissed in the dashboard. Returns items (per item: key, rank, featured, source, kind (machine-readable: a to-do kind, review_site_fix, review_post, fix_readiness_check or write_content), why (plain-language reason with evidence), suggestedAction (the first step), category, title, detail, url to act on it, codingPrompt for fixes in the site's code, and the matching todo, draft, readiness or gap details) and the organization. featured marks the few items the dashboard's What's next card shows.",
+        "List everything in a GEO project waiting on a person, ranked by what it returns for the time it takes, so the first items are the ones to do first: blockers, settings that clear a queue, Autopilot site fixes and drafts to review, failing readiness checks, other to-dos, content gaps and checks that only matter to API agents. Leaves out items dismissed in the dashboard. Returns items (per item: key, rank, featured, source, kind (machine-readable: a to-do kind, review_site_fix, review_post, fix_readiness_check or write_content), why (plain-language reason with evidence), suggestedAction (the first step), category, title, detail, url to act on it, codingPrompt for fixes in the site's code, and the matching todo, draft, readiness or gap details) and the organization. featured marks the few items the dashboard's What's next card shows. Pages with limit and cursor: pass nextCursor until it is null; totalCount counts every row.",
       annotations: {
         title: "List GEO What's Next",
         readOnlyHint: true,
@@ -59,9 +59,10 @@ export function registerGeoDiagnosticTools(server: ToolRegistry, client: NotraCl
         idempotentHint: true,
       },
       inputSchema: shareJsonSchema(listGeoWhatsNextSchema),
-      outputSchema: shareJsonSchema(apiOutputSchema("listGeoWhatsNext")),
+      outputSchema: shareJsonSchema(pagedOutput("listGeoWhatsNext")),
     },
-    ({ projectId }) => handleError(() => client.listGeoWhatsNext(projectId)),
+    ({ projectId, limit, cursor }) =>
+      handleError(async () => pageList(await client.listGeoWhatsNext(projectId), "items", limit, cursor)),
   );
 
   server.tool(

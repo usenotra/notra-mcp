@@ -18,13 +18,15 @@ import type { NotraClient } from "../notra-client.js";
 import { handleError } from "../utils/mcp.js";
 import { chartView } from "../utils/views.js";
 import { apiOutputSchema } from "../utils/output-schema.js";
+import { pagedOutput } from "../schemas/pagination.js";
+import { pageList } from "../utils/pagination.js";
 
 export function registerGeoPersonaTools(server: ToolRegistry, client: NotraClient) {
   server.tool(
     {
       name: "list_geo_personas",
       description:
-        "List a project's GEO personas: AI buyer profiles that hold multi-turn conversations with answer engines that have web search, each with its profile, memories and conversation prompts. Archived personas are included with archivedAt set. A project keeps at most five active personas.",
+        "List a project's GEO personas: AI buyer profiles that hold multi-turn conversations with answer engines that have web search, each with its profile, memories and conversation prompts. Archived personas are included with archivedAt set. A project keeps at most five active personas. Pages with limit and cursor: pass nextCursor until it is null; totalCount counts every row.",
       annotations: {
         title: "List GEO Personas",
         readOnlyHint: true,
@@ -33,9 +35,10 @@ export function registerGeoPersonaTools(server: ToolRegistry, client: NotraClien
         idempotentHint: true,
       },
       inputSchema: shareJsonSchema(listGeoPersonasSchema),
-      outputSchema: shareJsonSchema(apiOutputSchema("listGeoPersonas")),
+      outputSchema: shareJsonSchema(pagedOutput("listGeoPersonas")),
     },
-    ({ projectId }) => handleError(() => client.listGeoPersonas(projectId)),
+    ({ projectId, limit, cursor }) =>
+      handleError(async () => pageList(await client.listGeoPersonas(projectId), "personas", limit, cursor)),
   );
 
   server.tool(
