@@ -214,16 +214,16 @@ All toolsets are exposed by default. The [Autopilot outreach tools](#autopilot) 
 
 Workspace discovery, `list_settings`, `get_credits` and `submit_feedback` are independent of toolset filters.
 
-Measured on December 16, 2026 with the local HTTP server, no workspace pinned, and outreach disabled. Counts include the shared tools. Tokens use `o200k_base` on the entire uncompressed `tools/list` response (protocol 2025-06-18), not just descriptions. Clients may load tools lazily or omit fields.
+Measured on December 17, 2026 with the local HTTP server, no workspace pinned, and outreach disabled. Counts include the shared tools. Tokens use `o200k_base` on the entire uncompressed `tools/list` response (protocol 2025-06-18), not just descriptions. Clients may load tools lazily or omit fields.
 
-| Toolsets    | Tools |   Bytes |  Tokens |
-| ----------- | ----: | ------: | ------: |
-| All         |   214 | 436,061 | 101,298 |
-| `core`      |    14 |  33,782 |   7,733 |
-| `geo`       |   116 | 232,574 |  54,652 |
-| `content`   |    78 | 160,195 |  36,652 |
-| `autopilot` |    29 |  54,864 |  12,708 |
-| `settings`  |     7 |  11,916 |   2,575 |
+| Toolsets    | Tools |   Bytes | Tokens |
+| ----------- | ----: | ------: | -----: |
+| All         |   214 | 410,317 | 94,749 |
+| `core`      |    14 |  32,550 |  7,413 |
+| `geo`       |   116 | 215,241 | 50,229 |
+| `content`   |    78 | 150,378 | 34,165 |
+| `autopilot` |    29 |  53,392 | 12,333 |
+| `settings`  |     7 |  10,721 |  2,269 |
 
 ```bash
 NOTRA_MCP_TOOLSETS=autopilot npx -y @usenotra/mcp

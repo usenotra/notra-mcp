@@ -8,7 +8,7 @@ process.env.NOTRA_MCP_ENABLE_OUTREACH = "true";
 delete process.env.NOTRA_MCP_TOOLSETS;
 const { createServer } = await import("../build/server.js");
 const server = createServer();
-const organization = { id: "test", name: "Test", slug: "test", logo: null };
+const organization = { id: "test", name: "Test", slug: "test", logo: null, category: null };
 let id = 0;
 
 async function rpc(method, params, search = "") {

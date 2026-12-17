@@ -272,7 +272,7 @@ before(async () => {
       "GET /v1/projects": [
         200,
         {
-          organization: { id: workspace, name: "Example", slug: "example", logo: null },
+          organization: { id: workspace, name: "Example", slug: "example", logo: null, category: null },
           projects: [
             {
               id: "project-1",
