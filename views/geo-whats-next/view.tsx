@@ -12,7 +12,7 @@ type Item = {
   url: string | null;
 };
 
-type Output = { items: Item[] };
+type Output = { items: Item[]; totalCount?: number };
 
 const SHOWN = 8;
 
@@ -63,7 +63,7 @@ export default function GeoWhatsNext() {
   return (
     <NotraView<Output>
       title="What's next"
-      subtitle={(output) => `${plural(output.items.length, "item")}, most valuable first`}
+      subtitle={(output) => `${plural(output.totalCount ?? output.items.length, "item")}, most valuable first`}
       isEmpty={(output) => output.items.length === 0}
       emptyMessage="Nothing is waiting on you right now."
       emptyHint="New items show up after scans, readiness checks and Autopilot runs."
@@ -74,7 +74,7 @@ export default function GeoWhatsNext() {
         const first = featured.length ? featured : items.slice(0, 3);
         const rest = items.filter((item) => !first.includes(item));
         const shown = rest.slice(0, Math.max(0, SHOWN - first.length));
-        const hidden = rest.length - shown.length;
+        const hidden = (output.totalCount ?? items.length) - first.length - shown.length;
         return (
           <>
             <Card title="Do first">

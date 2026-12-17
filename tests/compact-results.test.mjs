@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { formatToolResult } from "../build/utils/tool-result.js";
-import { page } from "../build/utils/pagination.js";
+import { page, pageByBytes } from "../build/utils/pagination.js";
+import { API_RESPONSE_SCHEMAS } from "../build/schemas/api-responses.js";
 import { searchConsoleUnavailable } from "../build/utils/search-console.js";
 import { dailyTraffic, journeyTotals } from "../build/utils/traffic-summary.js";
 
@@ -223,7 +224,7 @@ test("a result that only fits as structuredContent drops the duplicate JSON text
   assert.equal(result.structuredContent.points.length, 700);
   assert.match(
     result.content[0].text,
-    /^get_geo_visibility_timeseries: configured: true, points: 700\..*left out to fit/,
+    /^get_geo_visibility_timeseries: configured: true, points: 700\. See structuredContent/,
   );
   assert.ok(Buffer.byteLength(JSON.stringify(result)) <= 96 * 1024);
 });
@@ -436,4 +437,143 @@ test("full traffic detail can page independently of the chart totals", async (t)
   assert.equal(first.points[0].visits, 14);
   assert.deepEqual(first.points, second.points);
   assert.deepEqual([...first.sourcePoints, ...second.sourcePoints], points);
+});
+
+test("list_geo_prompts pages hundreds of prompts under the cap and offers compact rows", async (t) => {
+  const prompts = Array.from({ length: 400 }, (_, index) => ({
+    id: `prompt-${index}`,
+    prompt: `${"What is the best tool for a growing team that needs reliable reporting? ".repeat(4)}${index}`,
+    enabled: index % 3 !== 0,
+    source: index < 200 ? "custom" : "auto",
+    tags: [],
+    createdAt: index < 200 ? "2026-12-01T00:00:00Z" : null,
+    wording: "buyer",
+    branded: false,
+    scored: true,
+    unscoredReason: null,
+  }));
+  t.mock.method(globalThis, "fetch", async () => Response.json({ organization, configured: true, prompts }));
+  const seen = [];
+  let cursor;
+  do {
+    const result = await call("list_geo_prompts", { project_id: "p", limit: 200, ...(cursor && { cursor }) });
+    assert.notEqual(result.isError, true, result.content[0].text);
+    assert.ok(Buffer.byteLength(JSON.stringify(result)) <= 96 * 1024);
+    assert.equal(result.structuredContent.totalCount, 400);
+    seen.push(...result.structuredContent.prompts);
+    cursor = result.structuredContent.nextCursor;
+  } while (cursor);
+  assert.deepEqual(seen, prompts);
+
+  const first = (await call("list_geo_prompts", { project_id: "p" })).structuredContent;
+  assert.equal(first.prompts.length, 50);
+  assert.equal(first.nextCursor, "50");
+  const compact = (await call("list_geo_prompts", { project_id: "p", detail: "compact", limit: 200, cursor: "350" }))
+    .structuredContent;
+  assert.deepEqual(compact.prompts[0], {
+    id: "prompt-350",
+    prompt: prompts[350].prompt,
+    enabled: true,
+    source: "auto",
+  });
+  assert.equal(compact.prompts.length, 50);
+  assert.equal(compact.nextCursor, null);
+});
+
+function sample(schema, filler) {
+  if (schema.const !== undefined) return schema.const;
+  if (schema.enum) return schema.enum.find((value) => value !== null);
+  if (schema.anyOf) return sample(schema.anyOf.find((branch) => branch.type !== "null") ?? schema.anyOf[0], filler);
+  if (Array.isArray(schema.type) && schema.type.includes("null") && schema.type.includes("object")) return null;
+  if (schema.oneOf) return sample(schema.oneOf[0], filler);
+  const type = Array.isArray(schema.type) ? schema.type.find((value) => value !== "null") : schema.type;
+  if (type === "object") {
+    return Object.fromEntries(
+      Object.entries(schema.properties ?? {})
+        .filter(([key]) => schema.required?.includes(key))
+        .map(([key, value]) => [key, sample(value, filler)]),
+    );
+  }
+  if (type === "array") return Array.from({ length: schema.minItems ?? 0 }, () => sample(schema.items, filler));
+  if (type === "string") return schema.format === "date-time" ? "2026-01-01T00:00:00.000Z" : filler;
+  if (type === "integer" || type === "number") return schema.minimum ?? 1;
+  if (type === "boolean") return false;
+  return null;
+}
+
+test("whole-list tools page every list so no default response hits the cap", async (t) => {
+  const lists = {
+    list_geo_prompt_suggestions: ["listGeoPromptSuggestions", "suggestions"],
+    list_geo_competitors: ["listGeoCompetitors", "competitors"],
+    list_geo_personas: ["listGeoPersonas", "personas"],
+    list_geo_whats_next: ["listGeoWhatsNext", "items"],
+    list_sites: ["listSites", "sites"],
+    list_schedules: ["listSchedules", "schedules"],
+    list_event_triggers: ["listEventTriggers", "eventTriggers"],
+    list_skills: ["listSkills", "skills"],
+  };
+  for (const [name, [operation, key]] of Object.entries(lists)) {
+    const body = sample(API_RESPONSE_SCHEMAS[operation], "x".repeat(400));
+    const template = API_RESPONSE_SCHEMAS[operation].properties[key].items;
+    const rows = Array.from({ length: 150 }, (_, index) => ({
+      ...sample(template, "x".repeat(400)),
+      id: `row-${index}`,
+    }));
+    t.mock.method(globalThis, "fetch", async () => Response.json({ ...body, organization, [key]: rows }));
+    const seen = [];
+    let cursor;
+    do {
+      const args = name.startsWith("list_geo_") ? { project_id: "p" } : {};
+      const result = await call(name, { ...args, limit: 200, ...(cursor && { cursor }) });
+      assert.notEqual(result.isError, true, `${name}: ${result.content[0].text.slice(0, 300)}`);
+      assert.ok(Buffer.byteLength(JSON.stringify(result)) <= 96 * 1024, name);
+      assert.equal(result.structuredContent.totalCount, rows.length, name);
+      seen.push(...result.structuredContent[key]);
+      cursor = result.structuredContent.nextCursor;
+    } while (cursor);
+    assert.deepEqual(seen, rows, name);
+    globalThis.fetch.mock.restore();
+  }
+});
+
+test("an oversized row keeps its page and cursor, and repositoryMap follows the page", async (t) => {
+  const huge = { id: "big", text: "x".repeat(60 * 1024) };
+  const first = pageByBytes([huge, { id: "next" }], 50, undefined);
+  assert.deepEqual(first, { items: [huge], totalCount: 2, nextCursor: "1" });
+  assert.deepEqual(pageByBytes([huge, { id: "next" }], 50, "1").items, [{ id: "next" }]);
+
+  const structured = { organization, configured: true, rows: [huge], totalCount: 2, nextCursor: "1" };
+  const fallback = formatToolResult(
+    { content: [{ type: "text", text: JSON.stringify(structured) }], structuredContent: structured },
+    "list_geo_personas",
+    false,
+  );
+  assert.notEqual(fallback.isError, true);
+  assert.deepEqual(fallback.structuredContent, structured);
+  assert.match(fallback.content[0].text, /more available/);
+  const tooBig = { ...structured, rows: [{ id: "big", text: "x".repeat(100 * 1024) }] };
+  const refused = formatToolResult(
+    { content: [{ type: "text", text: JSON.stringify(tooBig) }], structuredContent: tooBig },
+    "list_geo_personas",
+    false,
+  );
+  assert.equal(refused.isError, true);
+  assert.match(refused.content[0].text, /pass cursor 1/);
+
+  const trigger = (id, repositoryIds) => ({
+    ...sample(API_RESPONSE_SCHEMAS.listEventTriggers.properties.eventTriggers.items, "x"),
+    id,
+    targets: { repositoryIds },
+  });
+  const eventTriggers = [trigger("t1", ["r1"]), trigger("t2", ["r2", "r3"])];
+  const repositoryMap = Object.fromEntries(
+    Array.from({ length: 3000 }, (_, index) => [`r${index}`, `owner/repository-${index}`]),
+  );
+  t.mock.method(globalThis, "fetch", async () => Response.json({ organization, eventTriggers, repositoryMap }));
+  const page2 = (await call("list_event_triggers", { limit: 1, cursor: "1" })).structuredContent;
+  assert.deepEqual(page2.repositoryMap, { r2: "owner/repository-2", r3: "owner/repository-3" });
+  assert.deepEqual(
+    page2.eventTriggers.map(({ id }) => id),
+    ["t2"],
+  );
 });

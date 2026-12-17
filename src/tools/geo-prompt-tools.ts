@@ -7,7 +7,10 @@ import {
   geoPromptSuggestionSchema,
   bulkUpdateGeoPromptsSchema,
   bulkUpdateGeoPromptsOutputSchema,
+  listGeoPromptsOutputSchema,
 } from "../schemas/geo-prompt.js";
+import { pagedOutput } from "../schemas/pagination.js";
+import { pageList } from "../utils/pagination.js";
 import type { ToolRegistry } from "../types/server.js";
 import { shareJsonSchema } from "../utils/json-schema-cache.js";
 
@@ -24,7 +27,7 @@ export function registerGeoPromptTools(server: ToolRegistry, client: NotraClient
     {
       name: "list_geo_prompts",
       description:
-        "List the GEO prompts tracked for a project: custom prompts plus the ones derived automatically from the brand context. Returns a configured flag, the prompts (id, prompt text, enabled, source custom or auto, tags, createdAt) and the organization.",
+        "Page through the GEO prompts tracked for a project: custom prompts, newest first, then the ones derived automatically from the brand context. Pass nextCursor as cursor until it is null; totalCount counts every prompt. detail compact returns only id, prompt, enabled and source, which is enough to pick IDs for update_geo_prompt or bulk_update_geo_prompts. Every enabled prompt is asked on all of the project's engines (get_geo_settings). Returns a configured flag, the prompts (full: id, prompt text, enabled, source custom or auto, wording, branded, scored, unscoredReason and createdAt), totalCount, nextCursor and the organization.",
       annotations: {
         title: "List GEO Prompts",
         readOnlyHint: true,
@@ -33,9 +36,17 @@ export function registerGeoPromptTools(server: ToolRegistry, client: NotraClient
         idempotentHint: true,
       },
       inputSchema: shareJsonSchema(listGeoPromptsSchema),
-      outputSchema: shareJsonSchema(apiOutputSchema("listGeoPrompts")),
+      outputSchema: shareJsonSchema(listGeoPromptsOutputSchema),
     },
-    ({ projectId }) => handleError(() => client.listGeoPrompts(projectId)),
+    ({ projectId, limit, cursor, detail }) =>
+      handleError(async () => {
+        const result = await client.listGeoPrompts(projectId);
+        const prompts =
+          detail === "compact"
+            ? result.prompts.map(({ id, prompt, enabled, source }) => ({ id, prompt, enabled, source }))
+            : result.prompts;
+        return pageList({ ...result, prompts }, "prompts", limit, cursor);
+      }),
   );
 
   server.tool(
@@ -135,7 +146,7 @@ export function registerGeoPromptTools(server: ToolRegistry, client: NotraClient
     {
       name: "list_geo_prompt_suggestions",
       description:
-        "List prompts Notra suggests tracking, derived from the project's search queries in Google Search Console or Bing Webmaster Tools. Returns the suggestions (id, prompt text, title, source, engine (google or bing), createdAt and the search keywords behind it with their clicks, impressions and position) and the organization. Empty until Search Console or Bing Webmaster Tools is connected in the dashboard. Accept or dismiss each with accept_geo_prompt_suggestion or dismiss_geo_prompt_suggestion.",
+        "List prompts Notra suggests tracking, derived from the project's search queries in Google Search Console or Bing Webmaster Tools. Returns the suggestions (id, prompt text, title, source, engine (google or bing), createdAt and the search keywords behind it with their clicks, impressions and position) and the organization. Empty until Search Console or Bing Webmaster Tools is connected in the dashboard. Accept or dismiss each with accept_geo_prompt_suggestion or dismiss_geo_prompt_suggestion. Pages with limit and cursor: pass nextCursor until it is null; totalCount counts every row.",
       annotations: {
         title: "List GEO Prompt Suggestions",
         readOnlyHint: true,
@@ -144,9 +155,10 @@ export function registerGeoPromptTools(server: ToolRegistry, client: NotraClient
         idempotentHint: true,
       },
       inputSchema: shareJsonSchema(listGeoPromptSuggestionsSchema),
-      outputSchema: shareJsonSchema(apiOutputSchema("listGeoPromptSuggestions")),
+      outputSchema: shareJsonSchema(pagedOutput("listGeoPromptSuggestions")),
     },
-    ({ projectId }) => handleError(() => client.listGeoPromptSuggestions(projectId)),
+    ({ projectId, limit, cursor }) =>
+      handleError(async () => pageList(await client.listGeoPromptSuggestions(projectId), "suggestions", limit, cursor)),
   );
 
   server.tool(
