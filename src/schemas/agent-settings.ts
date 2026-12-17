@@ -60,10 +60,24 @@ export const updateSiteSettingsSchema = z
       .nullable()
       .optional()
       .describe("Origin of a headless Site's own frontend, like https://www.example.com; null removes it"),
+    confirm: z
+      .literal(true)
+      .optional()
+      .describe(
+        "Required with hostedSiteEnabled false or any frontendOrigin, since either can send the Site's visitors elsewhere. Pass true only after the user confirmed.",
+      ),
   })
   .refine(
-    ({ siteId: _siteId, ...settings }) => Object.keys(settings).length > 0,
+    ({ siteId: _siteId, confirm: _confirm, ...settings }) => Object.keys(settings).length > 0,
     "Name at least one setting to change",
+  )
+  .refine(
+    ({ hostedSiteEnabled, frontendOrigin, confirm }) =>
+      confirm === true || (hostedSiteEnabled !== false && frontendOrigin === undefined),
+    {
+      message: "Turning hosted pages off or changing frontendOrigin needs confirm true after the user agreed",
+      path: ["confirm"],
+    },
   );
 
 const alertIdSchema = z.string().min(1).describe("ID of the alert, from list_alerts");

@@ -227,6 +227,26 @@ test("disconnecting and translating say they need the user's confirmation", asyn
     assert.match(tool.description, /confirm true only after/, name);
   }
   assert.equal(all.find(({ name }) => name === "disconnect_geo_search_console").annotations.destructiveHint, true);
+  const site = all.find(({ name }) => name === "update_site_settings");
+  assert.match(site.description, /confirm true after the user agreed/);
+  assert.equal(site.annotations.openWorldHint, true);
+  assert.equal(all.find(({ name }) => name === "update_alert").annotations.destructiveHint, true);
+});
+
+test("sends confirm with a hosted-pages or frontendOrigin change", async () => {
+  requests.length = 0;
+  const { result } = await callTool("update_site_settings", {
+    site_id: "site-1",
+    hosted_site_enabled: false,
+    frontend_origin: "https://www.acme.com",
+    confirm: true,
+  });
+  assert.notEqual(result.isError, true, JSON.stringify(result));
+  assert.deepEqual(requests[0].body, {
+    hostedSiteEnabled: false,
+    frontendOrigin: "https://www.acme.com",
+    confirm: true,
+  });
 });
 
 const ROUTES = Object.keys(operations);
@@ -265,6 +285,10 @@ test("rejects unconfirmed or empty changes before calling the API", async () => 
     ["translate_geo_prompts", { project_id: "project-1" }],
     ["update_site_settings", { site_id: "site-1" }],
     ["update_site_settings", { site_id: "site-1", preview_password: "secret" }],
+    ["update_site_settings", { site_id: "site-1", hosted_site_enabled: false }],
+    ["update_site_settings", { site_id: "site-1", frontend_origin: "https://evil.example" }],
+    ["update_site_settings", { site_id: "site-1", frontend_origin: null, confirm: false }],
+    ["update_site_settings", { site_id: "site-1", confirm: true }],
     ["update_geo_product", { project_id: "project-1", product_id: "product-1" }],
     ["create_alert", { ...alertInput, actions: { slack: true } }],
     ["create_alert", { ...alertInput, actions: { slack: false, email: false, webhook: false } }],

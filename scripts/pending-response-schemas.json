@@ -481,7 +481,8 @@
               "type": "string"
             },
             "email": {
-              "type": "string"
+              "type": ["string", "null"],
+              "description": "null for organization API keys; only a member's credential sees emails."
             },
             "role": {
               "type": "string"
@@ -1098,8 +1099,8 @@
               "description": "The invitation's ID."
             },
             "email": {
-              "type": "string",
-              "description": "Who was invited."
+              "type": ["string", "null"],
+              "description": "Who was invited. null for organization API keys; only a member's credential (OAuth or an account API key) sees emails."
             },
             "role": {
               "type": ["string", "null"],
@@ -1189,8 +1190,8 @@
               "description": "The member's name."
             },
             "email": {
-              "type": "string",
-              "description": "The member's email address."
+              "type": ["string", "null"],
+              "description": "The member's email address. null for organization API keys; only a member's credential (OAuth or an account API key) sees emails."
             },
             "image": {
               "type": ["string", "null"],

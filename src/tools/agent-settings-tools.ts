@@ -37,8 +37,8 @@ export function registerSiteSettingsTools(server: ToolRegistry, client: NotraCli
   server.tool(
     {
       name: "update_site_settings",
-      description: `Change only the given settings of a Notra Site: name, repository, production branch, root directory, previews, preview comments and visibility, branding, analytics, headless mode (headlessEnabled, hostedSiteEnabled, frontendOrigin). Read current values with get_site first and confirm the change with the user: a new repository or branch rebuilds the Site, and turning off hosted pages sends visitors to frontendOrigin. Preview passwords, domains and content keys stay in the dashboard. Only workspace owners and admins can change settings, through OAuth or an account API key. Returns the saved Site and rebuilding, true when a build started. Requires sites.write.`,
-      annotations: { title: "Update Site Settings", ...REMOVE },
+      description: `Change only the given settings of a Notra Site: name, repository, production branch, root directory, previews, preview comments and visibility, branding, analytics, headless mode (headlessEnabled, hostedSiteEnabled, frontendOrigin). Read current values with get_site first and confirm the change with the user: a new repository or branch rebuilds the Site, and turning off hosted pages sends visitors to frontendOrigin, so hostedSiteEnabled false or a frontendOrigin needs confirm true after the user agreed. Preview passwords, domains and content keys stay in the dashboard. Only workspace owners and admins can change settings, through OAuth or an account API key. Returns the saved Site and rebuilding, true when a build started. Requires sites.write.`,
+      annotations: { title: "Update Site Settings", ...REMOVE, openWorldHint: true },
       inputSchema: shareJsonSchema(updateSiteSettingsSchema),
       outputSchema: shareJsonSchema(apiOutputSchema("updateSiteSettings")),
     },
@@ -52,7 +52,7 @@ export function registerWorkspaceSettingsTools(server: ToolRegistry, client: Not
     {
       name: "list_members",
       description:
-        "List the workspace's members with their name, email, role, projectAccess (all, or restricted to projectGrants) and when they joined. Read-only: inviting, changing roles and removing members stay in the dashboard. Requires members.read.",
+        "List the workspace's members with their name, email (null for organization API keys), role, projectAccess (all, or restricted to projectGrants) and when they joined. Read-only: inviting, changing roles and removing members stay in the dashboard. Requires members.read.",
       annotations: { title: "List Members", ...READ },
       inputSchema: shareJsonSchema(emptyInputSchema),
       outputSchema: shareJsonSchema(apiOutputSchema("listMembers")),
@@ -64,7 +64,7 @@ export function registerWorkspaceSettingsTools(server: ToolRegistry, client: Not
     {
       name: "list_invitations",
       description:
-        "List the workspace's pending invitations with the email, role, state and expiry. Read-only: sending, resending and revoking invitations stay in the dashboard. Requires members.read.",
+        "List the workspace's pending invitations with the email (null for organization API keys), role, state and expiry. Read-only: sending, resending and revoking invitations stay in the dashboard. Requires members.read.",
       annotations: { title: "List Invitations", ...READ, openWorldHint: true },
       inputSchema: shareJsonSchema(emptyInputSchema),
       outputSchema: shareJsonSchema(apiOutputSchema("listInvitations")),
@@ -111,7 +111,7 @@ export function registerWorkspaceSettingsTools(server: ToolRegistry, client: Not
     {
       name: "update_alert",
       description: `Replace an alert's name, source, actions and enabled state, like saving the dashboard form. Read it from list_alerts first and send name, source and actions; omitted emailRecipients and enabled keep their saved values. Set enabled false to pause it. ${MEMBER_WRITE} Requires alerts.write.`,
-      annotations: { title: "Update Alert", ...WRITE },
+      annotations: { title: "Update Alert", ...WRITE, destructiveHint: true },
       inputSchema: shareJsonSchema(updateAlertSchema),
       outputSchema: shareJsonSchema(apiOutputSchema("updateAlert")),
     },
@@ -307,7 +307,7 @@ export function registerSearchEngineActionTools(server: ToolRegistry, client: No
     {
       name: "disconnect_geo_search_console",
       description:
-        "Disconnect Google Search Console for the whole workspace: removes the stored tokens, every project's property and the pending suggestions from Google. Reconnecting needs a person in the dashboard, so pass confirm true only after the user explicitly agreed. Requires search-engines.write.",
+        "Disconnect Google Search Console for the whole workspace: removes the stored tokens, every project's property and the pending suggestions from Google. Reconnecting needs a person in the dashboard, so pass confirm true only after the user explicitly agreed. Needs a member's credential (OAuth or an account API key); organization keys get a 403. Requires search-engines.write.",
       annotations: { title: "Disconnect Search Console", ...REMOVE, openWorldHint: true },
       inputSchema: shareJsonSchema(disconnectSearchEngineSchema),
       outputSchema: shareJsonSchema(apiOutputSchema("disconnectGeoSearchConsole")),
@@ -352,7 +352,7 @@ export function registerSearchEngineActionTools(server: ToolRegistry, client: No
     {
       name: "disconnect_geo_bing_webmaster",
       description:
-        "Disconnect Bing Webmaster Tools for the whole workspace: removes the stored tokens, the selected sites and the pending suggestions from Bing. Reconnecting needs a person in the dashboard, so pass confirm true only after the user explicitly agreed. Requires search-engines.write.",
+        "Disconnect Bing Webmaster Tools for the whole workspace: removes the stored tokens, the selected sites and the pending suggestions from Bing. Reconnecting needs a person in the dashboard, so pass confirm true only after the user explicitly agreed. Needs a member's credential (OAuth or an account API key); organization keys get a 403. Requires search-engines.write.",
       annotations: { title: "Disconnect Bing Webmaster Tools", ...REMOVE, openWorldHint: true },
       inputSchema: shareJsonSchema(disconnectSearchEngineSchema),
       outputSchema: shareJsonSchema(apiOutputSchema("disconnectGeoBingWebmaster")),

@@ -15057,7 +15057,10 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
           properties: {
             userId: { type: "string" },
             name: { type: "string" },
-            email: { type: "string" },
+            email: {
+              type: ["string", "null"],
+              description: "null for organization API keys; only a member's credential sees emails.",
+            },
             role: { type: "string" },
           },
           required: ["userId", "name", "email", "role"],
@@ -20698,7 +20701,11 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
           type: "object",
           properties: {
             id: { type: "string", description: "The invitation's ID." },
-            email: { type: "string", description: "Who was invited." },
+            email: {
+              type: ["string", "null"],
+              description:
+                "Who was invited. null for organization API keys; only a member's credential (OAuth or an account API key) sees emails.",
+            },
             role: { type: ["string", "null"], description: "Role they get on accepting." },
             expiresAt: { type: "string", description: "ISO 8601 timestamp." },
             createdAt: { type: "string", description: "ISO 8601 timestamp." },
@@ -20763,7 +20770,11 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
               description: "The member's user ID. Use it to assign Shelf Space pages or to email alerts to them.",
             },
             name: { type: "string", description: "The member's name." },
-            email: { type: "string", description: "The member's email address." },
+            email: {
+              type: ["string", "null"],
+              description:
+                "The member's email address. null for organization API keys; only a member's credential (OAuth or an account API key) sees emails.",
+            },
             image: { type: ["string", "null"], description: "URL of the member's profile picture, if any." },
             role: { type: "string", description: "owner, admin or member." },
             projectAccess: {
