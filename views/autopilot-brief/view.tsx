@@ -10,6 +10,7 @@ type Item = {
   status: string;
   state: string;
   action: Action | null;
+  destinationNotice?: string;
 };
 
 type Output = {
@@ -66,10 +67,17 @@ function ItemRow({ item }: { item: Item }) {
           <span className="text-muted-foreground text-xs">{KINDS[item.kind] ?? item.kind}</span>
           <Pill tone={state.tone}>{state.label}</Pill>
         </div>
+        {item.destinationNotice ? <p className="mt-1.5 text-xs text-[var(--warn)]">{item.destinationNotice}</p> : null}
       </div>
       {item.action ? (
-        <FollowUp prompt={`Approve the Autopilot item "${item.title}" (${item.id}) with action ${item.action}.`}>
-          {ACTIONS[item.action]}
+        <FollowUp
+          prompt={
+            item.destinationNotice
+              ? `Help me choose a blog destination for the Autopilot item "${item.title}" (${item.id}) before approving it.`
+              : `Approve the Autopilot item "${item.title}" (${item.id}) with action ${item.action}.`
+          }
+        >
+          {item.destinationNotice ? "Choose blog" : ACTIONS[item.action]}
         </FollowUp>
       ) : null}
     </li>
