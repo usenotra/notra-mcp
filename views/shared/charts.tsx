@@ -103,7 +103,8 @@ export function TimeChart({
 }) {
   const [ownHidden, setHidden] = useState<Set<string>>(new Set());
   const hidden = hiddenKeys ?? ownHidden;
-  const [hover, setHover] = useState<number | null>(null);
+  const [hoverIndex, setHover] = useState<number | null>(null);
+  const hover = hoverIndex !== null && hoverIndex < days.length ? hoverIndex : null;
   const { ref, width: WIDTH } = useWidth();
   const visible = series.filter((item) => !hidden.has(item.key));
   const innerWidth = WIDTH - PAD.left - PAD.right;

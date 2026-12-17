@@ -97,8 +97,8 @@ export default function AutopilotBrief() {
     >
       {(output) => {
         const brief = output.brief!;
-        const waiting = brief.items.filter((item) => item.action !== null);
-        const rest = brief.items.filter((item) => item.action === null);
+        const waiting = brief.items.filter((item) => item.action !== null || item.destinationNotice);
+        const rest = brief.items.filter((item) => !waiting.includes(item));
         const done = brief.items.filter((item) => item.state === "published" || item.state === "verified").length;
         return (
           <>
