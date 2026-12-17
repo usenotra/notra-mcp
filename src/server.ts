@@ -1,4 +1,5 @@
 import "zod/compile";
+import { randomUUID } from "node:crypto";
 import type { HonoRequest } from "hono";
 import { MCPServer, registerSkills, registerViews } from "mcp-use";
 import type { OAuthAuthInfo } from "mcp-use/oauth";
@@ -58,7 +59,13 @@ import { instrumentMcpUsage } from "./utils/mcp-usage.js";
 import { getOAuthConfig } from "./utils/oauth-config.js";
 import { createOAuthProvider } from "./utils/oauth-provider.js";
 import { selectRequestOrganization } from "./utils/organization.js";
-import { getOrganizationScope, getRequestAuth, getRequestToolsets, runInRequestScope } from "./utils/request-scope.js";
+import {
+  getMcpClient,
+  getOrganizationScope,
+  getRequestAuth,
+  getRequestToolsets,
+  runInRequestScope,
+} from "./utils/request-scope.js";
 import { readSkillsSnapshot } from "./utils/skills-snapshot.js";
 import { primeToolSchemas } from "./utils/tool-schema-snapshot.js";
 import { skillsHttpMiddleware } from "./utils/skills-http.js";
@@ -276,6 +283,7 @@ export function createServer(options: CreateServerOptions = {}): NotraMcpServer 
     }
     const result = await runInRequestScope(
       {
+        mcpCall: { tool: ctx.params.name, callId: randomUUID(), client: getMcpClient() },
         auth: requestAuth(ctx.auth, ctx.req?.raw.headers),
         signal: ctx.req?.raw.signal,
         isToolVisible: (name) => toolOwners.has(name) && isVisible(name, enabled),

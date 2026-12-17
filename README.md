@@ -200,6 +200,8 @@ NOTRA_GEO_TOKEN=your-geo-token
 
 Without a token, tracking is disabled. OAuth calls are attributed to the WorkOS `user_id`; API-key calls carry no user. Unknown tool names are recorded as `unknown`. Tool arguments and results are never sent. Delivery is batched, asynchronous and best-effort: a failed delivery logs a credential-free warning without failing the tool call.
 
+Every Notra API request a tool call makes also sends `X-Notra-Mcp-Tool` (the tool name), `X-Notra-Mcp-Call-Id` (a random id per call) and, when the client named itself, `X-Notra-Mcp-Client` and `X-Notra-Mcp-Client-Version`. The API records them with the workspace and API key it verified, so Notra can count calls per workspace and key. Like the analytics events, they never carry tool arguments or results. Stdio servers send them too; an API that doesn't read them ignores them.
+
 ## Toolsets
 
 All toolsets are exposed by default. The [Autopilot outreach tools](#autopilot) require an opt-in. Start with `core` for the smallest general-purpose catalog. Pick toolsets with `NOTRA_MCP_TOOLSETS` (stdio and HTTP) or the `toolsets` query parameter on the remote endpoint:

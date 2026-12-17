@@ -272,6 +272,7 @@ import {
   InvalidWorkspaceSelectionError,
   isInvalidSelectionError,
 } from "./utils/organization.js";
+import { mcpCallHeaders } from "./utils/mcp-call-headers.js";
 import { createRequestSignal } from "./utils/request-scope.js";
 
 /** A failed response as an error, retryable when it names a Retry-After delay. */
@@ -316,6 +317,7 @@ function asCancellationError(error: unknown): Error | undefined {
 
 function requestHeaders(auth: AuthContext, accept: string, withoutOrganization = false): Record<string, string> {
   const headers: Record<string, string> = {
+    ...mcpCallHeaders(),
     Authorization: `Bearer ${auth.token}`,
     Accept: accept,
   };

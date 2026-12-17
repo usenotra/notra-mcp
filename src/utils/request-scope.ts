@@ -1,6 +1,6 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import type { AuthContext } from "../types/auth.js";
-import type { RequestScope } from "../types/request.js";
+import type { McpCallScope, McpClientInfo, RequestScope } from "../types/request.js";
 
 const requestScope = new AsyncLocalStorage<RequestScope>();
 
@@ -30,6 +30,14 @@ export async function runInRequestScope<T>(values: RequestScope, fn: () => T | P
 
 export function getRequestSignal(): AbortSignal | undefined {
   return requestScope.getStore()?.signal;
+}
+
+export function getMcpCall(): McpCallScope | undefined {
+  return requestScope.getStore()?.mcpCall;
+}
+
+export function getMcpClient(): McpClientInfo | undefined {
+  return requestScope.getStore()?.mcpClient;
 }
 
 export function getOrganizationScope(): string | undefined {

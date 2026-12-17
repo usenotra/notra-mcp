@@ -13,6 +13,7 @@ const RESOURCE = "https://notra-mcp.example/mcp";
 const IDLE_MS = 30 * 60 * 1000;
 const NOW = Date.UTC(2026, 10, 22, 14, 0);
 const ingested = [];
+const apiRequests = [];
 const realFetch = globalThis.fetch;
 let signingKey;
 let upstream;
@@ -66,6 +67,7 @@ before(async () => {
   };
 
   upstream = createHttpServer((req, res) => {
+    apiRequests.push({ url: req.url, headers: req.headers });
     if (req.method === "GET" && req.url === "/v1/me/workspaces") return res.writeHead(200).end("{}");
     res.writeHead(404, { "Content-Type": "application/json" }).end(JSON.stringify({ error: "Not found" }));
   }).listen(0, "127.0.0.1");
@@ -257,6 +259,48 @@ test("remembers the client across an idle gap and lets a newer name replace it",
   const renamed = resolve(apiKey(), headers(), NOW + IDLE_MS + 2, { name: "modern", version: "2.0.0" });
   assert.equal(renamed.client.name, "modern");
   assert.equal(resolve(apiKey("another-account-key"), headers(), NOW).client, undefined);
+});
+
+test("tells the API which tool call and client each request runs for, without the arguments", async () => {
+  const app = await initializeApp();
+  const requestHeaders = headers({ agent: "legacy-client/1.0.0", token: "call-headers-key" });
+
+  await initialize(app, requestHeaders);
+  apiRequests.length = 0;
+  await rpc("tools/call", { name: "whoami", arguments: { note: "private" } }, requestHeaders);
+  await rpc("tools/call", { name: "whoami", arguments: {} }, requestHeaders);
+  await rpc(
+    "tools/call",
+    {
+      name: "whoami",
+      arguments: {},
+      _meta: { "io.modelcontextprotocol/clientInfo": { name: "Caf\u00e9\nAgent", version: "2.0" } },
+    },
+    headers({ token: "other-key" }),
+  );
+  await rpc("tools/list", undefined, requestHeaders);
+
+  const calls = apiRequests.map(({ headers }) => headers).filter((call) => call["x-notra-mcp-tool"]);
+  assert.equal(calls.length, 3);
+  // The key check for tools/list runs outside a tool call.
+  assert.ok(apiRequests.length > calls.length);
+  assert.deepEqual(
+    calls.map((call) => [call["x-notra-mcp-tool"], call["x-notra-mcp-client"], call["x-notra-mcp-client-version"]]),
+    [
+      ["whoami", "legacy", "1.0.0"],
+      ["whoami", "legacy", "1.0.0"],
+      ["whoami", "Caf??Agent", "2.0"],
+    ],
+  );
+  const callIds = calls.map((call) => call["x-notra-mcp-call-id"]);
+  assert.ok(callIds.every((id) => /^[0-9a-f-]{36}$/.test(id)));
+  assert.equal(new Set(callIds).size, 3);
+  assert.ok(!JSON.stringify(apiRequests).includes("private"));
+});
+
+test("sends no tool call headers outside a tool call", async () => {
+  const { mcpCallHeaders } = await import("../build/utils/mcp-call-headers.js");
+  assert.deepEqual(mcpCallHeaders(), {});
 });
 
 test("reports resource reads", async () => {

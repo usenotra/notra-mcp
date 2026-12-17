@@ -16,8 +16,20 @@ export interface RequestOptions<
   withoutOrganization?: boolean;
 }
 
+export type McpClientInfo = { name?: string; version?: string };
+
+/** The MCP tool call a Notra API request runs for, sent to the API as usage metadata. */
+export type McpCallScope = {
+  tool: string;
+  callId: string;
+  client?: McpClientInfo;
+};
+
 export type RequestScope = {
   toolsets?: ReadonlySet<Toolset>;
+  mcpCall?: McpCallScope;
+  /** The MCP client that sent the request, as the usage tracker resolved it. */
+  mcpClient?: McpClientInfo;
   isToolVisible?: (name: string) => boolean;
   signal?: AbortSignal;
   auth?: AuthContext;

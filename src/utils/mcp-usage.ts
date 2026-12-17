@@ -6,6 +6,7 @@ import type { AuthContext } from "../types/auth.js";
 import type { NotraMcpServer } from "../types/server.js";
 import { authenticateBearerToken, parseBearerToken } from "./auth.js";
 import { getOAuthConfig } from "./oauth-config.js";
+import { runInRequestScope } from "./request-scope.js";
 import { createUsageSessions } from "./usage-session.js";
 
 const CLIENT_INFO_META_KEY = "io.modelcontextprotocol/clientInfo";
@@ -99,7 +100,7 @@ async function track<T>(
     { authInfo: request.authInfo },
   );
   try {
-    const value = await run();
+    const value = await runInRequestScope({ mcpClient: client }, run);
     await transport.send({ jsonrpc: "2.0", id: 0, result: toResult(value) });
     return value;
   } catch (error) {
