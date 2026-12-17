@@ -129,6 +129,7 @@ const TOOLSETS = {
 };
 
 const requests = [];
+const overrides = new Map();
 let upstream;
 let server;
 let url;
@@ -146,7 +147,7 @@ before(async () => {
       body: body ? JSON.parse(body) : undefined,
     });
     const operation = operations[route];
-    const data = operation && sample(API_RESPONSE_SCHEMAS[operation]);
+    const data = overrides.get(route) ?? (operation && sample(API_RESPONSE_SCHEMAS[operation]));
     res
       .writeHead(data ? 200 : 404, { "Content-Type": "application/json" })
       .end(JSON.stringify(data ?? { error: "Not found" }));
@@ -228,16 +229,31 @@ test("disconnecting and translating say they need the user's confirmation", asyn
   assert.equal(all.find(({ name }) => name === "disconnect_geo_search_console").annotations.destructiveHint, true);
 });
 
+const ROUTES = Object.keys(operations);
+
 test("forwards each tool to its API route with the selected workspace", async () => {
-  for (const [name, args, body] of calls) {
+  assert.equal(calls.length, ROUTES.length);
+  for (const [index, [name, args, body]] of calls.entries()) {
     requests.length = 0;
     const { result } = await callTool(name, args);
     assert.notEqual(result.isError, true, `${name}: ${JSON.stringify(result)}`);
     assert.equal(requests.length, 1, name);
     const [request] = requests;
-    assert.ok(operations[request.route], `${name} called ${request.route}`);
+    assert.equal(request.route, ROUTES[index], name);
     assert.equal(request.workspace, workspace, name);
     assert.deepEqual(request.body, body, name);
+  }
+});
+
+test("turning Google data off returns a null sync", async () => {
+  const response = { ...sample(API_RESPONSE_SCHEMAS.setGeoSearchConsoleData), enabled: false, sync: null };
+  overrides.set(`PUT ${geo}/search-console/data`, response);
+  try {
+    const { result } = await callTool("set_geo_search_console_data", { project_id: "project-1", enabled: false });
+    assert.notEqual(result.isError, true, JSON.stringify(result));
+    assert.equal(result.structuredContent.sync, null);
+  } finally {
+    overrides.clear();
   }
 });
 
@@ -251,6 +267,7 @@ test("rejects unconfirmed or empty changes before calling the API", async () => 
     ["update_site_settings", { site_id: "site-1", preview_password: "secret" }],
     ["update_geo_product", { project_id: "project-1", product_id: "product-1" }],
     ["create_alert", { ...alertInput, actions: { slack: true } }],
+    ["create_alert", { ...alertInput, actions: { slack: false, email: false, webhook: false } }],
   ]) {
     const { result, error } = await callTool(name, args);
     assert.ok(error || result.isError, `${name} ${JSON.stringify(args)}`);

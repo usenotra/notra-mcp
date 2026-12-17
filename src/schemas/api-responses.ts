@@ -24738,7 +24738,7 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
         type: "string",
         enum: ["started"],
         description:
-          "Connecting the site runs in the background. Read GET /v1/projects/{projectId}/geo/bing-webmaster until siteUrl is set and lastSyncedAt appears.",
+          "Connecting the site runs in the background. Read GET /v1/projects/{projectId}/geo/bing-webmaster until siteUrl is the site you picked and lastSyncedAt is newer than this request. If siteUrl still shows the previous site after a few minutes, the connection failed; the Bing Webmaster Tools page in the dashboard shows why.",
       },
       organization: {
         type: "object",
@@ -25148,7 +25148,7 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
     properties: {
       enabled: { type: "boolean", description: "Whether GEO now uses this project's Google Search data." },
       sync: {
-        allOf: [
+        anyOf: [
           {
             type: "object",
             properties: {
@@ -25164,12 +25164,10 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
             },
             required: ["status"],
           },
-          {
-            type: ["object", "null"],
-            description:
-              "The sync that ran after turning the data on. Null when turning it off, when no property is picked yet, or when the sync budget is used up; the daily sync picks it up then.",
-          },
+          { type: "null" },
         ],
+        description:
+          "The sync that ran after turning the data on. Null when turning it off, when no property is picked yet, or when the sync budget is used up; the daily sync picks it up then.",
       },
       organization: {
         type: "object",

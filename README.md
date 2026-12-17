@@ -667,7 +667,7 @@ Page views and outbound link clicks from the notra.js script, plus history impor
 
 Use `list_geo_content_gaps` for search gaps from Google and Bing. `engine` identifies the source; older rows without it are Google. To send one page to Autopilot for a refresh, open the workspace's **Search Console** page in the dashboard and select the project. `run_autopilot` does not target an individual page.
 
-Queries from Google Search Console and Bing Webmaster Tools, plus Google AI Overview performance. Connecting an account stays in the dashboard; when nothing is connected, the write tools return the dashboard link to connect it. Picking the property, syncing and disconnecting need `search-engines.write`. Disconnecting affects the whole workspace, so both disconnect tools need `confirm: true` after the user agreed.
+Queries from Google Search Console and Bing Webmaster Tools, plus Google AI Overview performance. Connecting an account stays in the dashboard; when nothing is connected, the write tools return the dashboard link to connect it. Picking the property, syncing and disconnecting need `search-engines.write`. Disconnecting affects the whole workspace, so both disconnect tools need `confirm: true` after the user agreed. Turning Google data off with `set_geo_search_console_data` drops the project's pending Search Console suggestions and keywords, so confirm that with the user first.
 
 | Tool                                      | Description                                                                                                                        |
 | ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |

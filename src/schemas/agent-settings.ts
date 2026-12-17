@@ -98,6 +98,7 @@ export const configureAlertSchema = z.strictObject({
     .describe("What the alert watches"),
   actions: z
     .strictObject({ slack: z.boolean(), email: z.boolean(), webhook: z.boolean() })
+    .refine(({ slack, email, webhook }) => slack || email || webhook, "Turn on at least one of slack, email or webhook")
     .describe("Where it goes; turn on at least one. Check list_alert_destinations first."),
   emailRecipients: z
     .array(z.string().min(1))
