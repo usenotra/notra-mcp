@@ -26,6 +26,8 @@ import { handleError } from "../utils/mcp.js";
 import { waitForPostPreview } from "../utils/post-preview.js";
 import { waitForSitePublication } from "../utils/site-publication.js";
 import { apiObjectOutputSchema, apiOutputSchema } from "../utils/output-schema.js";
+import { pagedOutput } from "../schemas/pagination.js";
+import { pageList } from "../utils/pagination.js";
 
 const STAGED =
   "The change is saved to the site's blog.json as an unpublished Design change, the same draft the dashboard's Design tab shows, and is not live until publish_site_design or the dashboard publishes it.";
@@ -42,7 +44,7 @@ export function registerSiteTools(server: ToolRegistry, client: NotraClient) {
     {
       name: "list_sites",
       description:
-        "List the workspace's Notra Sites with their URL, whether they are live and their blog mount. Only sites with a blogMount have authors; pass a site's id to the other site tools.",
+        "List the workspace's Notra Sites with their URL, whether they are live and their blog mount. Only sites with a blogMount have authors; pass a site's id to the other site tools. Pages with limit and cursor: pass nextCursor until it is null; totalCount counts every row.",
       annotations: {
         title: "List Sites",
         readOnlyHint: true,
@@ -51,9 +53,9 @@ export function registerSiteTools(server: ToolRegistry, client: NotraClient) {
         idempotentHint: true,
       },
       inputSchema: shareJsonSchema(listSitesSchema),
-      outputSchema: shareJsonSchema(apiOutputSchema("listSites")),
+      outputSchema: shareJsonSchema(pagedOutput("listSites")),
     },
-    () => handleError(() => client.listSites()),
+    ({ limit, cursor }) => handleError(async () => pageList(await client.listSites(), "sites", limit, cursor)),
   );
 
   server.tool(

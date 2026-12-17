@@ -13,6 +13,10 @@ function summary(name: string, data: object) {
   return `${name}: ${counts.join(", ") || "completed"}. See structuredContent.`;
 }
 
+function fits(result: McpMiddlewareResult<"tools/call">) {
+  return Buffer.byteLength(JSON.stringify(result)) <= TOOL_RESULT_BYTES;
+}
+
 export function formatToolResult(
   result: McpMiddlewareResult<"tools/call">,
   name: string,
@@ -23,10 +27,14 @@ export function formatToolResult(
     shortText && result.structuredContent && typeof result.structuredContent === "object" && !result.isError
       ? { ...result, content: [{ type: "text" as const, text: summary(name, result.structuredContent) }] }
       : result;
-  if (Buffer.byteLength(JSON.stringify(output)) <= TOOL_RESULT_BYTES) return output;
+  if (fits(output)) return output;
+  const data = result.structuredContent as Record<string, unknown> | undefined;
+  if (!shortText && !isWrite && !result.isError && data && typeof data === "object") {
+    const structuredOnly = { ...result, content: [{ type: "text" as const, text: summary(name, data) }] };
+    if (fits(structuredOnly)) return structuredOnly;
+  }
 
   if (isWrite && !result.isError && result.resultType !== "input_required") {
-    const data = result.structuredContent as Record<string, unknown> | undefined;
     const record = (data?.post ?? data?.skill ?? data?.brief ?? data?.job ?? data) as
       Record<string, unknown> | undefined;
     const id =
@@ -58,12 +66,16 @@ export function formatToolResult(
           ? "limit or days"
           : "a smaller limit, fewer days or more specific filters";
   const status = result.isError ? "Error details truncated" : "Tool completed, but the response was truncated";
+  const skip =
+    !result.isError && typeof data?.nextCursor === "string"
+      ? ` To skip this page, pass cursor ${data.nextCursor}.`
+      : "";
   return {
     isError: true,
     content: [
       {
         type: "text",
-        text: `${status} (${TOOL_RESULT_BYTES / 1024} KiB cap). For reads, narrow with ${narrow}. For writes, verify the result before retrying.`,
+        text: `${status} (${TOOL_RESULT_BYTES / 1024} KiB cap). For reads, narrow with ${narrow}. For writes, verify the result before retrying.${skip}`,
       },
     ],
   };

@@ -1,5 +1,5 @@
 import * as z from "zod";
-import { pageInput } from "./pagination.js";
+import { listPageInput, pageInput } from "./pagination.js";
 import { visibilityEnginesSchema } from "./geo-visibility.js";
 import { GEO_SENTIMENT_LABELS } from "../constants/geo.js";
 import { apiObjectOutputSchema, apiResponsePropertySchema } from "../utils/output-schema.js";
@@ -14,7 +14,7 @@ export const getGeoSnapshotSchema = z.object({
 
 export const getGeoChangesSchema = z.object({ projectId: projectIdSchema });
 
-export const listGeoWhatsNextSchema = z.object({ projectId: projectIdSchema });
+export const listGeoWhatsNextSchema = z.object({ projectId: projectIdSchema, ...listPageInput });
 
 export const getGeoPromptHistorySchema = z.object({
   projectId: projectIdSchema,

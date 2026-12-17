@@ -16,13 +16,15 @@ import { summarizeCompetitorDelete, summarizeCompetitorUpsert } from "../utils/g
 import { toImportSource } from "../utils/import-source.js";
 import { handleError } from "../utils/mcp.js";
 import { apiOutputSchema } from "../utils/output-schema.js";
+import { pagedOutput } from "../schemas/pagination.js";
+import { pageList } from "../utils/pagination.js";
 
 export function registerGeoCompetitorTools(server: ToolRegistry, client: NotraClient) {
   server.tool(
     {
       name: "list_geo_competitors",
       description:
-        "List the competitors tracked for a project's GEO share-of-voice reporting. Returns each competitor's ID, name, domain, synonyms that count as mentions, kind (direct or indirect) and chart color, plus the organization.",
+        "List the competitors tracked for a project's GEO share-of-voice reporting. Returns each competitor's ID, name, domain, synonyms that count as mentions, kind (direct or indirect) and chart color, plus the organization. Pages with limit and cursor: pass nextCursor until it is null; totalCount counts every row.",
       annotations: {
         title: "List GEO Competitors",
         readOnlyHint: true,
@@ -31,9 +33,10 @@ export function registerGeoCompetitorTools(server: ToolRegistry, client: NotraCl
         idempotentHint: true,
       },
       inputSchema: shareJsonSchema(listGeoCompetitorsSchema),
-      outputSchema: shareJsonSchema(apiOutputSchema("listGeoCompetitors")),
+      outputSchema: shareJsonSchema(pagedOutput("listGeoCompetitors")),
     },
-    ({ projectId }) => handleError(() => client.listGeoCompetitors(projectId)),
+    ({ projectId, limit, cursor }) =>
+      handleError(async () => pageList(await client.listGeoCompetitors(projectId), "competitors", limit, cursor)),
   );
 
   server.tool(

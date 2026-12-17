@@ -5,6 +5,7 @@ import {
   EVENT_TRIGGER_PUBLISH_DESTINATION_VALUES,
   EVENT_TRIGGER_SOURCE_TYPE_VALUES,
 } from "../constants/event-trigger.js";
+import { listPageInput } from "./pagination.js";
 
 const triggerIdSchema = z.string().min(1).describe("ID of the event trigger, from list_event_triggers");
 
@@ -79,6 +80,7 @@ export const listEventTriggersSchema = z.object({
     .describe(
       "Only return triggers that listen to these GitHub integration IDs, from the github array of list_integrations. Omit to list all triggers.",
     ),
+  ...listPageInput,
 });
 
 export const getEventTriggerSchema = z.object({ triggerId: triggerIdSchema });
