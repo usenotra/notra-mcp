@@ -218,12 +218,12 @@ Measured on December 17, 2026 with the local HTTP server, no workspace pinned, a
 
 | Toolsets    | Tools |   Bytes |  Tokens |
 | ----------- | ----: | ------: | ------: |
-| All         |   241 | 448,895 | 103,476 |
+| All         |   241 | 449,443 | 103,586 |
 | `core`      |    14 |  32,537 |   7,409 |
-| `geo`       |   135 | 240,049 |  55,911 |
-| `content`   |    79 | 153,670 |  34,869 |
+| `geo`       |   135 | 240,225 |  55,951 |
+| `content`   |    79 | 153,977 |  34,927 |
 | `autopilot` |    29 |  54,302 |  12,528 |
-| `settings`  |    14 |  20,250 |   4,403 |
+| `settings`  |    14 |  20,315 |   4,415 |
 
 ```bash
 NOTRA_MCP_TOOLSETS=autopilot npx -y @usenotra/mcp
