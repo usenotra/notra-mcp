@@ -57,6 +57,7 @@ export type ApiOperationId =
   | "getAutopilotBrief"
   | "getAutopilotFinding"
   | "getAutopilotRun"
+  | "getAutopilotSettings"
   | "getAutopilotStatus"
   | "getBrandIdentity"
   | "getBrandIdentityGeneration"
@@ -3520,6 +3521,182 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
       },
     },
     required: ["run", "events"],
+  },
+  getAutopilotSettings: {
+    type: "object",
+    properties: {
+      projectId: { type: "string" },
+      canManage: { type: "boolean" },
+      canResetOnboarding: { type: "boolean" },
+      outreachAvailable: { type: "boolean" },
+      settings: {
+        type: ["object", "null"],
+        properties: {
+          enabled: { type: "boolean" },
+          dailyBrief: { type: "boolean" },
+          briefHour: { type: "integer" },
+          timezone: { type: "string" },
+          jobs: { type: "object", additionalProperties: { type: "boolean" } },
+          repository: { type: ["string", "null"] },
+          slackChannelName: { type: ["string", "null"] },
+          reviewers: { type: "array", items: { type: "string" } },
+          lastRunAt: { type: ["string", "null"], format: "date-time" },
+          repositoryBranch: { type: ["string", "null"] },
+          contentPath: {
+            type: ["string", "null"],
+            description: "Folder new posts go into; null lets Autopilot find it",
+          },
+          approvals: {
+            type: "object",
+            properties: {
+              posts: { type: "string", enum: ["ask", "auto"], description: "New posts" },
+              updates: { type: "string", enum: ["ask", "auto"], description: "Updates to existing pages" },
+              fixes: { type: "string", enum: ["ask", "auto"], description: "Technical fixes" },
+            },
+            required: ["posts", "updates", "fixes"],
+          },
+          stalePullRequestDays: {
+            type: ["integer", "null"],
+            description: "Days before an untouched draft closes; null never",
+          },
+          maxOpenPullRequests: { type: "integer" },
+          draftEmails: { type: "string", enum: ["without_slack", "always"] },
+          slackBriefStyle: {
+            type: "string",
+            enum: ["daily", "single"],
+            description: "daily: a new Slack message each day. single: one message edited each day",
+          },
+          slackBriefMentions: {
+            type: "array",
+            items: { type: "string" },
+            description:
+              "Who the brief mentions when something needs a decision: here, channel, Slack member or user group ids",
+          },
+          releaseFilters: {
+            type: "object",
+            properties: {
+              excludedAuthors: { type: "array", items: { type: "string" } },
+              paths: { type: "object", additionalProperties: { type: "array", items: { type: "string" } } },
+              repositories: { type: "array", items: { type: "string" } },
+            },
+            required: ["excludedAuthors", "paths", "repositories"],
+          },
+          projectId: { type: ["string", "null"] },
+          siteId: { type: ["string", "null"] },
+          onboarded: { type: "boolean" },
+          slackIntegrationId: { type: ["string", "null"] },
+          slackChannelId: { type: ["string", "null"] },
+          slackDirectMessage: { type: "boolean" },
+        },
+        required: [
+          "enabled",
+          "dailyBrief",
+          "briefHour",
+          "timezone",
+          "jobs",
+          "repository",
+          "slackChannelName",
+          "reviewers",
+          "lastRunAt",
+          "onboarded",
+          "slackIntegrationId",
+          "slackChannelId",
+          "slackDirectMessage",
+        ],
+      },
+      schedule: {
+        type: "object",
+        properties: {
+          timezones: { type: "array", items: { type: "string" } },
+          briefHours: { type: "array", items: { type: "integer" } },
+        },
+        required: ["timezones", "briefHours"],
+      },
+      slack: {
+        type: "object",
+        properties: {
+          integrations: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: { id: { type: "string" }, name: { type: "string" } },
+              required: ["id", "name"],
+            },
+          },
+          integrationId: { type: ["string", "null"] },
+          channels: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: { id: { type: "string" }, name: { type: "string" } },
+              required: ["id", "name"],
+            },
+          },
+          directMessage: {
+            type: ["string", "null"],
+            enum: ["me", null],
+            description:
+              "Use as channelId to send the brief to yourself. Requires a verified Notra email matching a Slack member.",
+          },
+          broadcasts: { type: "array", items: { type: "string" } },
+          members: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: { id: { type: "string" }, name: { type: "string" } },
+              required: ["id", "name"],
+            },
+          },
+        },
+        required: ["integrations", "integrationId", "channels", "directMessage", "broadcasts"],
+      },
+      publishing: {
+        type: "object",
+        properties: {
+          sites: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: {
+                id: { type: "string" },
+                name: { type: "string" },
+                repository: { type: "string" },
+                branch: { type: "string" },
+                contentPath: { type: "string" },
+              },
+              required: ["id", "name", "repository", "branch", "contentPath"],
+            },
+          },
+          repositories: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: { owner: { type: "string" }, name: { type: "string" }, defaultBranch: { type: "string" } },
+              required: ["owner", "name", "defaultBranch"],
+            },
+          },
+          authors: { type: "array", items: { type: "string" } },
+        },
+        required: ["sites", "repositories", "authors"],
+      },
+      usage: {
+        type: "object",
+        properties: {
+          state: { type: "string", enum: ["available", "exhausted", "unknown", "fair_use"] },
+          credits: {
+            type: ["object", "null"],
+            properties: {
+              usedFraction: { type: ["number", "null"] },
+              unlimited: { type: "boolean" },
+              nextResetAt: { type: ["number", "null"] },
+            },
+            required: ["usedFraction", "unlimited", "nextResetAt"],
+          },
+        },
+        required: ["state", "credits"],
+      },
+    },
+    required: ["projectId", "canManage", "canResetOnboarding", "outreachAvailable", "settings"],
   },
   getAutopilotStatus: {
     type: "object",

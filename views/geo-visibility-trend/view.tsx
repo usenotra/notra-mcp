@@ -1,9 +1,9 @@
 import { TimeChart } from "../shared/charts";
 import { pivot, topGroups } from "../shared/data";
-import { formatCount, formatPercent, sumBy } from "../shared/format";
+import { formatCount, formatPercent, formatPeriod, plural, sumBy } from "../shared/format";
 import { engineFamily, isAnswerEngine } from "../shared/engines";
 import { Card, Kpis, NotraView } from "../shared/layout";
-import { pick, PRIMARY, seriesColor } from "../shared/palette";
+import { engineColor, pick, PRIMARY } from "../shared/palette";
 
 type Output = {
   configured: boolean;
@@ -14,11 +14,15 @@ export default function GeoVisibilityTrend() {
   return (
     <NotraView<Output>
       title="AI visibility trend"
-      subtitle={(output) =>
-        `${new Set(output.points.filter((point) => isAnswerEngine(point.engine)).map((point) => engineFamily(point.engine))).size} answer engines tracked`
-      }
+      subtitle={(output) => {
+        const tracked = output.points.filter((point) => isAnswerEngine(point.engine));
+        const engines = plural(new Set(tracked.map((point) => engineFamily(point.engine))).size, "answer engine");
+        const period = formatPeriod([...new Set(tracked.map((point) => point.day))].sort());
+        return period ? `${engines} · ${period}` : engines;
+      }}
       isEmpty={(output) => !output.configured || !output.points.some((point) => isAnswerEngine(point.engine))}
-      emptyMessage="No visibility checks yet. Run a GEO scan to start tracking."
+      emptyMessage="No visibility checks yet."
+      emptyHint="Run a GEO scan to start tracking."
     >
       {(output, theme) => {
         const tracked = output.points.filter((point) => isAnswerEngine(point.engine));
@@ -44,7 +48,13 @@ export default function GeoVisibilityTrend() {
           <>
             <Kpis
               items={[
-                { label: "Mentions", value: formatCount(mentions), current: secondHalf, previous: firstHalf },
+                {
+                  label: "Mentions",
+                  value: formatCount(mentions),
+                  current: secondHalf,
+                  previous: firstHalf,
+                  note: "Second half of the period against the first half",
+                },
                 { label: "Checks", value: formatCount(checks) },
                 { label: "Mention rate", value: formatPercent(checks ? mentions / checks : null) },
                 { label: "Citations", value: formatCount(sumBy(tracked, (point) => point.citations)) },
@@ -55,14 +65,15 @@ export default function GeoVisibilityTrend() {
                 days={engines.days}
                 series={[
                   { key: "all", label: "All engines", color: pick(PRIMARY, theme), values },
-                  ...topGroups(engines.groups, 6).map(([engine, engineValues], index) => ({
+                  ...topGroups(engines.groups, 6).map(([engine, engineValues]) => ({
                     key: engine,
                     label: engine,
-                    color: seriesColor(index + 1, theme),
+                    color: engineColor(engine, theme),
                     values: engineValues,
                   })),
                 ]}
                 variant="line"
+                label="Mentions per day, all engines and the top six"
               />
             </Card>
           </>

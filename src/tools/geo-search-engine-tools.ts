@@ -13,6 +13,7 @@ import { geoProjectOnlySchema } from "../schemas/geo-traffic.js";
 import { shareJsonSchema } from "../utils/json-schema-cache.js";
 import { handleError } from "../utils/mcp.js";
 import { apiOutputSchema } from "../utils/output-schema.js";
+import { chartView } from "../utils/views.js";
 import { searchConsoleUnavailable } from "../utils/search-console.js";
 
 const READ_ONLY = { readOnlyHint: true, openWorldHint: false, destructiveHint: false, idempotentHint: true } as const;
@@ -101,6 +102,12 @@ export function registerGeoSearchEngineTools(server: ToolRegistry, client: Notra
       annotations: { title: "Get Google Search Console Data", ...READ_ONLY },
       inputSchema: shareJsonSchema(getGeoSearchConsoleSchema),
       outputSchema: shareJsonSchema(searchConsoleOutput),
+      ...chartView(
+        "geo-search-console",
+        "Google Search clicks, impressions and top queries",
+        "Loading Search Console",
+        "Search Console ready",
+      ),
     },
     ({ projectId, minPosition, maxPosition }) =>
       handleError(async () => {

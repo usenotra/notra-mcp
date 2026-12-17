@@ -10,6 +10,7 @@ import {
   dismissAutopilotFindingSchema,
   getAutopilotBriefSchema,
   getAutopilotRunSchema,
+  getAutopilotSettingsSchema,
   getAutopilotStatusSchema,
   listAutopilotApprovalsSchema,
   listAutopilotFindingsSchema,
@@ -28,6 +29,7 @@ import type { ToolRegistry } from "../types/server.js";
 import { shareJsonSchema } from "../utils/json-schema-cache.js";
 import { handleError } from "../utils/mcp.js";
 import { apiOutputSchema } from "../utils/output-schema.js";
+import { chartView } from "../utils/views.js";
 
 const READ = `Requires autopilot.read, through OAuth, an account API key with a selected workspace, or an organization API key; an organization key sees canManage false. ${AUTOPILOT_PROJECT}`;
 const WRITE = `Requires a workspace owner or admin, through OAuth or an account API key with a selected workspace, and autopilot.write; organization API keys are refused. ${AUTOPILOT_PROJECT}`;
@@ -122,14 +124,25 @@ export function registerAutopilotTools(server: ToolRegistry, client: NotraClient
 
   server.tool(
     {
+      name: "get_autopilot_settings",
+      description: `Read this project's settings before changing them. Use options=slack to find channels and the direct-message choice, then pass channelId to see mention candidates. Use schedule for timezones and send hours, publishing for sites, repositories and authors, or usage for credits. Slack and publishing options need an owner or admin using OAuth or an account API key. ${READ}`,
+      annotations: { title: "Get Autopilot Settings", ...readOnly, openWorldHint: true },
+      inputSchema: shareJsonSchema(getAutopilotSettingsSchema),
+      outputSchema: shareJsonSchema(apiOutputSchema("getAutopilotSettings")),
+    },
+    (params) => handleError(() => client.getAutopilotSettings(params)),
+  );
+
+  server.tool(
+    {
       name: "update_autopilot_settings",
-      description: `Change Autopilot settings: turn it on or off, turn automations on or off, choose whether posts, updates and fixes wait for a person (ask) or publish on their own (auto), the daily brief and its hour and timezone, draft emails, pull request reviewers, the stale draft period, the content folder and which pull requests release posts are written about. Only the fields given change; read current values with get_autopilot_status first. Setting an approval to auto lets Autopilot publish to the live site without review, so get explicit user confirmation first. ${WRITE}`,
+      description: `Change only the given settings: automations, approvals, publishing destination, daily brief, Slack delivery and mentions, workspace timezone, draft emails, reviewers, stale drafts or release filters. Find choices with get_autopilot_settings. Automatic approval can publish without review, a direct message sends a welcome, and restarting setup pauses Autopilot. Get explicit user confirmation first. ${WRITE}`,
       annotations: {
         title: "Update Autopilot Settings",
         readOnlyHint: false,
         openWorldHint: true,
         destructiveHint: true,
-        idempotentHint: true,
+        idempotentHint: false,
       },
       inputSchema: shareJsonSchema(
         outreachEnabled ? updateAutopilotSettingsSchema : updateAutopilotSettingsWithoutOutreachSchema,
@@ -347,6 +360,12 @@ export function registerAutopilotTools(server: ToolRegistry, client: NotraClient
       annotations: { title: "Get Autopilot Brief", ...readOnly },
       inputSchema: shareJsonSchema(getAutopilotBriefSchema),
       outputSchema: shareJsonSchema(apiOutputSchema("getAutopilotBrief")),
+      ...chartView(
+        "autopilot-brief",
+        "Daily Autopilot brief with the items waiting for approval",
+        "Loading brief",
+        "Brief ready",
+      ),
     },
     (params) =>
       handleError(async () => {

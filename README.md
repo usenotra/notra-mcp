@@ -16,7 +16,7 @@ Opening `https://mcp.usenotra.com/mcp` in a browser shows setup steps for Claude
 
 ## Interactive charts
 
-GEO and traffic tools render as interactive MCP Apps views in clients that support them (ChatGPT, Claude and other MCP Apps hosts), and return the same data as JSON everywhere else. The charts follow the Notra dashboard's look and the host's light or dark theme. Coding agents are left out of the engine charts:
+GEO, traffic, Autopilot brief and credit tools render as interactive MCP Apps views in clients that support them (ChatGPT, Claude and other MCP Apps hosts), and return the same data as JSON everywhere else. The charts follow the Notra dashboard's look and the host's light or dark theme. Coding agents are left out of the engine charts:
 
 | Tool                            | View                                                                    |
 | ------------------------------- | ----------------------------------------------------------------------- |
@@ -33,6 +33,12 @@ GEO and traffic tools render as interactive MCP Apps views in clients that suppo
 | `get_geo_persona_activity`      | Mention rate per persona over time                                      |
 | `get_geo_agent_readiness`       | Readiness score gauge, history and open issues                          |
 | `get_post_agent_reach`          | AI traffic to one published post                                        |
+| `get_geo_snapshot`              | Diagnosis with next actions, mention rate per engine and key signals    |
+| `list_geo_whats_next`           | Ranked to-do list with a button that asks the assistant to help         |
+| `get_geo_search_console`        | Google Search clicks, impressions, position and top queries             |
+| `get_geo_content_citations`     | Published posts, when AI answers first cited them and visibility lift   |
+| `get_autopilot_brief`           | Daily brief headline and the items waiting for approval                 |
+| `get_credits`                   | Remaining AI credits, usage and reset date                              |
 
 Views live in [`views/`](views) and are built with [mcp-use](https://github.com/mcp-use/mcp-use) into `build/views.json`, so they ship with both the npm package and the hosted server. Cards and tables come from the [Notra UI registry](https://ui.usenotra.com); `pnpm sync:ui` refreshes them in `views/components`.
 
@@ -212,12 +218,12 @@ Measured on December 16, 2026 with the local HTTP server, no workspace pinned, a
 
 | Toolsets    | Tools |   Bytes |  Tokens |
 | ----------- | ----: | ------: | ------: |
-| All         |   213 | 434,094 | 100,829 |
-| `core`      |    14 |  33,782 |   7,733 |
-| `geo`       |   116 | 232,574 |  54,652 |
-| `content`   |    78 | 160,195 |  36,652 |
-| `autopilot` |    28 |  52,897 |  12,239 |
-| `settings`  |     7 |  11,916 |   2,575 |
+| All         |   214 | 438,314 | 101,825 |
+| `core`      |    14 |  34,433 |   7,892 |
+| `geo`       |   116 | 233,693 |  54,925 |
+| `content`   |    78 | 160,395 |  36,701 |
+| `autopilot` |    29 |  56,198 |  13,011 |
+| `settings`  |     7 |  12,116 |   2,624 |
 
 ```bash
 NOTRA_MCP_TOOLSETS=autopilot npx -y @usenotra/mcp
@@ -271,6 +277,23 @@ Deploy the dashboard handler first, then the API and finally the MCP server. The
 
 If the workspace runs one Autopilot, leave out `project_id`. If it runs several, pass the chosen project's `id` as `project_id` on each project-specific call, including outreach pitches. Find the ID with `list_projects` (requires `projects.read`) or ask the user for it if the connection only has Autopilot permissions. The outreach mailbox is shared: disconnecting it affects the entire workspace even when you pass a project ID.
 
+Call `get_autopilot_settings` with `options: "slack"` for channels and the direct-message choice. Include `integration_id` and `channel_id` to list mention candidates. Use `options: "schedule"` for timezones and send hours, `"publishing"` for sites, repositories and authors, or `"usage"` for credits. Slack and publishing choices need an owner or admin using OAuth or an account API key.
+
+After confirming the change, pass the IDs to `update_autopilot_settings` and read the settings back:
+
+```json
+{
+  "project_id": "project_123",
+  "daily_brief": true,
+  "brief_hour": 11,
+  "slack": { "integration_id": "slack_123", "channel_id": "C123" },
+  "slack_brief_style": "single",
+  "slack_brief_mentions": ["U123"]
+}
+```
+
+`channel_id: "me"` opens a direct message and sends a welcome to the verified caller. `slack: null` clears the destination. Changing `timezone` affects the whole workspace. A selected `site_id` sets the publishing repository and folder; unlink it with `site_id: null` to supply your own. Only send `reset_onboarding: true` by itself (plus `project_id`), after confirming that the user wants to pause Autopilot and restart setup.
+
 An item with a `destinationNotice` has no blog or GitHub destination connected. Show the notice and ask whether the user wants a Notra draft. Only after they explicitly choose a draft, pass `draft_only: true` to `write_autopilot_finding` or to `approve_autopilot_item` with `action: "write"`. Otherwise omit the flag. A missing destination isn't consent to draft.
 
 Outreach pitch and mailbox tools are off by default. Set `NOTRA_MCP_ENABLE_OUTREACH=true` in the stdio process or HTTP server environment before starting it to expose them and allow changes to `jobs.outreach` through `update_autopilot_settings`. The flag changes the MCP interface only; it doesn't change existing Notra workspace settings or stop scheduled outreach.
@@ -278,6 +301,7 @@ Outreach pitch and mailbox tools are off by default. Set `NOTRA_MCP_ENABLE_OUTRE
 | Tool                             | Description                                                                                   |
 | -------------------------------- | --------------------------------------------------------------------------------------------- |
 | `get_autopilot_status`           | Inspect settings, active runs, open findings, custom workflows and standing rules             |
+| `get_autopilot_settings`         | Read current settings and discover Slack, publishing, schedule or usage options               |
 | `update_autopilot_settings`      | Change automations, approvals, the daily brief, reviewers, release filters and other settings |
 | `run_autopilot`                  | Start a full run or one built-in automation                                                   |
 | `stop_autopilot_run`             | Stop an active run without undoing completed work                                             |

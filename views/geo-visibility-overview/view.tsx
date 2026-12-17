@@ -1,8 +1,8 @@
 import { BarList } from "../shared/charts";
-import { formatCount, formatPercent, sumBy } from "../shared/format";
+import { formatCount, formatPercent, plural, sumBy } from "../shared/format";
 import { engineFamily, isAnswerEngine } from "../shared/engines";
-import { Card, Kpis, NotraView } from "../shared/layout";
-import { seriesColor } from "../shared/palette";
+import { Card, Kpis, NotraView, State } from "../shared/layout";
+import { engineColor } from "../shared/palette";
 
 type Output = {
   configured: boolean;
@@ -42,7 +42,8 @@ export default function GeoVisibilityOverview() {
     <NotraView<Output>
       title="AI visibility by engine"
       isEmpty={(output) => !output.configured || !output.engines.some((engine) => isAnswerEngine(engine.engine))}
-      emptyMessage="No visibility checks yet. Run a GEO scan to start tracking."
+      emptyMessage="No visibility checks yet."
+      emptyHint="Run a GEO scan to start tracking."
     >
       {(output, theme) => {
         const tracked = output.engines.filter((engine) => isAnswerEngine(engine.engine));
@@ -50,7 +51,7 @@ export default function GeoVisibilityOverview() {
         const mentions = sumBy(tracked, (engine) => engine.mentions);
         const products = groupEngines(tracked);
         const sorted = [...products].sort((a, b) => b.mentionRate - a.mentionRate || b.checks - a.checks);
-        const engines = sorted.filter((engine) => engine.mentions > 0).slice(0, ENGINE_LIMIT);
+        const engines = sorted.filter((engine) => engine.checks > 0).slice(0, ENGINE_LIMIT);
         const hidden = sorted.length - engines.length;
         return (
           <>
@@ -62,22 +63,30 @@ export default function GeoVisibilityOverview() {
                 { label: "Citations", value: formatCount(sumBy(tracked, (engine) => engine.citations)) },
               ]}
             />
-            <Card
-              title="Mention rate per engine"
-              footer={
-                hidden ? `${hidden} more ${hidden === 1 ? "engine" : "engines"} with fewer or no mentions` : undefined
-              }
-            >
-              <BarList
-                rows={engines.map((engine, index) => ({
-                  label: engine.engine,
-                  value: engine.mentionRate,
-                  max: 1,
-                  display: `${formatPercent(engine.mentionRate)} · ${formatCount(engine.mentions)}/${formatCount(engine.checks)}`,
-                  color: seriesColor(index, theme),
-                }))}
+            {engines.length === 0 ? (
+              <State
+                message={`${plural(sorted.length, "engine")} tracked, but none ran a check in this period.`}
+                hint="Run a GEO scan to fill the chart."
               />
-            </Card>
+            ) : (
+              <Card
+                title="Mention rate per engine"
+                footer={
+                  hidden ? `${hidden} more ${hidden === 1 ? "engine" : "engines"} with lower mention rates` : undefined
+                }
+              >
+                <BarList
+                  label="Mention rate per engine"
+                  rows={engines.map((engine) => ({
+                    label: engine.engine,
+                    value: engine.mentionRate,
+                    max: 1,
+                    display: `${formatPercent(engine.mentionRate)} · ${formatCount(engine.mentions)}/${formatCount(engine.checks)}`,
+                    color: engineColor(engine.engine, theme),
+                  }))}
+                />
+              </Card>
+            )}
           </>
         );
       }}

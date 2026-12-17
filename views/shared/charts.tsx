@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
+import { cn } from "cn";
+import { useEffect, useMemo, useRef, useState, type PointerEvent } from "react";
 import { formatCount, formatDay } from "./format";
 
 export type Series = {
@@ -10,6 +11,8 @@ export type Series = {
 };
 
 const PAD = { top: 8, right: 8, bottom: 22, left: 40 };
+const MAX_BAR_WIDTH = 28;
+const TOOLTIP_ROWS = 8;
 
 function useWidth(fallback = 640) {
   const ref = useRef<HTMLDivElement>(null);
@@ -26,16 +29,18 @@ function useWidth(fallback = 640) {
   return { ref, width };
 }
 
-function niceMax(value: number): number {
-  if (value <= 0) return 1;
+function niceMax(value: number, whole: boolean): number {
+  if (value <= 0) return whole ? 4 : 1;
+  if (whole && value <= 4) return 4;
   const magnitude = 10 ** Math.floor(Math.log10(value));
-  const step = [1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10].find((candidate) => candidate * magnitude >= value) ?? 10;
+  const steps = whole ? [1, 2, 4, 6, 8, 10] : [1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10];
+  const step = steps.find((candidate) => candidate * magnitude >= value) ?? 10;
   return step * magnitude;
 }
 
 function niceMin(value: number, max: number): number {
   if (value <= 0) return 0;
-  const step = niceMax((max - value) / 4 || max / 4) || 1;
+  const step = niceMax((max - value) / 4 || max / 4, false) || 1;
   return Math.max(0, Math.floor(value / step) * step);
 }
 
@@ -58,9 +63,17 @@ function Legend({
   return (
     <div className="nv-legend">
       {series.map((item) => (
-        <button key={item.key} type="button" aria-pressed={!hidden.has(item.key)} onClick={() => onToggle(item.key)}>
+        <button
+          key={item.key}
+          type="button"
+          aria-pressed={!hidden.has(item.key)}
+          title={`${hidden.has(item.key) ? "Show" : "Hide"} ${item.label}`}
+          onClick={() => onToggle(item.key)}
+        >
           <span className="nv-swatch" style={{ background: item.color }} />
-          {item.label}
+          <span className="nv-legend-label" title={item.label}>
+            {item.label}
+          </span>
         </button>
       ))}
     </div>
@@ -76,6 +89,7 @@ export function TimeChart({
   format = formatCount,
   hiddenKeys,
   scale = false,
+  label,
 }: {
   days: string[];
   series: Series[];
@@ -85,14 +99,19 @@ export function TimeChart({
   format?: (value: number) => string;
   hiddenKeys?: ReadonlySet<string>;
   scale?: boolean;
+  label?: string;
 }) {
   const [ownHidden, setHidden] = useState<Set<string>>(new Set());
   const hidden = hiddenKeys ?? ownHidden;
-  const [hover, setHover] = useState<number | null>(null);
+  const [hoverIndex, setHover] = useState<number | null>(null);
+  const hover = hoverIndex !== null && hoverIndex < days.length ? hoverIndex : null;
   const { ref, width: WIDTH } = useWidth();
   const visible = series.filter((item) => !hidden.has(item.key));
   const innerWidth = WIDTH - PAD.left - PAD.right;
   const innerHeight = height - PAD.top - PAD.bottom;
+  // A single day has no line to draw: show it as bars, like the bar charts.
+  const kind = days.length === 1 && variant !== "bar" ? "bar" : variant;
+  const percent = format(0.5).endsWith("%");
 
   const stacks = useMemo(() => {
     const base = days.map(() => 0);
@@ -104,15 +123,17 @@ export function TimeChart({
     });
   }, [days, visible, stacked]);
 
-  const max = niceMax(Math.max(0, ...stacks.flatMap((stack) => stack.upper)));
+  const peak = Math.max(0, ...stacks.flatMap((stack) => stack.upper));
+  const max = niceMax(peak, !percent);
   const drawn = stacks.flatMap(({ item, upper }) =>
-    upper.filter((_, index) => variant !== "line" || item.values[index] != null),
+    upper.filter((_, index) => kind !== "line" || item.values[index] != null),
   );
-  const scaledMin = scale && variant === "line" && drawn.length ? niceMin(Math.min(...drawn), max) : 0;
+  const scaledMin = scale && kind === "line" && drawn.length ? niceMin(Math.min(...drawn), max) : 0;
   const min = scaledMin < max ? scaledMin : 0;
+  const slot = innerWidth / Math.max(days.length, 1);
   const x = (index: number) =>
-    variant === "bar"
-      ? PAD.left + ((index + 0.5) / Math.max(days.length, 1)) * innerWidth
+    kind === "bar"
+      ? PAD.left + (index + 0.5) * slot
       : PAD.left + (days.length <= 1 ? innerWidth / 2 : (index / (days.length - 1)) * innerWidth);
   const y = (value: number) =>
     PAD.top + innerHeight - ((value - min) / Math.max(max - min, Number.EPSILON)) * innerHeight;
@@ -125,28 +146,35 @@ export function TimeChart({
       return next;
     });
 
-  const onMove = (event: MouseEvent<SVGSVGElement>) => {
+  const onMove = (event: PointerEvent<SVGSVGElement>) => {
     const rect = event.currentTarget.getBoundingClientRect();
     const position = ((event.clientX - rect.left) / rect.width) * WIDTH;
     const ratio = (position - PAD.left) / innerWidth;
-    const index =
-      variant === "bar" ? Math.floor(ratio * days.length) : Math.round(ratio * Math.max(days.length - 1, 0));
+    const index = kind === "bar" ? Math.floor(ratio * days.length) : Math.round(ratio * Math.max(days.length - 1, 0));
     setHover(index >= 0 && index < days.length ? index : null);
   };
 
-  const barWidth = Math.max(
-    2,
-    (innerWidth / Math.max(days.length, 1)) * (stacked ? 0.7 : 0.7 / Math.max(visible.length, 1)),
-  );
+  const groupWidth = Math.min(slot * 0.7, MAX_BAR_WIDTH * (stacked ? 1 : Math.max(visible.length, 1)));
+  const barWidth = Math.max(2, stacked ? groupWidth : groupWidth / Math.max(visible.length, 1));
+  const empty = peak === 0;
+  const tooltipRows = hover === null ? [] : visible;
+  const shownRows =
+    tooltipRows.length > TOOLTIP_ROWS
+      ? [...tooltipRows].sort((a, b) => (b.values[hover!] ?? -1) - (a.values[hover!] ?? -1)).slice(0, TOOLTIP_ROWS)
+      : tooltipRows;
+  const summary = label ?? `${series.map((item) => item.label).join(", ")} by day`;
 
   return (
     <div className="nv-chart" ref={ref}>
       <svg
         viewBox={`0 0 ${WIDTH} ${height}`}
         role="img"
-        aria-label={`${series.map((item) => item.label).join(", ")} by day`}
-        onMouseMove={onMove}
-        onMouseLeave={() => setHover(null)}
+        aria-label={days.length ? `${summary}, ${formatDay(days[0])} to ${formatDay(days[days.length - 1])}` : summary}
+        onPointerMove={onMove}
+        onPointerDown={onMove}
+        onPointerLeave={(event) => {
+          if (event.pointerType === "mouse") setHover(null);
+        }}
       >
         {[0, 0.5, 1].map((fraction) => {
           const tick = min + (max - min) * fraction;
@@ -159,13 +187,25 @@ export function TimeChart({
             </g>
           );
         })}
-        {tickIndexes(days.length, Math.max(2, Math.floor(WIDTH / 90))).map((index) => (
-          <text key={index} className="nv-axis" x={x(index)} y={height - 6} textAnchor="middle">
+        {tickIndexes(days.length, Math.max(2, Math.floor(innerWidth / 72))).map((index, position, ticks) => (
+          <text
+            key={index}
+            className="nv-axis"
+            x={x(index)}
+            y={height - 6}
+            textAnchor={
+              kind !== "bar" && ticks.length > 1 && position === 0
+                ? "start"
+                : kind !== "bar" && ticks.length > 1 && position === ticks.length - 1
+                  ? "end"
+                  : "middle"
+            }
+          >
             {formatDay(days[index])}
           </text>
         ))}
         {stacks.map(({ item, lower, upper }, seriesIndex) => {
-          if (variant === "bar") {
+          if (kind === "bar") {
             return (
               <g key={item.key} fill={item.color}>
                 {upper.map((value, index) => {
@@ -189,7 +229,7 @@ export function TimeChart({
           }
           const points = upper
             .map((value, index) => [index, value] as const)
-            .filter(([index]) => variant !== "line" || item.values[index] != null);
+            .filter(([index]) => kind !== "line" || item.values[index] != null);
           const line = points
             .map(([index, value], position) => `${position === 0 ? "M" : "L"}${x(index)},${y(value)}`)
             .join("");
@@ -203,26 +243,33 @@ export function TimeChart({
             "Z";
           return (
             <g key={item.key}>
-              {variant === "area" ? <path d={area} fill={item.color} opacity={stacked ? 0.35 : 0.14} /> : null}
-              <path
-                d={line}
-                fill="none"
-                stroke={item.color}
-                strokeWidth={1.75}
-                strokeDasharray={item.dashed ? "4 4" : undefined}
-                strokeLinejoin="round"
-              />
+              {kind === "area" && !empty ? <path d={area} fill={item.color} opacity={stacked ? 0.35 : 0.14} /> : null}
+              {empty && seriesIndex > 0 ? null : (
+                <path
+                  d={line}
+                  fill="none"
+                  stroke={empty ? "var(--border)" : item.color}
+                  strokeWidth={1.75}
+                  strokeDasharray={item.dashed ? "4 4" : undefined}
+                  strokeLinejoin="round"
+                />
+              )}
               {points.length === 1 ? (
                 <circle cx={x(points[0][0])} cy={y(points[0][1])} r={2.5} fill={item.color} />
               ) : null}
             </g>
           );
         })}
-        {hover !== null && variant !== "bar" ? (
+        {empty ? (
+          <text className="nv-axis" x={PAD.left + innerWidth / 2} y={PAD.top + innerHeight / 2} textAnchor="middle">
+            Nothing recorded in this period
+          </text>
+        ) : null}
+        {hover !== null && kind !== "bar" ? (
           <g>
             <line className="nv-gridline" x1={x(hover)} x2={x(hover)} y1={PAD.top} y2={PAD.top + innerHeight} />
             {stacks
-              .filter(({ item }) => variant !== "line" || item.values[hover] != null)
+              .filter(({ item }) => kind !== "line" || item.values[hover] != null)
               .map(({ item, upper }) => (
                 <circle key={item.key} cx={x(hover)} cy={y(upper[hover])} r={3} fill={item.color} />
               ))}
@@ -238,17 +285,18 @@ export function TimeChart({
           }}
         >
           <div className="nv-tooltip-day">{formatDay(days[hover])}</div>
-          {visible.map((item) => (
+          {shownRows.map((item) => (
             <div className="nv-tooltip-row" key={item.key}>
               <span>
                 <span className="nv-swatch" style={{ background: item.color }} />
-                {item.label}
+                <span className="nv-tooltip-label">{item.label}</span>
               </span>
-              <strong>
-                {item.values[hover] == null && variant === "line" ? "–" : format(item.values[hover] ?? 0)}
-              </strong>
+              <strong>{item.values[hover] == null && kind === "line" ? "–" : format(item.values[hover] ?? 0)}</strong>
             </div>
           ))}
+          {tooltipRows.length > shownRows.length ? (
+            <div className="nv-tooltip-day">{tooltipRows.length - shownRows.length} more</div>
+          ) : null}
         </div>
       ) : null}
       {hiddenKeys ? null : <Legend series={series} hidden={ownHidden} onToggle={toggle} />}
@@ -256,26 +304,38 @@ export function TimeChart({
   );
 }
 
-export function BarList({
-  rows,
-}: {
-  rows: { label: string; value: number; max?: number; display: string; color: string }[];
-}) {
+export type BarRow = {
+  key?: string;
+  label: string;
+  value: number;
+  max?: number;
+  display: string;
+  color: string;
+  detail?: string;
+};
+
+export function BarList({ rows, label }: { rows: BarRow[]; label?: string }) {
   const max = Math.max(...rows.map((row) => row.max ?? row.value), 1);
   return (
-    <div className="nv-list">
+    <ul className="nv-list" aria-label={label}>
       {rows.map((row) => (
-        <div className="nv-row" key={row.label}>
-          <span className="nv-row-label" title={row.label}>
-            {row.label}
+        <li className="nv-row" key={row.key ?? row.label}>
+          <span className="nv-row-label" title={row.detail ? `${row.label} · ${row.detail}` : row.label}>
+            <span className="nv-row-name" title={row.label}>
+              {row.label}
+            </span>
+            {row.detail ? <span className="nv-row-detail">{row.detail}</span> : null}
           </span>
-          <div className="nv-bar-track">
-            <div className="nv-bar-fill" style={{ width: `${(row.value / max) * 100}%`, background: row.color }} />
+          <div className="nv-bar-track" aria-hidden>
+            <div
+              className={cn("nv-bar-fill", row.value > 0 && "nv-bar-fill-min")}
+              style={{ width: `${(row.value / max) * 100}%`, background: row.color }}
+            />
           </div>
           <span className="nv-row-value">{row.display}</span>
-        </div>
+        </li>
       ))}
-    </div>
+    </ul>
   );
 }
 
@@ -313,17 +373,19 @@ export function Gauge({ value, label, color }: { value: number; label: string; c
   return (
     <svg viewBox="0 0 160 160" role="img" aria-label={`${label} ${Math.round(clamped)} of 100`}>
       <circle cx={80} cy={80} r={radius} fill="none" stroke="var(--border)" strokeWidth={12} />
-      <circle
-        cx={80}
-        cy={80}
-        r={radius}
-        fill="none"
-        stroke={color}
-        strokeWidth={12}
-        strokeLinecap="round"
-        strokeDasharray={`${(clamped / 100) * circumference} ${circumference}`}
-        transform="rotate(-90 80 80)"
-      />
+      {clamped > 0 ? (
+        <circle
+          cx={80}
+          cy={80}
+          r={radius}
+          fill="none"
+          stroke={color}
+          strokeWidth={12}
+          strokeLinecap="round"
+          strokeDasharray={`${(clamped / 100) * circumference} ${circumference}`}
+          transform="rotate(-90 80 80)"
+        />
+      ) : null}
       <text x={80} y={84} textAnchor="middle" fontSize={32} fontWeight={600} fill="currentColor">
         {Math.round(clamped)}
       </text>

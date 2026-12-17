@@ -3,6 +3,7 @@ import type {
   approveAutopilotItemSchema,
   declineAutopilotItemSchema,
   editOutreachPitchSchema,
+  getAutopilotSettingsSchema,
   listAutopilotFindingsSchema,
   listOutreachPitchesSchema,
   logOutreachContactSchema,
@@ -18,6 +19,7 @@ export type RunAutopilotWorkflowRequest = Omit<
   "workflowId" | "projectId" | "idempotencyKey"
 >;
 export type UpdateAutopilotSettingsRequest = Omit<z.infer<typeof updateAutopilotSettingsSchema>, "projectId">;
+export type GetAutopilotSettingsParams = z.infer<typeof getAutopilotSettingsSchema>;
 export type ListAutopilotFindingsParams = z.infer<typeof listAutopilotFindingsSchema>;
 export type ApproveAutopilotItemRequest = Omit<
   z.infer<ReturnType<typeof approveAutopilotItemSchema>>,

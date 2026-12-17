@@ -14,6 +14,27 @@ const autopilotIdSchema = z
 
 export const getAutopilotStatusSchema = autopilotProjectSchema;
 
+const integrationId = z.string().trim().min(1);
+const channelId = z.string().trim().min(1).max(64);
+const repositoryPart = z
+  .string()
+  .trim()
+  .min(1)
+  .max(100)
+  .regex(/^[A-Za-z0-9_.-]+$/);
+
+export const getAutopilotSettingsSchema = autopilotProjectSchema
+  .extend({
+    options: z.enum(["slack", "publishing", "schedule", "usage"]).optional(),
+    integrationId: integrationId
+      .optional()
+      .describe("For slack: the connected Slack workspace. Defaults to the saved one, then the first available."),
+    channelId: channelId.optional().describe("For slack: include mention candidates for this channel."),
+  })
+  .refine((value) => value.options === "slack" || !(value.integrationId || value.channelId), {
+    message: "Choose options=slack when selecting a channel or Slack workspace.",
+  });
+
 export const runAutopilotSchema = autopilotProjectSchema.extend({
   idempotencyKey: idempotencyKeySchema,
   kind: z
@@ -94,10 +115,38 @@ const repositorySchema = z
 export const updateAutopilotSettingsSchema = autopilotProjectSchema
   .extend({
     enabled: z.boolean().optional().describe("false pauses Autopilot entirely, true turns it back on."),
+    siteId: z
+      .string()
+      .trim()
+      .min(1)
+      .max(64)
+      .nullable()
+      .optional()
+      .describe("A site from the publishing options sets the repository and folder. Use null to unlink it."),
+    repository: z
+      .strictObject({ owner: repositoryPart, name: repositoryPart, branch: z.string().trim().min(1).max(255) })
+      .nullable()
+      .optional()
+      .describe(
+        "Connected GitHub repository with its default branch. Use null to clear it. Unlink any site first or in this call.",
+      ),
+    slack: z
+      .strictObject({ integrationId, channelId })
+      .nullable()
+      .optional()
+      .describe(
+        "Use IDs from the Slack options. channelId `me` sends a welcome DM and selects the verified caller. Use null to clear the destination.",
+      ),
+    resetOnboarding: z
+      .literal(true)
+      .optional()
+      .describe(
+        "Only if canResetOnboarding: pause Autopilot and restart setup. Send alone with projectId after explicit confirmation.",
+      ),
     dailyBrief: z
       .boolean()
       .optional()
-      .describe("false stops the daily brief for the whole workspace; drafts are then emailed."),
+      .describe("false stops the daily brief for this project; drafts are then emailed."),
     briefHour: z
       .number()
       .int()
@@ -111,7 +160,7 @@ export const updateAutopilotSettingsSchema = autopilotProjectSchema
       .min(1)
       .max(64)
       .optional()
-      .describe("IANA timezone, such as Europe/Berlin, that briefHour and the brief date follow."),
+      .describe("Workspace-wide IANA timezone, such as Europe/Berlin, shared by Autopilot and Automations."),
     jobs: autopilotJobsSchema(true),
     approvals: z
       .strictObject({
@@ -193,7 +242,11 @@ export const updateAutopilotSettingsSchema = autopilotProjectSchema
         "Which pull requests the commits automation writes about. Each field named replaces its current value.",
       ),
   })
-  .refine((value) => Object.keys(value).some((key) => key !== "projectId"), { message: "Change at least one setting" });
+  .refine((value) => Object.keys(value).some((key) => key !== "projectId"), { message: "Change at least one setting" })
+  .refine(
+    ({ resetOnboarding, projectId: _projectId, ...changes }) => !resetOnboarding || Object.keys(changes).length === 0,
+    { message: "Send resetOnboarding on its own." },
+  );
 
 export const updateAutopilotSettingsWithoutOutreachSchema = updateAutopilotSettingsSchema.safeExtend({
   jobs: autopilotJobsSchema(false),

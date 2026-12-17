@@ -59,6 +59,7 @@ import type { AuthContext } from "./types/auth.js";
 import type {
   ApproveAutopilotItemRequest,
   AutopilotApiObject,
+  GetAutopilotSettingsParams,
   DeclineAutopilotItemRequest,
   AutopilotStatusResponse,
   EditOutreachPitchRequest,
@@ -472,6 +473,10 @@ export class NotraClient {
       `/v1/autopilot/workflows/${encodeURIComponent(workflowId)}/run`,
       { params: { projectId }, body: body.input === undefined ? undefined : body, idempotencyKey },
     );
+  }
+
+  async getAutopilotSettings(params: GetAutopilotSettingsParams): Promise<AutopilotApiObject> {
+    return this.request<AutopilotApiObject>("GET", "/v1/autopilot/settings", { params });
   }
 
   async updateAutopilotSettings(body: UpdateAutopilotSettingsRequest, projectId?: string): Promise<AutopilotApiObject> {
