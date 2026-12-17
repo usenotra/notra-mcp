@@ -476,7 +476,6 @@ test("whole-list tools page every list so no default response hits the cap", asy
     list_geo_prompt_suggestions: ["listGeoPromptSuggestions", "suggestions"],
     list_geo_competitors: ["listGeoCompetitors", "competitors"],
     list_geo_personas: ["listGeoPersonas", "personas"],
-    list_geo_content_briefs: ["listGeoContentBriefs", "briefs"],
     list_geo_whats_next: ["listGeoWhatsNext", "items"],
     list_sites: ["listSites", "sites"],
     list_schedules: ["listSchedules", "schedules"],
@@ -507,9 +506,44 @@ test("whole-list tools page every list so no default response hits the cap", asy
   }
 });
 
-test("a single row larger than a page is still returned on its own", () => {
-  const huge = { id: "big", text: "x".repeat(40 * 1024) };
+test("an oversized row keeps its page and cursor, and repositoryMap follows the page", async (t) => {
+  const huge = { id: "big", text: "x".repeat(60 * 1024) };
   const first = pageByBytes([huge, { id: "next" }], 50, undefined);
   assert.deepEqual(first, { items: [huge], totalCount: 2, nextCursor: "1" });
   assert.deepEqual(pageByBytes([huge, { id: "next" }], 50, "1").items, [{ id: "next" }]);
+
+  const structured = { organization, configured: true, rows: [huge], totalCount: 2, nextCursor: "1" };
+  const fallback = formatToolResult(
+    { content: [{ type: "text", text: JSON.stringify(structured) }], structuredContent: structured },
+    "list_geo_personas",
+    false,
+  );
+  assert.notEqual(fallback.isError, true);
+  assert.deepEqual(fallback.structuredContent, structured);
+  assert.match(fallback.content[0].text, /more available/);
+  const tooBig = { ...structured, rows: [{ id: "big", text: "x".repeat(100 * 1024) }] };
+  const refused = formatToolResult(
+    { content: [{ type: "text", text: JSON.stringify(tooBig) }], structuredContent: tooBig },
+    "list_geo_personas",
+    false,
+  );
+  assert.equal(refused.isError, true);
+  assert.match(refused.content[0].text, /pass cursor 1/);
+
+  const trigger = (id, repositoryIds) => ({
+    ...sample(API_RESPONSE_SCHEMAS.listEventTriggers.properties.eventTriggers.items, "x"),
+    id,
+    targets: { repositoryIds },
+  });
+  const eventTriggers = [trigger("t1", ["r1"]), trigger("t2", ["r2", "r3"])];
+  const repositoryMap = Object.fromEntries(
+    Array.from({ length: 3000 }, (_, index) => [`r${index}`, `owner/repository-${index}`]),
+  );
+  t.mock.method(globalThis, "fetch", async () => Response.json({ organization, eventTriggers, repositoryMap }));
+  const page2 = (await call("list_event_triggers", { limit: 1, cursor: "1" })).structuredContent;
+  assert.deepEqual(page2.repositoryMap, { r2: "owner/repository-2", r3: "owner/repository-3" });
+  assert.deepEqual(
+    page2.eventTriggers.map(({ id }) => id),
+    ["t2"],
+  );
 });

@@ -13,14 +13,14 @@ import type { NotraClient } from "../notra-client.js";
 import { handleError } from "../utils/mcp.js";
 import { apiOutputSchema } from "../utils/output-schema.js";
 import { pagedOutput } from "../schemas/pagination.js";
-import { pageList } from "../utils/pagination.js";
+import { pageTargets } from "../utils/pagination.js";
 
 export function registerScheduleTools(server: ToolRegistry, client: NotraClient) {
   server.tool(
     {
       name: "list_schedules",
       description:
-        "List content generation schedules with their name, cron timing, GitHub and Linear targets, output type, brand identity, publishing settings and enabled and autoPublish flags. repositoryMap labels each targeted GitHub integration ID with its owner/repo. Optionally filter by GitHub integration IDs. Returns schedules (each with id, name, sourceConfig.cron, targets, outputType, outputConfig, enabled, autoPublish, lookbackWindow and timestamps), repositoryMap, and the organization the schedules belong to. Pages with limit and cursor: pass nextCursor until it is null; totalCount counts every row.",
+        "List content generation schedules with their name, cron timing, GitHub and Linear targets, output type, brand identity, publishing settings and enabled and autoPublish flags. repositoryMap labels each GitHub integration ID the page targets with its owner/repo. Optionally filter by GitHub integration IDs. Returns schedules (each with id, name, sourceConfig.cron, targets, outputType, outputConfig, enabled, autoPublish, lookbackWindow and timestamps), repositoryMap, and the organization the schedules belong to. Pages with limit and cursor: pass nextCursor until it is null; totalCount counts every row.",
       annotations: {
         title: "List Schedules",
         readOnlyHint: true,
@@ -32,7 +32,7 @@ export function registerScheduleTools(server: ToolRegistry, client: NotraClient)
       outputSchema: shareJsonSchema(pagedOutput("listSchedules")),
     },
     ({ repositoryIds, limit, cursor }) =>
-      handleError(async () => pageList(await client.listSchedules({ repositoryIds }), "schedules", limit, cursor)),
+      handleError(async () => pageTargets(await client.listSchedules({ repositoryIds }), "schedules", limit, cursor)),
   );
 
   server.tool(

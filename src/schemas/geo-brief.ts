@@ -1,5 +1,5 @@
 import * as z from "zod";
-import { listPageInput, pageInput } from "./pagination.js";
+import { pageInput } from "./pagination.js";
 import {
   GEO_BRIEF_SOURCE_KIND_VALUES,
   GEO_CLAIM_AGENT_MAX_LENGTH,
@@ -26,7 +26,6 @@ export const updateGeoContentGapSchema = z.object({
 
 export const listGeoContentBriefsSchema = z.object({
   projectId: projectIdSchema,
-  ...listPageInput,
 });
 
 export const planGeoContentBriefSchema = z.object({

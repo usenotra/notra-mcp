@@ -212,11 +212,11 @@ Measured on December 16, 2026 with the local HTTP server, no workspace pinned, a
 
 | Toolsets    | Tools |   Bytes |  Tokens |
 | ----------- | ----: | ------: | ------: |
-| All         |   213 | 432,943 | 100,613 |
+| All         |   213 | 433,171 | 100,630 |
 | `core`      |    14 |  33,782 |   7,733 |
-| `geo`       |   116 | 232,712 |  54,711 |
-| `content`   |    78 | 159,867 |  36,584 |
-| `autopilot` |    28 |  51,936 |  12,032 |
+| `geo`       |   116 | 232,574 |  54,652 |
+| `content`   |    78 | 160,195 |  36,652 |
+| `autopilot` |    28 |  51,974 |  12,040 |
 | `settings`  |     7 |  11,916 |   2,575 |
 
 ```bash

@@ -25,6 +25,19 @@ export function pageList<K extends string, R extends Record<K, readonly unknown[
   return { ...result, [key]: items, ...metadata };
 }
 
+/** Pages schedules or triggers and keeps only the repositoryMap labels the page refers to. */
+export function pageTargets<
+  K extends string,
+  R extends Record<K, readonly { targets: { repositoryIds: readonly string[] } }[]> & {
+    repositoryMap: Record<string, string>;
+  },
+>(result: R, key: K, limit: number, cursor: string | undefined) {
+  const paged = pageList(result, key, limit, cursor);
+  const ids = new Set(paged[key].flatMap(({ targets }) => targets.repositoryIds));
+  const repositoryMap = Object.fromEntries(Object.entries(result.repositoryMap).filter(([id]) => ids.has(id)));
+  return { ...paged, repositoryMap };
+}
+
 export function page(limit: number, cursor: string | undefined, ...lists: readonly unknown[][]) {
   const start = Number(cursor ?? 0);
   const end = start + limit;

@@ -11,7 +11,7 @@ import {
   updateGeoContentGapSchema,
 } from "../schemas/geo-brief.js";
 import type { ToolRegistry } from "../types/server.js";
-import { page, pageList } from "../utils/pagination.js";
+import { page } from "../utils/pagination.js";
 import { pagedOutput } from "../schemas/pagination.js";
 import { shareJsonSchema } from "../utils/json-schema-cache.js";
 
@@ -73,7 +73,7 @@ export function registerGeoBriefTools(server: ToolRegistry, client: NotraClient)
     {
       name: "list_geo_content_briefs",
       description:
-        "List a project's GEO content briefs. A brief is the outline of a GEO post; match a post to its brief by postId. Returns briefs (per brief: id, topic, workingTitle, status, postId and createdAt) and the organization. Pages with limit and cursor: pass nextCursor until it is null; totalCount counts every row.",
+        "List a project's GEO content briefs. A brief is the outline of a GEO post; match a post to its brief by postId. Returns briefs (per brief: id, topic, workingTitle, status, postId and createdAt) and the organization.",
       annotations: {
         title: "List GEO Content Briefs",
         readOnlyHint: true,
@@ -82,10 +82,9 @@ export function registerGeoBriefTools(server: ToolRegistry, client: NotraClient)
         idempotentHint: true,
       },
       inputSchema: shareJsonSchema(listGeoContentBriefsSchema),
-      outputSchema: shareJsonSchema(pagedOutput("listGeoContentBriefs")),
+      outputSchema: shareJsonSchema(apiOutputSchema("listGeoContentBriefs")),
     },
-    ({ projectId, limit, cursor }) =>
-      handleError(async () => pageList(await client.listGeoContentBriefs(projectId), "briefs", limit, cursor)),
+    ({ projectId }) => handleError(() => client.listGeoContentBriefs(projectId)),
   );
 
   server.tool(
