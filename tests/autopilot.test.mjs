@@ -531,6 +531,14 @@ test("does not advertise or dispatch outreach by default, even with the Autopilo
   const approve = autopilotTools.find((tool) => tool.name === "approve_autopilot_item");
   assert.ok(!approve.inputSchema.properties.action.enum.includes("send"));
   assert.ok(!("version" in approve.inputSchema.properties));
+  const write = autopilotTools.find((tool) => tool.name === "write_autopilot_finding");
+  for (const tool of [approve, write]) {
+    assert.equal(tool.inputSchema.properties.draft_only.const, true);
+    assert.ok(!tool.inputSchema.required.includes("draft_only"));
+    assert.match(tool.description, /draft_only.*explicitly asks.*Notra draft/);
+  }
+  await callTool("approve_autopilot_item", { itemId: "finding-1", action: "write", draftOnly: true }, options);
+  assert.deepEqual(requests.at(-1).body, { action: "write", draftOnly: true });
   for (const name of [
     "list_autopilot_approvals",
     "get_autopilot_brief",
@@ -660,6 +668,24 @@ test("forwards settings, findings, rules, workflows, runs, the brief and outreac
     ["list_autopilot_findings", { status: "proposed", limit: 5 }, "GET /v1/autopilot/findings?status=proposed&limit=5"],
     ["get_autopilot_finding", { findingId: "finding-1" }, "GET /v1/autopilot/findings/finding-1"],
     ["write_autopilot_finding", { findingId: "finding-1" }, "POST /v1/autopilot/findings/finding-1/write"],
+    [
+      "write_autopilot_finding",
+      { finding_id: "finding-1", draft_only: true },
+      "POST /v1/autopilot/findings/finding-1/write",
+      { draftOnly: true },
+    ],
+    [
+      "approve_autopilot_item",
+      { item_id: "finding-1", action: "write" },
+      "POST /v1/autopilot/approvals/finding-1/approve",
+      { action: "write" },
+    ],
+    [
+      "approve_autopilot_item",
+      { item_id: "finding-1", action: "write", draft_only: true },
+      "POST /v1/autopilot/approvals/finding-1/approve",
+      { action: "write", draftOnly: true },
+    ],
     [
       "dismiss_autopilot_finding",
       { findingId: "finding-1", reason: "Old docs" },
@@ -814,6 +840,10 @@ test("rejects invalid inputs before calling the API and reports an API permissio
     ["merge_autopilot_finding", { findingId: "finding-1" }],
     ["get_autopilot_brief", { date: "yesterday" }],
     ["approve_autopilot_item", { itemId: "finding-1" }],
+    ["write_autopilot_finding", { finding_id: "finding-1", draft_only: false }],
+    ["approve_autopilot_item", { item_id: "finding-1", action: "merge", draft_only: true }],
+    ["approve_autopilot_item", { item_id: "finding-1", action: "publish", draft_only: true }],
+    ["approve_autopilot_item", { item_id: "finding-1", action: "write", draft_only: false }],
     ["approve_autopilot_item", { itemId: "finding-1", action: "approve_all" }],
     ["approve_autopilot_item", { itemId: "../escape", action: "merge" }],
     ["decline_autopilot_item", { itemId: "finding-1", reason: "No" }],

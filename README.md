@@ -218,12 +218,12 @@ Measured on December 17, 2026 with the local HTTP server, no workspace pinned, a
 
 | Toolsets    | Tools |   Bytes | Tokens |
 | ----------- | ----: | ------: | -----: |
-| All         |   214 | 410,317 | 94,749 |
-| `core`      |    14 |  32,550 |  7,413 |
-| `geo`       |   116 | 215,241 | 50,229 |
-| `content`   |    78 | 150,378 | 34,165 |
-| `autopilot` |    29 |  53,392 | 12,333 |
-| `settings`  |     7 |  10,721 |  2,269 |
+| All         |   214 | 411,275 | 94,955 |
+| `core`      |    14 |  32,560 |  7,415 |
+| `geo`       |   116 | 215,251 | 50,231 |
+| `content`   |    78 | 150,413 | 34,172 |
+| `autopilot` |    29 |  54,325 | 12,534 |
+| `settings`  |     7 |  10,731 |  2,271 |
 
 ```bash
 NOTRA_MCP_TOOLSETS=autopilot npx -y @usenotra/mcp
@@ -293,6 +293,8 @@ After confirming the change, pass the IDs to `update_autopilot_settings` and rea
 ```
 
 `channel_id: "me"` opens a direct message and sends a welcome to the verified caller. `slack: null` clears the destination. Changing `timezone` affects the whole workspace. A selected `site_id` sets the publishing repository and folder; unlink it with `site_id: null` to supply your own. Only send `reset_onboarding: true` by itself (plus `project_id`), after confirming that the user wants to pause Autopilot and restart setup.
+
+An item with a `destinationNotice` has no blog or GitHub destination connected. Show the notice and ask whether the user wants a Notra draft. Only after they explicitly choose a draft, pass `draft_only: true` to `write_autopilot_finding` or to `approve_autopilot_item` with `action: "write"`. Otherwise omit the flag. A missing destination isn't consent to draft.
 
 Outreach pitch and mailbox tools are off by default. Set `NOTRA_MCP_ENABLE_OUTREACH=true` in the stdio process or HTTP server environment before starting it to expose them and allow changes to `jobs.outreach` through `update_autopilot_settings`. The flag changes the MCP interface only; it doesn't change existing Notra workspace settings or stop scheduled outreach.
 
