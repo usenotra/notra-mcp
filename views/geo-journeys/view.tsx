@@ -2,8 +2,8 @@ import { BarList, TimeChart } from "../shared/charts";
 import { pivot } from "../shared/data";
 import { formatCount, formatPercent, sumBy, titleCase } from "../shared/format";
 import { Card, Kpis, NotraView } from "../shared/layout";
+import { pick, PRIMARY } from "../shared/palette";
 import { TYPE_LABELS, typeColor, type VisitorType } from "../shared/traffic";
-import { seriesColor } from "../shared/palette";
 
 type Daily = { day: string; journeys: number }[];
 
@@ -29,6 +29,7 @@ export default function GeoJourneys() {
       title="AI journeys"
       isEmpty={(output) => !output.configured || output.sources.length === 0}
       emptyMessage="No AI journeys recorded yet."
+      emptyHint="Journeys appear once AI traffic tracking sees multi-page visits."
     >
       {(output, theme) => {
         const journeys = sumBy(output.sources, (source) => source.journeys);
@@ -61,6 +62,7 @@ export default function GeoJourneys() {
               <TimeChart
                 days={trend.days}
                 stacked
+                label="Journeys per day by visitor type"
                 series={[...trend.groups.entries()].map(([type, values]) => ({
                   key: type,
                   label: TYPE_LABELS[type as VisitorType] ?? titleCase(type),
@@ -69,19 +71,25 @@ export default function GeoJourneys() {
                 }))}
               />
             </Card>
-            <Card title="Top pages">
-              <BarList
-                rows={[...output.pages]
-                  .sort((a, b) => b.journeys - a.journeys)
-                  .slice(0, 8)
-                  .map((page, index) => ({
-                    label: page.path,
-                    value: page.journeys,
-                    display: formatCount(page.journeys),
-                    color: seriesColor(index, theme),
-                  }))}
-              />
-            </Card>
+            {output.pages.length ? (
+              <Card
+                title="Top pages"
+                readout={output.totalPages > 8 ? `Top 8 of ${formatCount(output.totalPages)}` : undefined}
+              >
+                <BarList
+                  label="Journeys per page"
+                  rows={[...output.pages]
+                    .sort((a, b) => b.journeys - a.journeys)
+                    .slice(0, 8)
+                    .map((page) => ({
+                      label: page.path,
+                      value: page.journeys,
+                      display: formatCount(page.journeys),
+                      color: pick(PRIMARY, theme),
+                    }))}
+                />
+              </Card>
+            ) : null}
           </>
         );
       }}

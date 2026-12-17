@@ -14,6 +14,7 @@ import type { WorkspaceContextResponse, WorkspaceListResponse, WhoAmIResponse } 
 import { handleError } from "../utils/mcp.js";
 import { InvalidWorkspaceSelectionError, isWorkspaceSelectionRequired } from "../utils/organization.js";
 import { getRequestAuth } from "../utils/request-scope.js";
+import { chartView } from "../utils/views.js";
 
 function projectOrganization(organization: Organization): Organization {
   return { id: organization.id, slug: organization.slug, name: organization.name, logo: organization.logo };
@@ -69,6 +70,7 @@ export function registerGetCreditsTool(server: ToolRegistry, client: NotraClient
       },
       inputSchema: shareJsonSchema(getCreditsInputSchema),
       outputSchema: shareJsonSchema(getCreditsOutputSchema),
+      ...chartView("credits", "Remaining AI credits and usage", "Checking credits", "Credits ready"),
     },
     async () => {
       return handleError(async () => {

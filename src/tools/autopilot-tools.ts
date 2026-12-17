@@ -27,6 +27,7 @@ import type { ToolRegistry } from "../types/server.js";
 import { shareJsonSchema } from "../utils/json-schema-cache.js";
 import { handleError } from "../utils/mcp.js";
 import { apiOutputSchema } from "../utils/output-schema.js";
+import { chartView } from "../utils/views.js";
 
 const READ = `Requires autopilot.read, through OAuth, an account API key with a selected workspace, or an organization API key; an organization key sees canManage false. ${AUTOPILOT_PROJECT}`;
 const WRITE = `Requires a workspace owner or admin, through OAuth or an account API key with a selected workspace, and autopilot.write; organization API keys are refused. ${AUTOPILOT_PROJECT}`;
@@ -343,6 +344,12 @@ export function registerAutopilotTools(server: ToolRegistry, client: NotraClient
       annotations: { title: "Get Autopilot Brief", ...readOnly },
       inputSchema: shareJsonSchema(getAutopilotBriefSchema),
       outputSchema: shareJsonSchema(apiOutputSchema("getAutopilotBrief")),
+      ...chartView(
+        "autopilot-brief",
+        "Daily Autopilot brief with the items waiting for approval",
+        "Loading brief",
+        "Brief ready",
+      ),
     },
     (params) =>
       handleError(async () => {

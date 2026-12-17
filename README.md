@@ -16,7 +16,7 @@ Opening `https://mcp.usenotra.com/mcp` in a browser shows setup steps for Claude
 
 ## Interactive charts
 
-GEO and traffic tools render as interactive MCP Apps views in clients that support them (ChatGPT, Claude and other MCP Apps hosts), and return the same data as JSON everywhere else. The charts follow the Notra dashboard's look and the host's light or dark theme. Coding agents are left out of the engine charts:
+GEO, traffic, Autopilot brief and credit tools render as interactive MCP Apps views in clients that support them (ChatGPT, Claude and other MCP Apps hosts), and return the same data as JSON everywhere else. The charts follow the Notra dashboard's look and the host's light or dark theme. Coding agents are left out of the engine charts:
 
 | Tool                            | View                                                                    |
 | ------------------------------- | ----------------------------------------------------------------------- |
@@ -33,6 +33,12 @@ GEO and traffic tools render as interactive MCP Apps views in clients that suppo
 | `get_geo_persona_activity`      | Mention rate per persona over time                                      |
 | `get_geo_agent_readiness`       | Readiness score gauge, history and open issues                          |
 | `get_post_agent_reach`          | AI traffic to one published post                                        |
+| `get_geo_snapshot`              | Diagnosis with next actions, mention rate per engine and key signals    |
+| `list_geo_whats_next`           | Ranked to-do list with a button that asks the assistant to help         |
+| `get_geo_search_console`        | Google Search clicks, impressions, position and top queries             |
+| `get_geo_content_citations`     | Published posts, when AI answers first cited them and visibility lift   |
+| `get_autopilot_brief`           | Daily brief headline and the items waiting for approval                 |
+| `get_credits`                   | Remaining AI credits, usage and reset date                              |
 
 Views live in [`views/`](views) and are built with [mcp-use](https://github.com/mcp-use/mcp-use) into `build/views.json`, so they ship with both the npm package and the hosted server. Cards and tables come from the [Notra UI registry](https://ui.usenotra.com); `pnpm sync:ui` refreshes them in `views/components`.
 

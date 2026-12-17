@@ -1,10 +1,22 @@
 import { BarList, TimeChart } from "../shared/charts";
-import { formatCount } from "../shared/format";
-import { Card, Kpis, NotraView } from "../shared/layout";
+import { formatCount, formatDay, formatPercent } from "../shared/format";
+import { Card, Kpis, Notice, NotraView } from "../shared/layout";
 import { pick, PRIMARY, SECONDARY, seriesColor } from "../shared/palette";
+
+const PROVIDERS: Record<string, string> = {
+  plausible: "Plausible",
+  plausible_csv: "a Plausible export",
+  vercel: "Vercel Analytics",
+  cloudflare: "Cloudflare",
+  cloudflare_rum: "Cloudflare Web Analytics",
+  rybbit: "Rybbit",
+  databuddy: "Databuddy",
+  posthog: "PostHog",
+};
 
 type Output = {
   configured: boolean;
+  imported?: { provider: string; until: string; nativeStart: string | null } | null;
   hosts: { host: string; views: number }[];
   totals: {
     views: number;
@@ -13,6 +25,7 @@ type Output = {
     previousVisitors: number;
     sessions: number;
     previousSessions: number;
+    engagedSessions?: number;
     aiVisitors: number;
     previousAiVisitors: number;
   };
@@ -25,13 +38,23 @@ export default function GeoWebAnalytics() {
       title="Website analytics"
       subtitle={(output) => output.hosts.map((host) => host.host).join(", ") || undefined}
       isEmpty={(output) => !output.configured}
-      emptyMessage="Website analytics is not set up. Add notra.js to your site from the dashboard."
+      emptyMessage="Website analytics is not set up."
+      emptyHint="Add notra.js to your site from the Notra dashboard."
     >
       {(output, theme) => {
         const points = [...output.points].sort((a, b) => a.day.localeCompare(b.day));
         const { totals } = output;
         return (
           <>
+            {output.imported ? (
+              <Notice tone="neutral">
+                Days up to {formatDay(output.imported.until)} are imported from{" "}
+                {PROVIDERS[output.imported.provider] ?? output.imported.provider}
+                {output.imported.nativeStart
+                  ? `. Notra tracking starts ${formatDay(output.imported.nativeStart)}.`
+                  : "."}
+              </Notice>
+            ) : null}
             <Kpis
               items={[
                 {
@@ -52,6 +75,15 @@ export default function GeoWebAnalytics() {
                   current: totals.sessions,
                   previous: totals.previousSessions,
                 },
+                ...(totals.engagedSessions === undefined
+                  ? []
+                  : [
+                      {
+                        label: "Engaged",
+                        hint: "Share of sessions that viewed at least two pages",
+                        value: formatPercent(totals.sessions ? totals.engagedSessions / totals.sessions : null),
+                      },
+                    ]),
                 {
                   label: "From AI",
                   value: formatCount(totals.aiVisitors),
@@ -62,6 +94,7 @@ export default function GeoWebAnalytics() {
             />
             <Card title="Visitors and views per day">
               <TimeChart
+                label="Page views and visitors per day"
                 days={points.map((point) => point.day)}
                 series={[
                   {
@@ -82,6 +115,7 @@ export default function GeoWebAnalytics() {
             {output.hosts.length > 1 ? (
               <Card title="Views per host">
                 <BarList
+                  label="Page views per host"
                   rows={output.hosts.map((host, index) => ({
                     label: host.host,
                     value: host.views,
