@@ -46,7 +46,7 @@ Views live in [`views/`](views) and are built with [mcp-use](https://github.com/
 
 You can generate an API key from your [Notra workspace dashboard](https://app.usenotra.com) under Developer > API Keys.
 
-Node.js 22.12 or newer is required. Node 24 is recommended.
+Node.js 22.12 or newer is required. Node 26 is recommended.
 
 ### Claude Desktop
 
@@ -729,7 +729,7 @@ Tool inputs are for task-specific business content. Do not send health records, 
 
 For local testing, set `NOTRA_API_BASE` to the local API origin before starting the server. All API calls, including `submit_feedback` to `/v1/feedback/notra`, use that base. Use synthetic data only and seed a local `notra` workspace to receive feedback. Endpoint overrides alone do not isolate external services: stub providers and restrict outbound traffic to loopback.
 
-Use Node 24 and the pnpm version pinned in `package.json`:
+Use Node 26 and the pnpm version pinned in `package.json`:
 
 ```sh
 corepack enable
