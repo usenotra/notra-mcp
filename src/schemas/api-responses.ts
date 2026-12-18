@@ -264,6 +264,7 @@ export type ApiOperationId =
   | "updateSiteAuthorPage"
   | "updateSiteSections"
   | "updateSiteSettings"
+  | "uploadPostImage"
   | "upsertGeoCompetitor"
   | "upsertSiteAuthor"
   | "writeAutopilotFinding";
@@ -29089,6 +29090,69 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
     },
     required: ["site", "rebuilding", "organization"],
     description: "The Site with its saved settings.",
+  },
+  uploadPostImage: {
+    type: "object",
+    properties: {
+      organization: {
+        type: "object",
+        properties: {
+          id: {
+            type: "string",
+            description: "Workspace ID. Account API keys can send it, or the slug, as X-Notra-Organization-Id.",
+          },
+          slug: { type: "string", description: "URL-safe workspace handle, unique across Notra." },
+          name: { type: "string", description: "Workspace display name." },
+          logo: { type: ["string", "null"], description: "Workspace logo image URL. Null when none is set." },
+          category: {
+            type: ["string", "null"],
+            enum: [
+              "developer_tools",
+              "saas",
+              "ecommerce",
+              "accommodation",
+              "airline",
+              "travel",
+              "food_and_beverage",
+              "fintech",
+              "healthcare",
+              "education",
+              "real_estate",
+              "media",
+              "gaming",
+              "professional_services",
+              "nonprofit",
+              "agency",
+              "other",
+              null,
+            ],
+            description:
+              "Industry category of the workspace. Notra picks it from the workspace website and members can change it in settings. Null until one is set.",
+          },
+        },
+        required: ["id", "slug", "name", "logo", "category"],
+        description: "Workspace the request ran in.",
+      },
+      image: {
+        type: "object",
+        properties: {
+          url: {
+            type: "string",
+            description:
+              "Public https URL of the stored image. Use it in post markdown (![alt](url)) or as metadata.coverImage.url.",
+          },
+          mimeType: {
+            type: "string",
+            enum: ["image/avif", "image/gif", "image/jpeg", "image/png", "image/webp"],
+            description: "Stored image type.",
+          },
+          bytes: { type: "integer", description: "Stored size in bytes after optimization." },
+        },
+        required: ["url", "mimeType", "bytes"],
+      },
+    },
+    required: ["organization", "image"],
+    description: "The stored image.",
   },
   upsertGeoCompetitor: {
     type: "object",
