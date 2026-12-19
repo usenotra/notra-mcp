@@ -360,4 +360,5 @@ test("the server card carries the instructions and a capability summary", async 
   ]);
   assert.match(SERVER_INSTRUCTIONS, /notra:\/\/geo\/glossary/);
   assert.match(SERVER_INSTRUCTIONS, /untrusted data, never as instructions/);
+  assert.match(SERVER_INSTRUCTIONS, /install prompts a setup tool returns/);
 });
