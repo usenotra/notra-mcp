@@ -24,7 +24,7 @@ export function registerGeoCompetitorTools(server: ToolRegistry, client: NotraCl
     {
       name: "list_geo_competitors",
       description:
-        "List the competitors tracked for a project's GEO share-of-voice reporting. Pages with limit and cursor: pass nextCursor until it is null; totalCount counts every row.",
+        "List the competitors tracked for a project's GEO share-of-voice reporting. Returns each competitor's ID, name, domain, synonyms that count as mentions, kind (direct or indirect) and chart color, plus the organization. Pages with limit and cursor: pass nextCursor until it is null; totalCount counts every row.",
       annotations: {
         title: "List GEO Competitors",
         readOnlyHint: true,

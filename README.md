@@ -215,20 +215,20 @@ Every toolset except `admin` is exposed by default. The [Autopilot outreach tool
 
 Workspace discovery, `list_settings`, `get_credits` and `submit_feedback` are independent of toolset filters.
 
-`admin` is off unless named, for example `?toolsets=content,geo,admin` or `NOTRA_MCP_TOOLSETS=content,admin`. It holds Site author, design and deploy tools (`upsert_site_author`, `delete_site_author`, `import_site_authors`, `set_site_author_page`, `publish_site_design`, `deploy_site`, `redeploy_site_deployment`, `update_site_sections`), integration and webhook admin (`create_github_integration`, `delete_integration`, `delete_webhook_endpoint`, `retry_webhook_delivery`), event trigger and schedule writes (`create_event_trigger`, `update_event_trigger`, `delete_event_trigger`, `create_schedule`, `update_schedule`, `delete_schedule`, `run_schedule`), persona generation and runs and sequence writes (`generate_geo_personas`, `run_geo_persona`, `create_geo_sequence`, `update_geo_sequence`, `delete_geo_sequence`, `run_geo_sequence`), brand colors (`create_brand_color`, `update_brand_color`, `delete_brand_color`), `delete_project`, `delete_brand_identity` and `update_feedback`. Calling one without `admin` returns "not found" with a hint to enable it.
+`admin` is off unless named, for example `?toolsets=content,geo,admin` or `NOTRA_MCP_TOOLSETS=content,admin`. It holds Site author, design and deploy tools (`upsert_site_author`, `delete_site_author`, `import_site_authors`, `set_site_author_page`, `publish_site_design`, `deploy_site`, `redeploy_site_deployment`, `update_site_sections`), integration and webhook admin (`create_github_integration`, `delete_integration`, `delete_webhook_endpoint`, `retry_webhook_delivery`), event trigger and schedule writes (`create_event_trigger`, `update_event_trigger`, `delete_event_trigger`, `create_schedule`, `update_schedule`, `delete_schedule`, `run_schedule`), persona runs and sequence writes (`run_geo_persona`, `create_geo_sequence`, `update_geo_sequence`, `delete_geo_sequence`, `run_geo_sequence`), brand colors (`create_brand_color`, `update_brand_color`, `delete_brand_color`), `delete_project` and `delete_brand_identity`. Calling one without `admin` returns "not found" with a hint to enable it.
 
 Measured on December 19, 2026 with the local HTTP server, no workspace pinned, and outreach disabled. Counts include the shared tools. Tokens use `o200k_base` on the entire uncompressed `tools/list` response (protocol 2025-06-18), not just descriptions. Clients may load tools lazily or omit fields.
 
 | Toolsets                  | Tools |   Bytes | Tokens |
 | ------------------------- | ----: | ------: | -----: |
-| Default (all but `admin`) |   192 | 339,477 | 78,527 |
-| `core`                    |    14 |  30,905 |  7,067 |
-| `geo`                     |   118 | 201,231 | 47,030 |
-| `content`                 |    55 |  93,473 | 21,274 |
-| `autopilot`               |    21 |  42,718 |  9,823 |
-| `settings`                |    14 |  19,997 |  4,350 |
-| `admin`                   |    36 |  68,778 | 15,649 |
-| Every toolset             |   223 | 402,605 | 92,938 |
+| Default (all but `admin`) |   194 | 342,919 | 79,314 |
+| `core`                    |    14 |  31,275 |  7,146 |
+| `geo`                     |   119 | 203,603 | 47,568 |
+| `content`                 |    56 |  94,916 | 21,599 |
+| `autopilot`               |    21 |  43,085 |  9,905 |
+| `settings`                |    14 |  20,367 |  4,429 |
+| `admin`                   |    34 |  66,203 | 15,052 |
+| Every toolset             |   223 | 403,102 | 93,049 |
 
 ```bash
 NOTRA_MCP_TOOLSETS=autopilot npx -y @usenotra/mcp

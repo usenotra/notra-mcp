@@ -57,16 +57,21 @@ test("initialize describes only tools in this connection, even on concurrent req
 test("admin tools are opt-in and an admin tool call without it names the toolset", async (t) => {
   t.mock.method(globalThis, "fetch", async () => Response.json({}));
   const names = async (search) => new Set((await rpc("tools/list", {}, search)).result.tools.map((tool) => tool.name));
-  const [defaults, admin, content] = await Promise.all([
+  const [defaults, admin, adminOnly, content, geo] = await Promise.all([
     names(""),
     names("?toolsets=content,admin"),
+    names("?toolsets=admin"),
     names("?toolsets=content"),
+    names("?toolsets=geo"),
   ]);
-  for (const name of ["delete_project", "deploy_site", "create_schedule", "update_feedback"]) {
+  for (const name of ["delete_project", "deploy_site", "create_schedule"]) {
     assert.ok(!defaults.has(name), name);
   }
+  assert.ok(defaults.has("update_feedback") && content.has("update_feedback"));
+  assert.ok(defaults.has("generate_geo_personas") && geo.has("generate_geo_personas"));
+  assert.ok(!adminOnly.has("update_feedback") && !adminOnly.has("generate_geo_personas"));
   assert.ok(admin.has("deploy_site") && admin.has("create_schedule") && admin.has("list_posts"));
-  assert.ok(!content.has("deploy_site"));
+  assert.ok(!content.has("deploy_site") && !geo.has("update_feedback"));
   const hidden = await call("delete_project", { projectId: "p" });
   assert.equal(hidden.isError, true);
   assert.match(hidden.content[0].text, /not found.*toolsets=.*admin.*NOTRA_MCP_TOOLSETS/);
@@ -117,8 +122,24 @@ test("the 1.6 GEO tool names stay callable, unlisted, and reach the same endpoin
     assert.equal(`${init.method} ${url}`, `${method} ${base}/v1/projects/p${path}`, name);
     if (body) assert.deepEqual(JSON.parse(init.body), body, name);
   }
+  const beforeInvalid = fetch.mock.callCount();
   const invalid = await call("archive_geo_persona", { projectId: "p", personaId: "x", name: "New" });
   assert.match(invalid.content[0].text, /archived.*on its own/);
+  for (const [name, args, message] of [
+    ["get_geo_web_analytics_utm", { projectId: "p" }, /dimension/],
+    ["report_geo_content_agent_failure", { projectId: "p", briefId: "b" }, /reason/],
+    ["report_geo_content_agent_failure", { projectId: "p", briefId: "b", reason: "" }, /reason/],
+  ]) {
+    const result = await call(name, args);
+    assert.equal(result.isError, true, name);
+    assert.match(result.content[0].text, message, name);
+  }
+  assert.equal(fetch.mock.callCount(), beforeInvalid);
+  const release = await call("release_geo_content_claim", { projectId: "p", briefId: "b" });
+  assert.match(release.content[0].text, /HTTP 404/);
+  const [releaseUrl, releaseInit] = fetch.mock.calls.at(-1).arguments;
+  assert.equal(releaseUrl, `${base}/v1/projects/p/geo/claims/release`);
+  assert.deepEqual(JSON.parse(releaseInit.body), { briefId: "b" });
 });
 
 test("tool discovery names confirmations, author lookup and the Search Console handoff", async (t) => {

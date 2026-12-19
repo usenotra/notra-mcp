@@ -52,7 +52,11 @@ export function registerGeoPersonaTools(server: ToolRegistry, client: NotraClien
         idempotentHint: true,
       },
       inputSchema: shareJsonSchema(updateGeoPersonaSchema),
-      outputSchema: anyOfOutputSchema(apiOutputSchema("updateGeoPersona"), apiOutputSchema("archiveGeoPersona")),
+      outputSchema: anyOfOutputSchema(
+        apiOutputSchema("updateGeoPersona"),
+        apiOutputSchema("archiveGeoPersona"),
+        apiOutputSchema("restoreGeoPersona"),
+      ),
     },
     ({ projectId, personaId, archived, ...body }) =>
       handleError(async (): Promise<object> => {

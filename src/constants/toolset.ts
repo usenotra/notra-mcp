@@ -36,7 +36,6 @@ export const ADMIN_TOOLS: ReadonlySet<string> = new Set([
   "update_schedule",
   "delete_schedule",
   "run_schedule",
-  "generate_geo_personas",
   "run_geo_persona",
   "create_geo_sequence",
   "update_geo_sequence",
@@ -47,5 +46,4 @@ export const ADMIN_TOOLS: ReadonlySet<string> = new Set([
   "delete_brand_color",
   "delete_project",
   "delete_brand_identity",
-  "update_feedback",
 ]);

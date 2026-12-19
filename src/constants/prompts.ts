@@ -94,7 +94,7 @@ const autopilotDailyBrief = definePrompt({
       "",
       `1. Call \`whoami\` to confirm the workspace, then call \`get_autopilot_brief\`${date ? ` with the date ${date}` : ""} and summarise its headline and each of its sections in a few lines.`,
       "2. Call `list_autopilot_approvals` to get everything that is still waiting on me, including the items from earlier briefs.",
-      "3. Go through the items one at a time. For each one, show me its title, summary and link along with the action that approving it would take, then wait for my answer and call `act_on_autopilot_item` with `decision` approve or decline and that action.",
+      "3. Go through the items one at a time. For each one, show me its title, summary and link along with the action that approving it would take, then wait for my answer and call `act_on_autopilot_item` with `decision` approve or decline and that action. When I decline, pass the reason I give as `reason`.",
       "",
       "Never approve or decline an item before I have answered for it, because merging, publishing and sending change GitHub, the live site or someone's inbox.",
     ),

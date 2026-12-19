@@ -859,6 +859,7 @@ test("rejects invalid inputs before calling the API and reports an API permissio
     ["act_on_autopilot_item", { itemId: "../escape", decision: "approve", action: "merge" }],
     ["act_on_autopilot_item", { itemId: "finding-1", decision: "decline", reason: "No" }],
     ["act_on_autopilot_item", { itemId: "finding-1", decision: "decline", action: "write", headSha: "abc1234" }],
+    ["act_on_autopilot_item", { itemId: "pitch-1", decision: "approve", action: "send" }],
     ["update_autopilot_rules", { action: "add" }],
     ["update_autopilot_rules", { action: "delete", text: "Never" }],
     ["update_autopilot_settings", { jobs: { competitors: false } }],
@@ -960,6 +961,12 @@ test("the 1.6 Autopilot tool names stay callable but unlisted", async () => {
       "PATCH /v1/autopilot/workflows/workflow-1",
       { enabled: true },
     ],
+    [
+      "set_autopilot_workflow_enabled",
+      { workflow_id: "workflow-1", enabled: false },
+      "PATCH /v1/autopilot/workflows/workflow-1",
+      { enabled: false },
+    ],
     ["delete_autopilot_workflow", { workflowId: "workflow-1" }, "DELETE /v1/autopilot/workflows/workflow-1"],
     [
       "approve_autopilot_item",
@@ -983,6 +990,13 @@ test("the 1.6 Autopilot tool names stay callable but unlisted", async () => {
     assert.equal(requests.at(-1).route, route, name);
     if (body) assert.deepEqual(requests.at(-1).body, body, name);
   }
+  const requestCount = requests.length;
+  for (const args of [{ workflowId: "workflow-1" }, { workflowId: "workflow-1", enabled: "true" }]) {
+    const { result } = await callTool("set_autopilot_workflow_enabled", args);
+    assert.equal(result.isError, true, JSON.stringify(args));
+    assert.match(result.content[0].text, /enabled/);
+  }
+  assert.equal(requests.length, requestCount);
   const hidden = await callTool("hold_autopilot_finding", { findingId: "finding-1" }, { toolsets: "geo" });
   assert.equal(hidden.result.isError, true);
 });

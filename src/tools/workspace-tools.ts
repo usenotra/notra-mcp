@@ -61,7 +61,7 @@ export function registerGetCreditsTool(server: ToolRegistry, client: NotraClient
     {
       name: "get_credits",
       description:
-        "Check the workspace's AI credits before expensive work. Amounts are in US cents. For included AI without a credit wallet, returns plan and unlimited instead. Included quotas can be limited; separate features may still cost extra. Null means no balance or included plan was reported, not unlimited usage.",
+        "Check the workspace's AI credits before expensive work. Amounts are in US cents. Returns credits with remaining, granted, used, unlimited, overageAllowed and nextResetAt, or plan and unlimited for included AI without a credit wallet. Included quotas can be limited; separate features may still cost extra. Null means no balance or included plan was reported, not unlimited usage.",
       annotations: {
         title: "Get Credits",
         readOnlyHint: true,
@@ -87,7 +87,7 @@ export function registerWhoAmITool(server: ToolRegistry, client: NotraClient) {
     {
       name: "whoami",
       description:
-        "Show the current Notra workspace and authenticated account. Use this to confirm which workspace this MCP connection operates against. When an account API key reaches several workspaces and none is selected, workspace is null and selectionRequired is true: ask the user which workspace to use (list_workspaces shows them) before calling other tools.",
+        "Show the current Notra workspace and authenticated account. Use this to confirm which workspace this MCP connection operates against. Returns workspace, selectionRequired and authentication (apiKey, or oauth with accountId and scopes). When an account API key reaches several workspaces and none is selected, workspace is null and selectionRequired is true: ask the user which workspace to use (list_workspaces shows them) before calling other tools.",
       annotations: {
         title: "Who Am I",
         readOnlyHint: true,
@@ -110,7 +110,7 @@ export function registerListWorkspacesTool(server: ToolRegistry, client: NotraCl
     {
       name: "list_workspaces",
       description:
-        "List accepted and pending Notra workspaces available to the authenticated account. Organization API keys only return their current workspace. Account API keys return every workspace their user belongs to; the user picks the one other tools act on with NOTRA_ORGANIZATION_ID (stdio), or the /mcp/<workspace> URL or X-Notra-Organization-Id header (HTTP). While selectionRequired is true, currentWorkspace is null, no workspace is current and other tools fail until a workspace is selected.",
+        "List accepted and pending Notra workspaces available to the authenticated account. Organization API keys only return their current workspace. Account API keys return every workspace their user belongs to; the user picks the one other tools act on with NOTRA_ORGANIZATION_ID (stdio), or the /mcp/<workspace> URL or X-Notra-Organization-Id header (HTTP). Returns currentWorkspace, selectionRequired, workspaces (each with id, slug, name, logo, category, role, status and isCurrent) and authentication (apiKey, or oauth with accountId and scopes). While selectionRequired is true, currentWorkspace is null, no workspace is current and other tools fail until a workspace is selected.",
       annotations: {
         title: "List Workspaces",
         readOnlyHint: true,

@@ -6,7 +6,7 @@ export function serverInstructions(enabled: ReadonlySet<Toolset>, outreach: bool
     "Notra: start with `whoami` to check the workspace. Use only tools listed for this connection. Before deleting anything, confirm the workspace and exact items with the user. Prefer reversible pauses. For writes that accept `idempotency_key`, choose a unique key before the first call and reuse it only to retry the same request.",
     "Use `list_settings` to find settings tools or hand off to the dashboard. Confirm the workspace and exact notification changes with the user before updating. Never ask for keys or login codes.",
     !enabled.has("admin") &&
-      "Rarely used setup and delete tools (Site authors, design and deploys, schedules, event triggers, sequences, persona generation, brand colors, deleting projects and integrations) are in the opt-in admin toolset: if the user needs one, tell them to reconnect with ?toolsets=…,admin or set NOTRA_MCP_TOOLSETS.",
+      "Rarely used setup and delete tools (Site authors, design and deploys, schedules, event triggers, sequences, persona runs, brand colors, deleting projects and integrations) are in the opt-in admin toolset: if the user needs one, tell them to reconnect with ?toolsets=…,admin or set NOTRA_MCP_TOOLSETS.",
     "Only call `submit_feedback` when the user explicitly asks, with content they approved. Never send secrets, credentials, payment or health data, or unrelated personal information through tool inputs.",
     enabled.has("core") &&
       !(enabled.has("content") && enabled.has("geo")) &&
@@ -64,7 +64,7 @@ export const SERVER_CAPABILITY_SUMMARY = {
   autopilot: "Autopilot settings, findings, rules, workflows, runs and the daily brief, with opt-in outreach.",
   settings: "Read and update workspace notification settings.",
   admin:
-    "Opt-in: Site authors, design and deploys, schedules, event triggers, webhook and integration admin, sequences, persona generation and runs, brand colors, project and brand identity deletion.",
+    "Opt-in: Site authors, design and deploys, schedules, event triggers, webhook and integration admin, sequences, persona runs, brand colors, project and brand identity deletion.",
   resources:
     "notra://geo/glossary (metric definitions and default windows), notra://geo/reporting-guide (which tools to call) and notra://geo/analytics-setup (installing tracking in a codebase).",
 };

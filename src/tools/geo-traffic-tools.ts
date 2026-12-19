@@ -44,7 +44,7 @@ export function registerGeoTrafficTools(server: ToolRegistry, client: NotraClien
     {
       name: "get_geo_traffic_overview",
       description:
-        "Get AI traffic totals for a project's website. Filter by host, exact page path, or leave out Notra Sites traffic. Without days or from, covers the last 30 days; explicit from/to ranges can span at most 366 days. classification is null without traffic; classifiedShare is 0 to 1. detail full also pages through sourcePoints. Metric definitions: notra://geo/glossary.",
+        "Get AI traffic totals for a project's website. Filter by host, exact page path, or leave out Notra Sites traffic. Without days or from, covers the last 30 days; explicit from/to ranges can span at most 366 days. classifiedShare is 0 to 1, or null without traffic. detail full also pages through sourcePoints. Metric definitions: notra://geo/glossary.",
       annotations: {
         title: "Get AI Traffic Overview",
         readOnlyHint: true,

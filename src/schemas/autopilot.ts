@@ -442,6 +442,13 @@ export function actOnAutopilotItemSchema(outreachEnabled: boolean) {
     : schema;
   return item
     .superRefine(checkActionFields("decision", { approve: ["headSha", "draftOnly", "version"], decline: ["reason"] }))
+    .refine(
+      (value) => {
+        if (value.decision !== "approve" || value.action !== "send") return true;
+        return "version" in value && value.version !== undefined;
+      },
+      { message: "approve with action send requires version", path: ["version"] },
+    )
     .refine(({ action, draftOnly }) => !draftOnly || action === "write", {
       message: "draft_only is only available for the write action",
       path: ["draftOnly"],

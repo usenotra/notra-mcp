@@ -173,7 +173,7 @@ function registerLegacyAliases(
   toolOwners: Map<string, Toolset | undefined>,
   writeTools: Set<string>,
 ) {
-  for (const [alias, { tool: name, args: rewrite }] of Object.entries(LEGACY_TOOL_ALIASES)) {
+  for (const [alias, { tool: name, args: rewrite, check }] of Object.entries(LEGACY_TOOL_ALIASES)) {
     const target = registered.get(name);
     if (!target) continue;
     const [definition, callback] = target;
@@ -188,17 +188,23 @@ function registerLegacyAliases(
         outputSchema: definition.outputSchema,
       },
       async (args, ctx) => {
+        const invalid = (message: string) => ({
+          isError: true as const,
+          content: [{ type: "text" as const, text: `Invalid arguments for tool ${alias}: ${message}` }],
+        });
+        const problem = check?.(args);
+        if (problem) return invalid(problem);
         const schema = definition.inputSchema as StandardSchemaWithJSON;
         const result = await schema["~standard"].validate(rewrite(args));
         if (result.issues) {
-          const issues = result.issues.map(
-            ({ path, message }) =>
-              `${(path ?? []).map((segment) => (typeof segment === "object" ? segment.key : segment)).join(".")}: ${message}`,
+          return invalid(
+            result.issues
+              .map(
+                ({ path, message }) =>
+                  `${(path ?? []).map((segment) => (typeof segment === "object" ? segment.key : segment)).join(".")}: ${message}`,
+              )
+              .join("; "),
           );
-          return {
-            isError: true,
-            content: [{ type: "text", text: `Invalid arguments for tool ${alias}: ${issues.join("; ")}` }],
-          };
         }
         return callback(result.value as Record<string, unknown>, ctx);
       },
