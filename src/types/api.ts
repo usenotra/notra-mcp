@@ -604,3 +604,17 @@ export interface UpdateSkillRequest {
 export interface DeleteSkillResponse {
   success: true;
 }
+
+export interface UploadPostImageRequest {
+  url?: string;
+  base64?: string;
+}
+
+export interface UploadPostImageResponse {
+  organization: Organization;
+  image: {
+    url: string;
+    mimeType: "image/avif" | "image/gif" | "image/jpeg" | "image/png" | "image/webp";
+    bytes: number;
+  };
+}
