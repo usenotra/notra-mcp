@@ -210,20 +210,20 @@ All toolsets are exposed by default. The [Autopilot outreach tools](#autopilot) 
 | `content`   | Posts, Sites, brand identities, integrations, schedules, event triggers, webhooks, skills, feedback inbox |
 | `geo`       | Projects and every GEO tool                                                                               |
 | `autopilot` | Project lookup, Autopilot settings, findings, rules, workflows, runs, the daily brief and opt-in outreach |
-| `settings`  | Workspace notification preferences                                                                        |
+| `settings`  | Workspace notification preferences, alerts, and the member and invitation lists                           |
 
 Workspace discovery, `list_settings`, `get_credits` and `submit_feedback` are independent of toolset filters.
 
-Measured on December 17, 2026 with the local HTTP server, no workspace pinned, and outreach disabled. Counts include the shared tools. Tokens use `o200k_base` on the entire uncompressed `tools/list` response (protocol 2025-06-18), not just descriptions. Clients may load tools lazily or omit fields.
+Measured on December 19, 2026 with the local HTTP server, no workspace pinned, and outreach disabled. Counts include the shared tools. Tokens use `o200k_base` on the entire uncompressed `tools/list` response (protocol 2025-06-18), not just descriptions. Clients may load tools lazily or omit fields.
 
-| Toolsets    | Tools |   Bytes | Tokens |
-| ----------- | ----: | ------: | -----: |
-| All         |   214 | 411,275 | 94,955 |
-| `core`      |    14 |  32,560 |  7,415 |
-| `geo`       |   116 | 215,251 | 50,231 |
-| `content`   |    78 | 150,413 | 34,172 |
-| `autopilot` |    29 |  54,325 | 12,534 |
-| `settings`  |     7 |  10,731 |  2,271 |
+| Toolsets    | Tools |   Bytes |  Tokens |
+| ----------- | ----: | ------: | ------: |
+| All         |   243 | 453,321 | 104,491 |
+| `core`      |    14 |  32,537 |   7,409 |
+| `geo`       |   135 | 240,425 |  55,996 |
+| `content`   |    81 | 157,418 |  35,739 |
+| `autopilot` |    29 |  54,302 |  12,528 |
+| `settings`  |    14 |  20,552 |   4,463 |
 
 ```bash
 NOTRA_MCP_TOOLSETS=autopilot npx -y @usenotra/mcp
@@ -272,6 +272,18 @@ On `/mcp`, an account key can use one connection for several workspaces: send `X
 `get_notification_settings` requires `notifications.read`. After confirming the workspace and changes with the user, call `update_notification_settings` with e.g. `{"expected_workspace_id":"ws_example","changes":{"daily_summary":false}}`. Use the ID from `list_settings` or `whoami`. The ID is a guard, not a selector. Only supplied toggles change. Writes require `notifications.write`, an active subscription and the current owner's OAuth connection or account key, not an organization key. Confirmation is an agent instruction, not an interactive approval gate.
 
 Deploy the dashboard handler first, then the API and finally the MCP server. The API uses the existing internal dashboard connection. A missing or unavailable handler fails closed.
+
+`list_members` and `list_invitations` read who is in the workspace (`members.read`); inviting, role changes and removals stay in the dashboard. GEO and feedback alerts need `alerts.read` and `alerts.write`. Call `list_alert_destinations` before `create_alert` to see whether Slack has a channel and which members can get emails. Creating, changing and deleting alerts needs a member who sees every project, through OAuth or an account key; organization keys can only read them.
+
+| Tool                      | Description                                                         |
+| ------------------------- | ------------------------------------------------------------------- |
+| `list_members`            | List members with their role and project access                     |
+| `list_invitations`        | List pending invitations                                            |
+| `list_alerts`             | List GEO and feedback alerts with their signal and destinations     |
+| `list_alert_destinations` | Check Slack, owner, webhook and member destinations before creating |
+| `create_alert`            | Create an alert, such as a Slack message when visibility drops      |
+| `update_alert`            | Replace an alert, or pause it with `enabled: false`                 |
+| `delete_alert`            | Delete an alert                                                     |
 
 ### Autopilot
 
@@ -367,12 +379,13 @@ Post publishing schedules are separate from the content-generation schedules bel
 
 ### Sites
 
-Notra Sites are hosted blogs and changelogs built from a GitHub repository. Settings, domains, rollbacks and deletion stay in the dashboard. These tools need the `sites.read` and `sites.write` scopes.
+Notra Sites are hosted blogs and changelogs built from a GitHub repository. Domains, preview passwords, content keys, rollbacks and deletion stay in the dashboard. These tools need the `sites.read` and `sites.write` scopes; `update_site_settings` also needs a workspace owner or admin through OAuth or an account key.
 
 | Tool                       | Description                                                                                       |
 | -------------------------- | ------------------------------------------------------------------------------------------------- |
 | `list_sites`               | List Notra Sites with their URL, live state and blog mount                                        |
 | `get_site`                 | Get a Site's settings, live deployment, custom domains and open previews                          |
+| `update_site_settings`     | Change a Site's repository, branch, previews, branding, analytics or headless settings            |
 | `list_site_deployments`    | List production and preview builds with status, commit and compiler diagnostics                   |
 | `get_site_deployment`      | Get one deployment with its diagnostics and build log                                             |
 | `deploy_site`              | Build and publish the newest commit on the production branch                                      |
@@ -489,6 +502,11 @@ GEO features are scoped to a project. Most GEO tools take a `project_id`; call `
 | `get_geo_settings`    | Get tracked company, aliases, languages, engines, scan config and the next scan time     |
 | `list_geo_engines`    | List the engine IDs a project can track                                                  |
 | `update_geo_settings` | Change only the given settings; a new interval or re-enabling recalculates the next scan |
+| `list_geo_languages`  | List the languages a project can scan                                                    |
+| `list_geo_products`   | List what the brand sells, with the prompts filed under each product                     |
+| `create_geo_product`  | Add a product                                                                            |
+| `update_geo_product`  | Rename a product or change its niche                                                     |
+| `delete_geo_product`  | Remove a product; its prompts stay tracked                                               |
 
 ### GEO prompts and sequences
 
@@ -508,6 +526,11 @@ GEO features are scoped to a project. Most GEO tools take a `project_id`; call `
 | `update_geo_sequence`           | Update a sequence's name, steps or enabled state                 |
 | `delete_geo_sequence`           | Delete a sequence                                                |
 | `run_geo_sequence`              | Run a sequence now; consumer apps queue a scan (uses AI credits) |
+| `list_geo_prompt_translations`  | List each added language's translations and selected prompts     |
+| `select_geo_prompt_translation` | Choose which prompts a language scans                            |
+| `update_geo_prompt_translation` | Replace a translation with your own text                         |
+| `reset_geo_prompt_translation`  | Go back to Notra's translation                                   |
+| `translate_geo_prompts`         | Translate missing prompts now (uses AI credits, needs `confirm`) |
 
 ### GEO personas
 
@@ -525,13 +548,14 @@ GEO features are scoped to a project. Most GEO tools take a `project_id`; call `
 
 ### GEO competitors
 
-| Tool                      | Description                                 |
-| ------------------------- | ------------------------------------------- |
-| `list_geo_competitors`    | List tracked competitors                    |
-| `upsert_geo_competitor`   | Create, update or rename a competitor       |
-| `suggest_geo_competitors` | AI-discover likely competitors for a domain |
-| `delete_geo_competitor`   | Stop tracking a competitor                  |
-| `import_geo_competitors`  | Bulk import competitors from rows or CSV    |
+| Tool                         | Description                                 |
+| ---------------------------- | ------------------------------------------- |
+| `list_geo_competitors`       | List tracked competitors                    |
+| `upsert_geo_competitor`      | Create, update or rename a competitor       |
+| `suggest_geo_competitors`    | AI-discover likely competitors for a domain |
+| `delete_geo_competitor`      | Stop tracking a competitor                  |
+| `import_geo_competitors`     | Bulk import competitors from rows or CSV    |
+| `set_geo_competitor_ignored` | Hide a brand from competitor suggestions    |
 
 ### GEO name collisions
 
@@ -649,7 +673,7 @@ Page views and outbound link clicks from the notra.js script, plus history impor
 
 Use `list_geo_content_gaps` for search gaps from Google and Bing. `engine` identifies the source; older rows without it are Google. To send one page to Autopilot for a refresh, open the workspace's **Search Console** page in the dashboard and select the project. `run_autopilot` does not target an individual page.
 
-Queries from Google Search Console and Bing Webmaster Tools, plus Google AI Overview performance. Connect accounts and turn Google data on or off in the dashboard.
+Queries from Google Search Console and Bing Webmaster Tools, plus Google AI Overview performance. Connecting an account stays in the dashboard; when nothing is connected, the write tools return the dashboard link to connect it. Picking the property, syncing and disconnecting need `search-engines.write`. Disconnecting affects the whole workspace, so both disconnect tools need `confirm: true` after the user agreed. Turning Google data off with `set_geo_search_console_data` drops the project's pending Search Console suggestions and keywords, so confirm that with the user first.
 
 | Tool                                      | Description                                                                                                                        |
 | ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
@@ -662,6 +686,14 @@ Queries from Google Search Console and Bing Webmaster Tools, plus Google AI Over
 | `get_geo_search_console_sitemaps`         | Read submitted sitemaps and their errors                                                                                           |
 | `list_geo_search_console_sites`           | List properties readable by the connected Google account                                                                           |
 | `get_geo_bing_webmaster`                  | Bing Webmaster Tools connection and synced queries                                                                                 |
+| `select_geo_search_console_property`      | Pick the project's Search Console property and run the first sync                                                                  |
+| `set_geo_search_console_data`             | Turn the project's Google Search data on or off                                                                                    |
+| `sync_geo_search_console`                 | Sync Search Console queries now                                                                                                    |
+| `disconnect_geo_search_console`           | Disconnect Google Search Console for the workspace                                                                                 |
+| `list_geo_bing_webmaster_sites`           | List sites the connected Bing account can read                                                                                     |
+| `select_geo_bing_webmaster_site`          | Pick the project's Bing site and run the first sync                                                                                |
+| `sync_geo_bing_webmaster`                 | Sync Bing Webmaster Tools queries now                                                                                              |
+| `disconnect_geo_bing_webmaster`           | Disconnect Bing Webmaster Tools for the workspace                                                                                  |
 
 ### MCP server analytics
 

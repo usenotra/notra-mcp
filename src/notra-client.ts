@@ -363,6 +363,11 @@ async function workspaceChoices(
   return context ? activeWorkspaces(context) : undefined;
 }
 
+function promptTranslationPath(language: string, promptId: string, suffix = "") {
+  if (language === "." || language === "..") throw new Error("Provide a tracked language name");
+  return `/prompts/translations/${encodeURIComponent(language)}/${encodeURIComponent(promptId)}${suffix}`;
+}
+
 export class NotraClient {
   private resolveAuth: () => AuthContext;
   private baseUrl: string;
@@ -1976,5 +1981,144 @@ export class NotraClient {
 
   async getGeoBingWebmaster(projectId: string): Promise<GeoBingWebmasterResponse> {
     return this.request<GeoBingWebmasterResponse>("GET", this.geoPath(projectId, "/bing-webmaster"));
+  }
+  async updateSiteSettings(siteId: string, body: Record<string, unknown>) {
+    return this.request<unknown, Record<string, unknown>>("PATCH", `/v1/sites/${encodeURIComponent(siteId)}/settings`, {
+      body,
+    });
+  }
+
+  async listMembers() {
+    return this.request("GET", "/v1/members");
+  }
+
+  async listInvitations() {
+    return this.request("GET", "/v1/invitations");
+  }
+
+  async listAlerts() {
+    return this.request("GET", "/v1/alerts");
+  }
+
+  async listAlertDestinations() {
+    return this.request("GET", "/v1/alerts/destinations");
+  }
+
+  async createAlert(body: Record<string, unknown>) {
+    return this.request<unknown, Record<string, unknown>>("POST", "/v1/alerts", { body });
+  }
+
+  async updateAlert(alertId: string, body: Record<string, unknown>) {
+    return this.request<unknown, Record<string, unknown>>("PUT", `/v1/alerts/${encodeURIComponent(alertId)}`, { body });
+  }
+
+  async deleteAlert(alertId: string) {
+    return this.request("DELETE", `/v1/alerts/${encodeURIComponent(alertId)}`);
+  }
+
+  async listGeoLanguages(projectId: string) {
+    return this.request("GET", this.geoPath(projectId, "/languages"));
+  }
+
+  async listGeoProducts(projectId: string) {
+    return this.request("GET", this.geoPath(projectId, "/products"));
+  }
+
+  async createGeoProduct(projectId: string, body: { name: string; niche?: string }) {
+    return this.request<unknown, typeof body>("POST", this.geoPath(projectId, "/products"), { body });
+  }
+
+  async updateGeoProduct(projectId: string, productId: string, body: { name?: string; niche?: string | null }) {
+    return this.request<unknown, typeof body>(
+      "PATCH",
+      this.geoPath(projectId, `/products/${encodeURIComponent(productId)}`),
+      { body },
+    );
+  }
+
+  async deleteGeoProduct(projectId: string, productId: string) {
+    return this.request("DELETE", this.geoPath(projectId, `/products/${encodeURIComponent(productId)}`));
+  }
+
+  async setGeoCompetitorIgnored(projectId: string, body: { name: string; ignored: boolean }) {
+    return this.request<unknown, typeof body>("PUT", this.geoPath(projectId, "/competitors/ignored"), { body });
+  }
+
+  async listGeoPromptTranslations(projectId: string) {
+    return this.request("GET", this.geoPath(projectId, "/prompts/translations"));
+  }
+
+  async selectGeoPromptTranslation(projectId: string, language: string, promptId: string, selected: boolean) {
+    return this.request<unknown, { selected: boolean }>(
+      "PUT",
+      this.geoPath(projectId, promptTranslationPath(language, promptId, "/selected")),
+      { body: { selected } },
+    );
+  }
+
+  async updateGeoPromptTranslation(projectId: string, language: string, promptId: string, text: string) {
+    return this.request<unknown, { text: string }>(
+      "PUT",
+      this.geoPath(projectId, promptTranslationPath(language, promptId)),
+      {
+        body: { text },
+      },
+    );
+  }
+
+  async resetGeoPromptTranslation(projectId: string, language: string, promptId: string) {
+    return this.request("DELETE", this.geoPath(projectId, promptTranslationPath(language, promptId)));
+  }
+
+  async translateGeoPrompts(projectId: string) {
+    return this.request<unknown, { confirm: true }>(
+      "POST",
+      this.geoPath(projectId, "/prompts/translations/translate"),
+      {
+        body: { confirm: true },
+        timeoutMs: 280_000,
+      },
+    );
+  }
+
+  async selectGeoSearchConsoleProperty(projectId: string, siteUrl: string) {
+    return this.request<unknown, { siteUrl: string }>("PUT", this.geoPath(projectId, "/search-console/property"), {
+      body: { siteUrl },
+      timeoutMs: 90_000,
+    });
+  }
+
+  async setGeoSearchConsoleData(projectId: string, enabled: boolean) {
+    return this.request<unknown, { enabled: boolean }>("PUT", this.geoPath(projectId, "/search-console/data"), {
+      body: { enabled },
+      timeoutMs: 90_000,
+    });
+  }
+
+  async syncGeoSearchConsole(projectId: string) {
+    return this.request("POST", this.geoPath(projectId, "/search-console/sync"), { timeoutMs: 90_000 });
+  }
+
+  async disconnectGeoSearchConsole(projectId: string) {
+    return this.request("DELETE", this.geoPath(projectId, "/search-console/connection"));
+  }
+
+  async listGeoBingWebmasterSites(projectId: string) {
+    return this.request("GET", this.geoPath(projectId, "/bing-webmaster/sites"));
+  }
+
+  async selectGeoBingWebmasterSite(projectId: string, siteUrl: string) {
+    return this.request<unknown, { siteUrl: string }>("PUT", this.geoPath(projectId, "/bing-webmaster/site"), {
+      body: { siteUrl },
+      timeoutMs: 90_000,
+    });
+  }
+
+  async syncGeoBingWebmaster(projectId: string) {
+    return this.request("POST", this.geoPath(projectId, "/bing-webmaster/sync"), { timeoutMs: 90_000 });
+  }
+
+  async disconnectGeoBingWebmaster(projectId: string) {
+    return this.request("DELETE", this.geoPath(projectId, "/bing-webmaster/connection"));
   }
 }
