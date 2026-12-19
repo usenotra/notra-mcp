@@ -564,7 +564,7 @@ test("sentiment evidence forwards the selected label and returns attributable an
   }
 });
 
-test("content citations pass the window through and keep the API's posts and impact", async () => {
+test("content citations pass the window through and keep the API's posts, per-engine citations and impact", async () => {
   apiRequests.length = 0;
   const { content, structuredContent } = await rpc("tools/call", {
     name: "get_geo_content_citations",
@@ -583,6 +583,13 @@ test("content citations pass the window through and keep the API's posts and imp
       ["post-cited", 45],
     ],
   );
+  const cited = structuredContent.posts.find((post) => post.postId === "post-cited");
+  assert.equal(structuredContent.citations, 9);
+  assert.equal(cited.citations, 9);
+  assert.equal(cited.citingPrompts, 2);
+  assert.equal(cited.firstCitedDay, "2026-10-24");
+  assert.equal(cited.daysToFirstCitation, 4);
+  assert.deepEqual(cited.engines, [{ engine: "openai/gpt-5.4-grounded", citations: 9, firstCitedDay: "2026-10-24" }]);
 });
 
 test("cited source scores send the filters and keep nullable trend fields and hints", async () => {

@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import { engineFamily } from "../shared/engines";
 import { formatDay, formatPercent, plural } from "../shared/format";
 import { ExternalLink, Kpis, NotraView, Pill } from "../shared/layout";
@@ -11,6 +12,8 @@ type Post = {
   firstCitedDay: string | null;
   daysToFirstCitation: number | null;
   firstCitedBy: string | null;
+  citations: number;
+  engines: { engine: string; citations: number }[];
   impact: { status: "ok" | "not_enough_data"; liftPts: number | null } | null;
 };
 
@@ -25,6 +28,37 @@ type Output = {
 };
 
 const SHOWN = 10;
+
+/** Citations per engine family, busiest first, e.g. ["ChatGPT 11", "Claude 7"]. */
+function citedBy(post: Post): string[] {
+  const families = new Map<string, number>();
+  for (const { engine, citations } of post.engines) {
+    const family = engineFamily(engine);
+    families.set(family, (families.get(family) ?? 0) + citations);
+  }
+  return [...families]
+    .filter(([, citations]) => citations > 0)
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    .map(([family, citations]) => `${family} ${citations}`);
+}
+
+function CitedBy({ post }: { post: Post }) {
+  if (!post.url) return <span className="text-muted-foreground text-xs">Not live</span>;
+  if (post.citations === 0) return <span className="text-muted-foreground">–</span>;
+  return (
+    <div className="whitespace-normal">
+      <div className="text-foreground">{plural(post.citations, "answer")}</div>
+      <div className="text-xs">
+        {citedBy(post).map((engine, index) => (
+          <Fragment key={engine}>
+            {index > 0 ? " " : null}
+            <span className="whitespace-nowrap">{index > 0 ? `· ${engine}` : engine}</span>
+          </Fragment>
+        ))}
+      </div>
+    </div>
+  );
+}
 
 function Lift({ impact }: { impact: Post["impact"] }) {
   if (!impact) return <span className="text-muted-foreground">–</span>;
@@ -73,8 +107,10 @@ export default function GeoContentCitations() {
               readout={output.posts.length > SHOWN ? `${SHOWN} of ${output.posts.length}` : undefined}
               columns={[
                 { label: "Post", wrap: true },
+                { label: "Cited by", numeric: true },
+                { label: "First cited", numeric: true, optional: true },
+                { label: "Time to cite", numeric: true },
                 { label: "Lift", numeric: true, optional: true },
-                { label: "First cited", numeric: true },
               ]}
               rows={posts.map((post) => ({
                 key: post.postId,
@@ -89,24 +125,14 @@ export default function GeoContentCitations() {
                     )}
                     <div className="text-muted-foreground mt-0.5 text-xs">Published {formatDay(post.publishedDay)}</div>
                   </div>,
+                  <CitedBy key="cited-by" post={post} />,
+                  post.firstCitedDay ? formatDay(post.firstCitedDay) : "–",
+                  post.daysToFirstCitation === null
+                    ? "–"
+                    : post.daysToFirstCitation === 0
+                      ? "Same day"
+                      : plural(post.daysToFirstCitation, "day"),
                   <Lift key="lift" impact={post.impact} />,
-                  post.firstCitedDay ? (
-                    <div key="cited" className="whitespace-normal">
-                      <div className="text-foreground">{formatDay(post.firstCitedDay)}</div>
-                      <div className="text-xs">
-                        {[
-                          post.firstCitedBy ? engineFamily(post.firstCitedBy) : undefined,
-                          post.daysToFirstCitation === null
-                            ? undefined
-                            : `after ${plural(post.daysToFirstCitation, "day")}`,
-                        ]
-                          .filter(Boolean)
-                          .join(", ")}
-                      </div>
-                    </div>
-                  ) : (
-                    "Not yet"
-                  ),
                 ],
               }))}
               footer="Lift compares the targeted prompt's visibility with all other prompts, 14 days before and after publishing."
