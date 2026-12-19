@@ -8,6 +8,7 @@ import {
   SITE_AUTHOR_PAGE_LAYOUT_VALUES,
   SITE_PATH_PATTERN,
 } from "../constants/site.js";
+import { listPageInput } from "./pagination.js";
 
 const siteIdSchema = z
   .string()
@@ -30,7 +31,7 @@ const httpsLinkSchema = (label: string) =>
     .optional()
     .describe(`${label} linked from the author page, as a full https:// URL. Leave it out to show no link.`);
 
-export const listSitesSchema = z.object({});
+export const listSitesSchema = z.object(listPageInput);
 
 export const listSiteAuthorsSchema = z.object({
   siteId: siteIdSchema,
@@ -176,15 +177,6 @@ export const createSitePostPreviewSchema = z.object({
     .describe(
       "How long the preview stays available. Leave out to keep the current preview's lifetime when rebuilding, or 1d for a first preview.",
     ),
-  password: z
-    .string()
-    .min(8)
-    .max(128)
-    .nullable()
-    .optional()
-    .describe(
-      "Only when the user wants to share the preview outside the workspace: people with the password can read it but not comment. null removes the password. Leave out to keep the current protection.",
-    ),
 });
 
 const sitePostSchema = z.object({ siteId: siteIdSchema, postId: postIdSchema });
@@ -196,7 +188,7 @@ const publicationWaitSchema = z
   .max(SITE_PUBLICATION_MAX_WAIT_SECONDS)
   .optional()
   .describe(
-    `Wait up to this many seconds (max ${SITE_PUBLICATION_MAX_WAIT_SECONDS}) for the publication job to succeed or fail before returning. Defaults to ${SITE_PUBLICATION_MAX_WAIT_SECONDS}; pass 0 to return the queued job right away.`,
+    `Wait up to this many seconds for the publication job to succeed or fail before returning. Defaults to ${SITE_PUBLICATION_MAX_WAIT_SECONDS}; pass 0 to return the queued job right away.`,
   );
 
 export const publishSitePostSchema = sitePostSchema.extend({

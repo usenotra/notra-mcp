@@ -1,3 +1,4 @@
+import { AUTOPILOT_PROJECT } from "../constants/autopilot.js";
 import type { NotraClient } from "../notra-client.js";
 import {
   disconnectOutreachMailboxSchema,
@@ -15,10 +16,8 @@ import { shareJsonSchema } from "../utils/json-schema-cache.js";
 import { handleError } from "../utils/mcp.js";
 import { apiOutputSchema } from "../utils/output-schema.js";
 
-const READ =
-  "Requires OAuth, or an account API key with a selected workspace, and autopilot.read. Organization API keys are refused, because pitches hold other people's email addresses.";
-const WRITE =
-  "Requires a workspace owner or admin, through OAuth or an account API key with a selected workspace, and autopilot.write; organization API keys are refused.";
+const READ = `Requires OAuth, or an account API key with a selected workspace, and autopilot.read. Organization API keys are refused, because pitches hold other people's email addresses. ${AUTOPILOT_PROJECT}`;
+const WRITE = `Requires a workspace owner or admin, through OAuth or an account API key with a selected workspace, and autopilot.write; organization API keys are refused. ${AUTOPILOT_PROJECT}`;
 const readOnly = {
   readOnlyHint: true,
   openWorldHint: false,
@@ -52,7 +51,7 @@ export function registerAutopilotOutreachTools(server: ToolRegistry, client: Not
       inputSchema: shareJsonSchema(outreachPitchSchema),
       outputSchema: shareJsonSchema(apiOutputSchema("getOutreachPitch")),
     },
-    ({ pitchId }) => handleError(() => client.getOutreachPitch(pitchId)),
+    ({ projectId, pitchId }) => handleError(() => client.getOutreachPitch(pitchId, projectId)),
   );
 
   server.tool(
@@ -69,7 +68,7 @@ export function registerAutopilotOutreachTools(server: ToolRegistry, client: Not
       inputSchema: shareJsonSchema(logOutreachContactSchema),
       outputSchema: shareJsonSchema(apiOutputSchema("logOutreachPitch")),
     },
-    (params) => handleError(() => client.logOutreachContact(params)),
+    ({ projectId, ...body }) => handleError(() => client.logOutreachContact(body, projectId)),
   );
 
   server.tool(
@@ -80,7 +79,7 @@ export function registerAutopilotOutreachTools(server: ToolRegistry, client: Not
       inputSchema: shareJsonSchema(editOutreachPitchSchema),
       outputSchema: shareJsonSchema(apiOutputSchema("editOutreachPitch")),
     },
-    ({ pitchId, ...body }) => handleError(() => client.editOutreachPitch(pitchId, body)),
+    ({ projectId, pitchId, ...body }) => handleError(() => client.editOutreachPitch(pitchId, body, projectId)),
   );
 
   server.tool(
@@ -97,7 +96,7 @@ export function registerAutopilotOutreachTools(server: ToolRegistry, client: Not
       inputSchema: shareJsonSchema(sendOutreachPitchSchema),
       outputSchema: shareJsonSchema(apiOutputSchema("sendOutreachPitch")),
     },
-    ({ pitchId, ...body }) => handleError(() => client.sendOutreachPitch(pitchId, body)),
+    ({ projectId, pitchId, ...body }) => handleError(() => client.sendOutreachPitch(pitchId, body, projectId)),
   );
 
   server.tool(
@@ -114,7 +113,7 @@ export function registerAutopilotOutreachTools(server: ToolRegistry, client: Not
       inputSchema: shareJsonSchema(outreachPitchSchema),
       outputSchema: shareJsonSchema(apiOutputSchema("cancelOutreachPitch")),
     },
-    ({ pitchId }) => handleError(() => client.cancelOutreachPitch(pitchId)),
+    ({ projectId, pitchId }) => handleError(() => client.cancelOutreachPitch(pitchId, projectId)),
   );
 
   server.tool(
@@ -125,7 +124,7 @@ export function registerAutopilotOutreachTools(server: ToolRegistry, client: Not
       inputSchema: shareJsonSchema(outreachPitchSchema),
       outputSchema: shareJsonSchema(apiOutputSchema("markOutreachPitchSent")),
     },
-    ({ pitchId }) => handleError(() => client.markOutreachPitchSent(pitchId)),
+    ({ projectId, pitchId }) => handleError(() => client.markOutreachPitchSent(pitchId, projectId)),
   );
 
   server.tool(
@@ -136,7 +135,7 @@ export function registerAutopilotOutreachTools(server: ToolRegistry, client: Not
       inputSchema: shareJsonSchema(outreachPitchSchema),
       outputSchema: shareJsonSchema(apiOutputSchema("markOutreachPitchListed")),
     },
-    ({ pitchId }) => handleError(() => client.markOutreachPitchListed(pitchId)),
+    ({ projectId, pitchId }) => handleError(() => client.markOutreachPitchListed(pitchId, projectId)),
   );
 
   server.tool(
@@ -147,8 +146,10 @@ export function registerAutopilotOutreachTools(server: ToolRegistry, client: Not
       inputSchema: shareJsonSchema(setOutreachPitchLaterSchema),
       outputSchema: shareJsonSchema(apiOutputSchema("laterOutreachPitch")),
     },
-    ({ pitchId, later }) =>
-      handleError(() => (later ? client.laterOutreachPitch(pitchId) : client.undoLaterOutreachPitch(pitchId))),
+    ({ projectId, pitchId, later }) =>
+      handleError(() =>
+        later ? client.laterOutreachPitch(pitchId, projectId) : client.undoLaterOutreachPitch(pitchId, projectId),
+      ),
   );
 
   server.tool(
@@ -159,7 +160,7 @@ export function registerAutopilotOutreachTools(server: ToolRegistry, client: Not
       inputSchema: shareJsonSchema(updateOutreachPitchDetailsSchema),
       outputSchema: shareJsonSchema(apiOutputSchema("updateOutreachPitchDetails")),
     },
-    ({ pitchId, ...body }) => handleError(() => client.updateOutreachPitchDetails(pitchId, body)),
+    ({ projectId, pitchId, ...body }) => handleError(() => client.updateOutreachPitchDetails(pitchId, body, projectId)),
   );
 
   server.tool(
@@ -171,29 +172,29 @@ export function registerAutopilotOutreachTools(server: ToolRegistry, client: Not
         readOnlyHint: false,
         openWorldHint: true,
         destructiveHint: true,
-        idempotentHint: true,
+        idempotentHint: false,
       },
       inputSchema: shareJsonSchema(outreachPitchSchema),
       outputSchema: shareJsonSchema(apiOutputSchema("deleteOutreachPitch")),
     },
-    ({ pitchId }) => handleError(() => client.deleteOutreachPitch(pitchId)),
+    ({ projectId, pitchId }) => handleError(() => client.deleteOutreachPitch(pitchId, projectId)),
   );
 
   server.tool(
     {
       name: "get_outreach_mailbox",
-      description: `Read which Gmail or Outlook mailbox pitches are sent from and whether it needs reconnecting. Connecting needs the person's own sign-in: give them connectUrl to open in a browser. ${READ}`,
+      description: `The mailbox is workspace-wide even with projectId. Read which Gmail or Outlook mailbox pitches are sent from and whether it needs reconnecting. Connecting needs the person's own sign-in: give them connectUrl to open in a browser. ${READ}`,
       annotations: { title: "Get Outreach Mailbox", ...readOnly },
       inputSchema: shareJsonSchema(getOutreachMailboxSchema),
       outputSchema: shareJsonSchema(apiOutputSchema("getOutreachMailbox")),
     },
-    () => handleError(() => client.getOutreachMailbox()),
+    ({ projectId }) => handleError(() => client.getOutreachMailbox(projectId)),
   );
 
   server.tool(
     {
       name: "disconnect_outreach_mailbox",
-      description: `Disconnect the outreach mailbox. Scheduled pitches are cancelled and nothing can be sent until a mailbox is connected again. Get explicit user confirmation first. ${WRITE}`,
+      description: `Disconnect the outreach mailbox for the entire workspace, even with projectId. Scheduled pitches are cancelled and nothing can be sent until a mailbox is connected again. Get explicit user confirmation first. ${WRITE}`,
       annotations: {
         title: "Disconnect Outreach Mailbox",
         readOnlyHint: false,
@@ -204,6 +205,6 @@ export function registerAutopilotOutreachTools(server: ToolRegistry, client: Not
       inputSchema: shareJsonSchema(disconnectOutreachMailboxSchema),
       outputSchema: shareJsonSchema(apiOutputSchema("disconnectOutreachMailbox")),
     },
-    () => handleError(() => client.disconnectOutreachMailbox()),
+    ({ projectId }) => handleError(() => client.disconnectOutreachMailbox(projectId)),
   );
 }

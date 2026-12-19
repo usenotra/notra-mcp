@@ -92,10 +92,12 @@ const updateGeoSettingsInput = z.strictObject({
     .int()
     .min(GEO_SCAN_MIN_INTERVAL_HOURS)
     .max(GEO_SCAN_MAX_INTERVAL_HOURS)
-    .multipleOf(GEO_SCAN_HOURS_PER_DAY)
+    .refine((hours) => hours % GEO_SCAN_HOURS_PER_DAY === 0, {
+      message: `scanIntervalHours must be a whole number of days, a multiple of ${GEO_SCAN_HOURS_PER_DAY} such as ${GEO_SCAN_INTERVAL_HOURS.join(", ")}`,
+    })
     .optional()
     .describe(
-      `How often recurring scans run, in hours. Common values: ${GEO_SCAN_INTERVAL_HOURS.join(", ")} (daily to monthly)`,
+      `How often recurring scans run, in hours. Common values: ${GEO_SCAN_INTERVAL_HOURS.join(", ")} (daily to monthly). Must be a multiple of ${GEO_SCAN_HOURS_PER_DAY}`,
     ),
 });
 

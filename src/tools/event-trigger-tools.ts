@@ -10,13 +10,15 @@ import {
 } from "../schemas/event-trigger.js";
 import { handleError } from "../utils/mcp.js";
 import { apiOutputSchema } from "../utils/output-schema.js";
+import { pagedOutput } from "../schemas/pagination.js";
+import { pageTargets } from "../utils/pagination.js";
 
 export function registerEventTriggerTools(server: ToolRegistry, client: NotraClient) {
   server.tool(
     {
       name: "list_event_triggers",
       description:
-        "List event triggers that generate content automatically from GitHub releases or pushes, with each trigger's ID, name, event types, target repositories, output type, publishing settings and enabled and autoPublish flags. repositoryMap labels each targeted GitHub integration ID with its owner/repo. Returns eventTriggers, repositoryMap and the organization.",
+        "List event triggers that generate content automatically from GitHub releases or pushes, with each trigger's ID, name, event types, target repositories, output type, publishing settings and enabled and autoPublish flags. repositoryMap labels each GitHub integration ID the page targets with its owner/repo. Pages with limit and cursor: pass nextCursor until it is null; totalCount counts every row.",
       annotations: {
         title: "List Event Triggers",
         readOnlyHint: true,
@@ -25,16 +27,19 @@ export function registerEventTriggerTools(server: ToolRegistry, client: NotraCli
         idempotentHint: true,
       },
       inputSchema: shareJsonSchema(listEventTriggersSchema),
-      outputSchema: shareJsonSchema(apiOutputSchema("listEventTriggers")),
+      outputSchema: shareJsonSchema(pagedOutput("listEventTriggers")),
     },
-    (params) => handleError(() => client.listEventTriggers(params)),
+    ({ repositoryIds, limit, cursor }) =>
+      handleError(async () =>
+        pageTargets(await client.listEventTriggers({ repositoryIds }), "eventTriggers", limit, cursor),
+      ),
   );
 
   server.tool(
     {
       name: "get_event_trigger",
       description:
-        "Get one event trigger by its ID with its full configuration: event types, pre-release and commit filters, target repositories, output type, outputConfig, enabled and autoPublish. Use it before update_event_trigger, which needs every field sent back. Returns eventTrigger (id, name, sourceType, sourceConfig, targets, outputType, outputConfig, enabled, autoPublish and timestamps) and the organization.",
+        "Get one event trigger by its ID with its full configuration: event types, pre-release and commit filters, target repositories, output type, outputConfig, enabled and autoPublish. Use it before update_event_trigger, which needs every field sent back.",
       annotations: {
         title: "Get Event Trigger",
         readOnlyHint: true,
@@ -52,12 +57,12 @@ export function registerEventTriggerTools(server: ToolRegistry, client: NotraCli
     {
       name: "create_event_trigger",
       description:
-        "Create an event trigger that generates content whenever a GitHub release or push happens in the targeted repositories. Generated content uses AI credits each time the trigger fires. When autoPublish is true, generated content is only marked as published in Notra. With outputConfig.site set, each generated blog post or changelog opens a pull request on that Site's repository, with or without autoPublish. An enabled trigger keeps firing until it is disabled with update_event_trigger or deleted. Returns the created eventTrigger, with the same fields as get_event_trigger, and the organization.",
+        "Create an event trigger that generates content whenever a GitHub release or push happens in the targeted repositories. Generated content uses AI credits each time the trigger fires. When autoPublish is true, generated content is only marked as published in Notra. With outputConfig.site set, each generated blog post or changelog opens a pull request on that Site's repository, with or without autoPublish. An enabled trigger keeps firing until it is disabled with update_event_trigger or deleted.",
       annotations: {
         title: "Create Event Trigger",
         readOnlyHint: false,
         openWorldHint: true,
-        destructiveHint: true,
+        destructiveHint: false,
         idempotentHint: false,
       },
       inputSchema: shareJsonSchema(createEventTriggerSchema),
@@ -70,7 +75,7 @@ export function registerEventTriggerTools(server: ToolRegistry, client: NotraCli
     {
       name: "update_event_trigger",
       description:
-        "Replace an event trigger's whole configuration. Fields you leave out are reset, not kept, so read it with get_event_trigger first and send every field back. When autoPublish is true, future generated content is only marked as published in Notra. With outputConfig.site set, each generated blog post or changelog opens a pull request on that Site's repository, with or without autoPublish. Returns the updated eventTrigger, with the same fields as get_event_trigger, and the organization.",
+        "Replace an event trigger's whole configuration. Fields you leave out are reset, not kept, so read it with get_event_trigger first and send every field back. When autoPublish is true, future generated content is only marked as published in Notra. With outputConfig.site set, each generated blog post or changelog opens a pull request on that Site's repository, with or without autoPublish.",
       annotations: {
         title: "Update Event Trigger",
         readOnlyHint: false,
@@ -90,13 +95,13 @@ export function registerEventTriggerTools(server: ToolRegistry, client: NotraCli
     {
       name: "delete_event_trigger",
       description:
-        "Permanently delete an event trigger so new GitHub releases or pushes no longer generate content; it cannot be restored. To pause it instead, set enabled to false with update_event_trigger. Returns the deleted trigger's id and the organization it belonged to.",
+        "Confirm the workspace and target with the user first. Permanently delete an event trigger so new GitHub releases or pushes no longer generate content; it cannot be restored. To pause it instead, set enabled to false with update_event_trigger.",
       annotations: {
         title: "Delete Event Trigger",
         readOnlyHint: false,
         openWorldHint: false,
         destructiveHint: true,
-        idempotentHint: true,
+        idempotentHint: false,
       },
       inputSchema: shareJsonSchema(deleteEventTriggerSchema),
       outputSchema: shareJsonSchema(apiOutputSchema("deleteEventTrigger")),

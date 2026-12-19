@@ -3,7 +3,7 @@ import { once } from "node:events";
 import { createServer as createHttpServer } from "node:http";
 import { after, before, beforeEach, test } from "node:test";
 
-const organization = { id: "workspace-test", slug: "workspace-test", name: "Workspace", logo: null };
+const organization = { id: "workspace-test", slug: "workspace-test", name: "Workspace", logo: null, category: null };
 const timestamps = { createdAt: "2026-12-12T09:00:00.000Z", updatedAt: "2026-12-12T09:00:00.000Z" };
 const schedule = {
   id: "schedule-1",
@@ -107,7 +107,7 @@ after(async () => {
 
 async function callTool(name, args) {
   const id = nextId++;
-  const response = await fetch(url, {
+  const response = await fetch(`${url}?toolsets=content,admin`, {
     method: "POST",
     headers: {
       Authorization: "Bearer test-account-key",
@@ -197,6 +197,22 @@ test("update_schedule sends site: null to remove the Site and leaves the rest ou
 test("update_schedule forwards a new Site target", async () => {
   await callTool("update_schedule", { scheduleId: "schedule-1", outputConfig: { site: { siteId: "site-1" } } });
   assert.deepEqual(onlyRequest().body, { outputConfig: { site: { siteId: "site-1" } } });
+});
+
+test("schedule writes preserve the timezone when replacing cron settings", async () => {
+  const sourceConfig = { cron: { frequency: "daily", hour: 9, minute: 0, timezone: "Europe/Berlin" } };
+  await callTool("create_schedule", {
+    name: schedule.name,
+    sourceType: "cron",
+    sourceConfig,
+    targets: { repositoryIds: ["repo-1"] },
+    outputType: "changelog",
+    enabled: true,
+  });
+  assert.deepEqual(onlyRequest().body.sourceConfig, sourceConfig);
+  await callTool("update_schedule", { scheduleId: "schedule-1", sourceConfig });
+  assert.equal(requests.length, 2);
+  assert.deepEqual(requests[1].body, { sourceConfig });
 });
 
 const triggerBody = {

@@ -29,6 +29,7 @@ const finding = {
   id: "finding-1",
   kind: "links",
   status: "proposed",
+  state: "in_review",
   title: "Broken link",
   pullRequestUrl: "https://github.com/example/docs/pull/1",
   publishAt: null,
@@ -97,6 +98,41 @@ const pitch = {
 const ruleId = `autopilot-rule-${"a".repeat(64)}`;
 const findingAction = { status: "proposed" };
 const manageRoutes = {
+  "GET /v1/autopilot/settings?options=slack&integrationId=slack-1&channelId=C123": {
+    projectId: "project-1",
+    canManage: true,
+    canResetOnboarding: false,
+    outreachAvailable: false,
+    settings: {
+      ...status.settings,
+      onboarded: true,
+      slackIntegrationId: "slack-1",
+      slackChannelId: "C123",
+      slackDirectMessage: false,
+    },
+    slack: {
+      integrations: [{ id: "slack-1", name: "Example" }],
+      integrationId: "slack-1",
+      channels: [{ id: "C123", name: "testing" }],
+      directMessage: "me",
+      broadcasts: ["here", "channel"],
+      members: [{ id: "U123", name: "Alex" }],
+    },
+  },
+  "GET /v1/autopilot/settings?options=slack": {
+    projectId: "project-1",
+    canManage: true,
+    canResetOnboarding: false,
+    outreachAvailable: false,
+    settings: null,
+    slack: {
+      integrations: [],
+      integrationId: null,
+      channels: [],
+      directMessage: null,
+      broadcasts: ["here", "channel"],
+    },
+  },
   "PATCH /v1/autopilot/settings": { success: true },
   "GET /v1/autopilot/findings?status=proposed&limit=5": { findings: [] },
   "GET /v1/autopilot/findings/finding-1": { finding },
@@ -112,6 +148,79 @@ const manageRoutes = {
   "GET /v1/autopilot/runs?limit=3": { runs: [run] },
   "GET /v1/autopilot/runs/run-1": { run, events: [] },
   "GET /v1/autopilot/brief": { brief: null },
+  "GET /v1/autopilot/brief?date=2026-12-13": { brief: null },
+  "GET /v1/autopilot/approvals?limit=10": {
+    items: [
+      {
+        id: "finding-1",
+        kind: "keywords",
+        title: "Write about AI visibility",
+        summary: "Buyers ask this and nobody answers it",
+        action: "merge",
+        pullRequestUrl: "https://github.com/acme/site/pull/1",
+        headSha: "abc1234",
+        postId: null,
+        publishAt: null,
+        pitch: null,
+        createdAt: "2026-12-14T08:00:00.000Z",
+        updatedAt: "2026-12-14T08:00:00.000Z",
+      },
+      {
+        id: "pitch-1",
+        kind: "outreach",
+        title: "Jane Doe at Tools Weekly",
+        summary: "It cites competitors",
+        action: "send",
+        pullRequestUrl: null,
+        headSha: null,
+        postId: null,
+        publishAt: null,
+        pitch: {
+          from: "owner@acme.test",
+          to: "jane@tools.example",
+          subject: "Your list",
+          body: "Hi Jane",
+          version: "0123456789abcdef",
+        },
+        createdAt: "2026-12-14T08:00:00.000Z",
+        updatedAt: "2026-12-14T08:00:00.000Z",
+      },
+    ],
+  },
+  "GET /v1/autopilot/brief?date=2026-12-12": {
+    brief: {
+      id: "brief-1",
+      date: "2026-12-12",
+      headline: "One pull request waits",
+      summary: "And one pitch.",
+      sectionTitles: ["Content"],
+      createdAt: "2026-12-12T08:00:00.000Z",
+      items: [
+        {
+          id: "finding-1",
+          kind: "keywords",
+          title: "Write about AI visibility",
+          status: "proposed",
+          state: "in_review",
+          action: "merge",
+        },
+        {
+          id: "pitch-1",
+          kind: "outreach",
+          title: "Jane Doe at Tools Weekly",
+          status: "suggested",
+          state: "idea",
+          action: "send",
+        },
+      ],
+    },
+  },
+  "POST /v1/autopilot/approvals/finding-1/approve": {
+    status: "merged",
+    pullRequestUrl: "https://github.com/acme/site/pull/1",
+  },
+  "POST /v1/autopilot/approvals/finding-1/decline": { status: "dismissed", rule: null },
+  "POST /v1/autopilot/approvals/pitch-1/approve": { status: "proposed", scheduledAt: "2026-12-15T08:12:00.000Z" },
   "GET /v1/autopilot/outreach/pitches?status=draft&followUpDue=true": { pitches: [] },
   "GET /v1/autopilot/outreach/pitches/pitch-1": { pitch },
   "POST /v1/autopilot/outreach/pitches": { pitch: { ...pitch, origin: "person", note: "Met at SaaStr" } },
@@ -141,16 +250,41 @@ let nextId = 1;
 
 before(async () => {
   upstream = createHttpServer(async (req, res) => {
+    if (req.method === "GET" && req.url === "/v1/me/workspaces") return res.writeHead(200).end("{}");
     let body = "";
     for await (const chunk of req) body += chunk;
-    const route = `${req.method} ${req.url}`;
     requests.push({
-      route,
+      route: `${req.method} ${req.url}`,
+      ...(req.headers["idempotency-key"] && { idempotencyKey: req.headers["idempotency-key"] }),
       authorization: req.headers.authorization,
       workspace: req.headers["x-notra-organization-id"],
       body: body ? JSON.parse(body) : undefined,
     });
+    const path = new URL(req.url, "http://localhost");
+    if (path.searchParams.get("projectId") === "unknown") {
+      return res
+        .writeHead(400, { "Content-Type": "application/json" })
+        .end(JSON.stringify({ error: "That project is not part of this workspace" }));
+    }
+    path.searchParams.delete("projectId");
+    const route = `${req.method} ${path.pathname}${path.search}`;
     const routes = {
+      "GET /v1/projects": [
+        200,
+        {
+          organization: { id: workspace, name: "Example", slug: "example", logo: null, category: null },
+          projects: [
+            {
+              id: "project-1",
+              name: "Docs",
+              brandSettingsId: "brand",
+              isPitch: false,
+              pitchEndsAt: null,
+              createdAt: "2026-01-01T00:00:00Z",
+            },
+          ],
+        },
+      ],
       "GET /v1/autopilot/status": [200, status],
       "POST /v1/autopilot/runs": [202, { runId: "run-1", alreadyRunning: false }],
       "POST /v1/autopilot/runs/run-1/stop": [200, { stopped: "autopilot" }],
@@ -230,41 +364,55 @@ function callTool(name, args = {}, options) {
   return rpc("tools/call", { name, arguments: args }, options);
 }
 
+async function assertScopedCall(tool, args, route, body, expected) {
+  const { result } = await callTool(tool, { ...args, project_id: " project-1 " }, { toolsets: "autopilot" });
+  assert.deepEqual(result.structuredContent, expected, `${tool}: ${JSON.stringify(result)}`);
+  const [method, path] = route.split(" ");
+  const scoped = new URL(path, "http://localhost");
+  scoped.searchParams.set("projectId", "project-1");
+  const actual = requests.at(-1);
+  const [actualMethod, actualPath] = actual.route.split(" ");
+  const url = new URL(actualPath, "http://localhost");
+  url.searchParams.sort();
+  scoped.searchParams.sort();
+  assert.equal(actualMethod, method, tool);
+  assert.equal(url.href, scoped.href, tool);
+  assert.deepEqual(actual.body, body, tool);
+  assert.equal(actual.authorization, bearer, tool);
+  assert.equal(actual.workspace, workspace, tool);
+}
+
 const READ_ONLY_TOOLS = [
+  "get_autopilot_settings",
   "get_autopilot_brief",
   "get_autopilot_finding",
   "get_autopilot_run",
   "get_autopilot_status",
   "get_outreach_mailbox",
   "get_outreach_pitch",
+  "list_autopilot_approvals",
   "list_autopilot_findings",
   "list_autopilot_runs",
   "list_outreach_pitches",
 ];
 const WRITE_TOOLS = [
-  "add_autopilot_rule",
+  "act_on_autopilot_finding",
+  "act_on_autopilot_item",
+  "act_on_autopilot_workflow",
   "cancel_outreach_pitch",
-  "delete_autopilot_rule",
-  "delete_autopilot_workflow",
   "delete_outreach_pitch",
   "disconnect_outreach_mailbox",
-  "dismiss_autopilot_finding",
   "edit_outreach_pitch",
-  "hold_autopilot_finding",
   "log_outreach_contact",
   "mark_outreach_pitch_listed",
   "mark_outreach_pitch_sent",
-  "merge_autopilot_finding",
-  "request_autopilot_changes",
   "run_autopilot",
-  "run_autopilot_workflow",
   "send_outreach_pitch",
-  "set_autopilot_workflow_enabled",
   "set_outreach_pitch_later",
   "stop_autopilot_run",
+  "update_autopilot_rules",
   "update_autopilot_settings",
   "update_outreach_pitch_details",
-  "write_autopilot_finding",
 ];
 const isAutopilotTool = (name) => READ_ONLY_TOOLS.includes(name) || WRITE_TOOLS.includes(name);
 const initializeParams = {
@@ -300,6 +448,64 @@ test("discovers the Autopilot tools and enforces toolset filtering", async () =>
   assert.equal(requests.length, 0);
 });
 
+test("Autopilot-only connections can find a project and select it on every tool", async () => {
+  for (const endpointUrl of [defaultUrl, url]) {
+    const options = { toolsets: "autopilot", endpointUrl };
+    const {
+      result: { tools },
+    } = await rpc("tools/list", undefined, options);
+    assert.match(tools.find((tool) => tool.name === "list_projects").description, /projects\.read/);
+    assert.ok(!tools.some((tool) => tool.name === "create_project"));
+    for (const tool of tools.filter((tool) => isAutopilotTool(tool.name))) {
+      assert.equal(tool.inputSchema.properties.project_id.type, "string", tool.name);
+      assert.ok(!tool.inputSchema.required?.includes("project_id"), tool.name);
+      assert.match(
+        tool.description,
+        /project_id.*one Autopilot.*several.*list_projects.*projects\.read.*ask the user/i,
+        tool.name,
+      );
+      if (tool.name.endsWith("_mailbox")) assert.match(tool.description, /workspace-wide|entire workspace/);
+    }
+    const { result } = await callTool("list_projects", {}, options);
+    const projectId = result.structuredContent.projects[0].id;
+    const snapshot = await callTool("get_autopilot_status", { projectId }, options);
+    assert.deepEqual(snapshot.result.structuredContent, status);
+    assert.equal(requests.at(-1).route, "GET /v1/autopilot/status?projectId=project-1");
+  }
+});
+
+test("an unknown project returns the API error without retrying unscoped", async () => {
+  const before = requests.length;
+  const { result } = await callTool("get_autopilot_status", { project_id: "unknown" });
+  assert.equal(result.isError, true);
+  assert.match(result.content[0].text, /That project is not part of this workspace.*HTTP 400/s);
+  assert.equal(requests.length, before + 1);
+});
+
+test("concurrent workflow runs keep each project's query, idempotency key and input separate", async () => {
+  const before = requests.length;
+  const ids = ["a", "b"];
+  const results = await Promise.all(
+    ids.map((id) =>
+      callTool("act_on_autopilot_workflow", {
+        action: "run",
+        workflow_id: "workflow-1",
+        project_id: id,
+        idempotency_key: `key-${id}`,
+        input: { projectId: `input-${id}` },
+      }),
+    ),
+  );
+  for (const { result } of results) assert.deepEqual(result.structuredContent, { runId: "workflow-run-1" });
+  const runs = requests.slice(before);
+  assert.equal(runs.length, 2);
+  for (const id of ids) {
+    const run = runs.find((request) => request.idempotencyKey === `key-${id}`);
+    assert.equal(run.route, `POST /v1/autopilot/workflows/workflow-1/run?projectId=${id}`);
+    assert.deepEqual(run.body, { input: { projectId: `input-${id}` } });
+  }
+});
+
 test("does not advertise or dispatch outreach by default, even with the Autopilot toolset selected", async () => {
   const options = { endpointUrl: defaultUrl, toolsets: "autopilot" };
   const {
@@ -315,11 +521,42 @@ test("does not advertise or dispatch outreach by default, even with the Autopilo
   const { result: initialized } = await rpc("initialize", initializeParams, options);
   assert.doesNotMatch(initialized.instructions, /outreach/i);
 
+  const approve = autopilotTools.find((tool) => tool.name === "act_on_autopilot_item");
+  assert.ok(!approve.inputSchema.properties.action.enum.includes("send"));
+  assert.ok(!("version" in approve.inputSchema.properties));
+  const write = autopilotTools.find((tool) => tool.name === "act_on_autopilot_finding");
+  for (const tool of [approve, write]) {
+    assert.equal(tool.inputSchema.properties.draft_only.const, true);
+    assert.ok(!tool.inputSchema.required.includes("draft_only"));
+    assert.match(tool.description, /draft_only.*explicitly asks.*Notra draft/);
+  }
+  await callTool(
+    "act_on_autopilot_item",
+    { itemId: "finding-1", decision: "approve", action: "write", draftOnly: true },
+    options,
+  );
+  assert.deepEqual(requests.at(-1).body, { action: "write", draftOnly: true });
+  for (const name of ["list_autopilot_approvals", "get_autopilot_brief", "act_on_autopilot_item"]) {
+    assert.doesNotMatch(autopilotTools.find((tool) => tool.name === name).description, /pitch/i);
+  }
+  const approvals = await callTool("list_autopilot_approvals", { limit: 10 }, options);
+  assert.deepEqual(
+    approvals.result.structuredContent.items.map((item) => item.id),
+    ["finding-1"],
+  );
+  const brief = await callTool("get_autopilot_brief", { date: "2026-12-12" }, options);
+  assert.deepEqual(
+    brief.result.structuredContent.brief.items.map((item) => item.id),
+    ["finding-1"],
+  );
+
   const requestCount = requests.length;
   for (const [name, args] of [
     ["list_outreach_pitches", {}],
     ["send_outreach_pitch", { pitchId: "pitch-1" }],
     ["update_autopilot_settings", { jobs: { outreach: true } }],
+    ["act_on_autopilot_item", { itemId: "pitch-1", decision: "approve", action: "send", version: "0123456789abcdef" }],
+    ["act_on_autopilot_item", { itemId: "pitch-1", decision: "decline", action: "send" }],
   ]) {
     const reply = await callTool(name, args, options);
     assert.ok(reply.error || reply.result?.isError, JSON.stringify(reply));
@@ -355,15 +592,15 @@ test("forwards status and run controls with the request's workspace and account 
       { stopped: "autopilot" },
     ],
     [
-      "run_autopilot_workflow",
-      { workflowId: "workflow-1" },
+      "act_on_autopilot_workflow",
+      { workflowId: "workflow-1", action: "run" },
       "POST /v1/autopilot/workflows/workflow-1/run",
       undefined,
       { runId: "workflow-run-1" },
     ],
     [
-      "run_autopilot_workflow",
-      { workflowId: "workflow-1", input: { reason: "Release 2.4 shipped", pullRequest: 412 } },
+      "act_on_autopilot_workflow",
+      { workflowId: "workflow-1", action: "run", input: { reason: "Release 2.4 shipped", pullRequest: 412 } },
       "POST /v1/autopilot/workflows/workflow-1/run",
       { input: { reason: "Release 2.4 shipped", pullRequest: 412 } },
       { runId: "workflow-run-1" },
@@ -374,11 +611,46 @@ test("forwards status and run controls with the request's workspace and account 
     assert.deepEqual(result.structuredContent, expected, JSON.stringify(result));
     assert.deepEqual(JSON.parse(result.content[0].text), expected);
     assert.deepEqual(requests.at(-1), { route, body, authorization: bearer, workspace });
+    await assertScopedCall(tool, args, route, body, expected);
   }
 });
 
 test("forwards settings, findings, rules, workflows, runs, the brief and outreach", async () => {
   const calls = [
+    [
+      "get_autopilot_settings",
+      { options: "slack", integration_id: "slack-1", channel_id: "C123" },
+      "GET /v1/autopilot/settings?options=slack&integrationId=slack-1&channelId=C123",
+    ],
+    ["get_autopilot_settings", { options: "slack" }, "GET /v1/autopilot/settings?options=slack"],
+    [
+      "update_autopilot_settings",
+      {
+        slack: { integration_id: "slack-1", channel_id: "me" },
+        daily_brief: true,
+        brief_hour: 12,
+        slack_brief_mentions: ["here"],
+      },
+      "PATCH /v1/autopilot/settings",
+      {
+        slack: { integrationId: "slack-1", channelId: "me" },
+        dailyBrief: true,
+        briefHour: 12,
+        slackBriefMentions: ["here"],
+      },
+    ],
+    [
+      "update_autopilot_settings",
+      { site_id: null, repository: { owner: "docs", name: "blog", branch: "main" }, slack: null },
+      "PATCH /v1/autopilot/settings",
+      { siteId: null, repository: { owner: "docs", name: "blog", branch: "main" }, slack: null },
+    ],
+    [
+      "update_autopilot_settings",
+      { reset_onboarding: true },
+      "PATCH /v1/autopilot/settings",
+      { resetOnboarding: true },
+    ],
     [
       "update_autopilot_settings",
       { approvals: { posts: "auto" }, jobs: { refresh: false, outreach: true }, releaseFilters: { repositories: [] } },
@@ -387,43 +659,93 @@ test("forwards settings, findings, rules, workflows, runs, the brief and outreac
     ],
     ["list_autopilot_findings", { status: "proposed", limit: 5 }, "GET /v1/autopilot/findings?status=proposed&limit=5"],
     ["get_autopilot_finding", { findingId: "finding-1" }, "GET /v1/autopilot/findings/finding-1"],
-    ["write_autopilot_finding", { findingId: "finding-1" }, "POST /v1/autopilot/findings/finding-1/write"],
     [
-      "dismiss_autopilot_finding",
-      { findingId: "finding-1", reason: "Old docs" },
+      "act_on_autopilot_finding",
+      { findingId: "finding-1", action: "write" },
+      "POST /v1/autopilot/findings/finding-1/write",
+    ],
+    [
+      "act_on_autopilot_finding",
+      { finding_id: "finding-1", action: "write", draft_only: true },
+      "POST /v1/autopilot/findings/finding-1/write",
+      { draftOnly: true },
+    ],
+    [
+      "act_on_autopilot_item",
+      { item_id: "finding-1", decision: "approve", action: "write" },
+      "POST /v1/autopilot/approvals/finding-1/approve",
+      { action: "write" },
+    ],
+    [
+      "act_on_autopilot_item",
+      { item_id: "finding-1", decision: "approve", action: "write", draft_only: true },
+      "POST /v1/autopilot/approvals/finding-1/approve",
+      { action: "write", draftOnly: true },
+    ],
+    [
+      "act_on_autopilot_finding",
+      { findingId: "finding-1", action: "dismiss", reason: "Old docs" },
       "POST /v1/autopilot/findings/finding-1/dismiss",
       { reason: "Old docs" },
     ],
     [
-      "merge_autopilot_finding",
-      { findingId: "finding-1", headSha: "abc1234" },
+      "act_on_autopilot_finding",
+      { findingId: "finding-1", action: "merge", headSha: "abc1234" },
       "POST /v1/autopilot/findings/finding-1/merge",
       { headSha: "abc1234" },
     ],
-    ["hold_autopilot_finding", { findingId: "finding-1" }, "POST /v1/autopilot/findings/finding-1/hold"],
     [
-      "request_autopilot_changes",
-      { findingId: "finding-1", instruction: "Shorter intro" },
+      "act_on_autopilot_finding",
+      { findingId: "finding-1", action: "hold" },
+      "POST /v1/autopilot/findings/finding-1/hold",
+    ],
+    [
+      "act_on_autopilot_finding",
+      { findingId: "finding-1", action: "request_changes", instruction: "Shorter intro" },
       "POST /v1/autopilot/findings/finding-1/request-changes",
       { instruction: "Shorter intro" },
     ],
     [
-      "add_autopilot_rule",
-      { text: "Never link old docs" },
+      "update_autopilot_rules",
+      { action: "add", text: "Never link old docs" },
       "POST /v1/autopilot/rules",
       { text: "Never link old docs" },
     ],
-    ["delete_autopilot_rule", { ruleId }, `DELETE /v1/autopilot/rules/${ruleId}`],
+    ["update_autopilot_rules", { action: "delete", ruleId }, `DELETE /v1/autopilot/rules/${ruleId}`],
     [
-      "set_autopilot_workflow_enabled",
-      { workflowId: "workflow-1", enabled: false },
+      "act_on_autopilot_workflow",
+      { workflowId: "workflow-1", action: "disable" },
       "PATCH /v1/autopilot/workflows/workflow-1",
       { enabled: false },
     ],
-    ["delete_autopilot_workflow", { workflowId: "workflow-1" }, "DELETE /v1/autopilot/workflows/workflow-1"],
+    [
+      "act_on_autopilot_workflow",
+      { workflowId: "workflow-1", action: "delete" },
+      "DELETE /v1/autopilot/workflows/workflow-1",
+    ],
     ["list_autopilot_runs", { limit: 3 }, "GET /v1/autopilot/runs?limit=3"],
     ["get_autopilot_run", { runId: "run-1" }, "GET /v1/autopilot/runs/run-1"],
     ["get_autopilot_brief", {}, "GET /v1/autopilot/brief"],
+    ["get_autopilot_brief", { date: "2026-12-13" }, "GET /v1/autopilot/brief?date=2026-12-13"],
+    ["list_autopilot_approvals", { limit: 10 }, "GET /v1/autopilot/approvals?limit=10"],
+    [
+      "act_on_autopilot_item",
+      { itemId: "finding-1", decision: "approve", action: "merge", headSha: "abc1234" },
+      "POST /v1/autopilot/approvals/finding-1/approve",
+      { action: "merge", headSha: "abc1234" },
+    ],
+    [
+      "act_on_autopilot_item",
+      { itemId: "pitch-1", decision: "approve", action: "send", version: "0123456789abcdef" },
+      "POST /v1/autopilot/approvals/pitch-1/approve",
+      { action: "send", version: "0123456789abcdef" },
+    ],
+    [
+      "act_on_autopilot_item",
+      { itemId: "finding-1", decision: "decline", action: "write", reason: "Not our readers" },
+      "POST /v1/autopilot/approvals/finding-1/decline",
+      { action: "write", reason: "Not our readers" },
+    ],
     [
       "list_outreach_pitches",
       { status: "draft", followUpDue: true },
@@ -482,6 +804,7 @@ test("forwards settings, findings, rules, workflows, runs, the brief and outreac
     assert.notEqual(result.isError, true, `${tool}: ${JSON.stringify(result)}`);
     assert.deepEqual(result.structuredContent, manageRoutes[route], tool);
     assert.deepEqual(requests.at(-1), { route, body, authorization: bearer, workspace }, tool);
+    await assertScopedCall(tool, args, route, body, manageRoutes[route]);
   }
 });
 
@@ -499,22 +822,50 @@ test("rejects invalid inputs before calling the API and reports an API permissio
   const requestCount = requests.length;
   for (const [name, args] of [
     ["get_autopilot_status", { organizationId: "other" }],
+    ["get_autopilot_status", { project_id: "  " }],
+    ["get_autopilot_status", { projectId: "x".repeat(65) }],
+    ["update_autopilot_settings", { project_id: "project-1" }],
+    ["get_autopilot_settings", { options: "schedule", channel_id: "C123" }],
+    ["update_autopilot_settings", { reset_onboarding: true, enabled: true }],
+    ["update_autopilot_settings", { slack: { integration_id: "slack-1", channel_id: "C123", channel_name: "forged" } }],
+    ["update_autopilot_settings", { repository: { owner: "docs", name: "../invalid", branch: "main" } }],
     ["run_autopilot", { kind: "bad-kind" }],
     ["stop_autopilot_run", { runId: "../escape" }],
-    ["run_autopilot_workflow", {}],
-    ["run_autopilot_workflow", { workflowId: "workflow-1", input: "run it" }],
-    ["run_autopilot_workflow", { workflowId: "workflow-1", input: { note: "x".repeat(8200) } }],
+    ["act_on_autopilot_workflow", { action: "run" }],
+    ["act_on_autopilot_workflow", { workflowId: "workflow-1", action: "run", input: "run it" }],
+    ["act_on_autopilot_workflow", { workflowId: "workflow-1", action: "run", input: { note: "x".repeat(8200) } }],
+    ["act_on_autopilot_workflow", { workflowId: "workflow-1", action: "enable", input: { reason: "x" } }],
+    ["act_on_autopilot_workflow", { workflowId: "w".repeat(65), action: "run" }],
     ["update_autopilot_settings", {}],
     ["update_autopilot_settings", { maxOpenPullRequests: 9 }],
     ["update_autopilot_settings", { jobs: { podcasts: true } }],
     ["update_autopilot_settings", { stalePullRequestDays: 3 }],
     ["list_autopilot_findings", { kind: "outreach" }],
     ["get_autopilot_finding", { findingId: "../escape" }],
-    ["merge_autopilot_finding", { findingId: "finding-1", method: "fast-forward", headSha: "abc1234" }],
+    [
+      "act_on_autopilot_finding",
+      { findingId: "finding-1", action: "merge", method: "fast-forward", headSha: "abc1234" },
+    ],
+    ["act_on_autopilot_finding", { findingId: "finding-1", action: "merge" }],
+    ["act_on_autopilot_finding", { findingId: "finding-1", action: "hold", reason: "Old" }],
     ["merge_autopilot_finding", { findingId: "finding-1" }],
+    ["get_autopilot_brief", { date: "yesterday" }],
+    ["act_on_autopilot_item", { itemId: "finding-1", decision: "approve" }],
+    ["act_on_autopilot_finding", { finding_id: "finding-1", action: "write", draft_only: false }],
+    ["act_on_autopilot_item", { item_id: "finding-1", decision: "approve", action: "merge", draft_only: true }],
+    ["act_on_autopilot_item", { item_id: "finding-1", decision: "approve", action: "publish", draft_only: true }],
+    ["act_on_autopilot_item", { item_id: "finding-1", decision: "approve", action: "write", draft_only: false }],
+    ["act_on_autopilot_item", { itemId: "finding-1", decision: "approve", action: "approve_all" }],
+    ["act_on_autopilot_item", { itemId: "../escape", decision: "approve", action: "merge" }],
+    ["act_on_autopilot_item", { itemId: "finding-1", decision: "decline", reason: "No" }],
+    ["act_on_autopilot_item", { itemId: "finding-1", decision: "decline", action: "write", headSha: "abc1234" }],
+    ["act_on_autopilot_item", { itemId: "pitch-1", decision: "approve", action: "send" }],
+    ["update_autopilot_rules", { action: "add" }],
+    ["update_autopilot_rules", { action: "delete", text: "Never" }],
     ["update_autopilot_settings", { jobs: { competitors: false } }],
-    ["request_autopilot_changes", { findingId: "finding-1", instruction: " " }],
-    ["set_autopilot_workflow_enabled", { workflowId: "workflow-1" }],
+    ["act_on_autopilot_finding", { findingId: "finding-1", action: "request_changes", instruction: " " }],
+    ["act_on_autopilot_finding", { findingId: "finding-1", action: "request_changes" }],
+    ["act_on_autopilot_workflow", { workflowId: "workflow-1" }],
     ["edit_outreach_pitch", { pitchId: "pitch-1", to: "liz at example" }],
     ["send_outreach_pitch", { pitchId: "pitch-1", sendAt: "tomorrow" }],
     ["update_outreach_pitch_details", { pitchId: "pitch-1", stage: "won" }],
@@ -574,12 +925,78 @@ test("forwards an OAuth token without letting a workspace header override its co
   });
 });
 
-test("workflow edits accept longer IDs than workflow runs", async () => {
+test("workflow actions accept the longer IDs edits take", async () => {
   const {
     result: { tools },
   } = await rpc("tools/list", undefined, { toolsets: "autopilot" });
-  const maxLength = (name) => tools.find((tool) => tool.name === name).inputSchema.properties.workflowId.maxLength;
-  assert.equal(maxLength("set_autopilot_workflow_enabled"), 128);
-  assert.equal(maxLength("delete_autopilot_workflow"), 128);
-  assert.equal(maxLength("run_autopilot_workflow"), 64);
+  const tool = tools.find((candidate) => candidate.name === "act_on_autopilot_workflow");
+  assert.equal(tool.inputSchema.properties.workflow_id.maxLength, 128);
+  assert.equal(tool.inputSchema.type, "object");
+  assert.equal(tool.inputSchema.anyOf, undefined);
+  const id = "w".repeat(100);
+  await callTool("act_on_autopilot_workflow", { workflowId: id, action: "disable" });
+  assert.equal(requests.at(-1).route, `PATCH /v1/autopilot/workflows/${id}`);
+});
+
+test("the 1.6 Autopilot tool names stay callable but unlisted", async () => {
+  const listed = new Set((await rpc("tools/list")).result.tools.map((tool) => tool.name));
+  const calls = [
+    ["write_autopilot_finding", { findingId: "finding-1" }, "POST /v1/autopilot/findings/finding-1/write"],
+    ["dismiss_autopilot_finding", { findingId: "finding-1" }, "POST /v1/autopilot/findings/finding-1/dismiss"],
+    [
+      "merge_autopilot_finding",
+      { findingId: "finding-1", headSha: "abc1234" },
+      "POST /v1/autopilot/findings/finding-1/merge",
+    ],
+    ["hold_autopilot_finding", { findingId: "finding-1" }, "POST /v1/autopilot/findings/finding-1/hold"],
+    [
+      "request_autopilot_changes",
+      { findingId: "finding-1", instruction: "Shorter intro" },
+      "POST /v1/autopilot/findings/finding-1/request-changes",
+    ],
+    ["run_autopilot_workflow", { workflowId: "workflow-1" }, "POST /v1/autopilot/workflows/workflow-1/run"],
+    [
+      "set_autopilot_workflow_enabled",
+      { workflow_id: "workflow-1", enabled: true },
+      "PATCH /v1/autopilot/workflows/workflow-1",
+      { enabled: true },
+    ],
+    [
+      "set_autopilot_workflow_enabled",
+      { workflow_id: "workflow-1", enabled: false },
+      "PATCH /v1/autopilot/workflows/workflow-1",
+      { enabled: false },
+    ],
+    ["delete_autopilot_workflow", { workflowId: "workflow-1" }, "DELETE /v1/autopilot/workflows/workflow-1"],
+    [
+      "approve_autopilot_item",
+      { item_id: "finding-1", action: "write" },
+      "POST /v1/autopilot/approvals/finding-1/approve",
+      { action: "write" },
+    ],
+    [
+      "decline_autopilot_item",
+      { itemId: "finding-1", action: "merge", reason: "No" },
+      "POST /v1/autopilot/approvals/finding-1/decline",
+      { action: "merge", reason: "No" },
+    ],
+    ["add_autopilot_rule", { text: "Never link old docs" }, "POST /v1/autopilot/rules"],
+    ["delete_autopilot_rule", { ruleId }, `DELETE /v1/autopilot/rules/${ruleId}`],
+  ];
+  for (const [name, args, route, body] of calls) {
+    assert.ok(!listed.has(name), name);
+    const { result } = await callTool(name, args);
+    assert.notEqual(result.isError, true, `${name}: ${JSON.stringify(result)}`);
+    assert.equal(requests.at(-1).route, route, name);
+    if (body) assert.deepEqual(requests.at(-1).body, body, name);
+  }
+  const requestCount = requests.length;
+  for (const args of [{ workflowId: "workflow-1" }, { workflowId: "workflow-1", enabled: "true" }]) {
+    const { result } = await callTool("set_autopilot_workflow_enabled", args);
+    assert.equal(result.isError, true, JSON.stringify(args));
+    assert.match(result.content[0].text, /enabled/);
+  }
+  assert.equal(requests.length, requestCount);
+  const hidden = await callTool("hold_autopilot_finding", { findingId: "finding-1" }, { toolsets: "geo" });
+  assert.equal(hidden.result.isError, true);
 });

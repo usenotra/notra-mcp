@@ -1,29 +1,35 @@
 import * as z from "zod";
 import { GENERATABLE_CONTENT_TYPE_VALUES } from "../constants/post.js";
+import { listPageInput } from "./pagination.js";
 
 const scheduleCronConfigSchema = z
   .object({
     frequency: z
       .enum(["daily", "weekly", "monthly"])
       .describe("How often the schedule runs: daily, weekly on dayOfWeek, or monthly on dayOfMonth"),
-    hour: z.number().int().min(0).max(23).describe("Hour of the day the schedule runs, in UTC"),
-    minute: z.number().int().min(0).max(59).describe("Minute past the hour the schedule runs, in UTC"),
+    timezone: z
+      .string()
+      .trim()
+      .min(1)
+      .max(64)
+      .optional()
+      .describe("IANA time zone for the schedule, such as Europe/Berlin. Defaults to UTC."),
+    hour: z.number().int().min(0).max(23).describe("Hour of the day in the schedule's time zone"),
+    minute: z.number().int().min(0).max(59).describe("Minute past the hour"),
     dayOfWeek: z
       .number()
       .int()
       .min(0)
       .max(6)
       .optional()
-      .describe(
-        "Day of the week a weekly schedule runs, in UTC, counting Sunday as 0. Required when frequency is weekly.",
-      ),
+      .describe("Day of the week a weekly schedule runs, counting Sunday as 0. Required when frequency is weekly."),
     dayOfMonth: z
       .number()
       .int()
       .min(1)
       .max(31)
       .optional()
-      .describe("Day of the month a monthly schedule runs, in UTC. Required when frequency is monthly."),
+      .describe("Day of the month a monthly schedule runs. Required when frequency is monthly."),
   })
   .superRefine((cron, ctx) => {
     if (cron.frequency === "weekly" && cron.dayOfWeek === undefined) {
@@ -42,7 +48,9 @@ const linearIntegrationIdsDescription =
 
 const scheduleSourceConfigSchema = z
   .object({
-    cron: scheduleCronConfigSchema,
+    cron: scheduleCronConfigSchema.describe(
+      "When the schedule runs: frequency plus local hour and minute, with dayOfWeek for weekly or dayOfMonth for monthly",
+    ),
   })
   .describe("Cron trigger configuration");
 
@@ -122,6 +130,7 @@ export const listSchedulesSchema = z.object({
     .describe(
       "Only return schedules that read from these GitHub integration IDs, from the github array of list_integrations. Omit to list all schedules.",
     ),
+  ...listPageInput,
 });
 
 export const updateScheduleSchema = z

@@ -36,7 +36,6 @@ const EXCLUDED_SPEC_ROUTES = {
   "POST /v1/webhooks": "signing-secret creation belongs in the dashboard",
   "POST /v1/geo/ingest/token": "credential issuance belongs in the dashboard",
   "POST /v1/geo/ingest/rotate-token": "credential rotation belongs in the dashboard",
-  "GET /v1/posts/authors": "author assignment is not exposed through MCP; manage authors in the dashboard",
   "GET /v1/status": "unauthenticated reachability probe, no value inside an authenticated MCP session",
   "GET /v1/pricing": "keyless plan estimates are available through the public API without an MCP connection",
   "POST /v1/feedback":
@@ -69,8 +68,6 @@ const PENDING_API_ROUTES = {
   "GET /v1/events/catalog": "ships in usenotra/notra#3751",
   "POST /v1/events/subscriptions": "ships in usenotra/notra#3751",
   "POST /v1/events/subscriptions/unsubscribe": "ships in usenotra/notra#3751",
-  "GET /v1/settings/notifications": "usenotra/notra#3790 (merged, not yet deployed)",
-  "PATCH /v1/settings/notifications": "usenotra/notra#3790 (merged, not yet deployed)",
 };
 
 function normalizeSpecPath(specPath) {
@@ -150,8 +147,21 @@ async function collectSourceFiles(dir) {
 
 /** Tool names the built server registers at runtime. */
 async function listRegisteredTools() {
-  delete process.env.NOTRA_MCP_TOOLSETS;
+  process.env.NOTRA_MCP_TOOLSETS = "content,geo,autopilot,settings,admin";
   process.env.NOTRA_MCP_ENABLE_OUTREACH = "true";
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async (url) => {
+    if (new URL(url).pathname !== "/v1/me/workspaces") throw new Error("Unexpected request during discovery");
+    return Response.json({});
+  };
+  try {
+    return await discoverTools();
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+}
+
+async function discoverTools() {
   const response = await createServer().fetch(
     new Request("http://localhost/mcp", {
       method: "POST",

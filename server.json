@@ -2,12 +2,12 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.usenotra/notra",
   "title": "Notra",
-  "description": "Help your company show up in AI search. Track mentions, compare competitors, and find content gaps.",
+  "description": "Track what ChatGPT, Claude and Gemini say about you, find missed prompts, write content to fix it.",
   "repository": {
     "url": "https://github.com/usenotra/notra-mcp",
     "source": "github"
   },
-  "version": "1.6.0",
+  "version": "1.7.0",
   "websiteUrl": "https://www.usenotra.com",
   "icons": [
     {

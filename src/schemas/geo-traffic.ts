@@ -1,8 +1,13 @@
 import * as z from "zod";
 import { GEO_TRAFFIC_CATEGORY_VALUES, GEO_TRAFFIC_VISITOR_TYPE_VALUES } from "../constants/geo.js";
-import { GEO_ANALYTICS_PATH_MAX_LENGTH, GEO_TRAFFIC_SITES_VALUES } from "../constants/geo.js";
+import {
+  GEO_ANALYTICS_PATH_MAX_LENGTH,
+  GEO_INGEST_FRAMEWORK_VALUES,
+  GEO_TRAFFIC_SITES_VALUES,
+} from "../constants/geo.js";
 import { geoResourceIdSchema, geoShortTextSchema, geoWindowShape, projectIdSchema } from "./geo-fields.js";
-import { apiObjectOutputSchema } from "../utils/output-schema.js";
+import { apiObjectOutputSchema, apiResponsePropertySchema } from "../utils/output-schema.js";
+import { pageInput, pageOutput, pagedOutput } from "./pagination.js";
 
 export const trafficClassificationSchema = z.object({
   totalRequests: z.number().int(),
@@ -18,10 +23,13 @@ export const trafficClassificationSchema = z.object({
 });
 
 export const geoTrafficOverviewOutputSchema = apiObjectOutputSchema("getGeoTrafficOverview").extend({
+  ...pageOutput,
+  sourcePoints: apiResponsePropertySchema("getGeoTrafficOverview", "points").optional(),
   classification: trafficClassificationSchema,
 });
 
 export const geoMcpAnalyticsOutputSchema = apiObjectOutputSchema("getGeoMcpAnalytics").extend({
+  ...pageOutput,
   reportingStatus: z.enum(["not_configured", "no_requests_in_window", "reporting"]),
 });
 
@@ -62,6 +70,13 @@ const geoTrafficFilterShape = {
 };
 
 export const getGeoTrafficOverviewSchema = z.object({
+  ...pageInput,
+  detail: z
+    .enum(["summary", "full"])
+    .default("summary")
+    .describe(
+      "Summary groups daily visits by visitor type. Full pages through source-level daily points as well as sources.",
+    ),
   projectId: projectIdSchema,
   ...geoTrafficWindowShape,
   ...geoTrafficFilterShape,
@@ -95,13 +110,8 @@ export const getGeoTrafficLogSchema = z.object({
 
 export const listGeoTrafficJourneysSchema = z.object({
   projectId: projectIdSchema,
-  limit: z
-    .number()
-    .int()
-    .min(1)
-    .max(100)
-    .optional()
-    .describe("Number of journeys to return, most recent first. Defaults to 25."),
+  cursor: pageInput.cursor,
+  limit: z.int().min(1).max(100).default(5).describe("Journeys per page, most recent first. Defaults to 5."),
   ...geoTrafficWindowShape,
 });
 
@@ -134,13 +144,79 @@ export const listGeoTrafficPagesSchema = z.object({
   ...geoTrafficWindowShape,
 });
 
+const optionalTrackingProjectId = (purpose: string) =>
+  projectIdSchema.optional().describe(`${purpose}, from list_projects. Omit for the organization's oldest project.`);
+
 export const getGeoIngestSetupSchema = z.object({
-  projectId: projectIdSchema
+  projectId: optionalTrackingProjectId("Project whose notra.js web key and prompts to return"),
+  framework: z
+    .enum(GEO_INGEST_FRAMEWORK_VALUES)
     .optional()
     .describe(
-      "Project whose notra.js web key to return, from list_projects. Omit for the organization's oldest project.",
+      "Framework the site's server runs on. Returns only that framework's server snippet, agent prompt and guide. Omit for every framework.",
     ),
 });
+
+export const getGeoTrackingStatusSchema = z.object({
+  projectId: optionalTrackingProjectId("Project to check"),
+});
+
+export const addGeoTrackedDomainSchema = z.object({
+  projectId: projectIdSchema,
+  host: geoShortTextSchema.describe(
+    "Domain to track, such as a host from rejectedHosts in get_geo_tracking_status. Subdomains are included.",
+  ),
+});
+
+export const requestGeoTrackingTokenSchema = z.object({
+  projectId: projectIdSchema.describe("Project whose tracking token the user should copy, from list_projects."),
+  envFile: z
+    .string()
+    .trim()
+    .min(1)
+    .max(512)
+    .refine((file) => !/^(?:[\\/]|[A-Za-z]:)/.test(file) && !file.split(/[\\/]/).includes(".."), {
+      message: "Use a path inside the repository, without a leading slash or ..",
+    })
+    .optional()
+    .describe(
+      "Env file the code reads the token from, relative to the repository root, such as .env.local. Defaults to .env.",
+    ),
+});
+
+export const geoTrackingTokenOutputSchema = z.object({
+  status: z
+    .enum(["opened", "declined", "manual"])
+    .describe(
+      "opened: the user accepted the link to the Tracking settings. declined: they declined or dismissed it. manual: the client can't open links, so give the user url and command yourself.",
+    ),
+  url: z.string().describe("The project's Tracking settings in the Notra dashboard, where the token is shown."),
+  command: z
+    .string()
+    .describe(
+      "notra CLI command that writes the token to envFile without printing it. It needs a notra login (notra auth login) or NOTRA_API_KEY with write access. Run it from the repository root, or give it to the user.",
+    ),
+  envName: z.string().describe("Environment variable the tracking code reads the token from."),
+  envFile: z.string(),
+  message: z.string().describe("Instructions to show the user."),
+});
+
+/** The setup response for one framework, with the other frameworks' entries left out. */
+export const geoIngestSetupOutputSchema = (() => {
+  const full = apiObjectOutputSchema("getGeoIngestSetup");
+  const shape = full.shape;
+  const agentPrompts = shape.agentPrompts as z.ZodObject;
+  const docs = shape.docs as z.ZodObject;
+  return full.extend({
+    snippets: (shape.snippets as z.ZodObject).partial(),
+    agentPrompts: agentPrompts
+      .extend({ server: (agentPrompts.shape.server as z.ZodObject).partial() })
+      .describe(
+        "Ready-to-run coding-agent instructions, one per install method. Each names the token's environment variable. Where one says to ask the user for the token's value, call request_geo_tracking_token instead, so the token never passes through the chat.",
+      ),
+    docs: docs.extend({ frameworks: (docs.shape.frameworks as z.ZodObject).partial() }),
+  });
+})();
 
 export const getGeoWebAnalyticsSchema = z.object({
   projectId: projectIdSchema,
@@ -148,23 +224,42 @@ export const getGeoWebAnalyticsSchema = z.object({
   ...geoTrafficFilterShape,
 });
 
-export const getGeoWebAnalyticsUtmSchema = z.object({
+export const getGeoWebAnalyticsBreakdownsSchema = z.object({
   projectId: projectIdSchema,
-  dimension: z
+  utmDimension: z
     .enum(["source", "medium", "campaign", "term", "content"])
-    .describe("UTM parameter to break sessions down by"),
+    .optional()
+    .describe("UTM parameter to break sessions down by. Omit for the page, source, country and other breakdowns."),
   ...geoTrafficWindowShape,
   ...geoTrafficFilterShape,
 });
 
 export const getGeoTrafficJourneyStatsSchema = z.object({
+  ...pageInput,
+  detail: z
+    .enum(["summary", "full"])
+    .default("summary")
+    .describe(
+      "Summary returns top pages and totals by visitor type. Full adds page-level daily counts and individual sources.",
+    ),
   projectId: projectIdSchema,
   ...geoTrafficWindowShape,
+});
+
+const stats = pagedOutput("getGeoTrafficJourneyStats");
+const pages = stats.shape.pages;
+if (!(pages instanceof z.ZodArray && pages.element instanceof z.ZodObject)) {
+  throw new Error("Expected a list of traffic pages");
+}
+export const geoJourneyStatsOutputSchema = stats.extend({
+  pages: z.array(pages.element.partial({ daily: true })),
+  sourceDetails: apiResponsePropertySchema("getGeoTrafficJourneyStats", "sources").optional(),
 });
 
 export const geoProjectOnlySchema = z.object({ projectId: projectIdSchema });
 
 export const getGeoMcpAnalyticsSchema = z.object({
+  ...pageInput,
   projectId: projectIdSchema,
   ...geoMcpWindowShape,
 });

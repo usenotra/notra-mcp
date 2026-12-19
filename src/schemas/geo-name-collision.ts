@@ -11,7 +11,8 @@ export const addGeoNameCollisionSchema = z.object({
   domain: geoShortTextSchema.describe("Domain of the other product, such as acme.io"),
 });
 
-export const geoNameCollisionIdSchema = z.object({
+export const resolveGeoNameCollisionSchema = z.object({
   projectId: projectIdSchema,
+  action: z.enum(["accept", "dismiss"]),
   collisionId: geoResourceIdSchema.describe("Entry ID from list_geo_name_collisions"),
 });

@@ -1,4 +1,4 @@
-import type * as z from "zod";
+import * as z from "zod";
 import type { schedulePostRequestSchema } from "../schemas/post-schedule.js";
 import type { Organization } from "./api.js";
 
@@ -9,7 +9,7 @@ interface ScheduledPublication {
   destination: "notra" | "github" | "social";
   config:
     | { destination: "notra" }
-    | { destination: "github"; repositoryId: string; merge: boolean }
+    | { destination: "github"; repositoryId: string; siteId?: string; merge: boolean }
     | { destination: "social"; accountId: string };
   status: "scheduled" | "publishing" | "published" | "failed" | "canceled";
   scheduledAt: string;

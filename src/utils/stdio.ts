@@ -5,38 +5,75 @@ import type { NotraMcpServer } from "../types/server.js";
 type JsonRpcMessage = {
   id?: string | number | null;
   method?: string;
-  params?: { requestId?: string | number; name?: unknown; _meta?: Record<string, unknown> };
+  params?: {
+    requestId?: string | number;
+    _meta?: Record<string, unknown>;
+    name?: unknown;
+    uri?: unknown;
+    taskId?: unknown;
+  };
   result?: { protocolVersion?: unknown };
+  error?: unknown;
+  error_description?: unknown;
 };
 
-/** Where 2026-07-28 clients name their protocol version on every request, instead of in `initialize`. */
-const PROTOCOL_VERSION_META_KEY = "io.modelcontextprotocol/protocolVersion";
-
-async function readMessages(response: Response): Promise<JsonRpcMessage[]> {
-  const body = await response.text();
-  if (!body.trim()) {
-    return [];
-  }
-  if (response.headers.get("content-type")?.includes("text/event-stream")) {
-    return body
-      .split("\n")
-      .filter((line) => line.startsWith("data:"))
-      .map((line) => JSON.parse(line.slice(5)) as JsonRpcMessage);
-  }
-  const parsed = JSON.parse(body) as JsonRpcMessage | JsonRpcMessage[];
-  return [parsed].flat();
+function refusalMessage(reply: JsonRpcMessage | undefined, status: number): string {
+  if (typeof reply?.error_description === "string") return reply.error_description;
+  const error = reply?.error as { message?: unknown } | undefined;
+  if (typeof error?.message === "string") return error.message;
+  return `Request failed with HTTP ${status}`;
 }
 
-/** The SEP-2243 headers an HTTP client would send, since stdio has none. */
-function routingHeaders(message: JsonRpcMessage): Record<string, string> {
-  if (typeof message.method !== "string") return {};
-  const name = message.params?.name;
-  if (typeof name !== "string") return { "Mcp-Method": message.method };
-  const plain = /^[\x20-\x7e]*$/.test(name) && name.trim() === name;
-  return {
-    "Mcp-Method": message.method,
-    "Mcp-Name": plain ? name : `=?base64?${Buffer.from(name).toString("base64")}?=`,
-  };
+function protocolHeaders(message: JsonRpcMessage, negotiated?: string): Record<string, string> {
+  const version = message.params?._meta?.["io.modelcontextprotocol/protocolVersion"];
+  if (typeof version !== "string" || typeof message.method !== "string" || message.id == null) {
+    return negotiated ? { "MCP-Protocol-Version": negotiated } : {};
+  }
+  const headers: Record<string, string> = { "MCP-Protocol-Version": version, "MCP-Method": message.method };
+  const { method, params } = message;
+  const name =
+    method === "resources/read"
+      ? params?.uri
+      : method === "tools/call" || method === "prompts/get" || (method.startsWith("events/") && method !== "events/list")
+        ? params?.name
+        : ["tasks/get", "tasks/update", "tasks/cancel"].includes(method)
+          ? params?.taskId
+          : undefined;
+  if (typeof name === "string") {
+    const encode =
+      !name ||
+      name.trim() !== name ||
+      /[^\t\x20-\x7e]/.test(name) ||
+      (name.startsWith("=?base64?") && name.endsWith("?="));
+    headers["MCP-Name"] = encode ? `=?base64?${Buffer.from(name).toString("base64")}?=` : name;
+  }
+  return headers;
+}
+
+async function* readMessages(response: Response, signal: AbortSignal): AsyncGenerator<JsonRpcMessage> {
+  if (response.body && response.headers.get("content-type")?.includes("text/event-stream")) {
+    let buffer = "";
+    for await (const chunk of response.body.pipeThrough(new TextDecoderStream(), { signal })) {
+      buffer += chunk;
+      const events = buffer.split(/\r?\n\r?\n/);
+      buffer = events.pop() ?? "";
+      for (const event of events) {
+        const data = event
+          .split(/\r?\n/)
+          .filter((line) => line.startsWith("data:"))
+          .map((line) => line.slice(5))
+          .join("\n");
+        if (data.trim()) yield JSON.parse(data) as JsonRpcMessage;
+      }
+    }
+    return;
+  }
+  const body = await response.text();
+  if (!body.trim()) {
+    return;
+  }
+  const parsed = JSON.parse(body) as JsonRpcMessage | JsonRpcMessage[];
+  yield* [parsed].flat();
 }
 
 export function serveStdio(server: NotraMcpServer, headers: Record<string, string>): void {
@@ -69,8 +106,6 @@ export function serveStdio(server: NotraMcpServer, headers: Record<string, strin
     const id = message.id ?? undefined;
     const controller = new AbortController();
     if (id !== undefined) inFlight.set(id, controller);
-    const claimed = message.params?._meta?.[PROTOCOL_VERSION_META_KEY];
-    const version = typeof claimed === "string" ? claimed : protocolVersion;
     try {
       const response = await server.fetch(
         new Request(MCP_STDIO_URL, {
@@ -79,14 +114,26 @@ export function serveStdio(server: NotraMcpServer, headers: Record<string, strin
             ...headers,
             "Content-Type": "application/json",
             Accept: "application/json, text/event-stream",
-            ...(version ? { "MCP-Protocol-Version": version } : {}),
-            ...routingHeaders(message),
+            ...protocolHeaders(message, protocolVersion),
           },
           body: line,
           signal: controller.signal,
         }),
       );
-      for (const reply of await readMessages(response)) {
+      if (!response.ok) {
+        const replies: JsonRpcMessage[] = [];
+        try {
+          for await (const reply of readMessages(response, controller.signal)) replies.push(reply);
+        } catch {}
+        if (!replies.some((reply) => id !== undefined && reply.id === id)) {
+          if (id !== undefined) throw new Error(refusalMessage(replies[0], response.status));
+          console.error("MCP stdio notification refused:", refusalMessage(replies[0], response.status));
+          return;
+        }
+        for (const reply of replies) write(reply);
+        return;
+      }
+      for await (const reply of readMessages(response, controller.signal)) {
         if (controller.signal.aborted) return;
         if (message.method === "initialize" && typeof reply.result?.protocolVersion === "string") {
           protocolVersion = reply.result.protocolVersion;

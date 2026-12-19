@@ -1,5 +1,5 @@
 import { TimeChart } from "../shared/charts";
-import { formatCount, formatDay, formatPercent, sumBy } from "../shared/format";
+import { formatCount, formatDay, formatPercent, formatPeriod, formatPosition, sumBy } from "../shared/format";
 import { engineFamily, isAnswerEngine } from "../shared/engines";
 import { Card, Kpis, NotraView } from "../shared/layout";
 import { pick, SECONDARY } from "../shared/palette";
@@ -22,9 +22,17 @@ export default function GeoCompetitorDetail() {
   return (
     <NotraView<Output>
       title="Competitor mentions"
-      subtitle={(_, input) => (typeof input?.brand === "string" ? input.brand : undefined)}
+      subtitle={(output, input) =>
+        [
+          typeof input?.brand === "string" ? input.brand : undefined,
+          formatPeriod(output.points.map((point) => point.day).sort()),
+        ]
+          .filter(Boolean)
+          .join(" · ")
+      }
       isEmpty={(output) => !output.configured || output.points.length === 0}
       emptyMessage="No checks mention this brand in the selected period."
+      emptyHint="Check the brand name matches a tracked competitor, or widen the window."
     >
       {(output, theme) => {
         const points = [...output.points].sort((a, b) => a.day.localeCompare(b.day));
@@ -44,6 +52,7 @@ export default function GeoCompetitorDetail() {
               <TimeChart
                 days={points.map((point) => point.day)}
                 variant="bar"
+                label="Mentions per day"
                 series={[
                   {
                     key: "mentions",
@@ -60,7 +69,7 @@ export default function GeoCompetitorDetail() {
                 columns={[
                   { label: "Prompt", wrap: true },
                   { label: "Engine" },
-                  { label: "Position", numeric: true },
+                  { label: "Position", numeric: true, optional: true },
                   { label: "Day", numeric: true },
                 ]}
                 rows={recent.map((prompt) => ({
@@ -68,7 +77,7 @@ export default function GeoCompetitorDetail() {
                   cells: [
                     prompt.prompt,
                     engineFamily(prompt.engine),
-                    prompt.position ?? "–",
+                    formatPosition(prompt.position),
                     formatDay(prompt.capturedAt),
                   ],
                 }))}

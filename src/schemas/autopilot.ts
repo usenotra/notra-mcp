@@ -1,4 +1,10 @@
 import * as z from "zod";
+import { checkActionFields } from "../utils/action-fields.js";
+import { idempotencyKeySchema } from "./api.js";
+
+const autopilotProjectSchema = z.strictObject({
+  projectId: z.string().trim().min(1).max(64).optional(),
+});
 
 const autopilotIdSchema = z
   .string()
@@ -7,26 +13,51 @@ const autopilotIdSchema = z
   .max(64)
   .regex(/^[A-Za-z0-9_-]+$/);
 
-export const getAutopilotStatusSchema = z.strictObject({});
+export const getAutopilotStatusSchema = autopilotProjectSchema;
 
-export const runAutopilotSchema = z.strictObject({
+const integrationId = z.string().trim().min(1);
+const channelId = z.string().trim().min(1).max(64);
+const repositoryPart = z
+  .string()
+  .trim()
+  .min(1)
+  .max(100)
+  .regex(/^[A-Za-z0-9_.-]+$/);
+
+export const getAutopilotSettingsSchema = autopilotProjectSchema
+  .extend({
+    options: z.enum(["slack", "publishing", "schedule", "usage"]).optional(),
+    integrationId: integrationId
+      .optional()
+      .describe("For slack: the connected Slack workspace. Defaults to the saved one, then the first available."),
+    channelId: channelId.optional().describe("For slack: include mention candidates for this channel."),
+  })
+  .refine((value) => value.options === "slack" || !(value.integrationId || value.channelId), {
+    message: "Choose options=slack when selecting a channel or Slack workspace.",
+  });
+
+export const runAutopilotSchema = autopilotProjectSchema.extend({
+  idempotencyKey: idempotencyKeySchema,
   kind: z
     .enum(["readiness", "keywords", "commits", "refresh", "comparisons", "rendering", "links", "landing"])
     .optional()
-    .describe("Run only this built-in automation. Omit for a full run."),
+    .describe(
+      "Run only this built-in automation instead of all enabled ones; omit for a full run. readiness: Agent Readiness fixes. keywords: posts for AI search gaps. commits: posts about shipped releases. refresh: updates stale pages. comparisons: comparison pages. rendering: makes pages readable by AI crawlers. links: internal links. landing: landing page copy.",
+    ),
 });
 
-export const stopAutopilotRunSchema = z.strictObject({
+export const stopAutopilotRunSchema = autopilotProjectSchema.extend({
   runId: autopilotIdSchema.describe("An active run's runId from get_autopilot_status."),
 });
 
-const workflowIdSchema = z.strictObject({
+const workflowIdSchema = autopilotProjectSchema.extend({
   workflowId: autopilotIdSchema.describe("A custom workflow's id from get_autopilot_status."),
 });
 
 const AUTOPILOT_WORKFLOW_INPUT_MAX_BYTES = 8192;
 
 export const runAutopilotWorkflowSchema = workflowIdSchema.extend({
+  idempotencyKey: idempotencyKeySchema,
   input: z
     .record(z.string().max(64), z.unknown())
     .refine(
@@ -82,27 +113,69 @@ const repositorySchema = z
   .max(201)
   .regex(/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/);
 
-export const updateAutopilotSettingsSchema = z
-  .strictObject({
+export const updateAutopilotSettingsSchema = autopilotProjectSchema
+  .extend({
     enabled: z.boolean().optional().describe("false pauses Autopilot entirely, true turns it back on."),
+    siteId: z
+      .string()
+      .trim()
+      .min(1)
+      .max(64)
+      .nullable()
+      .optional()
+      .describe("A site from the publishing options sets the repository and folder. Use null to unlink it."),
+    repository: z
+      .strictObject({ owner: repositoryPart, name: repositoryPart, branch: z.string().trim().min(1).max(255) })
+      .nullable()
+      .optional()
+      .describe(
+        "Connected GitHub repository with its default branch. Use null to clear it. Unlink any site first or in this call.",
+      ),
+    slack: z
+      .strictObject({ integrationId, channelId })
+      .nullable()
+      .optional()
+      .describe(
+        "Use IDs from the Slack options. channelId `me` sends a welcome DM and selects the verified caller. Use null to clear the destination.",
+      ),
+    resetOnboarding: z
+      .literal(true)
+      .optional()
+      .describe(
+        "Only if canResetOnboarding: pause Autopilot and restart setup. Send alone with projectId after explicit confirmation.",
+      ),
     dailyBrief: z
       .boolean()
       .optional()
-      .describe("false stops the daily brief for the whole workspace; drafts are then emailed."),
+      .describe("false stops the daily brief for this project; drafts are then emailed."),
     briefHour: z
       .number()
       .int()
       .min(0)
       .max(23)
       .optional()
-      .describe("Hour of day (0-23) the daily run and brief happen."),
-    timezone: z.string().trim().min(1).max(64).optional().describe("IANA timezone such as Europe/Berlin."),
+      .describe("Hour of the day, in the workspace timezone, when the daily run and brief happen."),
+    timezone: z
+      .string()
+      .trim()
+      .min(1)
+      .max(64)
+      .optional()
+      .describe("Workspace-wide IANA timezone, such as Europe/Berlin, shared by Autopilot and Automations."),
     jobs: autopilotJobsSchema(true),
     approvals: z
       .strictObject({
-        posts: approvalModeSchema.optional().describe("New posts."),
-        updates: approvalModeSchema.optional().describe("Updates to existing pages."),
-        fixes: approvalModeSchema.optional().describe("Technical fixes."),
+        posts: approvalModeSchema.optional().describe("New blog posts and pages Autopilot writes."),
+        updates: approvalModeSchema
+          .optional()
+          .describe(
+            "Changes Autopilot makes to pages that already exist, such as refreshing stale content or adding internal links.",
+          ),
+        fixes: approvalModeSchema
+          .optional()
+          .describe(
+            "Technical changes such as Agent Readiness and rendering fixes that make the site readable by AI crawlers.",
+          ),
       })
       .optional()
       .describe(
@@ -112,7 +185,9 @@ export const updateAutopilotSettingsSchema = z
       .union([z.literal(7), z.literal(14), z.literal(30)])
       .nullable()
       .optional()
-      .describe("Days before an untouched draft pull request is closed; null never closes it."),
+      .describe(
+        "How many days a draft pull request Autopilot opened may sit without activity before Autopilot closes it; null keeps it open until a person acts.",
+      ),
     contentPath: z
       .string()
       .trim()
@@ -168,87 +243,217 @@ export const updateAutopilotSettingsSchema = z
         "Which pull requests the commits automation writes about. Each field named replaces its current value.",
       ),
   })
-  .refine((value) => Object.keys(value).length > 0, { message: "Change at least one setting" });
+  .refine((value) => Object.keys(value).some((key) => key !== "projectId"), { message: "Change at least one setting" })
+  .refine(
+    ({ resetOnboarding, projectId: _projectId, ...changes }) => !resetOnboarding || Object.keys(changes).length === 0,
+    { message: "Send resetOnboarding on its own." },
+  );
 
 export const updateAutopilotSettingsWithoutOutreachSchema = updateAutopilotSettingsSchema.safeExtend({
   jobs: autopilotJobsSchema(false),
 });
 
-export const listAutopilotFindingsSchema = z.strictObject({
+export const listAutopilotFindingsSchema = autopilotProjectSchema.extend({
   status: z
     .enum(["suggested", "open", "proposed", "merged", "dismissed", "expired", "failed"])
     .optional()
     .describe(
-      "suggested: an idea not written yet. open: being written. proposed: a pull request waits for review. merged, dismissed, expired, failed.",
+      "suggested: an idea not written yet. open: being written. proposed: a pull request waits for review. merged: its pull request was merged. dismissed: a person turned it down. expired: closed after it went stale. failed: Autopilot could not finish it.",
     ),
   kind: z
     .enum(JOB_KINDS.filter((kind) => kind !== "outreach") as [string, ...string[]])
     .optional()
-    .describe("Only this automation's findings."),
-  limit: z.number().int().min(1).max(100).optional().describe("Newest first; default 25, at most 100."),
+    .describe(
+      `Only findings from this automation. ${JOB_KIND_DESCRIPTION} competitors: suggests competitors to track.`,
+    ),
+  limit: z.number().int().min(1).max(100).optional().describe("How many to return, newest first. Defaults to 25."),
 });
 
-export const autopilotFindingSchema = z.strictObject({
+export const autopilotFindingSchema = autopilotProjectSchema.extend({
   findingId: longIdSchema.describe("A finding's id from list_autopilot_findings or get_autopilot_status."),
 });
 
-export const dismissAutopilotFindingSchema = autopilotFindingSchema.extend({
-  reason: z
-    .string()
-    .trim()
-    .max(300)
-    .optional()
-    .describe("Why, in the user's words. A stated preference becomes a standing rule."),
-});
+const draftOnlySchema = z
+  .literal(true)
+  .optional()
+  .describe(
+    "Set only for an explicit request to write as a Notra draft because no blog/GitHub destination is connected. Never infer this from a missing destination.",
+  );
 
-export const mergeAutopilotFindingSchema = autopilotFindingSchema.extend({
-  method: z.enum(["squash", "merge", "rebase"]).optional().describe("Omit for the first method the repository allows."),
-  headSha: z
-    .string()
-    .trim()
-    .min(7)
-    .max(64)
-    .describe(
-      "headSha from get_autopilot_finding, the commit you reviewed. The merge is refused if the branch moved past it.",
+const reasonSchema = z
+  .string()
+  .trim()
+  .max(300)
+  .optional()
+  .describe("Why, in the user's words. A stated preference becomes a standing rule.");
+
+export const actOnAutopilotFindingSchema = autopilotFindingSchema
+  .extend({
+    action: z
+      .enum(["write", "dismiss", "merge", "hold", "request_changes"])
+      .describe(
+        "write: write a suggested idea now (AI credits). dismiss: drop the idea or close its pull request. merge: merge its pull request, which publishes it. hold: stop it publishing on its own at publishAt. request_changes: Autopilot changes the open pull request (AI credits).",
+      ),
+    draftOnly: draftOnlySchema.describe(
+      "For write: set only for an explicit request to write as a Notra draft because no blog/GitHub destination is connected. Never infer this from a missing destination.",
     ),
-});
-
-export const requestAutopilotChangesSchema = autopilotFindingSchema.extend({
-  instruction: z
-    .string()
-    .trim()
-    .min(2)
-    .max(2000)
-    .describe(
-      "What to change. Stays in Notra: the pull request only gets a public comment naming the user as the requester.",
+    reason: reasonSchema.describe(
+      "For dismiss: why, in the user's words. A stated preference becomes a standing rule.",
     ),
+    method: z
+      .enum(["squash", "merge", "rebase"])
+      .optional()
+      .describe("For merge: squash, merge commit or rebase. Omit to use the first method the repository allows."),
+    headSha: z
+      .string()
+      .trim()
+      .min(7)
+      .max(64)
+      .optional()
+      .describe(
+        "For merge, required: headSha from get_autopilot_finding, the commit you reviewed. The merge is refused if the branch moved past it.",
+      ),
+    instruction: z
+      .string()
+      .trim()
+      .min(2)
+      .max(2000)
+      .optional()
+      .describe(
+        "For request_changes, required: what to change. Stays in Notra: the pull request only gets a public comment naming the user as the requester.",
+      ),
+  })
+  .superRefine(
+    checkActionFields(
+      "action",
+      {
+        write: ["draftOnly"],
+        dismiss: ["reason"],
+        merge: ["method", "headSha"],
+        request_changes: ["instruction"],
+      },
+      { merge: ["headSha"], request_changes: ["instruction"] },
+    ),
+  );
+
+export const updateAutopilotRulesSchema = autopilotProjectSchema
+  .extend({
+    action: z.enum(["add", "delete"]),
+    text: z
+      .string()
+      .trim()
+      .min(3)
+      .max(300)
+      .optional()
+      .describe("For add, required: a standing preference, e.g. 'Never write about pricing'."),
+    ruleId: longIdSchema.optional().describe("For delete, required: a rule's id from get_autopilot_status."),
+  })
+  .superRefine(
+    checkActionFields("action", { add: ["text"], delete: ["ruleId"] }, { add: ["text"], delete: ["ruleId"] }),
+  );
+
+const AUTOPILOT_WORKFLOW_RUN_ID_MAX = 64;
+
+export const actOnAutopilotWorkflowSchema = autopilotProjectSchema
+  .extend({
+    workflowId: longIdSchema.describe("A custom workflow's id from get_autopilot_status."),
+    action: z
+      .enum(["run", "enable", "disable", "delete"])
+      .describe(
+        "run: start it now. enable: resume its schedule. disable: stop its schedule. delete: delete it and its schedule; past runs stay.",
+      ),
+    idempotencyKey: idempotencyKeySchema.describe(`For run: ${idempotencyKeySchema.description}`),
+    input: runAutopilotWorkflowSchema.shape.input.describe(
+      "For run: optional JSON object, at most 8 KB, saying why you start the run, such as { reason, pullRequest }. Stored with the run; steps read fields as {{trigger.input.<field>}}. Notra treats it as data, never as instructions.",
+    ),
+  })
+  .superRefine(checkActionFields("action", { run: ["idempotencyKey", "input"] }))
+  .refine(({ action, workflowId }) => action !== "run" || workflowId.length <= AUTOPILOT_WORKFLOW_RUN_ID_MAX, {
+    message: `run takes a workflow_id of at most ${AUTOPILOT_WORKFLOW_RUN_ID_MAX} characters`,
+    path: ["workflowId"],
+  });
+
+export const listAutopilotRunsSchema = autopilotProjectSchema.extend({
+  limit: z.number().int().min(1).max(50).optional().describe("How many runs to return, newest first. Defaults to 10."),
 });
 
-export const addAutopilotRuleSchema = z.strictObject({
-  text: z.string().trim().min(3).max(300).describe("A standing preference, e.g. 'Never write about pricing'."),
-});
-
-export const deleteAutopilotRuleSchema = z.strictObject({
-  ruleId: longIdSchema.describe("A rule's id from get_autopilot_status."),
-});
-
-export const deleteAutopilotWorkflowSchema = z.strictObject({
-  workflowId: longIdSchema.describe("A custom workflow's id from get_autopilot_status."),
-});
-
-export const setAutopilotWorkflowEnabledSchema = deleteAutopilotWorkflowSchema.extend({
-  enabled: z.boolean().describe("false stops the workflow's schedule."),
-});
-
-export const listAutopilotRunsSchema = z.strictObject({
-  limit: z.number().int().min(1).max(50).optional().describe("Newest first; default 10, at most 50."),
-});
-
-export const getAutopilotRunSchema = z.strictObject({
+export const getAutopilotRunSchema = autopilotProjectSchema.extend({
   runId: longIdSchema.describe("A run's id from list_autopilot_runs or get_autopilot_status."),
 });
 
-export const getAutopilotBriefSchema = z.strictObject({});
+export const getAutopilotBriefSchema = autopilotProjectSchema.extend({
+  date: z.iso
+    .date()
+    .optional()
+    .describe("A day in the workspace's timezone for that day's latest brief. Omit for today."),
+});
+
+const APPROVAL_ACTIONS = ["merge", "write", "publish", "open_pull_request", "send"] as const;
+
+function approvalActionSchema(outreachEnabled: boolean) {
+  return z
+    .enum(outreachEnabled ? APPROVAL_ACTIONS : APPROVAL_ACTIONS.filter((action) => action !== "send"))
+    .describe(
+      "The item's action as list_autopilot_approvals or get_autopilot_brief showed it. Refused when the item changed since, so nothing is approved or closed unread.",
+    );
+}
+
+export const listAutopilotApprovalsSchema = autopilotProjectSchema.extend({
+  limit: z.number().int().min(1).max(100).optional().describe("How many to return, newest first. Defaults to 25."),
+});
+
+const approvalHeadShaSchema = z
+  .string()
+  .trim()
+  .min(7)
+  .max(64)
+  .optional()
+  .describe(
+    "For approve with action merge: the commit you reviewed, headSha from list_autopilot_approvals or get_autopilot_finding. The merge is refused if the branch moved past it; without it, only the commit Autopilot pushed is merged.",
+  );
+
+export function actOnAutopilotItemSchema(outreachEnabled: boolean) {
+  const schema = autopilotProjectSchema.extend({
+    itemId: longIdSchema.describe("An item's id from list_autopilot_approvals or get_autopilot_brief."),
+    decision: z
+      .enum(["approve", "decline"])
+      .describe("approve: do the item's action, as its button in the daily brief does. decline: as Close does."),
+    action: approvalActionSchema(outreachEnabled),
+    headSha: approvalHeadShaSchema,
+    draftOnly: draftOnlySchema.describe(
+      "For approve with action write: set only for an explicit request to write as a Notra draft because no blog/GitHub destination is connected. Never infer this from a missing destination.",
+    ),
+    reason: reasonSchema.describe(
+      "For decline: why, in the user's words. A stated preference becomes a standing rule.",
+    ),
+  });
+  const item = outreachEnabled
+    ? schema.extend({
+        version: z
+          .string()
+          .trim()
+          .min(1)
+          .max(64)
+          .optional()
+          .describe(
+            "For approve with action send, required: pitch.version from list_autopilot_approvals, so only the text, address and mailbox the user read go out.",
+          ),
+      })
+    : schema;
+  return item
+    .superRefine(checkActionFields("decision", { approve: ["headSha", "draftOnly", "version"], decline: ["reason"] }))
+    .refine(
+      (value) => {
+        if (value.decision !== "approve" || value.action !== "send") return true;
+        return "version" in value && value.version !== undefined;
+      },
+      { message: "approve with action send requires version", path: ["version"] },
+    )
+    .refine(({ action, draftOnly }) => !draftOnly || action === "write", {
+      message: "draft_only is only available for the write action",
+      path: ["draftOnly"],
+    });
+}
 
 const pitchIdSchema = z
   .string()
@@ -261,7 +466,7 @@ const stageSchema = z
   .enum(["drafted", "sent", "no_reply", "replied", "negotiating", "accepted", "declined"])
   .describe("Where the conversation stands; negotiating means they want payment.");
 
-export const listOutreachPitchesSchema = z.strictObject({
+export const listOutreachPitchesSchema = autopilotProjectSchema.extend({
   status: z
     .enum(["draft", "scheduled", "sent", "listed", "expired", "skipped"])
     .optional()
@@ -273,7 +478,7 @@ export const listOutreachPitchesSchema = z.strictObject({
   search: z.string().trim().max(200).optional().describe("Matches the contact, address, site, page title or subject."),
 });
 
-export const outreachPitchSchema = z.strictObject({ pitchId: pitchIdSchema });
+export const outreachPitchSchema = autopilotProjectSchema.extend({ pitchId: pitchIdSchema });
 
 const outreachNoteSchema = z
   .string()
@@ -281,7 +486,7 @@ const outreachNoteSchema = z
   .max(2000)
   .describe("The team's own notes on the contact, like how they know them or what was said.");
 
-export const logOutreachContactSchema = z.strictObject({
+export const logOutreachContactSchema = autopilotProjectSchema.extend({
   url: z
     .url({ protocol: /^https?$/ })
     .max(2000)
@@ -373,5 +578,5 @@ export const updateOutreachPitchDetailsSchema = outreachPitchSchema.extend({
   note: outreachNoteSchema.nullable().optional().describe("Replaces the contact's notes; null or empty clears them."),
 });
 
-export const getOutreachMailboxSchema = z.strictObject({});
-export const disconnectOutreachMailboxSchema = z.strictObject({});
+export const getOutreachMailboxSchema = autopilotProjectSchema;
+export const disconnectOutreachMailboxSchema = autopilotProjectSchema;

@@ -14,9 +14,17 @@ const sections: Record<string, string[]> = {
   appearance: [],
   "account-api-keys": [],
   general: ["whoami"],
-  members: [],
+  members: ["list_members", "list_invitations"],
   "white-label": [],
-  notifications: ["get_notification_settings", "update_notification_settings"],
+  notifications: [
+    "get_notification_settings",
+    "update_notification_settings",
+    "list_alerts",
+    "list_alert_destinations",
+    "create_alert",
+    "update_alert",
+    "delete_alert",
+  ],
   attachments: [],
   webhooks: [
     "list_webhook_endpoints",
@@ -25,9 +33,9 @@ const sections: Record<string, string[]> = {
     "retry_webhook_delivery",
     "delete_webhook_endpoint",
   ],
-  "geo-brand": [...geoTools, "get_brand_identity", "update_brand_identity"],
+  "geo-brand": [...geoTools, "get_brand_identity", "update_brand_identity", "list_geo_products"],
   "geo-models": [...geoTools, "list_geo_engines"],
-  "geo-tracking": geoTools,
+  "geo-tracking": [...geoTools, "list_geo_languages", "list_geo_prompt_translations"],
   billing: [],
   usage: [],
   "usage-alerts": [],
@@ -41,7 +49,7 @@ export function registerSettingsDirectory(server: ToolRegistry, client: NotraCli
     {
       name: "list_settings",
       description:
-        "Find workspace settings, related tools enabled on this connection and dashboard links. This is a directory, not an access grant: roles, scopes and plan still apply. For actions without a tool, give the user the link; never ask for credentials. If selectionRequired, ask which workspace to use first.",
+        "Find workspace settings, related tools enabled on this connection and dashboard links. This is a directory, not an access grant: roles, scopes and plan still apply. For actions without a tool, give the user the link; never ask for credentials. Setup and delete tools in the admin toolset are listed only when it is on: to use one, reconnect with ?toolsets=…,admin. If selectionRequired, ask which workspace to use first.",
       annotations: { title: "List Settings", ...readOnly },
       inputSchema: emptyInput,
       outputSchema: shareJsonSchema(settingsDirectory),
@@ -71,7 +79,7 @@ export function registerNotificationTools(server: ToolRegistry, client: NotraCli
     {
       name: "get_notification_settings",
       description:
-        "Read the selected workspace's scheduled content, GEO and Autopilot email toggles. Excludes personal marketing consent. Requires notifications.read.",
+        "Read the selected workspace's scheduled content, GEO and Autopilot email toggles. Excludes personal marketing consent. Requires notifications.read. A toggle is true when that email is on.",
       annotations: { title: "Get Notification Settings", ...readOnly },
       inputSchema: emptyInput,
       outputSchema: shareJsonSchema(apiOutputSchema("getNotificationSettings")),

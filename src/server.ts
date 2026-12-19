@@ -1,18 +1,29 @@
 import "zod/compile";
 import type { HonoRequest } from "hono";
-import { MCPServer, registerViews } from "mcp-use";
+import { MCPServer, registerSkills, registerViews, type StandardSchemaWithJSON } from "mcp-use";
 import type { OAuthAuthInfo } from "mcp-use/oauth";
 import { MCP_BASE_PATH } from "./constants/http.js";
+import * as z from "zod";
+import { LEGACY_TOOL_ALIASES } from "./constants/legacy-tool-aliases.js";
+import { ADMIN_TOOLS, CORE_TOOLS } from "./constants/toolset.js";
+import { formatToolResult } from "./utils/tool-result.js";
+import { shareJsonSchema } from "./utils/json-schema-cache.js";
+import { compactOutputSchema, withWriteReceipt } from "./utils/output-schema.js";
 import {
-  OUTREACH_INSTRUCTIONS,
+  serverInstructions,
   SERVER_DESCRIPTION,
   SERVER_FAVICON_URL,
   SERVER_ICONS,
-  SERVER_INSTRUCTIONS,
   SERVER_TITLE,
   SERVER_WEBSITE_URL,
 } from "./constants/server.js";
-import { NotraClient } from "./notra-client.js";
+import { NOTRA_API_BASE, NotraClient } from "./notra-client.js";
+import {
+  registerGeoBrandTools,
+  registerSearchEngineActionTools,
+  registerSiteSettingsTools,
+  registerWorkspaceSettingsTools,
+} from "./tools/agent-settings-tools.js";
 import { registerAutopilotOutreachTools } from "./tools/autopilot-outreach-tools.js";
 import { registerAutopilotTools } from "./tools/autopilot-tools.js";
 import { registerBrandIdentityTools } from "./tools/brand-identity-tools.js";
@@ -22,6 +33,7 @@ import { registerFeedbackInboxTools, registerFeedbackTools } from "./tools/feedb
 import { registerGeoAgentReadinessTools } from "./tools/geo-agent-readiness-tools.js";
 import { registerGeoBriefTools } from "./tools/geo-brief-tools.js";
 import { registerGeoCompetitorTools } from "./tools/geo-competitor-tools.js";
+import { registerGeoKeywordTools } from "./tools/geo-keyword-tools.js";
 import { registerGeoNameCollisionTools } from "./tools/geo-name-collision-tools.js";
 import { registerGeoDiagnosticTools } from "./tools/geo-diagnostic-tools.js";
 import { registerGeoPersonaTools } from "./tools/geo-persona-tools.js";
@@ -49,15 +61,20 @@ import type { AuthContext } from "./types/auth.js";
 import type { CreateServerOptions, NotraMcpServer, ToolRegistry } from "./types/server.js";
 import type { Toolset } from "./types/toolset.js";
 import { registerGeoResources } from "./utils/geo-resources.js";
+import { registerPrompts } from "./utils/prompts.js";
 import { parseToolsets } from "./utils/toolsets.js";
 import { instrumentMcpUsage } from "./utils/mcp-usage.js";
 import { getOAuthConfig } from "./utils/oauth-config.js";
 import { createOAuthProvider } from "./utils/oauth-provider.js";
 import { selectRequestOrganization } from "./utils/organization.js";
-import { getOrganizationScope, getRequestAuth, runInRequestScope } from "./utils/request-scope.js";
-import { loadViewsManifest } from "./utils/views.js";
+import { getOrganizationScope, getRequestAuth, getRequestToolsets, runInRequestScope } from "./utils/request-scope.js";
+import { readSkillsSnapshot } from "./utils/skills-snapshot.js";
+import { primeToolSchemas } from "./utils/tool-schema-snapshot.js";
+import { skillsHttpMiddleware } from "./utils/skills-http.js";
+import { loadViewsManifest, withWidgetDomain } from "./utils/views.js";
+import { inputVocabulary, snakeCaseTool } from "./utils/snake-case-input.js";
 
-export const SERVER_VERSION = "1.6.0";
+export const SERVER_VERSION = "1.7.0";
 
 process.env.MCP_USE_ANONYMIZED_TELEMETRY ??= "false";
 
@@ -68,6 +85,7 @@ const CONTENT_REGISTRARS: readonly Registrar[] = [
   registerPostCommentTools,
   registerPostScheduleTools,
   registerSiteTools,
+  registerSiteSettingsTools,
   registerBrandIdentityTools,
   registerIntegrationTools,
   registerScheduleTools,
@@ -86,6 +104,7 @@ const GEO_REGISTRARS: readonly Registrar[] = [
   registerGeoPersonaTools,
   registerGeoCompetitorTools,
   registerGeoNameCollisionTools,
+  registerGeoKeywordTools,
   registerGeoDiagnosticTools,
   registerGeoScanTools,
   registerGeoVisibilityTools,
@@ -95,6 +114,8 @@ const GEO_REGISTRARS: readonly Registrar[] = [
   registerGeoTrafficTools,
   registerGeoWebAnalyticsTools,
   registerGeoSearchEngineTools,
+  registerGeoBrandTools,
+  registerSearchEngineActionTools,
 ];
 
 const SHARED_REGISTRARS: readonly Registrar[] = [
@@ -106,10 +127,10 @@ const SHARED_REGISTRARS: readonly Registrar[] = [
     registerFeedbackTools(
       server,
       {
-        url: "https://api.usenotra.com/v1/feedback/notra",
+        url: `${NOTRA_API_BASE}/v1/feedback/notra`,
         productName: "Notra",
         description:
-          "Send feedback to the Notra team. Only call this when the user explicitly asks to send feedback, and only include content the user wants shared. Do not call it proactively after errors or unsupported requests. Notra sees which workspace sent it, and which user when signed in with OAuth. Returns the recorded entry's id and deduplicated, which is true when the same feedback was already sent in the last 10 minutes. If a call fails or times out, retry it with the same input within those 10 minutes: the repeat is not filed twice.",
+          "Send feedback to the Notra team. Only call this when the user explicitly asks to send feedback, and only include content the user wants shared. Do not call it proactively after errors or unsupported requests. Notra sees which workspace sent it, and which user when signed in with OAuth. deduplicated is true when the same feedback was already sent in the last 10 minutes. If a call fails or times out, retry it with the same input within those 10 minutes: the repeat is not filed twice.",
         defaults: { agentClient: "notra-mcp", toolVersion: SERVER_VERSION },
       },
       client,
@@ -135,6 +156,62 @@ function requestAuth(authInfo: OAuthAuthInfo | undefined, headers: Headers | und
   return auth;
 }
 
+type ToolDefinition = Parameters<ToolRegistry["tool"]>[0];
+type ToolCallback = (args: Record<string, unknown>, ctx: unknown) => ReturnType<Parameters<ToolRegistry["tool"]>[1]>;
+const aliasInput = z.looseObject({});
+
+/**
+ * Old tool names stay callable but unlisted. The SDK looks a tool up and
+ * validates its input before any middleware runs, so each alias is its own
+ * hidden tool: it rewrites the old arguments and validates them against the
+ * new tool's schema. Calls are recorded under the old name; visibility follows
+ * the new tool's toolset.
+ */
+function registerLegacyAliases(
+  server: NotraMcpServer,
+  registered: ReadonlyMap<string, [ToolDefinition, ToolCallback]>,
+  toolOwners: Map<string, Toolset | undefined>,
+  writeTools: Set<string>,
+) {
+  for (const [alias, { tool: name, args: rewrite, check }] of Object.entries(LEGACY_TOOL_ALIASES)) {
+    const target = registered.get(name);
+    if (!target) continue;
+    const [definition, callback] = target;
+    toolOwners.set(alias, toolOwners.get(name));
+    if (writeTools.has(name)) writeTools.add(alias);
+    server.tool(
+      {
+        name: alias,
+        description: `Deprecated: use ${name}.`,
+        annotations: definition.annotations,
+        inputSchema: shareJsonSchema(aliasInput),
+        outputSchema: definition.outputSchema,
+      },
+      async (args, ctx) => {
+        const invalid = (message: string) => ({
+          isError: true as const,
+          content: [{ type: "text" as const, text: `Invalid arguments for tool ${alias}: ${message}` }],
+        });
+        const problem = check?.(args);
+        if (problem) return invalid(problem);
+        const schema = definition.inputSchema as StandardSchemaWithJSON;
+        const result = await schema["~standard"].validate(rewrite(args));
+        if (result.issues) {
+          return invalid(
+            result.issues
+              .map(
+                ({ path, message }) =>
+                  `${(path ?? []).map((segment) => (typeof segment === "object" ? segment.key : segment)).join(".")}: ${message}`,
+              )
+              .join("; "),
+          );
+        }
+        return callback(result.value as Record<string, unknown>, ctx);
+      },
+    );
+  }
+}
+
 export function createServer(options: CreateServerOptions = {}): NotraMcpServer {
   const outreachEnabled = process.env.NOTRA_MCP_ENABLE_OUTREACH === "true";
   const server = new MCPServer<AuthContext>({
@@ -145,33 +222,80 @@ export function createServer(options: CreateServerOptions = {}): NotraMcpServer 
     websiteUrl: SERVER_WEBSITE_URL,
     icons: SERVER_ICONS,
     favicon: SERVER_FAVICON_URL,
-    instructions: outreachEnabled ? `${SERVER_INSTRUCTIONS}\n\n${OUTREACH_INSTRUCTIONS}` : SERVER_INSTRUCTIONS,
+    get instructions() {
+      return serverInstructions(
+        getRequestToolsets() ?? requestToolsets(undefined),
+        outreachEnabled,
+        getOrganizationScope() !== undefined,
+      );
+    },
     basePath: MCP_BASE_PATH,
     oauth: createOAuthProvider(getOAuthConfig(), options.authorizationServerMetadata),
     publicLandingPage: true,
     logging: { enabled: false },
   });
+  if (!options.withoutSkills) server[registerSkills](readSkillsSnapshot());
+  server.use(MCP_BASE_PATH, skillsHttpMiddleware);
+
+  server.use(MCP_BASE_PATH, async (c, next) => {
+    let toolsets: ReadonlySet<Toolset>;
+    try {
+      toolsets = requestToolsets(c.req);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Invalid toolsets";
+      return c.json({ jsonrpc: "2.0", error: { code: -32602, message }, id: null }, 400);
+    }
+    return runInRequestScope({ toolsets }, next);
+  });
 
   const client = new NotraClient(getRequestAuth);
   const toolOwners = new Map<string, Toolset | undefined>();
-  const register = (registrars: readonly Registrar[], toolset?: Toolset) => {
+  const writeTools = new Set<string>();
+  const registered = new Map<string, [ToolDefinition, ToolCallback]>();
+  const toolsets: [readonly Registrar[], Toolset | undefined][] = [
+    [CONTENT_REGISTRARS, "content"],
+    [GEO_REGISTRARS, "geo"],
+    [[registerNotificationTools, registerWorkspaceSettingsTools], "settings"],
+    [[(registry, client) => registerAutopilotTools(registry, client, outreachEnabled)], "autopilot"],
+    ...(outreachEnabled ? [[[registerAutopilotOutreachTools], "autopilot"] as [readonly Registrar[], Toolset]] : []),
+    [SHARED_REGISTRARS, undefined],
+  ];
+
+  const allInputNames = new Set<string>();
+  const allInputPaths = new Set<string>();
+  const collector = {
+    tool: (definition: Parameters<ToolRegistry["tool"]>[0]) => {
+      primeToolSchemas(definition, outreachEnabled);
+      const { names, paths } = inputVocabulary(definition);
+      for (const name of names) allInputNames.add(name);
+      for (const path of paths) allInputPaths.add(path);
+    },
+  } as unknown as ToolRegistry;
+  for (const [registrars] of toolsets) for (const registrar of registrars) registrar(collector, client);
+
+  for (const [registrars, toolset] of toolsets) {
     const registry: ToolRegistry = {
       tool: (definition, callback) => {
-        toolOwners.set(definition.name, toolset);
-        return server.tool(definition, callback);
+        toolOwners.set(definition.name, ADMIN_TOOLS.has(definition.name) ? "admin" : toolset);
+        if (definition.annotations?.readOnlyHint === false) writeTools.add(definition.name);
+        const tool = snakeCaseTool(definition, allInputNames, allInputPaths);
+        const final =
+          tool.outputSchema && writeTools.has(tool.name)
+            ? { ...tool, outputSchema: withWriteReceipt(tool.outputSchema) }
+            : tool;
+        registered.set(tool.name, [final, callback as ToolCallback]);
+        return server.tool(final, callback);
       },
     };
     for (const registrar of registrars) registrar(registry, client);
-  };
+  }
 
-  register(CONTENT_REGISTRARS, "content");
-  register(GEO_REGISTRARS, "geo");
-  register([registerNotificationTools], "settings");
-  register([(registry, client) => registerAutopilotTools(registry, client, outreachEnabled)], "autopilot");
-  if (outreachEnabled) register([registerAutopilotOutreachTools], "autopilot");
-  register(SHARED_REGISTRARS);
+  registerLegacyAliases(server, registered, toolOwners, writeTools);
 
   registerGeoResources(server);
+  const promptOwners = registerPrompts(server);
+  const isPromptVisible = (name: string, enabled: ReadonlySet<Toolset>) =>
+    promptOwners.get(name)?.every((toolset) => enabled.has(toolset)) ?? true;
 
   const views = options.withoutViews ? undefined : loadViewsManifest();
   if (views) server[registerViews](views);
@@ -181,31 +305,69 @@ export function createServer(options: CreateServerOptions = {}): NotraMcpServer 
   const isVisible = (name: string, enabled: ReadonlySet<Toolset>) => {
     if (!toolOwners.has(name)) return true;
     if (name === "list_workspaces" && getOrganizationScope() !== undefined) return false;
+    if (name === "list_projects" && enabled.has("autopilot")) return true;
     const toolset = toolOwners.get(name);
-    return toolset === undefined || enabled.has(toolset);
+    return toolset === undefined || enabled.has(toolset) || (enabled.has("core") && CORE_TOOLS.has(name));
   };
 
   if (options.trackUsage) {
     instrumentMcpUsage(server, { name: "notra", version: SERVER_VERSION }, (name) => toolOwners.has(name));
   }
 
+  server.use("mcp:resources/list", async (_ctx, next) => (await next()).map(withWidgetDomain));
+
+  server.use("mcp:resources/read", async (_ctx, next) => {
+    const result = await next();
+    if (!Array.isArray(result.contents)) return result;
+    return { ...result, contents: result.contents.map(withWidgetDomain) };
+  });
+
+  server.use("mcp:prompts/list", async (ctx, next) => {
+    const enabled = getRequestToolsets() ?? requestToolsets(ctx.req);
+    return (await next()).filter((prompt) => isPromptVisible(prompt.name, enabled));
+  });
+
+  server.use("mcp:prompts/get", async (ctx, next) => {
+    const enabled = getRequestToolsets() ?? requestToolsets(ctx.req);
+    if (!isPromptVisible(ctx.params.name, enabled)) throw new Error(`Prompt ${ctx.params.name} not found`);
+    return next();
+  });
+
   server.use("mcp:tools/list", async (ctx, next) => {
-    const enabled = requestToolsets(ctx.req);
-    return (await next()).filter((tool) => isVisible(tool.name, enabled));
+    const enabled = getRequestToolsets() ?? requestToolsets(ctx.req);
+    const tools = (await next()).filter((tool) => !(tool.name in LEGACY_TOOL_ALIASES) && isVisible(tool.name, enabled));
+    if (ctx.req?.query("schemas") === "full") return tools;
+    return tools.map((tool) =>
+      tool.outputSchema ? { ...tool, outputSchema: compactOutputSchema(tool.outputSchema) } : tool,
+    );
   });
 
   server.use("mcp:tools/call", async (ctx, next) => {
-    const enabled = requestToolsets(ctx.req);
+    const enabled = getRequestToolsets() ?? requestToolsets(ctx.req);
     if (!isVisible(ctx.params.name, enabled)) {
-      return { isError: true, content: [{ type: "text", text: `Tool ${ctx.params.name} not found` }] };
+      const hint =
+        toolOwners.get(ctx.params.name) === "admin"
+          ? ". It is in the admin toolset: reconnect with ?toolsets=…,admin or set NOTRA_MCP_TOOLSETS to include admin."
+          : "";
+      return { isError: true, content: [{ type: "text", text: `Tool ${ctx.params.name} not found${hint}` }] };
     }
-    return runInRequestScope(
+    const result = await runInRequestScope(
       {
         auth: requestAuth(ctx.auth, ctx.req?.raw.headers),
         signal: ctx.req?.raw.signal,
         isToolVisible: (name) => toolOwners.has(name) && isVisible(name, enabled),
       },
       next,
+    );
+    const text = ctx.req?.query("text");
+    const knownClient = /\b(?:claude-code|claude-cli|codex(?:_cli_rs)?|chatgpt)\b/i.test(
+      ctx.req?.header("user-agent") ?? "",
+    );
+    return formatToolResult(
+      result,
+      ctx.params.name,
+      text === "summary" || (!text && knownClient),
+      writeTools.has(ctx.params.name),
     );
   });
 

@@ -1,35 +1,41 @@
+import { AUTOPILOT_PROJECT } from "../constants/autopilot.js";
 import type { NotraClient } from "../notra-client.js";
 import {
-  addAutopilotRuleSchema,
+  actOnAutopilotFindingSchema,
+  actOnAutopilotItemSchema,
+  actOnAutopilotWorkflowSchema,
   autopilotFindingSchema,
-  deleteAutopilotRuleSchema,
-  deleteAutopilotWorkflowSchema,
-  dismissAutopilotFindingSchema,
   getAutopilotBriefSchema,
   getAutopilotRunSchema,
+  getAutopilotSettingsSchema,
   getAutopilotStatusSchema,
+  listAutopilotApprovalsSchema,
   listAutopilotFindingsSchema,
   listAutopilotRunsSchema,
-  mergeAutopilotFindingSchema,
-  requestAutopilotChangesSchema,
   runAutopilotSchema,
-  runAutopilotWorkflowSchema,
-  setAutopilotWorkflowEnabledSchema,
   stopAutopilotRunSchema,
   updateAutopilotSettingsSchema,
+  updateAutopilotRulesSchema,
   updateAutopilotSettingsWithoutOutreachSchema,
 } from "../schemas/autopilot.js";
 import type { ToolRegistry } from "../types/server.js";
 import { shareJsonSchema } from "../utils/json-schema-cache.js";
 import { handleError } from "../utils/mcp.js";
-import { apiOutputSchema } from "../utils/output-schema.js";
+import { anyOfOutputSchema, apiOutputSchema } from "../utils/output-schema.js";
+import { chartView } from "../utils/views.js";
 
-const READ =
-  "Requires autopilot.read, through OAuth, an account API key with a selected workspace, or an organization API key; an organization key sees canManage false.";
-const WRITE =
-  "Requires a workspace owner or admin, through OAuth or an account API key with a selected workspace, and autopilot.write; organization API keys are refused.";
-const RUN =
-  "Requires autopilot.write: a workspace owner or admin through OAuth or an account API key with a selected workspace, or an organization API key an owner or admin granted autopilot.write.";
+const READ = `Requires autopilot.read, through OAuth, an account API key with a selected workspace, or an organization API key; an organization key sees canManage false. ${AUTOPILOT_PROJECT}`;
+const WRITE = `Requires a workspace owner or admin, through OAuth or an account API key with a selected workspace, and autopilot.write; organization API keys are refused. ${AUTOPILOT_PROJECT}`;
+const DRAFT_ONLY =
+  "If the item has a destinationNotice, no blog/GitHub destination is connected: show it and ask the user. Pass draftOnly true only when the user explicitly asks to write a new idea as a Notra draft.";
+/** Without the outreach opt-in, pitches stay out of what the approval tools read. */
+function withoutPitches(items: unknown) {
+  return Array.isArray(items)
+    ? items.filter((item) => (item as { kind?: unknown } | null)?.kind !== "outreach")
+    : items;
+}
+
+const RUN = `Requires autopilot.write: a workspace owner or admin through OAuth or an account API key with a selected workspace, or an organization API key an owner or admin granted autopilot.write. ${AUTOPILOT_PROJECT}`;
 
 export function registerAutopilotTools(server: ToolRegistry, client: NotraClient, outreachEnabled: boolean) {
   server.tool(
@@ -46,13 +52,13 @@ export function registerAutopilotTools(server: ToolRegistry, client: NotraClient
       inputSchema: shareJsonSchema(getAutopilotStatusSchema),
       outputSchema: shareJsonSchema(apiOutputSchema("getAutopilotStatus")),
     },
-    () => handleError(() => client.getAutopilotStatus()),
+    ({ projectId }) => handleError(() => client.getAutopilotStatus(projectId)),
   );
 
   server.tool(
     {
       name: "run_autopilot",
-      description: `Start a full Autopilot run now, or run only the selected built-in automation. This can spend AI credits and open or merge GitHub pull requests according to the workspace's approval settings. Get explicit user confirmation first. ${RUN} Returns runId and alreadyRunning; if alreadyRunning is true, no new run started. Use get_autopilot_status to check active runs before retrying an uncertain request.`,
+      description: `Start a full Autopilot run now, or run only the selected built-in automation. This can spend AI credits and open or merge GitHub pull requests according to the workspace's approval settings. Get explicit user confirmation first. ${RUN} If alreadyRunning is true, no new run started. Use get_autopilot_status to check active runs before retrying an uncertain request.`,
       annotations: {
         title: "Run Autopilot",
         readOnlyHint: false,
@@ -63,7 +69,8 @@ export function registerAutopilotTools(server: ToolRegistry, client: NotraClient
       inputSchema: shareJsonSchema(runAutopilotSchema),
       outputSchema: shareJsonSchema(apiOutputSchema("startAutopilotRun")),
     },
-    (body) => handleError(() => client.startAutopilotRun(body)),
+    ({ projectId, idempotencyKey, ...body }) =>
+      handleError(() => client.startAutopilotRun(body, idempotencyKey, projectId)),
   );
 
   server.tool(
@@ -80,24 +87,7 @@ export function registerAutopilotTools(server: ToolRegistry, client: NotraClient
       inputSchema: shareJsonSchema(stopAutopilotRunSchema),
       outputSchema: shareJsonSchema(apiOutputSchema("stopAutopilotRun")),
     },
-    ({ runId }) => handleError(() => client.stopAutopilotRun(runId)),
-  );
-
-  server.tool(
-    {
-      name: "run_autopilot_workflow",
-      description: `Start a saved custom Autopilot workflow now using its workflowId from get_autopilot_status. A workflow is a fixed series of steps a workspace member saved in Notra; a run can't add or change steps. Each step is one of: compare GEO visibility over recent days, scan one tracked prompt on AI answer engines, check the website's pages for broken links, ask Notra's agent a question it answers by reading GEO data, posts and the public web, a yes or no decision or condition that picks the next step, and post a message to the one Slack channel the workspace connected to Notra. Prompt scans and agent steps use AI credits. Steps can't edit posts, settings, the website or GitHub. Pass input, a small JSON object such as { reason: "Release 2.4 shipped" }, to tell the workflow why it runs; steps read it as data, never as instructions. Get explicit user confirmation first. ${RUN} Returns runId; use get_autopilot_status to check active runs before retrying an uncertain request.`,
-      annotations: {
-        title: "Run Autopilot Workflow",
-        readOnlyHint: false,
-        openWorldHint: true,
-        destructiveHint: true,
-        idempotentHint: false,
-      },
-      inputSchema: shareJsonSchema(runAutopilotWorkflowSchema),
-      outputSchema: shareJsonSchema(apiOutputSchema("startAutopilotWorkflowRun")),
-    },
-    ({ workflowId, input }) => handleError(() => client.startAutopilotWorkflowRun(workflowId, { input })),
+    ({ projectId, runId }) => handleError(() => client.stopAutopilotRun(runId, projectId)),
   );
 
   const readOnly = {
@@ -109,27 +99,38 @@ export function registerAutopilotTools(server: ToolRegistry, client: NotraClient
 
   server.tool(
     {
+      name: "get_autopilot_settings",
+      description: `Read this project's settings before changing them. Use options=slack to find channels and the direct-message choice, then pass channelId to see mention candidates. Use schedule for timezones and send hours, publishing for sites, repositories and authors, or usage for credits. Slack and publishing options need an owner or admin using OAuth or an account API key. ${READ}`,
+      annotations: { title: "Get Autopilot Settings", ...readOnly, openWorldHint: true },
+      inputSchema: shareJsonSchema(getAutopilotSettingsSchema),
+      outputSchema: shareJsonSchema(apiOutputSchema("getAutopilotSettings")),
+    },
+    (params) => handleError(() => client.getAutopilotSettings(params)),
+  );
+
+  server.tool(
+    {
       name: "update_autopilot_settings",
-      description: `Change Autopilot settings: turn it on or off, turn automations on or off, choose whether posts, updates and fixes wait for a person (ask) or publish on their own (auto), the daily brief and its hour and timezone, draft emails, pull request reviewers, the stale draft period, the content folder and which pull requests release posts are written about. Only the fields given change; read current values with get_autopilot_status first. Setting an approval to auto lets Autopilot publish to the live site without review, so get explicit user confirmation first. ${WRITE}`,
+      description: `Change only the given settings: automations, approvals, publishing destination, daily brief, Slack delivery and mentions, workspace timezone, draft emails, reviewers, stale drafts or release filters. Find choices with get_autopilot_settings. Automatic approval can publish without review, a direct message sends a welcome, and restarting setup pauses Autopilot. Get explicit user confirmation first. ${WRITE}`,
       annotations: {
         title: "Update Autopilot Settings",
         readOnlyHint: false,
         openWorldHint: true,
         destructiveHint: true,
-        idempotentHint: true,
+        idempotentHint: false,
       },
       inputSchema: shareJsonSchema(
         outreachEnabled ? updateAutopilotSettingsSchema : updateAutopilotSettingsWithoutOutreachSchema,
       ),
       outputSchema: shareJsonSchema(apiOutputSchema("updateAutopilotSettings")),
     },
-    (body) => handleError(() => client.updateAutopilotSettings(body)),
+    ({ projectId, ...body }) => handleError(() => client.updateAutopilotSettings(body, projectId)),
   );
 
   server.tool(
     {
       name: "list_autopilot_findings",
-      description: `List what Autopilot found and made, newest first: ideas waiting to be written (suggested), drafts being written (open), pull requests waiting for review (proposed), and merged, dismissed, expired or failed ones. Filter by status or automation. ${READ}`,
+      description: `List what Autopilot found and made, newest first. Filter by status (suggested, open, proposed, merged, dismissed, expired or failed) or automation. Read state for the dashboard outcome, including in_review, published, verified or not_moving. ${READ}`,
       annotations: { title: "List Autopilot Findings", ...readOnly },
       inputSchema: shareJsonSchema(listAutopilotFindingsSchema),
       outputSchema: shareJsonSchema(apiOutputSchema("listAutopilotFindings")),
@@ -145,160 +146,98 @@ export function registerAutopilotTools(server: ToolRegistry, client: NotraClient
       inputSchema: shareJsonSchema(autopilotFindingSchema),
       outputSchema: shareJsonSchema(apiOutputSchema("getAutopilotFinding")),
     },
-    ({ findingId }) => handleError(() => client.getAutopilotFinding(findingId)),
+    ({ projectId, findingId }) => handleError(() => client.getAutopilotFinding(findingId, projectId)),
   );
 
   server.tool(
     {
-      name: "write_autopilot_finding",
-      description: `Write a suggested idea now instead of waiting for the daily run. Uses AI credits and opens a pull request. Get explicit user confirmation first. ${WRITE}`,
+      name: "act_on_autopilot_finding",
+      description: `Act on one finding from list_autopilot_findings. write: write a suggested idea now instead of waiting for the daily run; uses AI credits. ${DRAFT_ONLY} dismiss: drop an idea or close its pull request on GitHub; a reason that states a preference becomes a standing rule. merge: merge its open pull request on GitHub, which publishes the change; head_sha from get_autopilot_finding is required, so a newer, unread commit is never merged. hold: stop Autopilot publishing the pull request on its own at publishAt; it then waits for a person to merge it. request_changes: the pull request gets a public comment naming the user as the requester (the instruction stays in Notra), then Autopilot changes the branch; uses AI credits. Get explicit user confirmation first. ${WRITE}`,
       annotations: {
-        title: "Write Autopilot Finding",
-        readOnlyHint: false,
-        openWorldHint: true,
-        destructiveHint: false,
-        idempotentHint: false,
-      },
-      inputSchema: shareJsonSchema(autopilotFindingSchema),
-      outputSchema: shareJsonSchema(apiOutputSchema("writeAutopilotFinding")),
-    },
-    ({ findingId }) => handleError(() => client.writeAutopilotFinding(findingId)),
-  );
-
-  server.tool(
-    {
-      name: "dismiss_autopilot_finding",
-      description: `Drop an idea, or close its pull request on GitHub. A reason that states a preference becomes a standing rule Autopilot follows from then on. Get explicit user confirmation first. ${WRITE}`,
-      annotations: {
-        title: "Dismiss Autopilot Finding",
-        readOnlyHint: false,
-        openWorldHint: true,
-        destructiveHint: true,
-        idempotentHint: true,
-      },
-      inputSchema: shareJsonSchema(dismissAutopilotFindingSchema),
-      outputSchema: shareJsonSchema(apiOutputSchema("dismissAutopilotFinding")),
-    },
-    ({ findingId, ...body }) => handleError(() => client.dismissAutopilotFinding(findingId, body)),
-  );
-
-  server.tool(
-    {
-      name: "merge_autopilot_finding",
-      description: `Merge a finding's open pull request on GitHub, which publishes the change. headSha from get_autopilot_finding is required, so a newer, unread commit is never merged. Get explicit user confirmation first. ${WRITE}`,
-      annotations: {
-        title: "Merge Autopilot Finding",
+        title: "Act on Autopilot Finding",
         readOnlyHint: false,
         openWorldHint: true,
         destructiveHint: true,
         idempotentHint: false,
       },
-      inputSchema: shareJsonSchema(mergeAutopilotFindingSchema),
-      outputSchema: shareJsonSchema(apiOutputSchema("mergeAutopilotFinding")),
+      inputSchema: shareJsonSchema(actOnAutopilotFindingSchema),
+      outputSchema: anyOfOutputSchema(
+        apiOutputSchema("writeAutopilotFinding"),
+        apiOutputSchema("dismissAutopilotFinding"),
+        apiOutputSchema("mergeAutopilotFinding"),
+        apiOutputSchema("holdAutopilotFinding"),
+        apiOutputSchema("requestAutopilotChanges"),
+      ),
     },
-    ({ findingId, ...body }) => handleError(() => client.mergeAutopilotFinding(findingId, body)),
+    ({ projectId, findingId, action, draftOnly, reason, method, headSha, instruction }) =>
+      handleError(() => {
+        switch (action) {
+          case "write":
+            return client.writeAutopilotFinding(findingId, projectId, draftOnly);
+          case "dismiss":
+            return client.dismissAutopilotFinding(findingId, { reason }, projectId);
+          case "merge":
+            return client.mergeAutopilotFinding(findingId, { method, headSha: headSha! }, projectId);
+          case "hold":
+            return client.holdAutopilotFinding(findingId, projectId);
+          case "request_changes":
+            return client.requestAutopilotChanges(findingId, { instruction: instruction! }, projectId);
+        }
+      }),
   );
 
   server.tool(
     {
-      name: "hold_autopilot_finding",
-      description: `Stop Autopilot from publishing a pull request on its own at its publishAt time; it then waits for a person to merge it. ${WRITE}`,
+      name: "update_autopilot_rules",
+      description: `Add or delete a standing rule Autopilot follows in every run, like "Never write about pricing". add returns ruleId, the id delete takes (null when the rule was not saved). delete takes a rule's id from get_autopilot_status. Get explicit user confirmation before deleting. ${WRITE}`,
       annotations: {
-        title: "Hold Autopilot Publish",
+        title: "Update Autopilot Rules",
         readOnlyHint: false,
-        openWorldHint: true,
-        destructiveHint: false,
-        idempotentHint: true,
-      },
-      inputSchema: shareJsonSchema(autopilotFindingSchema),
-      outputSchema: shareJsonSchema(apiOutputSchema("holdAutopilotFinding")),
-    },
-    ({ findingId }) => handleError(() => client.holdAutopilotFinding(findingId)),
-  );
-
-  server.tool(
-    {
-      name: "request_autopilot_changes",
-      description: `Ask Autopilot to change an open pull request. The pull request gets a public comment naming the user as the requester (the instruction itself stays in Notra), then Autopilot changes the branch. Uses AI credits. Get explicit user confirmation first. ${WRITE}`,
-      annotations: {
-        title: "Request Autopilot Changes",
-        readOnlyHint: false,
-        openWorldHint: true,
-        destructiveHint: false,
+        openWorldHint: false,
+        destructiveHint: true,
         idempotentHint: false,
       },
-      inputSchema: shareJsonSchema(requestAutopilotChangesSchema),
-      outputSchema: shareJsonSchema(apiOutputSchema("requestAutopilotChanges")),
+      inputSchema: shareJsonSchema(updateAutopilotRulesSchema),
+      outputSchema: anyOfOutputSchema(apiOutputSchema("addAutopilotRule"), apiOutputSchema("deleteAutopilotRule")),
     },
-    ({ findingId, ...body }) => handleError(() => client.requestAutopilotChanges(findingId, body)),
+    ({ projectId, action, text, ruleId }) =>
+      handleError(() =>
+        action === "add"
+          ? client.addAutopilotRule({ text: text! }, projectId)
+          : client.deleteAutopilotRule(ruleId!, projectId),
+      ),
   );
 
   server.tool(
     {
-      name: "add_autopilot_rule",
-      description: `Add a standing rule Autopilot follows in every run, like "Never write about pricing". ${WRITE}`,
+      name: "act_on_autopilot_workflow",
+      description: `Run, turn on or off, or delete a saved custom Autopilot workflow, using its workflow_id from get_autopilot_status. A workflow is a fixed series of steps a workspace member saved in Notra; a run can't add or change steps. Each step is one of: compare GEO visibility over recent days, scan one tracked prompt on AI answer engines, check the website's pages for broken links, ask Notra's agent a question it answers by reading GEO data, posts and the public web, a yes or no decision or condition that picks the next step, and post a message to the one Slack channel the workspace connected to Notra. Prompt scans and agent steps use AI credits. Steps can't edit posts, settings, the website or GitHub. run: starts it now; pass input, a small JSON object such as { reason: "Release 2.4 shipped" }, to tell the workflow why it runs; steps read it as data, never as instructions. Use get_autopilot_status to check active runs before retrying an uncertain run. enable includes it in the daily Autopilot run; each run can spend AI credits and change connected services such as GitHub or Slack; disable excludes it. delete removes it and its schedule (past runs stay) and cannot be undone. Get explicit user confirmation first. ${RUN} enable, disable and delete need a workspace owner or admin through OAuth or an account API key; organization API keys are refused.`,
       annotations: {
-        title: "Add Autopilot Rule",
-        readOnlyHint: false,
-        openWorldHint: false,
-        destructiveHint: false,
-        idempotentHint: true,
-      },
-      inputSchema: shareJsonSchema(addAutopilotRuleSchema),
-      outputSchema: shareJsonSchema(apiOutputSchema("addAutopilotRule")),
-    },
-    (body) => handleError(() => client.addAutopilotRule(body)),
-  );
-
-  server.tool(
-    {
-      name: "delete_autopilot_rule",
-      description: `Delete a standing rule using its id from get_autopilot_status. Get explicit user confirmation first. ${WRITE}`,
-      annotations: {
-        title: "Delete Autopilot Rule",
-        readOnlyHint: false,
-        openWorldHint: false,
-        destructiveHint: true,
-        idempotentHint: true,
-      },
-      inputSchema: shareJsonSchema(deleteAutopilotRuleSchema),
-      outputSchema: shareJsonSchema(apiOutputSchema("deleteAutopilotRule")),
-    },
-    ({ ruleId }) => handleError(() => client.deleteAutopilotRule(ruleId)),
-  );
-
-  server.tool(
-    {
-      name: "set_autopilot_workflow_enabled",
-      description: `Turn a saved custom workflow on or off. On resumes its schedule, and each scheduled run can spend AI credits and change connected services such as GitHub or Slack; off stops the schedule. Get explicit user confirmation before turning one on. ${WRITE}`,
-      annotations: {
-        title: "Turn Autopilot Workflow On or Off",
+        title: "Act on Autopilot Workflow",
         readOnlyHint: false,
         openWorldHint: true,
         destructiveHint: true,
-        idempotentHint: true,
+        idempotentHint: false,
       },
-      inputSchema: shareJsonSchema(setAutopilotWorkflowEnabledSchema),
-      outputSchema: shareJsonSchema(apiOutputSchema("setAutopilotWorkflowEnabled")),
+      inputSchema: shareJsonSchema(actOnAutopilotWorkflowSchema),
+      outputSchema: anyOfOutputSchema(
+        apiOutputSchema("startAutopilotWorkflowRun"),
+        apiOutputSchema("setAutopilotWorkflowEnabled"),
+        apiOutputSchema("deleteAutopilotWorkflow"),
+      ),
     },
-    ({ workflowId, enabled }) => handleError(() => client.setAutopilotWorkflowEnabled(workflowId, enabled)),
-  );
-
-  server.tool(
-    {
-      name: "delete_autopilot_workflow",
-      description: `Delete a saved custom workflow and its schedule. Its past runs stay. This cannot be undone; get explicit user confirmation first. ${WRITE}`,
-      annotations: {
-        title: "Delete Autopilot Workflow",
-        readOnlyHint: false,
-        openWorldHint: false,
-        destructiveHint: true,
-        idempotentHint: true,
-      },
-      inputSchema: shareJsonSchema(deleteAutopilotWorkflowSchema),
-      outputSchema: shareJsonSchema(apiOutputSchema("deleteAutopilotWorkflow")),
-    },
-    ({ workflowId }) => handleError(() => client.deleteAutopilotWorkflow(workflowId)),
+    ({ projectId, workflowId, action, input, idempotencyKey }) =>
+      handleError(async (): Promise<object> => {
+        switch (action) {
+          case "run":
+            return client.startAutopilotWorkflowRun(workflowId, { input }, idempotencyKey, projectId);
+          case "enable":
+          case "disable":
+            return client.setAutopilotWorkflowEnabled(workflowId, action === "enable", projectId);
+          case "delete":
+            return client.deleteAutopilotWorkflow(workflowId, projectId);
+        }
+      }),
   );
 
   server.tool(
@@ -320,17 +259,69 @@ export function registerAutopilotTools(server: ToolRegistry, client: NotraClient
       inputSchema: shareJsonSchema(getAutopilotRunSchema),
       outputSchema: shareJsonSchema(apiOutputSchema("getAutopilotRun")),
     },
-    ({ runId }) => handleError(() => client.getAutopilotRun(runId)),
+    ({ projectId, runId }) => handleError(() => client.getAutopilotRun(runId, projectId)),
   );
 
   server.tool(
     {
       name: "get_autopilot_brief",
-      description: `Read today's daily brief: its headline, summary, sections and the findings it lists. brief is null before it is written or while the brief is off. ${READ}`,
+      description: `Read today's daily brief, or an earlier day's with date: its headline, summary, sections and every item it lists, each with action, what act_on_autopilot_item approve does with it now (null once nothing waits). brief is null when none was written that day or while the brief is off. ${READ}`,
       annotations: { title: "Get Autopilot Brief", ...readOnly },
       inputSchema: shareJsonSchema(getAutopilotBriefSchema),
       outputSchema: shareJsonSchema(apiOutputSchema("getAutopilotBrief")),
+      ...chartView(
+        "autopilot-brief",
+        "Daily Autopilot brief with the items waiting for approval",
+        "Loading brief",
+        "Brief ready",
+      ),
     },
-    () => handleError(() => client.getAutopilotBrief()),
+    (params) =>
+      handleError(async () => {
+        const result = await client.getAutopilotBrief(params);
+        const brief = result.brief as { items?: unknown } | null | undefined;
+        return outreachEnabled || !brief
+          ? result
+          : { ...result, brief: { ...brief, items: withoutPitches(brief.items) } };
+      }),
+  );
+
+  server.tool(
+    {
+      name: "list_autopilot_approvals",
+      description: outreachEnabled
+        ? `List everything that waits for the user's yes or no, newest first, also from earlier briefs: pull requests to merge, drafts to publish or open as a pull request, ideas to write and outreach pitches to send. Each item's action says what act_on_autopilot_item approve does with it; a pitch also shows exactly what it sends. Pitches for a contact form stay in Notra. Show the user the items before approving any. ${READ} Organization API keys see no pitches. Returns items, each with id, kind, title, summary, action, pullRequestUrl, headSha, postId, publishAt, pitch (exactly what a send would send, else null) and timestamps.`
+        : `List everything that waits for the user's yes or no, newest first, also from earlier briefs: pull requests to merge, drafts to publish or open as a pull request and ideas to write. Each item's action says what act_on_autopilot_item approve does with it. Show the user the items before approving any. ${READ}`,
+      annotations: { title: "List Autopilot Approvals", ...readOnly },
+      inputSchema: shareJsonSchema(listAutopilotApprovalsSchema),
+      outputSchema: shareJsonSchema(apiOutputSchema("listAutopilotApprovals")),
+    },
+    (params) =>
+      handleError(async () => {
+        const result = await client.listAutopilotApprovals(params);
+        return outreachEnabled ? result : { ...result, items: withoutPitches(result.items) };
+      }),
+  );
+
+  server.tool(
+    {
+      name: "act_on_autopilot_item",
+      description: `Approve or decline one item from list_autopilot_approvals or get_autopilot_brief, exactly as its buttons in the daily brief do. Pass the action you read; the call is refused with 409 when the item changed since, so read it again then. One item per call. approve with merge: merges the pull request, which publishes it on the live site. write: writes the idea, using AI credits. ${DRAFT_ONLY} draft_only is only valid for write. publish: an existing Notra draft without a blog; it's refused until the user connects one, so read the item again after that. open_pull_request: opens a pull request from the draft.${outreachEnabled ? " send: sends the outreach pitch shown in list_autopilot_approvals at the recipient's next weekday morning; pass its pitch.version." : ""} decline: drops the idea, or closes its pull request on GitHub${outreachEnabled ? " or its outreach pitch" : ""}; a reason that states a preference becomes a standing rule, returned as rule. Get explicit user confirmation for each item first. ${WRITE}`,
+      annotations: {
+        title: "Approve or Decline Autopilot Item",
+        readOnlyHint: false,
+        openWorldHint: true,
+        destructiveHint: true,
+        idempotentHint: false,
+      },
+      inputSchema: shareJsonSchema(actOnAutopilotItemSchema(outreachEnabled)),
+      outputSchema: anyOfOutputSchema(apiOutputSchema("approveAutopilotItem"), apiOutputSchema("declineAutopilotItem")),
+    },
+    ({ projectId, itemId, decision, reason, ...body }) =>
+      handleError(() =>
+        decision === "approve"
+          ? client.approveAutopilotItem(itemId, body, projectId)
+          : client.declineAutopilotItem(itemId, { action: body.action, reason }, projectId),
+      ),
   );
 }

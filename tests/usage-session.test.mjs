@@ -65,7 +65,8 @@ before(async () => {
     return new Response(null, { status: 202 });
   };
 
-  upstream = createHttpServer((_req, res) => {
+  upstream = createHttpServer((req, res) => {
+    if (req.method === "GET" && req.url === "/v1/me/workspaces") return res.writeHead(200).end("{}");
     res.writeHead(404, { "Content-Type": "application/json" }).end(JSON.stringify({ error: "Not found" }));
   }).listen(0, "127.0.0.1");
   await once(upstream, "listening");
@@ -256,6 +257,29 @@ test("remembers the client across an idle gap and lets a newer name replace it",
   const renamed = resolve(apiKey(), headers(), NOW + IDLE_MS + 2, { name: "modern", version: "2.0.0" });
   assert.equal(renamed.client.name, "modern");
   assert.equal(resolve(apiKey("another-account-key"), headers(), NOW).client, undefined);
+});
+
+test("tracks a call to a renamed tool under its old name, which tools/list leaves out", async () => {
+  const response = await realFetch(url, {
+    method: "POST",
+    headers: {
+      ...Object.fromEntries(headers()),
+      "Content-Type": "application/json",
+      Accept: "application/json, text/event-stream",
+      "MCP-Protocol-Version": "2025-06-18",
+    },
+    body: JSON.stringify({ jsonrpc: "2.0", id: nextId++, method: "tools/list" }),
+  });
+  assert.ok(!(await response.text()).includes('"get_geo_shopping_brands"'));
+  await drain();
+  await rpc("tools/call", { name: "get_geo_shopping_brands", arguments: { project_id: "p" } });
+  await rpc("tools/call", { name: "get_geo_shopping", arguments: { project_id: "p", view: "brands" } });
+  const events = await drain();
+
+  assert.deepEqual(
+    events.map((event) => event.target),
+    ["get_geo_shopping_brands", "get_geo_shopping"],
+  );
 });
 
 test("reports resource reads", async () => {

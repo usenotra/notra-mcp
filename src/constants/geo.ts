@@ -1,3 +1,4 @@
+export const GEO_SENTIMENT_LABELS = ["negative", "positive", "neutral"] as const;
 export const GEO_COMPETITOR_KIND_VALUES = ["direct", "indirect"] as const;
 export const GEO_CONTENT_SUBTYPE_VALUES = ["guide", "comparison", "listicle", "how-to", "faq", "alternatives"] as const;
 export const GEO_BRIEF_SOURCE_KIND_VALUES = ["manual", "gap", "prompt", "search_console"] as const;
@@ -10,6 +11,19 @@ export const GEO_TRAFFIC_VISITOR_TYPE_VALUES = ["crawler", "ai_referral"] as con
 export const GEO_TRAFFIC_CATEGORY_VALUES = ["training-crawler", "search-index", "assistant-browse"] as const;
 export const GEO_TRAFFIC_SITES_VALUES = ["exclude"] as const;
 export const GEO_ANALYTICS_PATH_MAX_LENGTH = 2048;
+/** Server tracker frameworks, as keys of the ingest setup's snippets. */
+export const GEO_INGEST_FRAMEWORK_VALUES = [
+  "next",
+  "nuxt",
+  "netlify",
+  "tanstack",
+  "astro",
+  "sveltekit",
+  "reactRouter",
+] as const;
+export const GEO_TRACKING_TOKEN_ENV = "NOTRA_GEO_TOKEN";
+/** Domains of the URL the tracking-token elicitation may open. */
+export const NOTRA_DASHBOARD_URL = "https://app.usenotra.com";
 
 export const GEO_MAX_COMPETITORS = 2000;
 export const GEO_COMPETITOR_MAX_SYNONYMS = 8;
@@ -21,6 +35,8 @@ export const GEO_PERSONA_PROFILE_LIST_MAX = 6;
 export const GEO_PERSONA_BRIEF_MAX_LENGTH = 2000;
 export const GEO_SCAN_INTERVAL_HOURS = [24, 48, 72, 168, 336, 720] as const;
 export const GEO_SCAN_HOURS_PER_DAY = 24;
+export const GEO_DAILY_SERIES_DEFAULT_DAYS = 30;
+export const GEO_DAILY_SERIES_MAX_DAYS = 90;
 export const GEO_SCAN_MIN_INTERVAL_HOURS = 24;
 export const GEO_SCAN_MAX_INTERVAL_HOURS = 90 * 24;
 export const GEO_MAX_ALIASES = 10;

@@ -3,14 +3,18 @@ import {
   CONTENT_TYPE_VALUES,
   CREATABLE_CONTENT_TYPE_VALUES,
   GENERATABLE_CONTENT_TYPE_VALUES,
+  POST_IMAGE_BASE64_MAX_LENGTH,
+  POST_IMAGE_URL_MAX_LENGTH,
   POST_MARKDOWN_MAX_LENGTH,
   POST_SLUG_MAX_LENGTH,
   POST_SLUG_PATTERN,
   POST_STATUS_VALUES,
   POST_TITLE_MAX_LENGTH,
 } from "../constants/post.js";
-import { apiResponsePropertySchema } from "../utils/output-schema.js";
+import { apiObjectOutputSchema, apiResponsePropertySchema } from "../utils/output-schema.js";
+import { idempotencyKeySchema } from "./api.js";
 import { geoWindowShape } from "./geo-fields.js";
+import { recordCursor } from "./pagination.js";
 import { brandIdentityIdFilterSchema, contentTypeFilterSchema, statusFilterSchema } from "./post-filters.js";
 
 export const listPostsSchema = z.object({
@@ -38,6 +42,10 @@ export const postSummaryListOutputSchema = z.object({
       imageUrl: z.string().nullable().describe("Rendered image URL for image posts, null otherwise"),
       contentType: z.enum(CONTENT_TYPE_VALUES),
       status: z.enum(POST_STATUS_VALUES),
+      publishedAt: z.iso
+        .datetime({ offset: true })
+        .nullable()
+        .describe("First publication time, or null for a draft or when the API did not report it."),
       createdAt: z.string(),
       updatedAt: z.string(),
     }),
@@ -45,8 +53,33 @@ export const postSummaryListOutputSchema = z.object({
   pagination: apiResponsePropertySchema("listPosts", "pagination"),
 });
 
+export const listPostAuthorsSchema = z.object({});
+
+export const postAuthorListOutputSchema = z.object({
+  organization: apiResponsePropertySchema("listPostAuthors", "organization"),
+  authors: z
+    .array(
+      z.object({
+        id: z.string().describe("Author ID to pass in authorIds on create_post or update_post."),
+        name: z.string().describe("Author's display name."),
+        slug: z.string().describe("Stable author handle; hosted Sites list the author's posts at /author/{slug}."),
+        title: z.string().nullable().describe("Job title shown next to the name, or null when not set."),
+      }),
+    )
+    .describe("Every author in the workspace, sorted by name."),
+});
+
 export const getPostSchema = z.object({
+  field: z
+    .enum(["markdown", "content", "raw_html", "json"])
+    .optional()
+    .describe("Read only this field in chunks. For large posts the default is the complete post as JSON chunks."),
+  cursor: recordCursor,
   postId: z.string().min(1).describe("ID of the post to fetch, as returned by list_posts or create_post."),
+});
+
+export const postAgentReachOutput = apiObjectOutputSchema("getPostAgentReach").extend({
+  unavailable: z.literal("not_live_on_notra_site").nullable(),
 });
 
 export const getPostAgentReachSchema = z.object({
@@ -86,7 +119,9 @@ const postMetadataSchema = z.strictObject({
     .array(z.string().max(40))
     .max(12)
     .optional()
-    .describe("Replaces all tags, up to 12; duplicates are dropped case-insensitively. [] clears them."),
+    .describe(
+      "Topic tags shown with the post on its Site. Replaces all current tags; duplicates are dropped case-insensitively. [] clears them.",
+    ),
   excerpt: z
     .string()
     .max(300)
@@ -98,7 +133,7 @@ const postMetadataSchema = z.strictObject({
   authorIds: authorIdsSchema
     .optional()
     .describe(
-      "Credited authors of a blog post or changelog, in display order, up to 5; replaces the current list and [] clears it. Use ids from get_post, or credit a Notra Site's authors with their ref from list_site_authors, e.g. site:jane-doe; a post not published to a site yet accepts any of them, and refs the site doesn't have are dropped when it is published there. A post with no authors gets the site's defaultAuthorId on publish.",
+      "Credited authors of a blog post or changelog, in display order, up to 5; replaces the current list and [] clears it. Use workspace author ids from list_post_authors, or credit a Notra Site's authors with their ref from list_site_authors, e.g. site:jane-doe; a post not published to a site yet accepts any of them, and refs the site doesn't have are dropped when it is published there. A post with no authors gets the site's defaultAuthorId on publish.",
     ),
   featured: z.boolean().optional().describe("Pin the post to the top of the blog index."),
   noindex: z.boolean().optional().describe("Ask search engines not to index the post and leave it out of the sitemap."),
@@ -116,6 +151,7 @@ const postMetadataSchema = z.strictObject({
 });
 
 export const createPostSchema = z.object({
+  idempotencyKey: idempotencyKeySchema,
   title: z
     .string()
     .trim()
@@ -192,7 +228,7 @@ const updatePostInput = z.strictObject({
   authorIds: authorIdsSchema
     .optional()
     .describe(
-      "Replace the credited authors of a blog post or changelog, in display order; [] clears them and omitting it keeps them. Credit a Notra Site's authors with their ref from list_site_authors, e.g. site:jane-doe; a post not published to a site yet accepts any of them, and refs the site doesn't have are dropped when it is published there. A post with no authors gets the site's defaultAuthorId on publish. Keep a Notra author by passing the id get_post shows for it. Same as metadata.authorIds; pass only one of them.",
+      "Replace the credited authors of a blog post or changelog, in display order; [] clears them and omitting it keeps them. Credit a Notra Site's authors with their ref from list_site_authors, e.g. site:jane-doe; a post not published to a site yet accepts any of them, and refs the site doesn't have are dropped when it is published there. A post with no authors gets the site's defaultAuthorId on publish. Use workspace author ids from list_post_authors or get_post. Same as metadata.authorIds; pass only one of them.",
     ),
   metadata: postMetadataSchema
     .optional()
@@ -215,6 +251,7 @@ export const deletePostSchema = z.object({
 
 export const generatePostSchema = z
   .object({
+    idempotencyKey: idempotencyKeySchema,
     contentType: z
       .enum(GENERATABLE_CONTENT_TYPE_VALUES)
       .describe("Kind of post Notra should write from the selected activity, such as a changelog or a LinkedIn post."),
@@ -284,7 +321,8 @@ export const generatePostSchema = z
               repo: z.string().min(1).describe("GitHub repository name"),
             }),
           )
-          .min(1),
+          .min(1)
+          .describe("Repositories to analyze, each as owner and repo"),
       })
       .optional()
       .describe(
@@ -429,4 +467,48 @@ export const createPostPullRequestSchema = z
 
 export const getPostGenerationStatusSchema = z.object({
   jobId: z.string().min(1).describe("ID of the job to check, from job.id in the generate_post response"),
+});
+
+export const uploadPostImageSchema = z
+  .strictObject({
+    url: z
+      .url({ protocol: /^https$/, error: "Use a public https URL" })
+      .max(POST_IMAGE_URL_MAX_LENGTH)
+      .optional()
+      .describe(
+        "Public https URL of the image for Notra to download. Prefer this whenever the image is online: it costs no context. Redirects are followed up to 3 times and every hop must be public https.",
+      ),
+    base64: z
+      .string()
+      .trim()
+      .min(1)
+      .max(POST_IMAGE_BASE64_MAX_LENGTH)
+      .optional()
+      .describe(
+        "Image bytes as base64 or a data: URL, for an image that is only local or that you generated. Up to about 3 MB of image; host anything larger and pass url instead.",
+      ),
+  })
+  .refine(({ url, base64 }) => Boolean(url) !== Boolean(base64), {
+    message: "Pass exactly one of url or base64",
+  });
+
+const coverImageUrlSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(POST_IMAGE_URL_MAX_LENGTH)
+  .refine((value) => value.startsWith("/api/uploads/") || isHttpsUrl(value), {
+    error: "Use an https URL, such as one upload_image returned",
+  });
+
+export const setPostCoverSchema = z.strictObject({
+  postId: z.string().min(1).describe("ID of the blog post or changelog, as returned by list_posts or create_post."),
+  url: coverImageUrlSchema
+    .nullable()
+    .describe("https URL of the cover, usually the url upload_image returned. null removes the cover."),
+  alt: z
+    .string()
+    .max(300)
+    .optional()
+    .describe("Alt text describing the cover for screen readers and search engines. Ignored when url is null."),
 });

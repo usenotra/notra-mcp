@@ -3,11 +3,11 @@ import { formatMcpError } from "./mcp-error.js";
 
 type HandledResult = (CallToolResult & { structuredContent: any }) | (CallToolResult & { isError: true });
 
-export async function handleError<T>(fn: () => Promise<T>): Promise<HandledResult> {
+export async function handleError<T>(fn: () => Promise<T>, forText?: (data: T) => unknown): Promise<HandledResult> {
   try {
     const data = await fn();
     const result = {
-      content: [{ type: "text" as const, text: JSON.stringify(data) }],
+      content: [{ type: "text" as const, text: JSON.stringify(forText ? forText(data) : data) }],
     };
 
     if (typeof data === "object" && data !== null && !Array.isArray(data)) {

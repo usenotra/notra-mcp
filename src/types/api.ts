@@ -11,6 +11,7 @@ export interface Organization {
   slug: string;
   name: string;
   logo: string | null;
+  category?: string | null;
 }
 
 interface SourceMetadata {
@@ -31,6 +32,7 @@ export interface Post {
   contentType: ContentType;
   sourceMetadata?: SourceMetadata | null;
   status: "draft" | "published";
+  publishedAt: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -58,6 +60,7 @@ export interface PostSummary {
   imageUrl: string | null;
   contentType: ContentType;
   status: "draft" | "published";
+  publishedAt: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -88,6 +91,10 @@ interface PostGitHubSync {
 /** GET and PATCH /v1/posts/{postId}. */
 export interface PostWithSyncResponse extends PostResponse {
   githubSync: PostGitHubSync | null;
+}
+
+export interface UpdatePostResponse extends PostWithSyncResponse {
+  siteRemoval: { pullRequestUrl: string | null } | null;
 }
 
 export interface PostDeleteResponse {
@@ -436,6 +443,7 @@ type PublishDestination = "webflow" | "framer" | "custom";
 
 interface ScheduleCronConfig {
   frequency: ScheduleFrequency;
+  timezone?: string;
   hour: number;
   minute: number;
   dayOfWeek?: number;
@@ -595,4 +603,18 @@ export interface UpdateSkillRequest {
 
 export interface DeleteSkillResponse {
   success: true;
+}
+
+export interface UploadPostImageRequest {
+  url?: string;
+  base64?: string;
+}
+
+export interface UploadPostImageResponse {
+  organization: Organization;
+  image: {
+    url: string;
+    mimeType: "image/avif" | "image/gif" | "image/jpeg" | "image/png" | "image/webp";
+    bytes: number;
+  };
 }

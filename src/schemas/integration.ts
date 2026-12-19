@@ -1,4 +1,5 @@
 import * as z from "zod";
+import { pageInput } from "./pagination.js";
 
 export const listIntegrationsSchema = z.object({});
 
@@ -16,6 +17,7 @@ export const deleteIntegrationSchema = z.object({
 });
 
 export const listGithubActivitySchema = z.object({
+  ...pageInput,
   integrationId: z
     .string()
     .min(1)

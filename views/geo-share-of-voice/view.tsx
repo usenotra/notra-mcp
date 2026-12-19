@@ -1,7 +1,7 @@
 import { cn } from "cn";
 import { useState } from "react";
 import { TimeChart } from "../shared/charts";
-import { formatCount, formatPercent } from "../shared/format";
+import { formatPercent, plural } from "../shared/format";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/table/components/table";
 import { NotraView, Shell } from "../shared/layout";
 import { buildShareOfVoiceModel, readTrend, type BrandRow, type Metric, type Output } from "./model";
@@ -18,18 +18,19 @@ function formatRate(value: number): string {
 function DeltaPill({ value }: { value: number | null }) {
   if (value === null) return <span className="text-muted-foreground text-xs">–</span>;
   const points = Math.round(value * 100);
-  const sign = points > 0 ? "+" : "";
+  const sign = points > 0 ? "+" : points < 0 ? "−" : "";
   return (
     <span
+      title="Second half of the period against the first half"
       className={cn(
         "rounded-md px-1.5 py-0.5 text-[11px] font-medium whitespace-nowrap tabular-nums",
-        points > 0 && "bg-[var(--up)]/12 text-[var(--up)]",
-        points < 0 && "bg-[var(--down)]/12 text-[var(--down)]",
+        points > 0 && "bg-[var(--up-bg)] text-[var(--up)]",
+        points < 0 && "bg-[var(--down-bg)] text-[var(--down)]",
         points === 0 && "bg-muted text-muted-foreground",
       )}
     >
       {sign}
-      {points} pts
+      {Math.abs(points)} pts
     </span>
   );
 }
@@ -72,9 +73,15 @@ function BrandList({
       <Table className="table-fixed">
         <TableHeader>
           <TableRow>
-            <TableHead>Brand</TableHead>
-            <TableHead className="w-20 text-right">{metric === "visibility" ? "Visibility" : "Share"}</TableHead>
-            <TableHead className="w-24 text-right">Change</TableHead>
+            <TableHead scope="col" className="pr-1">
+              Brand
+            </TableHead>
+            <TableHead scope="col" className="w-16 px-1 text-right @md:w-20">
+              {metric === "visibility" ? "Visibility" : "Share"}
+            </TableHead>
+            <TableHead scope="col" className="w-[4.75rem] pl-1 text-right @md:w-[5.5rem]">
+              Change
+            </TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -83,8 +90,8 @@ function BrandList({
             const delta = metric === "visibility" ? brand.visibilityDelta : brand.shareDelta;
             return (
               <TableRow key={brand.key}>
-                <TableCell>
-                  <label className="flex min-w-0 cursor-pointer items-center gap-3">
+                <TableCell className="pr-1">
+                  <label className="flex min-w-0 cursor-pointer items-center gap-2 @md:gap-3">
                     <input
                       type="checkbox"
                       aria-label={`Show ${brand.brand} in the chart`}
@@ -93,11 +100,13 @@ function BrandList({
                       className="accent-primary size-3.5 shrink-0"
                     />
                     <span className="nv-swatch" style={{ background: brand.color }} />
-                    <span className="truncate text-sm font-medium">{brand.brand}</span>
+                    <span className="truncate text-sm font-medium" title={brand.brand}>
+                      {brand.brand}
+                    </span>
                   </label>
                 </TableCell>
-                <TableCell className="text-right text-sm tabular-nums">{formatRate(value)}</TableCell>
-                <TableCell className="text-right">
+                <TableCell className="px-1 text-right text-sm tabular-nums">{formatRate(value)}</TableCell>
+                <TableCell className="pl-1 text-right">
                   <DeltaPill value={delta} />
                 </TableCell>
               </TableRow>
@@ -140,6 +149,7 @@ function ShareOfVoiceBody({ output, model }: { output: Output; model: ReturnType
               scale
               hiddenKeys={hidden}
               format={formatRate}
+              label={metric === "visibility" ? "Visibility per brand per day" : "Share of voice per brand per day"}
               series={model.brands.map((brand) => ({
                 key: brand.key,
                 label: brand.brand,
@@ -155,8 +165,8 @@ function ShareOfVoiceBody({ output, model }: { output: Output; model: ReturnType
       </div>
       {output.otherBrands.count > 0 ? (
         <p className="text-muted-foreground mt-3 text-xs">
-          {formatCount(output.otherBrands.count)} more brands share the remaining{" "}
-          {formatPercent(output.otherBrands.share)} of mentions.
+          {plural(output.otherBrands.count, "more brand")} {output.otherBrands.count === 1 ? "has" : "share"} the
+          remaining {formatPercent(output.otherBrands.share)} of mentions.
         </p>
       ) : null}
     </Shell>
@@ -167,9 +177,12 @@ export default function GeoShareOfVoice() {
   return (
     <NotraView<Output>
       title="Share of voice"
-      subtitle={(output) => `${formatCount(output.totalMentions)} brand mentions across ${output.totalBrands} brands`}
+      subtitle={(output) =>
+        `${plural(output.totalMentions, "brand mention")} across ${plural(output.totalBrands, "brand")}`
+      }
       isEmpty={(output) => !output.configured || output.totalMentions === 0}
-      emptyMessage="No brand mentions yet. Add competitors and run a GEO scan."
+      emptyMessage="No brand mentions yet."
+      emptyHint="Add competitors and run a GEO scan."
     >
       {(output, theme, meta) => (
         <ShareOfVoiceBody output={output} model={buildShareOfVoiceModel(output, readTrend(meta), theme)} />

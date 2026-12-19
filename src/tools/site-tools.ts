@@ -26,6 +26,8 @@ import { handleError } from "../utils/mcp.js";
 import { waitForPostPreview } from "../utils/post-preview.js";
 import { waitForSitePublication } from "../utils/site-publication.js";
 import { apiObjectOutputSchema, apiOutputSchema } from "../utils/output-schema.js";
+import { pagedOutput } from "../schemas/pagination.js";
+import { pageList } from "../utils/pagination.js";
 
 const STAGED =
   "The change is saved to the site's blog.json as an unpublished Design change, the same draft the dashboard's Design tab shows, and is not live until publish_site_design or the dashboard publishes it.";
@@ -42,7 +44,7 @@ export function registerSiteTools(server: ToolRegistry, client: NotraClient) {
     {
       name: "list_sites",
       description:
-        "List the workspace's Notra Sites with their URL, whether they are live and their blog mount. Only sites with a blogMount have authors; pass a site's id to the other site tools.",
+        "List the workspace's Notra Sites with their URL, whether they are live and their blog mount. Only sites with a blogMount have authors; pass a site's id to the other site tools. Pages with limit and cursor: pass nextCursor until it is null; totalCount counts every row.",
       annotations: {
         title: "List Sites",
         readOnlyHint: true,
@@ -51,16 +53,16 @@ export function registerSiteTools(server: ToolRegistry, client: NotraClient) {
         idempotentHint: true,
       },
       inputSchema: shareJsonSchema(listSitesSchema),
-      outputSchema: shareJsonSchema(apiOutputSchema("listSites")),
+      outputSchema: shareJsonSchema(pagedOutput("listSites")),
     },
-    () => handleError(() => client.listSites()),
+    ({ limit, cursor }) => handleError(async () => pageList(await client.listSites(), "sites", limit, cursor)),
   );
 
   server.tool(
     {
       name: "list_site_authors",
       description:
-        "List a Notra Site's blog authors from its blog.json, including unpublished Design changes. Each author has its fields, live (in the published blog.json), posts (Notra posts crediting it) and ref, the site:<id> value update_post takes in authorIds. Also returns the author page layout, hasUnpublishedChanges and defaultAuthorId, the author written into published blog posts that credit none (set in the dashboard; null when there is none).",
+        "List a Notra Site's blog authors from its blog.json, including unpublished Design changes. Each author has its fields, live (in the published blog.json), posts (Notra posts crediting it) and ref, the site:<id> value update_post takes in authorIds. defaultAuthorId is the author written into published blog posts that credit none (set in the dashboard; null when there is none).",
       annotations: {
         title: "List Site Authors",
         readOnlyHint: true,
@@ -77,7 +79,7 @@ export function registerSiteTools(server: ToolRegistry, client: NotraClient) {
   server.tool(
     {
       name: "upsert_site_author",
-      description: `Create a Notra Site blog author, or replace every field of an existing one; fields you leave out are removed, so send the full author. To rename, send the new authorId with previousId; renaming an author that is live or credited on posts fails with SITE_AUTHOR_IN_USE until force is true, so ask the user first. Returns the site's full author list and hasUnpublishedChanges. ${STAGED}`,
+      description: `Create a Notra Site blog author, or replace every field of an existing one; fields you leave out are removed, so send the full author. To rename, send the new authorId with previousId; renaming an author that is live or credited on posts fails with SITE_AUTHOR_IN_USE until force is true, so ask the user first. ${STAGED}`,
       annotations: {
         title: "Upsert Site Author",
         readOnlyHint: false,
@@ -94,13 +96,13 @@ export function registerSiteTools(server: ToolRegistry, client: NotraClient) {
   server.tool(
     {
       name: "delete_site_author",
-      description: `Remove an author from a Notra Site's blog.json. Deleting an author that is live or credited on posts fails with SITE_AUTHOR_IN_USE until force is true; ask the user first, since those posts then show the id as a plain name. Returns the site, its remaining authors, authorPage and hasUnpublishedChanges. ${STAGED}`,
+      description: `Confirm the workspace and target with the user first. Remove an author from a Notra Site's blog.json. Deleting an author that is live or credited on posts fails with SITE_AUTHOR_IN_USE until force is true; ask the user first, since those posts then show the id as a plain name. ${STAGED}`,
       annotations: {
         title: "Delete Site Author",
         readOnlyHint: false,
         openWorldHint: false,
         destructiveHint: true,
-        idempotentHint: true,
+        idempotentHint: false,
       },
       inputSchema: shareJsonSchema(deleteSiteAuthorSchema),
       outputSchema: shareJsonSchema(apiOutputSchema("deleteSiteAuthor")),
@@ -145,7 +147,7 @@ export function registerSiteTools(server: ToolRegistry, client: NotraClient) {
   server.tool(
     {
       name: "update_site_sections",
-      description: `Choose which of the blog and changelog a Notra Site serves, and at which paths, in blog.json. A section left out is turned off. Once live, these replace the dashboard's Sections setting, and a section that moves or turns off stops answering at its old path, so suggest redirects. Returns the draft sections and the live ones. ${STAGED}`,
+      description: `Choose which of the blog and changelog a Notra Site serves, and at which paths, in blog.json. A section left out is turned off. Once live, these replace the dashboard's Sections setting, and a section that moves or turns off stops answering at its old path, so suggest redirects. ${STAGED}`,
       annotations: {
         title: "Update Site Sections",
         readOnlyHint: false,
@@ -181,7 +183,7 @@ export function registerSiteTools(server: ToolRegistry, client: NotraClient) {
     {
       name: "get_site",
       description:
-        "Get a Site's settings, live deployment, custom domains with the DNS records they need, and open previews. Returns site (name, slug, status, repository, productionBranch, liveUrl, mounts, liveDeploymentId, rollbackActive and other settings), domains (hostname, status, isPrimary, DNS records, lastError), previews (previewKey, deploymentId, url, branch, pullRequestNumber) and the organization.",
+        "Get a Site's settings, live deployment, custom domains with the DNS records they need, and open previews.",
       annotations: { title: "Get Site", ...SITE_READ_ANNOTATIONS },
       inputSchema: shareJsonSchema(siteSchema),
       outputSchema: shareJsonSchema(apiOutputSchema("getSite")),
@@ -192,8 +194,7 @@ export function registerSiteTools(server: ToolRegistry, client: NotraClient) {
   server.tool(
     {
       name: "list_site_deployments",
-      description:
-        "List a Site's production and preview builds, newest first. Returns deployments (id, kind, trigger, status, live, branch, commitSha, commitMessage, pullRequestNumber, url, errorMessage, skipReason, diagnostics with file, line and message, and timestamps) and the organization.",
+      description: "List a Site's production and preview builds, newest first.",
       annotations: { title: "List Site Deployments", ...SITE_READ_ANNOTATIONS },
       inputSchema: shareJsonSchema(listSiteDeploymentsSchema),
       outputSchema: shareJsonSchema(apiOutputSchema("listSiteDeployments")),
@@ -205,7 +206,7 @@ export function registerSiteTools(server: ToolRegistry, client: NotraClient) {
     {
       name: "get_site_deployment",
       description:
-        "Get one Site deployment with its compiler diagnostics and the newest build log output. Returns deployment (id, kind, trigger, status, live, branch, commitSha, url, errorMessage, skipReason, diagnostics, timestamps), log (null when there is none), logTruncated and the organization. Use it to follow a build until its status is final, or to find out why it failed; fixes go to the Site's GitHub repository (blog.json and the content files).",
+        "Get one Site deployment with its compiler diagnostics and the newest build log output. Use it to follow a build until its status is final, or to find out why it failed; fixes go to the Site's GitHub repository (blog.json and the content files).",
       annotations: { title: "Get Site Deployment", ...SITE_READ_ANNOTATIONS },
       inputSchema: shareJsonSchema(siteDeploymentSchema),
       outputSchema: shareJsonSchema(apiOutputSchema("getSiteDeployment")),
@@ -217,7 +218,7 @@ export function registerSiteTools(server: ToolRegistry, client: NotraClient) {
     {
       name: "deploy_site",
       description:
-        "Build the newest commit on a Site's production branch. It goes live unless production is pinned to an older build (rollbackActive in get_site), which someone has to promote in the dashboard. Returns the queued deployment (id, kind, trigger, status, branch, commitSha, url, timestamps) and the organization; poll get_site_deployment until its status is final.",
+        "Build the newest commit on a Site's production branch. It goes live unless production is pinned to an older build (rollbackActive in get_site), which someone has to promote in the dashboard. Poll get_site_deployment until its status is final.",
       annotations: {
         title: "Deploy Site",
         readOnlyHint: false,
@@ -235,9 +236,9 @@ export function registerSiteTools(server: ToolRegistry, client: NotraClient) {
     {
       name: "redeploy_site_deployment",
       description:
-        "Build the same commit as an existing deployment again, for example to retry a failed build. A production deployment older than the live one cannot be rebuilt this way; that is a rollback, done in the dashboard. Returns the new deployment (id, kind, trigger, status, branch, commitSha, url, timestamps) and the organization; poll get_site_deployment until its status is final.",
+        "Build the same commit as an existing deployment again, for example to retry a failed build. A production deployment older than the live one cannot be rebuilt this way; that is a rollback, done in the dashboard. Poll get_site_deployment until its status is final.",
       annotations: {
-        title: "Redeploy Site Deployment",
+        title: "Rebuild Deployment",
         readOnlyHint: false,
         openWorldHint: true,
         destructiveHint: true,
@@ -253,7 +254,7 @@ export function registerSiteTools(server: ToolRegistry, client: NotraClient) {
     {
       name: "preview_post_on_site",
       description:
-        "Build a private preview of a Site with a saved blog post or changelog added, without changing the repository or the live site, and without a branch or pull request. Save the post first: the preview builds the saved version. Returns preview (status, live, latestLive, errorMessage, expiresAt, hasPassword, url, reviewUrl) and the organization. Then call get_site_post_preview with waitSeconds 20, repeating while it is still building (builds usually take 1 to 2 minutes), until latestLive is true (live alone can be the previous build), and only then hand out links: reviewUrl for teammates (it signs them in with Notra; only signed-in members see the comment toolbar), url only for people outside the workspace, with the password. Any status other than queued, building, uploading or ready means the build stopped (failed, canceled, expired, superseded, skipped): don't keep polling or retry in a loop; tell the user errorMessage if there is one (for example a <script> in the post, which sites don't allow), without the url, since it doesn't show this version. The url is private: don't fetch it yourself, it needs a Notra sign-in. By default only workspace members open it, and they can comment on the page; set a password only when the user wants to share it outside the workspace (those readers can't comment). Call it again after revising the post to rebuild the same preview; lifetime and password stay as they are unless you pass new ones. Read the team's comments with list_post_comments.",
+        "Build a private preview of a Site with a saved blog post or changelog added, without changing the repository or the live site, and without a branch or pull request. Save the post first: the preview builds the saved version. Then call get_site_post_preview with waitSeconds 20, repeating while it is still building (builds usually take 1 to 2 minutes), until latestLive is true (live alone can be the previous build), and only then hand out links: reviewUrl for teammates (it signs them in with Notra; only signed-in members see the comment toolbar), url is the same page for readers the Site lets in without a Notra sign-in. Any status other than queued, building, uploading or ready means the build stopped (failed, canceled, expired, superseded, skipped): don't keep polling or retry in a loop; tell the user errorMessage if there is one (for example a <script> in the post, which sites don't allow), without the url, since it doesn't show this version. The url is the preview page; don't fetch it yourself. Workspace members can comment on it; the Site's visibility and any password, both set in the Notra dashboard and never through this tool, decide whether readers outside the workspace can open it. Call it again after revising the post to rebuild the same preview; lifetime and any password set in the dashboard stay as they are unless you pass a new lifetime. Read the team's comments with list_post_comments.",
       annotations: {
         title: "Preview Post on Site",
         readOnlyHint: false,
@@ -271,7 +272,7 @@ export function registerSiteTools(server: ToolRegistry, client: NotraClient) {
     {
       name: "get_site_post_preview",
       description:
-        "Get a post's preview on a Site: build status, whether the latest build is live, any build error, expiry time, password protection and URL. Pass waitSeconds (up to 20) to wait for a build in this call instead of polling; call again while it is still building. Returns preview (status, live, latestLive, deleting, errorMessage, expiresAt, hasPassword, url, reviewUrl) and the organization; preview is null when the post has no preview there. Share reviewUrl with teammates once latestLive is true; live alone means an earlier build is still being served.",
+        "Get a post's preview on a Site: build status, whether the latest build is live, any build error, expiry time, password protection and URL. Pass waitSeconds (up to 20) to wait for a build in this call instead of polling; call again while it is still building. preview is null when the post has no preview there. Share reviewUrl with teammates once latestLive is true; live alone means an earlier build is still being served.",
       annotations: { title: "Get Site Post Preview", ...SITE_READ_ANNOTATIONS },
       inputSchema: shareJsonSchema(getSitePostPreviewSchema),
       outputSchema: shareJsonSchema(apiOutputSchema("getSitePostPreview")),
@@ -283,7 +284,7 @@ export function registerSiteTools(server: ToolRegistry, client: NotraClient) {
   );
 
   const PUBLICATION_FIELDS =
-    "Returns jobId, status (queued or running while it works, then succeeded or failed), error (why it failed, or why GitHub turned it away while it waits to retry), operation (created or updated), branchName, path, pullRequestNumber, pullRequestUrl, autoMerge and the organization.";
+    "status is queued or running while it works, then succeeded or failed; error says why it failed, or why GitHub turned it away while it waits to retry.";
 
   server.tool(
     {
@@ -293,7 +294,7 @@ export function registerSiteTools(server: ToolRegistry, client: NotraClient) {
         title: "Publish Post to Site",
         readOnlyHint: false,
         openWorldHint: true,
-        destructiveHint: false,
+        destructiveHint: true,
         idempotentHint: true,
       },
       inputSchema: shareJsonSchema(publishSitePostSchema),

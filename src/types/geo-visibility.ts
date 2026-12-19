@@ -53,6 +53,7 @@ export interface GeoContentCitationsResponse {
   to: string;
   published: number;
   cited: number;
+  citations: number;
   medianDaysToFirstCitation: number | null;
   impactMinAnswers: number;
   posts: Array<{
@@ -63,6 +64,10 @@ export interface GeoContentCitationsResponse {
     firstCitedDay: string | null;
     daysToFirstCitation: number | null;
     firstCitedBy: string | null;
+    origin: "autopilot" | "brief" | "manual";
+    citations: number;
+    citingPrompts: number;
+    engines: Array<{ engine: string; citations: number; firstCitedDay: string }>;
     impact: GeoContentImpact | null;
   }>;
   organization: Organization;

@@ -1,11 +1,11 @@
-import { GEO_LONG_RUNNING_TIMEOUT_MS } from "./constants/geo.js";
+import { GEO_LONG_RUNNING_TIMEOUT_MS, GEO_SENTIMENT_LABELS } from "./constants/geo.js";
 import { notificationSettings, type NotificationUpdate } from "./schemas/settings.js";
 import {
   ORGANIZATION_ID_HEADER,
   ORGANIZATION_SELECTION_REQUIRED_ERROR,
   WORKSPACE_CHOICES_LOOKUP_TIMEOUT_MS,
 } from "./constants/organization.js";
-import { POST_PULL_REQUEST_TIMEOUT_MS } from "./constants/post.js";
+import { POST_IMAGE_UPLOAD_TIMEOUT_MS, POST_PULL_REQUEST_TIMEOUT_MS } from "./constants/post.js";
 import { SITE_WRITE_TIMEOUT_MS } from "./constants/site.js";
 import type {
   BrandColorDeleteResponse,
@@ -52,11 +52,17 @@ import type {
   UpdateBrandColorRequest,
   UpdateBrandIdentityRequest,
   UpdatePostRequest,
+  UpdatePostResponse,
+  UploadPostImageRequest,
+  UploadPostImageResponse,
   UpdateSkillRequest,
 } from "./types/api.js";
 import type { AuthContext } from "./types/auth.js";
 import type {
+  ApproveAutopilotItemRequest,
   AutopilotApiObject,
+  GetAutopilotSettingsParams,
+  DeclineAutopilotItemRequest,
   AutopilotStatusResponse,
   EditOutreachPitchRequest,
   ListAutopilotFindingsParams,
@@ -141,6 +147,11 @@ import type {
   SuggestGeoCompetitorsResponse,
   UpsertGeoCompetitorRequest,
 } from "./types/geo-competitor.js";
+import type {
+  GeoKeywordAutopilotResponse,
+  GeoKeywordClusterResponse,
+  GeoKeywordsResponse,
+} from "./types/geo-keywords.js";
 import type { AddGeoNameCollisionRequest, GeoNameCollisionListResponse } from "./types/geo-name-collision.js";
 import type {
   GenerateGeoPersonasRequest,
@@ -187,6 +198,8 @@ import type { GeoEngineListResponse, GeoSettingsResponse, UpdateGeoSettingsReque
 import type {
   GeoIngestSetupResponse,
   GeoMcpAnalyticsResponse,
+  GeoTrackedDomainsResponse,
+  GeoTrackingStatusResponse,
   GeoMcpToolDetailResponse,
   GeoTrafficJourneyResponse,
   GeoTrafficJourneysResponse,
@@ -288,7 +301,7 @@ function sitePath(siteId: string, suffix: string): string {
   return `/v1/sites/${encodeURIComponent(siteId)}${suffix}`;
 }
 
-const NOTRA_API_BASE = process.env.NOTRA_API_BASE ?? "https://api.usenotra.com";
+export const NOTRA_API_BASE = (process.env.NOTRA_API_BASE ?? "https://api.usenotra.com").replace(/\/+$/, "");
 
 /**
  * Maps an `AbortSignal.timeout` abort (which can fire during the fetch call or
@@ -321,7 +334,6 @@ function asCancellationError(error: unknown): Error | undefined {
 function requestHeaders(auth: AuthContext, accept: string, withoutOrganization = false): Record<string, string> {
   const headers: Record<string, string> = {
     Authorization: `Bearer ${auth.token}`,
-    "Content-Type": "application/json",
     Accept: accept,
   };
   // OAuth tokens are bound to their consent workspace; only API keys select one per request.
@@ -333,6 +345,10 @@ function requestHeaders(auth: AuthContext, accept: string, withoutOrganization =
 
 function autopilotFindingPath(findingId: string) {
   return `/v1/autopilot/findings/${encodeURIComponent(findingId)}`;
+}
+
+function autopilotApprovalPath(itemId: string) {
+  return `/v1/autopilot/approvals/${encodeURIComponent(itemId)}`;
 }
 
 function outreachPitchPath(pitchId: string) {
@@ -361,6 +377,11 @@ async function workspaceChoices(
   return context ? activeWorkspaces(context) : undefined;
 }
 
+function promptTranslationPath(language: string, promptId: string, suffix = "") {
+  if (language === "." || language === "..") throw new Error("Provide a tracked language name");
+  return `/prompts/translations/${encodeURIComponent(language)}/${encodeURIComponent(promptId)}${suffix}`;
+}
+
 export class NotraClient {
   private resolveAuth: () => AuthContext;
   private baseUrl: string;
@@ -387,10 +408,12 @@ export class NotraClient {
     }
 
     const headers = requestHeaders(this.auth, "application/json", options?.withoutOrganization);
+    if (options?.idempotencyKey) headers["Idempotency-Key"] = options.idempotencyKey;
 
     const timeoutMs = options?.timeoutMs ?? 30_000;
     const fetchOptions: RequestInit = { method, headers, signal: createRequestSignal(timeoutMs, options?.signal) };
     if (options?.body && (method === "POST" || method === "PATCH" || method === "PUT")) {
+      headers["Content-Type"] = "application/json";
       fetchOptions.body = JSON.stringify(options.body);
     }
 
@@ -439,31 +462,48 @@ export class NotraClient {
     return data as T;
   }
 
-  async getAutopilotStatus(): Promise<AutopilotStatusResponse> {
-    return this.request<AutopilotStatusResponse>("GET", "/v1/autopilot/status");
+  async getAutopilotStatus(projectId?: string): Promise<AutopilotStatusResponse> {
+    return this.request<AutopilotStatusResponse>("GET", "/v1/autopilot/status", { params: { projectId } });
   }
 
-  async startAutopilotRun(body: RunAutopilotRequest): Promise<StartAutopilotRunResponse> {
-    return this.request<StartAutopilotRunResponse, RunAutopilotRequest>("POST", "/v1/autopilot/runs", { body });
+  async startAutopilotRun(
+    body: RunAutopilotRequest,
+    idempotencyKey?: string,
+    projectId?: string,
+  ): Promise<StartAutopilotRunResponse> {
+    return this.request<StartAutopilotRunResponse, RunAutopilotRequest>("POST", "/v1/autopilot/runs", {
+      params: { projectId },
+      body,
+      idempotencyKey,
+    });
   }
 
-  async stopAutopilotRun(runId: string): Promise<StopAutopilotRunResponse> {
-    return this.request<StopAutopilotRunResponse>("POST", `/v1/autopilot/runs/${encodeURIComponent(runId)}/stop`);
+  async stopAutopilotRun(runId: string, projectId?: string): Promise<StopAutopilotRunResponse> {
+    return this.request<StopAutopilotRunResponse>("POST", `/v1/autopilot/runs/${encodeURIComponent(runId)}/stop`, {
+      params: { projectId },
+    });
   }
 
   async startAutopilotWorkflowRun(
     workflowId: string,
     body: RunAutopilotWorkflowRequest = {},
+    idempotencyKey?: string,
+    projectId?: string,
   ): Promise<StartAutopilotWorkflowRunResponse> {
     return this.request<StartAutopilotWorkflowRunResponse, RunAutopilotWorkflowRequest>(
       "POST",
       `/v1/autopilot/workflows/${encodeURIComponent(workflowId)}/run`,
-      body.input === undefined ? undefined : { body },
+      { params: { projectId }, body: body.input === undefined ? undefined : body, idempotencyKey },
     );
   }
 
-  async updateAutopilotSettings(body: UpdateAutopilotSettingsRequest): Promise<AutopilotApiObject> {
+  async getAutopilotSettings(params: GetAutopilotSettingsParams): Promise<AutopilotApiObject> {
+    return this.request<AutopilotApiObject>("GET", "/v1/autopilot/settings", { params });
+  }
+
+  async updateAutopilotSettings(body: UpdateAutopilotSettingsRequest, projectId?: string): Promise<AutopilotApiObject> {
     return this.request<AutopilotApiObject, UpdateAutopilotSettingsRequest>("PATCH", "/v1/autopilot/settings", {
+      params: { projectId },
       body,
     });
   }
@@ -472,16 +512,24 @@ export class NotraClient {
     return this.request<AutopilotApiObject>("GET", "/v1/autopilot/findings", { params });
   }
 
-  async getAutopilotFinding(findingId: string): Promise<AutopilotApiObject> {
-    return this.request<AutopilotApiObject>("GET", autopilotFindingPath(findingId));
+  async getAutopilotFinding(findingId: string, projectId?: string): Promise<AutopilotApiObject> {
+    return this.request<AutopilotApiObject>("GET", autopilotFindingPath(findingId), { params: { projectId } });
   }
 
-  async writeAutopilotFinding(findingId: string): Promise<AutopilotApiObject> {
-    return this.request<AutopilotApiObject>("POST", `${autopilotFindingPath(findingId)}/write`);
+  async writeAutopilotFinding(findingId: string, projectId?: string, draftOnly?: true): Promise<AutopilotApiObject> {
+    return this.request<AutopilotApiObject, { draftOnly: true }>("POST", `${autopilotFindingPath(findingId)}/write`, {
+      params: { projectId },
+      ...(draftOnly === true ? { body: { draftOnly } } : {}),
+    });
   }
 
-  async dismissAutopilotFinding(findingId: string, body: { reason?: string }): Promise<AutopilotApiObject> {
+  async dismissAutopilotFinding(
+    findingId: string,
+    body: { reason?: string },
+    projectId?: string,
+  ): Promise<AutopilotApiObject> {
     return this.request<AutopilotApiObject, { reason?: string }>("POST", `${autopilotFindingPath(findingId)}/dismiss`, {
+      params: { projectId },
       body,
     });
   }
@@ -489,125 +537,194 @@ export class NotraClient {
   async mergeAutopilotFinding(
     findingId: string,
     body: { method?: "squash" | "merge" | "rebase"; headSha: string },
+    projectId?: string,
   ): Promise<AutopilotApiObject> {
-    return this.request<AutopilotApiObject, typeof body>("POST", `${autopilotFindingPath(findingId)}/merge`, { body });
+    return this.request<AutopilotApiObject, typeof body>("POST", `${autopilotFindingPath(findingId)}/merge`, {
+      params: { projectId },
+      body,
+    });
   }
 
-  async holdAutopilotFinding(findingId: string): Promise<AutopilotApiObject> {
-    return this.request<AutopilotApiObject>("POST", `${autopilotFindingPath(findingId)}/hold`);
+  async holdAutopilotFinding(findingId: string, projectId?: string): Promise<AutopilotApiObject> {
+    return this.request<AutopilotApiObject>("POST", `${autopilotFindingPath(findingId)}/hold`, {
+      params: { projectId },
+    });
   }
 
-  async requestAutopilotChanges(findingId: string, body: { instruction: string }): Promise<AutopilotApiObject> {
+  async requestAutopilotChanges(
+    findingId: string,
+    body: { instruction: string },
+    projectId?: string,
+  ): Promise<AutopilotApiObject> {
     return this.request<AutopilotApiObject, { instruction: string }>(
       "POST",
       `${autopilotFindingPath(findingId)}/request-changes`,
-      { body },
+      { params: { projectId }, body },
     );
   }
 
-  async addAutopilotRule(body: { text: string }): Promise<AutopilotApiObject> {
-    return this.request<AutopilotApiObject, { text: string }>("POST", "/v1/autopilot/rules", { body });
+  async addAutopilotRule(body: { text: string }, projectId?: string): Promise<AutopilotApiObject> {
+    return this.request<AutopilotApiObject, { text: string }>("POST", "/v1/autopilot/rules", {
+      params: { projectId },
+      body,
+    });
   }
 
-  async deleteAutopilotRule(ruleId: string): Promise<AutopilotApiObject> {
-    return this.request<AutopilotApiObject>("DELETE", `/v1/autopilot/rules/${encodeURIComponent(ruleId)}`);
+  async deleteAutopilotRule(ruleId: string, projectId?: string): Promise<AutopilotApiObject> {
+    return this.request<AutopilotApiObject>("DELETE", `/v1/autopilot/rules/${encodeURIComponent(ruleId)}`, {
+      params: { projectId },
+    });
   }
 
-  async setAutopilotWorkflowEnabled(workflowId: string, enabled: boolean): Promise<AutopilotApiObject> {
+  async setAutopilotWorkflowEnabled(
+    workflowId: string,
+    enabled: boolean,
+    projectId?: string,
+  ): Promise<AutopilotApiObject> {
     return this.request<AutopilotApiObject, { enabled: boolean }>(
       "PATCH",
       `/v1/autopilot/workflows/${encodeURIComponent(workflowId)}`,
-      { body: { enabled } },
+      { params: { projectId }, body: { enabled } },
     );
   }
 
-  async deleteAutopilotWorkflow(workflowId: string): Promise<AutopilotApiObject> {
-    return this.request<AutopilotApiObject>("DELETE", `/v1/autopilot/workflows/${encodeURIComponent(workflowId)}`);
+  async deleteAutopilotWorkflow(workflowId: string, projectId?: string): Promise<AutopilotApiObject> {
+    return this.request<AutopilotApiObject>("DELETE", `/v1/autopilot/workflows/${encodeURIComponent(workflowId)}`, {
+      params: { projectId },
+    });
   }
 
-  async listAutopilotRuns(params: { limit?: number }): Promise<AutopilotApiObject> {
+  async listAutopilotRuns(params: { projectId?: string; limit?: number }): Promise<AutopilotApiObject> {
     return this.request<AutopilotApiObject>("GET", "/v1/autopilot/runs", { params });
   }
 
-  async getAutopilotRun(runId: string): Promise<AutopilotApiObject> {
-    return this.request<AutopilotApiObject>("GET", `/v1/autopilot/runs/${encodeURIComponent(runId)}`);
+  async getAutopilotRun(runId: string, projectId?: string): Promise<AutopilotApiObject> {
+    return this.request<AutopilotApiObject>("GET", `/v1/autopilot/runs/${encodeURIComponent(runId)}`, {
+      params: { projectId },
+    });
   }
 
-  async getAutopilotBrief(): Promise<AutopilotApiObject> {
-    return this.request<AutopilotApiObject>("GET", "/v1/autopilot/brief");
+  async getAutopilotBrief(params: { projectId?: string; date?: string }): Promise<AutopilotApiObject> {
+    return this.request<AutopilotApiObject>("GET", "/v1/autopilot/brief", { params });
+  }
+
+  async listAutopilotApprovals(params: { projectId?: string; limit?: number }): Promise<AutopilotApiObject> {
+    return this.request<AutopilotApiObject>("GET", "/v1/autopilot/approvals", { params });
+  }
+
+  async approveAutopilotItem(
+    itemId: string,
+    body: ApproveAutopilotItemRequest,
+    projectId?: string,
+  ): Promise<AutopilotApiObject> {
+    return this.request<AutopilotApiObject, ApproveAutopilotItemRequest>(
+      "POST",
+      `${autopilotApprovalPath(itemId)}/approve`,
+      { params: { projectId }, body },
+    );
+  }
+
+  async declineAutopilotItem(
+    itemId: string,
+    body: DeclineAutopilotItemRequest,
+    projectId?: string,
+  ): Promise<AutopilotApiObject> {
+    return this.request<AutopilotApiObject, DeclineAutopilotItemRequest>(
+      "POST",
+      `${autopilotApprovalPath(itemId)}/decline`,
+      { params: { projectId }, body },
+    );
   }
 
   async listOutreachPitches(params: ListOutreachPitchesParams): Promise<AutopilotApiObject> {
     return this.request<AutopilotApiObject>("GET", "/v1/autopilot/outreach/pitches", { params });
   }
 
-  async logOutreachContact(body: LogOutreachContactRequest): Promise<AutopilotApiObject> {
+  async logOutreachContact(body: LogOutreachContactRequest, projectId?: string): Promise<AutopilotApiObject> {
     return this.request<AutopilotApiObject, LogOutreachContactRequest>("POST", "/v1/autopilot/outreach/pitches", {
+      params: { projectId },
       body,
     });
   }
 
-  async getOutreachPitch(pitchId: string): Promise<AutopilotApiObject> {
-    return this.request<AutopilotApiObject>("GET", outreachPitchPath(pitchId));
+  async getOutreachPitch(pitchId: string, projectId?: string): Promise<AutopilotApiObject> {
+    return this.request<AutopilotApiObject>("GET", outreachPitchPath(pitchId), { params: { projectId } });
   }
 
-  async editOutreachPitch(pitchId: string, body: EditOutreachPitchRequest): Promise<AutopilotApiObject> {
-    return this.request<AutopilotApiObject, EditOutreachPitchRequest>("PATCH", outreachPitchPath(pitchId), { body });
+  async editOutreachPitch(
+    pitchId: string,
+    body: EditOutreachPitchRequest,
+    projectId?: string,
+  ): Promise<AutopilotApiObject> {
+    return this.request<AutopilotApiObject, EditOutreachPitchRequest>("PATCH", outreachPitchPath(pitchId), {
+      params: { projectId },
+      body,
+    });
   }
 
-  async sendOutreachPitch(pitchId: string, body: { sendAt?: string }): Promise<AutopilotApiObject> {
+  async sendOutreachPitch(pitchId: string, body: { sendAt?: string }, projectId?: string): Promise<AutopilotApiObject> {
     return this.request<AutopilotApiObject, { sendAt?: string }>("POST", `${outreachPitchPath(pitchId)}/send`, {
+      params: { projectId },
       body,
     });
   }
 
-  async cancelOutreachPitch(pitchId: string): Promise<AutopilotApiObject> {
-    return this.request<AutopilotApiObject>("POST", `${outreachPitchPath(pitchId)}/cancel`);
+  async cancelOutreachPitch(pitchId: string, projectId?: string): Promise<AutopilotApiObject> {
+    return this.request<AutopilotApiObject>("POST", `${outreachPitchPath(pitchId)}/cancel`, { params: { projectId } });
   }
 
-  async markOutreachPitchSent(pitchId: string): Promise<AutopilotApiObject> {
-    return this.request<AutopilotApiObject>("POST", `${outreachPitchPath(pitchId)}/mark-sent`);
+  async markOutreachPitchSent(pitchId: string, projectId?: string): Promise<AutopilotApiObject> {
+    return this.request<AutopilotApiObject>("POST", `${outreachPitchPath(pitchId)}/mark-sent`, {
+      params: { projectId },
+    });
   }
 
-  async markOutreachPitchListed(pitchId: string): Promise<AutopilotApiObject> {
-    return this.request<AutopilotApiObject>("POST", `${outreachPitchPath(pitchId)}/mark-listed`);
+  async markOutreachPitchListed(pitchId: string, projectId?: string): Promise<AutopilotApiObject> {
+    return this.request<AutopilotApiObject>("POST", `${outreachPitchPath(pitchId)}/mark-listed`, {
+      params: { projectId },
+    });
   }
 
-  async laterOutreachPitch(pitchId: string): Promise<AutopilotApiObject> {
-    return this.request<AutopilotApiObject>("POST", `${outreachPitchPath(pitchId)}/later`);
+  async laterOutreachPitch(pitchId: string, projectId?: string): Promise<AutopilotApiObject> {
+    return this.request<AutopilotApiObject>("POST", `${outreachPitchPath(pitchId)}/later`, { params: { projectId } });
   }
 
-  async undoLaterOutreachPitch(pitchId: string): Promise<AutopilotApiObject> {
-    return this.request<AutopilotApiObject>("DELETE", `${outreachPitchPath(pitchId)}/later`);
+  async undoLaterOutreachPitch(pitchId: string, projectId?: string): Promise<AutopilotApiObject> {
+    return this.request<AutopilotApiObject>("DELETE", `${outreachPitchPath(pitchId)}/later`, { params: { projectId } });
   }
 
   async updateOutreachPitchDetails(
     pitchId: string,
     body: UpdateOutreachPitchDetailsRequest,
+    projectId?: string,
   ): Promise<AutopilotApiObject> {
     return this.request<AutopilotApiObject, UpdateOutreachPitchDetailsRequest>(
       "PATCH",
       `${outreachPitchPath(pitchId)}/details`,
-      { body },
+      { params: { projectId }, body },
     );
   }
 
-  async deleteOutreachPitch(pitchId: string): Promise<AutopilotApiObject> {
-    return this.request<AutopilotApiObject>("DELETE", outreachPitchPath(pitchId));
+  async deleteOutreachPitch(pitchId: string, projectId?: string): Promise<AutopilotApiObject> {
+    return this.request<AutopilotApiObject>("DELETE", outreachPitchPath(pitchId), { params: { projectId } });
   }
 
-  async getOutreachMailbox(): Promise<AutopilotApiObject> {
-    return this.request<AutopilotApiObject>("GET", "/v1/autopilot/outreach/mailbox");
+  async getOutreachMailbox(projectId?: string): Promise<AutopilotApiObject> {
+    return this.request<AutopilotApiObject>("GET", "/v1/autopilot/outreach/mailbox", { params: { projectId } });
   }
 
-  async disconnectOutreachMailbox(): Promise<AutopilotApiObject> {
-    return this.request<AutopilotApiObject>("DELETE", "/v1/autopilot/outreach/mailbox");
+  async disconnectOutreachMailbox(projectId?: string): Promise<AutopilotApiObject> {
+    return this.request<AutopilotApiObject>("DELETE", "/v1/autopilot/outreach/mailbox", { params: { projectId } });
   }
 
   async listPosts(params?: ListPostsParams): Promise<PostListResponse> {
     return this.request<PostListResponse>("GET", "/v1/posts", {
       params,
     });
+  }
+
+  async listPostAuthors() {
+    return this.request<unknown>("GET", "/v1/posts/authors");
   }
 
   async getPost(postId: string): Promise<PostWithSyncResponse> {
@@ -720,8 +837,8 @@ export class NotraClient {
     );
   }
 
-  async updatePost(postId: string, body: UpdatePostRequest): Promise<PostWithSyncResponse> {
-    return this.request<PostWithSyncResponse, UpdatePostRequest>("PATCH", `/v1/posts/${encodeURIComponent(postId)}`, {
+  async updatePost(postId: string, body: UpdatePostRequest): Promise<UpdatePostResponse> {
+    return this.request<UpdatePostResponse, UpdatePostRequest>("PATCH", `/v1/posts/${encodeURIComponent(postId)}`, {
       body,
     });
   }
@@ -730,12 +847,22 @@ export class NotraClient {
     return this.request<PostDeleteResponse>("DELETE", `/v1/posts/${encodeURIComponent(postId)}`);
   }
 
-  async createPost(body: CreatePostRequest): Promise<PostResponse> {
-    return this.request<PostResponse, CreatePostRequest>("POST", "/v1/posts", { body });
+  async createPost(body: CreatePostRequest, idempotencyKey?: string): Promise<PostResponse> {
+    return this.request<PostResponse, CreatePostRequest>("POST", "/v1/posts", { body, idempotencyKey });
   }
 
-  async generatePost(body: GeneratePostRequest): Promise<GeneratePostResponse> {
-    return this.request<GeneratePostResponse, GeneratePostRequest>("POST", "/v1/posts/generate", { body });
+  async generatePost(body: GeneratePostRequest, idempotencyKey?: string): Promise<GeneratePostResponse> {
+    return this.request<GeneratePostResponse, GeneratePostRequest>("POST", "/v1/posts/generate", {
+      body,
+      idempotencyKey,
+    });
+  }
+
+  async uploadPostImage(body: UploadPostImageRequest): Promise<UploadPostImageResponse> {
+    return this.request<UploadPostImageResponse, UploadPostImageRequest>("POST", "/v1/posts/images", {
+      body,
+      timeoutMs: POST_IMAGE_UPLOAD_TIMEOUT_MS,
+    });
   }
 
   async createPostPullRequest(
@@ -1124,8 +1251,8 @@ export class NotraClient {
     return this.request<ProjectDeleteResponse>("DELETE", `/v1/projects/${encodeURIComponent(projectId)}`);
   }
 
-  async getGeoSettings(projectId: string): Promise<GeoSettingsResponse> {
-    return this.request<GeoSettingsResponse>("GET", this.geoPath(projectId, "/settings"));
+  async getGeoSettings(projectId: string, options?: RequestTimeoutOptions): Promise<GeoSettingsResponse> {
+    return this.request<GeoSettingsResponse>("GET", this.geoPath(projectId, "/settings"), options);
   }
 
   async listGeoEngines(projectId: string): Promise<GeoEngineListResponse> {
@@ -1329,6 +1456,30 @@ export class NotraClient {
     );
   }
 
+  async listGeoKeywords(projectId: string): Promise<GeoKeywordsResponse> {
+    return this.request<GeoKeywordsResponse>("GET", this.geoPath(projectId, "/keywords"));
+  }
+
+  async getGeoKeywordCluster(projectId: string, clusterId: string): Promise<GeoKeywordClusterResponse> {
+    return this.request<GeoKeywordClusterResponse>(
+      "GET",
+      this.geoPath(projectId, `/keywords/${encodeURIComponent(clusterId)}`),
+    );
+  }
+
+  async refreshGeoKeywords(projectId: string): Promise<GeoKeywordsResponse> {
+    return this.request<GeoKeywordsResponse>("POST", this.geoPath(projectId, "/keywords/refresh"), {
+      timeoutMs: GEO_LONG_RUNNING_TIMEOUT_MS,
+    });
+  }
+
+  async queueGeoKeywordAutopilot(projectId: string, clusterId: string): Promise<GeoKeywordAutopilotResponse> {
+    return this.request<GeoKeywordAutopilotResponse>(
+      "POST",
+      this.geoPath(projectId, `/keywords/${encodeURIComponent(clusterId)}/autopilot`),
+    );
+  }
+
   async listGeoCompetitors(projectId: string): Promise<GeoCompetitorListResponse> {
     return this.request<GeoCompetitorListResponse>("GET", this.geoPath(projectId, "/competitors"));
   }
@@ -1366,23 +1517,27 @@ export class NotraClient {
     );
   }
 
-  async createGeoScan(projectId: string, engines?: string[]): Promise<CreateGeoScanResponse> {
-    return this.request<CreateGeoScanResponse, { engines: string[] }>(
-      "POST",
-      this.geoPath(projectId, "/scans"),
-      engines ? { body: { engines } } : undefined,
-    );
+  async createGeoScan(
+    projectId: string,
+    body: { engines?: string[]; oneShot?: boolean; includeSequences?: boolean } = {},
+    idempotencyKey?: string,
+  ): Promise<CreateGeoScanResponse> {
+    return this.request<CreateGeoScanResponse, typeof body>("POST", this.geoPath(projectId, "/scans"), {
+      body: Object.keys(body).length ? body : undefined,
+      idempotencyKey,
+    });
   }
 
   async rescanGeoPrompt(
     projectId: string,
     promptId: string,
     body: { engines?: string[]; oneShot?: boolean } = {},
+    idempotencyKey?: string,
   ): Promise<CreateGeoScanResponse> {
     return this.request<CreateGeoScanResponse, { engines?: string[]; oneShot?: boolean }>(
       "POST",
       this.geoPath(projectId, `/scans/prompts/${encodeURIComponent(promptId)}`),
-      body.engines || body.oneShot !== undefined ? { body } : undefined,
+      { body: body.engines || body.oneShot !== undefined ? body : undefined, idempotencyKey },
     );
   }
 
@@ -1471,11 +1626,21 @@ export class NotraClient {
 
   async listGeoSentimentEvidence(
     projectId: string,
-    params?: GeoWindowParams & { cursor?: string },
+    params?: GeoWindowParams & { cursor?: string; sentiment?: (typeof GEO_SENTIMENT_LABELS)[number] | "all" },
   ): Promise<GeoSentimentEvidenceResponse> {
-    return this.request<GeoSentimentEvidenceResponse>("GET", this.geoPath(projectId, "/sentiment/evidence"), {
-      params,
-    });
+    const page = await this.request<GeoSentimentEvidenceResponse>(
+      "GET",
+      this.geoPath(projectId, "/sentiment/evidence"),
+      { params },
+    );
+    const filter = params?.sentiment ?? "negative";
+    for (const item of page.items) {
+      if (item.sentiment === undefined && filter === "negative") item.sentiment = "negative";
+      if (!GEO_SENTIMENT_LABELS.includes(item.sentiment) || (filter !== "all" && item.sentiment !== filter)) {
+        throw new Error("The API did not return valid labels for the requested sentiment filter.");
+      }
+    }
+    return page;
   }
 
   async listGeoShelfSources(
@@ -1491,7 +1656,7 @@ export class NotraClient {
 
   async listGeoShelf(
     projectId: string,
-    params: Omit<ListGeoShelfInput, "projectId">,
+    params: Omit<ListGeoShelfInput, "projectId" | "view">,
   ): Promise<GeoShelfEntryListResponse> {
     return this.request<GeoShelfEntryListResponse>("GET", this.geoPath(projectId, "/shelf"), { params });
   }
@@ -1766,6 +1931,18 @@ export class NotraClient {
     return this.request<GeoIngestSetupResponse>("GET", "/v1/geo/ingest/setup", { params });
   }
 
+  async getGeoTrackingStatus(params?: { projectId?: string }): Promise<GeoTrackingStatusResponse> {
+    return this.request<GeoTrackingStatusResponse>("GET", "/v1/geo/ingest/status", { params });
+  }
+
+  async addGeoTrackedDomain(projectId: string, body: { host: string }): Promise<GeoTrackedDomainsResponse> {
+    return this.request<GeoTrackedDomainsResponse, { host: string }>(
+      "POST",
+      this.geoPath(projectId, "/traffic/tracked-domains"),
+      { body },
+    );
+  }
+
   async getGeoWebAnalytics(projectId: string, params?: GeoTrafficFilterParams): Promise<GeoWebAnalyticsResponse> {
     return this.request<GeoWebAnalyticsResponse>("GET", this.geoPath(projectId, "/traffic/web"), { params });
   }
@@ -1838,5 +2015,144 @@ export class NotraClient {
 
   async getGeoBingWebmaster(projectId: string): Promise<GeoBingWebmasterResponse> {
     return this.request<GeoBingWebmasterResponse>("GET", this.geoPath(projectId, "/bing-webmaster"));
+  }
+  async updateSiteSettings(siteId: string, body: Record<string, unknown>) {
+    return this.request<unknown, Record<string, unknown>>("PATCH", `/v1/sites/${encodeURIComponent(siteId)}/settings`, {
+      body,
+    });
+  }
+
+  async listMembers() {
+    return this.request("GET", "/v1/members");
+  }
+
+  async listInvitations() {
+    return this.request("GET", "/v1/invitations");
+  }
+
+  async listAlerts() {
+    return this.request("GET", "/v1/alerts");
+  }
+
+  async listAlertDestinations() {
+    return this.request("GET", "/v1/alerts/destinations");
+  }
+
+  async createAlert(body: Record<string, unknown>) {
+    return this.request<unknown, Record<string, unknown>>("POST", "/v1/alerts", { body });
+  }
+
+  async updateAlert(alertId: string, body: Record<string, unknown>) {
+    return this.request<unknown, Record<string, unknown>>("PUT", `/v1/alerts/${encodeURIComponent(alertId)}`, { body });
+  }
+
+  async deleteAlert(alertId: string) {
+    return this.request("DELETE", `/v1/alerts/${encodeURIComponent(alertId)}`);
+  }
+
+  async listGeoLanguages(projectId: string) {
+    return this.request("GET", this.geoPath(projectId, "/languages"));
+  }
+
+  async listGeoProducts(projectId: string) {
+    return this.request("GET", this.geoPath(projectId, "/products"));
+  }
+
+  async createGeoProduct(projectId: string, body: { name: string; niche?: string }) {
+    return this.request<unknown, typeof body>("POST", this.geoPath(projectId, "/products"), { body });
+  }
+
+  async updateGeoProduct(projectId: string, productId: string, body: { name?: string; niche?: string | null }) {
+    return this.request<unknown, typeof body>(
+      "PATCH",
+      this.geoPath(projectId, `/products/${encodeURIComponent(productId)}`),
+      { body },
+    );
+  }
+
+  async deleteGeoProduct(projectId: string, productId: string) {
+    return this.request("DELETE", this.geoPath(projectId, `/products/${encodeURIComponent(productId)}`));
+  }
+
+  async setGeoCompetitorIgnored(projectId: string, body: { name: string; ignored: boolean }) {
+    return this.request<unknown, typeof body>("PUT", this.geoPath(projectId, "/competitors/ignored"), { body });
+  }
+
+  async listGeoPromptTranslations(projectId: string) {
+    return this.request("GET", this.geoPath(projectId, "/prompts/translations"));
+  }
+
+  async selectGeoPromptTranslation(projectId: string, language: string, promptId: string, selected: boolean) {
+    return this.request<unknown, { selected: boolean }>(
+      "PUT",
+      this.geoPath(projectId, promptTranslationPath(language, promptId, "/selected")),
+      { body: { selected } },
+    );
+  }
+
+  async updateGeoPromptTranslation(projectId: string, language: string, promptId: string, text: string) {
+    return this.request<unknown, { text: string }>(
+      "PUT",
+      this.geoPath(projectId, promptTranslationPath(language, promptId)),
+      {
+        body: { text },
+      },
+    );
+  }
+
+  async resetGeoPromptTranslation(projectId: string, language: string, promptId: string) {
+    return this.request("DELETE", this.geoPath(projectId, promptTranslationPath(language, promptId)));
+  }
+
+  async translateGeoPrompts(projectId: string) {
+    return this.request<unknown, { confirm: true }>(
+      "POST",
+      this.geoPath(projectId, "/prompts/translations/translate"),
+      {
+        body: { confirm: true },
+        timeoutMs: 280_000,
+      },
+    );
+  }
+
+  async selectGeoSearchConsoleProperty(projectId: string, siteUrl: string) {
+    return this.request<unknown, { siteUrl: string }>("PUT", this.geoPath(projectId, "/search-console/property"), {
+      body: { siteUrl },
+      timeoutMs: 90_000,
+    });
+  }
+
+  async setGeoSearchConsoleData(projectId: string, enabled: boolean) {
+    return this.request<unknown, { enabled: boolean }>("PUT", this.geoPath(projectId, "/search-console/data"), {
+      body: { enabled },
+      timeoutMs: 90_000,
+    });
+  }
+
+  async syncGeoSearchConsole(projectId: string) {
+    return this.request("POST", this.geoPath(projectId, "/search-console/sync"), { timeoutMs: 90_000 });
+  }
+
+  async disconnectGeoSearchConsole(projectId: string) {
+    return this.request("DELETE", this.geoPath(projectId, "/search-console/connection"));
+  }
+
+  async listGeoBingWebmasterSites(projectId: string) {
+    return this.request("GET", this.geoPath(projectId, "/bing-webmaster/sites"));
+  }
+
+  async selectGeoBingWebmasterSite(projectId: string, siteUrl: string) {
+    return this.request<unknown, { siteUrl: string }>("PUT", this.geoPath(projectId, "/bing-webmaster/site"), {
+      body: { siteUrl },
+      timeoutMs: 90_000,
+    });
+  }
+
+  async syncGeoBingWebmaster(projectId: string) {
+    return this.request("POST", this.geoPath(projectId, "/bing-webmaster/sync"), { timeoutMs: 90_000 });
+  }
+
+  async disconnectGeoBingWebmaster(projectId: string) {
+    return this.request("DELETE", this.geoPath(projectId, "/bing-webmaster/connection"));
   }
 }

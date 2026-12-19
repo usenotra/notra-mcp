@@ -7,7 +7,15 @@ export const listWorkspacesInputSchema = z.object({});
 
 export const getCreditsInputSchema = z.object({});
 
-export const getCreditsOutputSchema = apiObjectOutputSchema("getCredits");
+export const getCreditsOutputSchema = z.object({
+  organization: apiResponsePropertySchema("getCredits", "organization"),
+  credits: z.union([
+    apiResponsePropertySchema("getCredits", "credits").describe(
+      "AI credit wallet, or null when neither a wallet nor plan coverage was reported.",
+    ),
+    apiResponsePropertySchema("getCredits", "includedAi"),
+  ]),
+});
 
 const workspaceSchema = apiResponsePropertySchema("getWorkspaces", "currentWorkspace");
 const authenticationSchema = apiResponsePropertySchema("getWorkspaces", "authentication");

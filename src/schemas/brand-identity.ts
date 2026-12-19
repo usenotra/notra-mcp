@@ -1,7 +1,8 @@
 import * as z from "zod";
+import { pageInput } from "./pagination.js";
 import { LANGUAGE_VALUES } from "../constants/brand-identity.js";
 
-export const listBrandIdentitiesSchema = z.object({});
+export const listBrandIdentitiesSchema = z.object(pageInput);
 
 export const getBrandIdentitySchema = z.object({
   brandIdentityId: z

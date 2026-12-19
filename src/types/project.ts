@@ -2,6 +2,7 @@ import type { Organization } from "./api.js";
 
 interface GeoProject {
   id: string;
+  isPitch?: boolean;
   name: string;
   brandSettingsId: string;
   createdAt: string;
@@ -26,6 +27,8 @@ export interface CreateProjectRequest {
   name: string;
   brandSettingsId?: string;
   startScan?: boolean;
+  analyticsOnly?: boolean;
+  websiteUrl?: string;
 }
 
 export interface UpdateProjectRequest {

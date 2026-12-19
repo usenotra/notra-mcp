@@ -25,6 +25,7 @@ let nextId = 1;
 
 before(async () => {
   upstream = createHttpServer((req, res) => {
+    if (req.method === "GET" && req.url === "/v1/me/workspaces") return res.writeHead(200).end("{}");
     requests.push(req.url);
     const found = req.method === "GET" && req.url.startsWith("/v1/events");
     res
@@ -88,14 +89,21 @@ test("list_events passes the cursor and types to GET /v1/events", async () => {
   requests.length = 0;
   const { result } = await rpc("tools/call", {
     name: "list_events",
-    arguments: { cursor: "cursor-1", types: ["autopilot.run.finished", "geo.alert.triggered"], limit: 10 },
+    arguments: {
+      cursor: "cursor-1",
+      types: ["autopilot.run.finished", "geo.alert.triggered", "site.content.published"],
+      limit: 10,
+    },
   });
   assert.equal(result.isError, undefined, JSON.stringify(result));
   assert.deepEqual(result.structuredContent, page);
   const requested = new URL(requests[0], "http://upstream");
   assert.equal(requested.pathname, "/v1/events");
   assert.equal(requested.searchParams.get("cursor"), "cursor-1");
-  assert.equal(requested.searchParams.get("types"), "autopilot.run.finished,geo.alert.triggered");
+  assert.equal(
+    requested.searchParams.get("types"),
+    "autopilot.run.finished,geo.alert.triggered,site.content.published",
+  );
   assert.equal(requested.searchParams.get("limit"), "10");
 });
 

@@ -1,9 +1,28 @@
 import * as z from "zod";
 import { GEO_BULK_PROMPT_ACTION_VALUES, GEO_BULK_PROMPT_MAX_IDS } from "../constants/geo.js";
 import { geoPromptTextSchema, geoResourceIdSchema, projectIdSchema } from "./geo-fields.js";
+import { listPageInput, pageOutput } from "./pagination.js";
+import { apiObjectOutputSchema, apiResponsePropertySchema } from "../utils/output-schema.js";
 
 export const listGeoPromptsSchema = z.object({
   projectId: projectIdSchema,
+  ...listPageInput,
+  detail: z
+    .enum(["full", "compact"])
+    .default("full")
+    .describe("compact returns only id, prompt, enabled and source per prompt, for finding IDs to enable or disable."),
+});
+
+const compactGeoPromptSchema = z.object({
+  id: z.string(),
+  prompt: z.string(),
+  enabled: z.boolean(),
+  source: z.enum(["custom", "auto"]),
+});
+
+export const listGeoPromptsOutputSchema = apiObjectOutputSchema("listGeoPrompts").extend({
+  ...pageOutput,
+  prompts: z.union([apiResponsePropertySchema("listGeoPrompts", "prompts"), z.array(compactGeoPromptSchema)]),
 });
 
 export const createGeoPromptSchema = z.object({
@@ -26,10 +45,12 @@ export const deleteGeoPromptSchema = z.object({
 
 export const listGeoPromptSuggestionsSchema = z.object({
   projectId: projectIdSchema,
+  ...listPageInput,
 });
 
-export const geoPromptSuggestionSchema = z.object({
+export const resolveGeoPromptSuggestionSchema = z.object({
   projectId: projectIdSchema,
+  action: z.enum(["accept", "dismiss"]),
   suggestionId: geoResourceIdSchema.describe("The suggestion ID from list_geo_prompt_suggestions"),
 });
 

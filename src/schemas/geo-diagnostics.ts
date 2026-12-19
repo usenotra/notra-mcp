@@ -1,16 +1,20 @@
 import * as z from "zod";
-import { apiResponsePropertySchema } from "../utils/output-schema.js";
+import { listPageInput, pageInput } from "./pagination.js";
+import { visibilityEnginesSchema } from "./geo-visibility.js";
+import { GEO_SENTIMENT_LABELS } from "../constants/geo.js";
+import { apiObjectOutputSchema, apiResponsePropertySchema } from "../utils/output-schema.js";
 import { trafficClassificationSchema } from "./geo-traffic.js";
 import { geoResourceIdSchema, geoWindowShape, projectIdSchema } from "./geo-fields.js";
 
 export const getGeoSnapshotSchema = z.object({
   projectId: projectIdSchema,
+  limit: z.int().min(1).max(5).default(2).describe("Top items per diagnostic section, 1–5. Defaults to 2."),
   ...geoWindowShape,
 });
 
 export const getGeoChangesSchema = z.object({ projectId: projectIdSchema });
 
-export const listGeoWhatsNextSchema = z.object({ projectId: projectIdSchema });
+export const listGeoWhatsNextSchema = z.object({ projectId: projectIdSchema, ...listPageInput });
 
 export const getGeoPromptHistorySchema = z.object({
   projectId: projectIdSchema,
@@ -20,17 +24,44 @@ export const getGeoPromptHistorySchema = z.object({
     .describe("Limit the history to checks from this scan, from list_geo_scans. Omit to include every scan."),
 });
 
-export const getGeoSentimentSchema = z.object({
+const sentimentWindow = z.object({
   projectId: projectIdSchema,
-  ...geoWindowShape,
+  days: geoWindowShape.days.describe("Days ending on to (default 30). Ignored when from is set."),
+  from: geoWindowShape.from.describe("First UTC day, inclusive. A fixed range can span up to 366 days."),
+  to: geoWindowShape.to.describe("Last UTC day, inclusive. Defaults to today, including when using days."),
 });
 
-export const getGeoSentimentAnalysisSchema = getGeoSentimentSchema;
+export const getGeoSentimentSchema = sentimentWindow.extend({
+  includeDaily: z
+    .boolean()
+    .optional()
+    .describe(
+      "Include daily points for both periods in the text reply. Defaults to summaries and engine splits. Structured data and the chart always include the daily series.",
+    ),
+});
 
-export const listGeoSentimentEvidenceSchema = z.object({
-  projectId: projectIdSchema,
-  ...geoWindowShape,
+export const getGeoSentimentAnalysisSchema = sentimentWindow;
+
+export const listGeoSentimentEvidenceSchema = sentimentWindow.extend({
+  sentiment: z
+    .enum([...GEO_SENTIMENT_LABELS, "all"])
+    .optional()
+    .describe(
+      "Defaults to negative. Use all for every classified mention. Keep the same filter and window across pages.",
+    ),
   cursor: z.string().min(1).max(4096).optional().describe("Cursor returned by the previous page"),
+});
+
+const evidencePage = apiObjectOutputSchema("listGeoSentimentEvidence");
+const evidenceItems = evidencePage.shape.items;
+if (!(evidenceItems instanceof z.ZodArray && evidenceItems.element instanceof z.ZodObject)) {
+  throw new Error("Expected a list of sentiment evidence objects");
+}
+export const geoSentimentEvidenceOutputSchema = evidencePage.extend({
+  items: z
+    .array(evidenceItems.element.extend({ sentiment: z.enum(GEO_SENTIMENT_LABELS) }))
+    .describe("Newest first, 25 per page. Only the first brand mention in each conversation counts."),
+  nextCursor: z.string().nullable().describe("Reuse as cursor with the same window and sentiment, or null at the end."),
 });
 
 export const listGeoShelfSourcesSchema = z.object({
@@ -42,7 +73,7 @@ export const listGeoShelfSourcesSchema = z.object({
     .max(100_000)
     .default(0)
     .describe("Sources to skip. Pass nextOffset from the previous page; omit for the first page."),
-  limit: z.number().int().min(1).max(100).default(20).describe("Number of sources per page"),
+  limit: z.number().int().min(1).max(100).default(10).describe("Sources per page. Defaults to 10."),
 });
 
 const shelfEntryIdSchema = z
@@ -50,10 +81,16 @@ const shelfEntryIdSchema = z
   .trim()
   .min(1)
   .max(200)
-  .describe("Shelf entry ID: the id of an entry from list_geo_shelf or list_geo_shelf_next");
+  .describe("Shelf entry ID: the id of an entry from list_geo_shelf");
 
 export const listGeoShelfSchema = z.object({
   projectId: projectIdSchema,
+  view: z
+    .enum(["list", "next"])
+    .default("list")
+    .describe(
+      "list (default): filtered and sorted pages. next: the few pages worth the most work now; ignores the filters.",
+    ),
   filter: z
     .enum(["next_steps", "relevant", "opportunities", "on_shelf", "unknown", "all"])
     .default("next_steps")
@@ -64,7 +101,7 @@ export const listGeoShelfSchema = z.object({
     .enum(["any", "open", "in_progress", "closed", "unassigned", "mine"])
     .default("any")
     .describe(
-      "Only entries whose ticket is in this state; mine is assigned to you. Any value but any lists closed tickets too.",
+      "Filter by ticket: open, in_progress, closed (won, lost or dismissed), unassigned (open with nobody assigned) or mine (open and assigned to you). any applies no ticket filter.",
     ),
   search: z
     .string()
@@ -76,12 +113,13 @@ export const listGeoShelfSchema = z.object({
     .default("priority")
     .describe("priority (default): what the next step is worth, highest first. citations: AI answers in 30 days."),
   offset: z.number().int().min(0).max(100_000).default(0).describe("Pass nextOffset from the previous page."),
-  limit: z.number().int().min(1).max(50).default(10).describe("Entries per page, about 1.3 KB each."),
-});
-
-export const listGeoShelfNextSchema = z.object({
-  projectId: projectIdSchema,
-  limit: z.number().int().min(1).max(50).default(5).describe("How many entries to return, best first."),
+  limit: z
+    .number()
+    .int()
+    .min(1)
+    .max(50)
+    .optional()
+    .describe("Entries per page, about 1.3 KB each. Defaults to 10, or 5 for next."),
 });
 
 export const getGeoShelfEntrySchema = z.object({ projectId: projectIdSchema, entryId: shelfEntryIdSchema });
@@ -106,13 +144,30 @@ export const updateGeoShelfEntrySchema = z.object({
     .nullable()
     .optional()
     .describe("Due date as ISO 8601, with Z or an offset, or null to clear it."),
-  priority: z.enum(["low", "medium", "high"]).nullable().optional(),
-  notes: z.string().max(2000).nullable().optional(),
+  priority: z
+    .enum(["low", "medium", "high"])
+    .nullable()
+    .optional()
+    .describe(
+      "Ticket priority the team sets, or null to clear it. Opens a ticket when there is none. Separate from nextStep.priority, the score Notra computes for each entry.",
+    ),
+  notes: z
+    .string()
+    .max(2000)
+    .nullable()
+    .optional()
+    .describe(
+      "Free-text ticket notes, or null to clear them. Replaces the existing notes. Opens a ticket when there is none.",
+    ),
   onPage: z
     .array(
       z.object({
         competitorId: z.string().min(1).nullable().describe("Tracked competitor ID, or null for your own brand"),
-        status: z.enum(["present", "absent", "unknown"]),
+        status: z
+          .enum(["present", "absent", "unknown"])
+          .describe(
+            "present: the brand is on the page. absent: it is not. unknown: not checked. Sending unknown for a competitor removes its recorded placement.",
+          ),
       }),
     )
     .max(50)
@@ -123,7 +178,13 @@ export const updateGeoShelfEntrySchema = z.object({
 export const createGeoShelfEntrySchema = z.object({
   projectId: projectIdSchema,
   url: z.url().max(2048).describe("Public page to track"),
-  title: z.string().trim().max(200).nullable().optional(),
+  title: z
+    .string()
+    .trim()
+    .max(200)
+    .nullable()
+    .optional()
+    .describe("Page title. Left out or null, Notra fills in the title it reads from the page."),
   kind: z
     .enum(["listicle", "review_site", "community", "news", "docs", "video", "other"])
     .optional()
@@ -163,7 +224,7 @@ export const listCitedSourceScoresSchema = z.object({
     .describe(
       "Sort order, highest first. opportunity_score ranks what to work on first; score (the default) ranks how consistently answers cite a domain.",
     ),
-  limit: z.number().int().min(1).max(200).optional().describe("Domains to return, up to 200. Defaults to 50."),
+  ...pageInput,
   urlLimit: z
     .number()
     .int()
@@ -187,7 +248,7 @@ export const geoSnapshotOutputSchema = z.object({
     visibility: z.number(),
     visibilityRate: z.number(),
     avgPosition: z.number().nullable(),
-    engines: apiResponsePropertySchema("getGeoVisibilityOverview", "engines"),
+    engines: visibilityEnginesSchema,
   }),
   sentiment: apiResponsePropertySchema("getGeoSentiment", "summary").nullable(),
   changes: apiResponsePropertySchema("listGeoChanges", "summary").nullable(),

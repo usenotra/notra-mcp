@@ -1,5 +1,10 @@
 import * as z from "zod";
 import { projectIdSchema } from "./geo-fields.js";
+import { apiObjectOutputSchema, apiResponsePropertySchema } from "../utils/output-schema.js";
+
+const unavailable = apiResponsePropertySchema("getGeoSearchConsoleSitemaps", "unavailable");
+export const searchConsoleOutput = apiObjectOutputSchema("getGeoSearchConsole").extend({ unavailable });
+export const aiPerformanceOutput = apiObjectOutputSchema("getGeoSearchConsoleAiPerformance").extend({ unavailable });
 
 const positionBoundSchema = z.number().int().min(1).optional();
 const searchType = z.enum(["web", "image", "video", "news", "discover", "googleNews"]);
@@ -82,29 +87,42 @@ export const searchAnalyticsSchema = z
     filters: z
       .array(
         z.strictObject({
-          dimension: dimension.exclude(["date"]),
+          dimension: dimension.exclude(["date"]).describe("Dimension the filter checks"),
           operator: z
             .enum(["equals", "notEquals", "contains", "notContains", "includingRegex", "excludingRegex"])
-            .optional(),
-          expression: z.string().min(1).max(4096),
+            .optional()
+            .describe(
+              "How the dimension's value is compared with expression; equals when left out. The regex operators take RE2 syntax.",
+            ),
+          expression: z
+            .string()
+            .min(1)
+            .max(4096)
+            .describe(
+              "Value to compare against, such as /blog/, an ISO alpha-3 country code like DEU, or DESKTOP, MOBILE or TABLET for device",
+            ),
         }),
       )
       .max(5)
       .optional()
       .describe(
-        "Up to 5 filters that all have to match, such as page contains /blog/. Country uses ISO alpha-3 codes.",
+        "Up to 5 filters that all have to match, such as page contains /blog/. Country uses ISO alpha-3 codes, returned in lowercase (deu).",
       ),
     rowLimit: z
       .int()
       .min(1)
       .max(5000)
       .optional()
-      .describe("Rows per page. Defaults to 100; at most 1000 with compare."),
+      .describe("Requested rows. Returns up to 100 at a time; defaults to 25. Page with nextStartRow."),
     startRow: z.int().min(0).max(100000).optional().describe("Pass the previous result's nextStartRow."),
   })
   .refine(
-    ({ startDate, endDate }) => (!startDate && !endDate) || (startDate && endDate && startDate <= endDate),
-    "Provide both dates in order or neither",
+    ({ startDate, endDate }) => Boolean(startDate) === Boolean(endDate),
+    "Provide both start_date and end_date or neither",
+  )
+  .refine(
+    ({ startDate, endDate }) => !startDate || !endDate || startDate <= endDate,
+    "start_date must not be after end_date",
   )
   .refine(
     ({ dimensions }) => !dimensions?.includes("searchAppearance") || dimensions.length === 1,

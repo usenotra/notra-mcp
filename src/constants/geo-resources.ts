@@ -48,7 +48,7 @@ How Notra counts every GEO number the tools return. Rates are fractions from 0 t
 ## Content and shelf
 
 - **Content gap** (\`list_geo_content_gaps\`): a tracked prompt where at least half of the engines whose latest first-turn answer from the last 30 days left the brand out. **ownMentionRate** = engines that mentioned the brand / engines with an answer (**engineCoverage**). **opportunity** = (1 − ownMentionRate) × engineCoverage × (1 + min(competitors named, 4)); gaps are sorted by it and a won gap scores 0.
-- **Search gap**: a Search Console query cluster with no tracked prompt, with clicks, impressions and position from Google. **AI search gap**: a web search an engine ran without then mentioning the brand or citing its site.
+- **Search gap**: a query cluster with no tracked prompt. Read \`engine\` for the source of clicks, impressions and position: Google Search Console or Bing Webmaster Tools (older rows without it are Google). Both take \`source_kind: search_console\` when you plan a brief from one. **AI search gap**: a web search an engine ran without then mentioning the brand or citing its site.
 - **Shelf source** (\`list_geo_shelf_sources\`): a page AI answers cited, or one a teammate added. **ownership** is \`own\`, \`competitor\` (a tracked competitor's domain) or \`third_party\`. **placements** say whether each brand is \`present\`, \`absent\` or \`unknown\` on the page, with its position and link. \`citations.windowCount\` covers the 30 days before the last citation sync.
 - **Consistency score** (\`list_cited_source_scores\`, 0 to 100): how reliably engines cite a domain or page, from engine coverage (Google AI Overview, AI Mode and Gemini count as 1.5 engines together), distinct prompts, citations (log scaled) and recency (70% age of the last citation, 30% trend).
 - **trend**: citations against the window of the same length before. \`rising\` = at least 25% more, \`falling\` = at least 20% fewer, \`new\` = none before.
@@ -81,8 +81,8 @@ Only collected when \`shoppingTracking\` is on in the project settings, which ne
 ## Reporting windows
 
 - \`days\` is a rolling window ending today; \`from\`/\`to\` is a fixed window of UTC days and replaces \`days\`.
-- Without either, these tools cover all stored history: \`get_geo_visibility_overview\`, \`get_geo_visibility_timeseries\`, \`list_geo_prompt_result_summaries\`, \`get_geo_competitor_share\`, \`get_geo_language_share\`, and the visibility and competitor sections of \`get_geo_snapshot\`.
-- Without either, these cover the last 30 days: \`get_geo_competitor_detail\`, sentiment, \`get_geo_persona_activity\`, \`get_geo_content_citations\`, \`list_cited_source_scores\`, shopping, AI traffic and website analytics. MCP server analytics cover the last 14 days. \`get_geo_traffic_log\` returns the latest events from the last 90 days.
+- Without either, \`list_geo_prompt_result_summaries\` and \`get_geo_competitor_share\` cover all stored history. \`get_geo_visibility_overview\` and the windowed sections of \`get_geo_snapshot\` default to 30 days. Pass \`scan_id\` to read a single scan, including older ones, in the overview.
+- Without either, these cover the last 30 days: \`get_geo_visibility_timeseries\` and \`get_geo_language_share\` (both take at most 90 days per call), \`get_geo_competitor_detail\`, sentiment, \`get_geo_persona_activity\`, \`get_geo_content_citations\`, \`list_cited_source_scores\`, shopping, AI traffic and website analytics. MCP server analytics cover the last 14 days. \`get_geo_traffic_log\` returns the latest events from the last 90 days.
 - Content gaps use the latest answers from the last 30 days and take no window. \`get_geo_changes\` compares the two latest scans. In \`get_geo_snapshot\`, \`days\` or \`from\` applies to the visibility, competitor, sentiment and traffic sections only.
 - Pass the same \`days\` or \`from\`/\`to\` to every tool when comparing numbers across tools.
 `;
@@ -95,31 +95,31 @@ Which tools answer common GEO questions. Start every project with \`list_project
 
 1. \`get_geo_snapshot\`: one-call diagnosis with recommended next actions (each names the tool and arguments to call).
 2. \`list_geo_whats_next\`: everything waiting on a person, ranked.
-3. \`list_geo_shelf_next\`: the Shelf Space pages (pages AI answers cite) worth working on next, each with its next step, why and first action.
+3. \`list_geo_shelf\` with \`view: "next"\`: the Shelf Space pages (pages AI answers cite) worth working on next, each with its next step, why and first action.
 
 ## How visible are we in AI answers?
 
 - Per engine: \`get_geo_visibility_overview\` (mention rate, visibility rate, avgPosition).
 - Over time: \`get_geo_visibility_timeseries\`.
 - Per language: \`get_geo_language_share\`.
-- Only the latest scan: \`list_geo_scans\` for its ID, then \`get_geo_visibility_overview\` and \`list_geo_prompt_result_summaries\` with \`scanId\`.
+- Only the latest scan: \`list_geo_scans\` for its ID, then \`get_geo_visibility_overview\` and \`list_geo_prompt_result_summaries\` with \`scan_id\`.
 - What changed since the last scan: \`get_geo_changes\`.
 
 ## Why does a prompt win or lose?
 
 1. \`list_geo_prompt_result_summaries\` filtered by \`engine\`, \`mentioned: false\` or \`query\`.
-2. \`get_geo_prompt_result_detail\` with a row's \`checkId\` for the full answer, its searches and sources.
+2. \`get_geo_prompt_result_detail\` with a row's \`checkId\` as \`check_id\` for the full answer, its searches and sources.
 3. \`get_geo_prompt_history\` for the same prompt across scans.
 
 ## How do we compare with competitors?
 
-- Share of voice: \`get_geo_competitor_share\` (set \`includeTrends\` for daily lines).
+- Share of voice: \`get_geo_competitor_share\` (set \`include_trends\` for daily lines).
 - One competitor: \`get_geo_competitor_detail\` with a brand name from the share result.
 - Prompts competitors win and we don't: \`list_geo_content_gaps\`.
 
 ## How do AI answers talk about us?
 
-- \`get_geo_sentiment\` for the score and mix, \`list_geo_sentiment_evidence\` for the negative answers, \`get_geo_sentiment_analysis\` for stored themes.
+- Use \`get_geo_sentiment\` for counts and score changes. With the same dates, call \`list_geo_sentiment_evidence\` with \`sentiment: "all"\` for all classified mentions or filter by \`"positive"\`, \`"negative"\` (default) or \`"neutral"\`. Cite each answer's actual sentiment, check ID (\`id\`), engine and date. Use \`get_geo_sentiment_analysis\` for stored themes, not prevalence.
 
 ## Which pages do engines rely on, and where should we get listed?
 
@@ -130,14 +130,14 @@ Which tools answer common GEO questions. Start every project with \`list_project
 
 Needs \`shoppingTracking\` on (\`get_geo_settings\`). Read \`triggerRate\` first: it says how often ChatGPT showed products at all.
 
-- Our brand against others: \`get_geo_shopping_brands\`.
-- Which products appear and who sells them: \`get_geo_shopping_products\`.
-- Retailer share: \`get_geo_shopping_merchants\`.
-- Wrong prices or out-of-stock cards: \`get_geo_shopping_issues\`.
+- Our brand against others: \`get_geo_shopping\` with \`view: "brands"\`.
+- Which products appear and who sells them: \`get_geo_shopping\` with \`view: "products"\`.
+- Retailer share: \`get_geo_shopping\` with \`view: "merchants"\`.
+- Wrong prices or out-of-stock cards: \`get_geo_shopping\` with \`view: "issues"\`.
 
 ## What should we write next, and did it work?
 
-1. \`list_geo_content_gaps\`, then \`plan_geo_content_brief\` with \`sourceKind: "gap"\`, the gap row's \`id\` as \`sourceId\` and its prompt as \`topic\` (uses credits; confirm first).
+1. \`list_geo_content_gaps\`, then \`plan_geo_content_brief\` with \`source_kind: "gap"\`, the gap row's \`id\` as \`source_id\` and its prompt as \`topic\` (uses credits; confirm first).
 2. After publishing: \`get_geo_content_citations\` for first citations and lift, and \`rescan_geo_prompt\` to re-check the targeted prompt.
 
 ## Do AI crawlers and assistants visit the site?
@@ -155,5 +155,56 @@ Needs \`shoppingTracking\` on (\`get_geo_settings\`). Read \`triggerRate\` first
 
 - Use the same window on every tool you compare; defaults differ (see the glossary).
 - Report the denominator with every rate: checks for visibility, runs for shopping, classified mentions for the sentiment score and shares, all mentions for classificationCoverage.
-- Scans, sequence and persona runs, persona generation and content briefs use billed AI credits; confirm with the user first.
+- Scans, sequence and persona runs, persona generation and content briefs use billed AI credits. Before each one, tell the user what you will run and that it uses credits, and wait for a yes, even when their request already asked for it.
+`;
+
+export const GEO_ANALYTICS_SETUP_URI = "notra://geo/analytics-setup";
+
+/**
+ * How a coding agent installs Notra tracking end to end. Served as a resource,
+ * the setup-analytics skill and the body of the setup-analytics prompt.
+ */
+export const GEO_ANALYTICS_SETUP_GUIDE = `# Set up Notra analytics
+
+Install Notra tracking in the codebase you are working in, end to end. Notra records three kinds of traffic, each installed separately:
+
+- **Website analytics**: human page views with the notra.js script. It needs only a public web key, which is safe in page HTML.
+- **AI traffic**: AI crawlers fetching pages and visits from AI answers, with the server tracker (\`@usenotra/sdk\`) or a log drain. It needs the tracking token.
+- **MCP analytics**: requests to the user's own MCP server, with the MCP tracker. It needs the tracking token.
+
+Ask the user which ones they want if they didn't say. Most sites want website analytics and AI traffic.
+
+## 1. Pick the project
+
+Call \`whoami\` to confirm the workspace, then \`list_projects\`. Projects don't list their website, so match each project's \`brandSettingsId\` to the \`websiteUrl\` of the identity from \`list_brand_identities\` when this connection has that tool. Without it, show the user the project names and ask which one is the site in this codebase. Ask as well when more than one could match. Only when the user confirms that none is for this site, ask for its URL and call \`create_project\` with \`analytics_only\` true, a \`name\` and the URL as \`website_url\`. That needs no GEO plan and runs no analysis or scans.
+
+## 2. Get the install instructions
+
+Work out how the site is served: read the package manifest and the framework config. Call \`get_geo_ingest_setup\` with the \`project_id\`, and with \`framework\` when the server runs one of next, nuxt, netlify, tanstack, astro, sveltekit or reactRouter. Then follow the matching prompt in \`agentPrompts\`:
+
+- \`agentPrompts.script\` installs notra.js with the project's web key. It is missing when website analytics isn't enabled for the workspace; tell the user.
+- \`agentPrompts.server\` installs the server tracker for the framework. It checks how live requests are served first and falls back to a log drain for static hosting.
+- \`agentPrompts.cloudflare\` sets up a Cloudflare Logpush job, for sites proxied through Cloudflare.
+- \`agentPrompts.mcp.http\` or \`agentPrompts.mcp.stdio\` adds the MCP tracker, by the server's transport.
+
+Each prompt links its guide in \`docs\`. Change only what the prompt asks for, and keep the user's code style. Where a prompt says to ask the user for the value of \`NOTRA_GEO_TOKEN\`, follow step 3 instead.
+
+## 3. Add the tracking token
+
+The server tracker, log drains and the MCP tracker read the token from \`NOTRA_GEO_TOKEN\`. notra.js doesn't need it. The token is a write credential, so the Notra MCP server never returns it and you must never print, log, commit or hardcode it, or ask the user to paste it into the chat.
+
+Call \`request_geo_tracking_token\` with the \`project_id\` and the env file the code reads as \`env_file\`, such as \`.env.local\`. It shows the user a link to the project's Tracking settings, and its returned \`command\` writes the token to the env file without printing it, such as \`npx -y notra@latest geo traffic token --org <slug> --project <projectId> --save-env <file>\`. Run the returned command from the repository root when you can run shell commands and the notra CLI is signed in; otherwise give the user the link and the command. Check that the env file is ignored by git. Then remind the user to add \`NOTRA_GEO_TOKEN\` at their hosting provider too.
+
+## 4. Deploy and check
+
+Events only count on the project's domains, and notra.js doesn't run on localhost, so the user has to deploy first. Then call \`get_geo_tracking_status\`:
+
+- \`web.detected\` turns true after the first notra.js page view. Ask the user to open the deployed site once.
+- \`agent.detected\` turns true after the first AI crawler request. Crawlers visit on their own schedule, so it can take hours on a quiet site even when the install is correct. Say so instead of treating it as a failure.
+- \`mcp.detected\` turns true after the MCP server's first reported request. Events arrive in batches every few minutes.
+- \`rejectedHosts\` lists hosts whose events arrived with this project's token or key but were dropped because the host isn't tracked. If a host belongs to the site, such as a second domain, confirm with the user and call \`add_geo_tracked_domain\`. A project created with \`analytics_only\` can't store extra domains yet; tell the user to set up GEO tracking first.
+
+## 5. Wrap up
+
+Tell the user what you installed, which files changed, what is still waiting for its first event, and where to read the numbers: \`get_geo_web_analytics\` for website analytics, \`get_geo_traffic_overview\` for AI traffic and \`get_geo_mcp_analytics\` for MCP analytics.
 `;

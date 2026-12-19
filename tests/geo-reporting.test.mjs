@@ -72,11 +72,12 @@ const totals = Object.fromEntries(
 before(
   async () => {
     api = createServer(async (req, res) => {
+      if (req.method === "GET" && req.url === "/v1/me/workspaces") return res.writeHead(200).end("{}");
       const requestUrl = new URL(req.url, "http://localhost");
       const path = requestUrl.pathname;
       apiRequests.push(requestUrl);
       const slug = req.headers["x-notra-organization-id"];
-      const organization = { id: `org_${slug}`, slug, name: slug, logo: null };
+      const organization = { id: `org_${slug}`, slug, name: slug, logo: null, category: null };
       const configured = !path.includes("/disabled/");
       const active = path.includes("/active/");
       let data;
@@ -268,6 +269,26 @@ before(
           ],
           organization,
         };
+      } else if (path.endsWith("/sentiment/evidence")) {
+        const filter = requestUrl.searchParams.get("sentiment") ?? "negative";
+        const labels = filter === "all" ? ["positive", "negative", "neutral"] : [filter];
+        data = {
+          organization,
+          items: labels.map((sentiment, index) => ({
+            id: `check-${index + 1}`,
+            scanId: "scan-1",
+            promptId: "prompt-1",
+            prompt: "Compare tools",
+            engine: "openai",
+            language: "English",
+            capturedAt: "2026-10-01T10:00:00Z",
+            answer: "Example has a free plan.",
+            excerpt: "Example has a free plan.",
+            downside: null,
+            sentiment: path.includes("/legacy/") ? undefined : path.includes("/invalid/") ? "all" : sentiment,
+          })),
+          nextCursor: requestUrl.searchParams.has("cursor") ? null : "next+/=",
+        };
       } else if (path.endsWith("/visibility/content-citations")) {
         data = {
           configured,
@@ -276,6 +297,7 @@ before(
           to: day,
           published: 2,
           cited: 1,
+          citations: 9,
           medianDaysToFirstCitation: 4,
           impactMinAnswers: 8,
           posts: [
@@ -287,6 +309,10 @@ before(
               firstCitedDay: null,
               daysToFirstCitation: null,
               firstCitedBy: null,
+              origin: "manual",
+              citations: 0,
+              citingPrompts: 0,
+              engines: [],
               impact: null,
             },
             {
@@ -297,6 +323,10 @@ before(
               firstCitedDay: "2026-10-24",
               daysToFirstCitation: 4,
               firstCitedBy: "openai/gpt-5.4-grounded",
+              origin: "brief",
+              citations: 9,
+              citingPrompts: 2,
+              engines: [{ engine: "openai/gpt-5.4-grounded", citations: 9, firstCitedDay: "2026-10-24" }],
               impact: {
                 status: "ok",
                 windowDays: 14,
@@ -371,8 +401,8 @@ test("declines standalone SSE without breaking OAuth discovery or stateless POST
   }
 });
 
-async function rpc(method, params, workspace = "alpha", path = "") {
-  const res = await fetch(`${endpoint}${path}?toolsets=geo`, {
+async function rpc(method, params, workspace = "alpha", path = "", query = "") {
+  const res = await fetch(`${endpoint}${path}?toolsets=geo${query}`, {
     method: "POST",
     headers: {
       Authorization: "Bearer fixture-key",
@@ -473,7 +503,10 @@ test("MCP reporting status distinguishes configuration and activity in the selec
 test("classification counts requests, including humans and unknowns, across the overview and snapshot", async () => {
   const expected = { totalRequests: 20, unknownRequests: 15, classifiedShare: 0.25 };
   assert.deepEqual((await call("get_geo_traffic_overview", "active")).classification, expected);
-  assert.deepEqual((await call("get_geo_snapshot", "active")).traffic.classification, expected);
+  const snapshot = await call("get_geo_snapshot", "active");
+  assert.deepEqual(snapshot.traffic.classification, expected);
+  assert.deepEqual(snapshot.window, { days: 30 });
+  assert.ok(snapshot.recommendedNextActions.some((item) => item.arguments?.project_id === "active"));
   assert.deepEqual((await call("get_geo_traffic_overview", "empty")).classification, {
     totalRequests: 0,
     unknownRequests: 0,
@@ -481,7 +514,57 @@ test("classification counts requests, including humans and unknowns, across the 
   });
 });
 
-test("content citations pass the window through and keep the API's posts and impact", async () => {
+test("sentiment evidence accepts all only as a filter and keeps actual labels across pages", async () => {
+  const { tools } = await rpc("tools/list", {}, "alpha", "", "&schemas=full");
+  const tool = tools.find(({ name }) => name === "list_geo_sentiment_evidence");
+  assert.deepEqual(tool.inputSchema.properties.sentiment.enum, ["negative", "positive", "neutral", "all"]);
+  const row = tool.outputSchema.properties.items.items;
+  assert.ok(row.required.includes("sentiment"));
+  assert.deepEqual(row.properties.sentiment.enum, ["negative", "positive", "neutral"]);
+  const filters = { projectId: "active", from: "2026-10-01", to: "2026-10-31", sentiment: "all" };
+  const first = await rpc("tools/call", { name: tool.name, arguments: filters });
+  assert.deepEqual(
+    first.structuredContent.items.map((item) => item.sentiment),
+    ["positive", "negative", "neutral"],
+  );
+  const cursor = first.structuredContent.nextCursor;
+  assert.equal(cursor, "next+/=");
+  const second = await rpc("tools/call", { name: tool.name, arguments: { ...filters, cursor } });
+  assert.equal(second.structuredContent.nextCursor, null);
+  const request = apiRequests.findLast((url) => url.pathname.endsWith("/sentiment/evidence"));
+  assert.equal(request.pathname, "/v1/projects/active/geo/sentiment/evidence");
+  assert.deepEqual(Object.fromEntries(request.searchParams), {
+    from: filters.from,
+    to: filters.to,
+    sentiment: "all",
+    cursor,
+  });
+});
+
+test("legacy evidence is negative only and invalid row labels never reach callers", async () => {
+  const call = (projectId, sentiment) =>
+    rpc("tools/call", { name: "list_geo_sentiment_evidence", arguments: { projectId, sentiment } });
+  assert.equal((await call("legacy")).structuredContent.items[0].sentiment, "negative");
+  await assert.rejects(call("legacy", "positive"), /did not return valid labels/);
+  await assert.rejects(call("invalid", "all"), /did not return valid labels/);
+});
+
+test("sentiment evidence forwards the selected label and returns attributable answers", async () => {
+  for (const sentiment of [undefined, "positive", "neutral", "negative"]) {
+    const { structuredContent } = await rpc("tools/call", {
+      name: "list_geo_sentiment_evidence",
+      arguments: { projectId: "active", days: 14, sentiment, cursor: "page-2" },
+    });
+    const request = apiRequests.findLast((url) => url.pathname.endsWith("/sentiment/evidence"));
+    assert.equal(request.searchParams.get("sentiment"), sentiment ?? null);
+    assert.equal(request.searchParams.get("days"), "14");
+    assert.equal(request.searchParams.get("cursor"), "page-2");
+    assert.equal(structuredContent.items[0].sentiment, sentiment ?? "negative");
+    assert.equal(structuredContent.items[0].id, "check-1");
+  }
+});
+
+test("content citations pass the window through and keep the API's posts, per-engine citations and impact", async () => {
   apiRequests.length = 0;
   const { content, structuredContent } = await rpc("tools/call", {
     name: "get_geo_content_citations",
@@ -500,6 +583,13 @@ test("content citations pass the window through and keep the API's posts and imp
       ["post-cited", 45],
     ],
   );
+  const cited = structuredContent.posts.find((post) => post.postId === "post-cited");
+  assert.equal(structuredContent.citations, 9);
+  assert.equal(cited.citations, 9);
+  assert.equal(cited.citingPrompts, 2);
+  assert.equal(cited.firstCitedDay, "2026-10-24");
+  assert.equal(cited.daysToFirstCitation, 4);
+  assert.deepEqual(cited.engines, [{ engine: "openai/gpt-5.4-grounded", citations: 9, firstCitedDay: "2026-10-24" }]);
 });
 
 test("cited source scores send the filters and keep nullable trend fields and hints", async () => {
@@ -558,7 +648,10 @@ test("what's next keeps the API's ranked items, featured flags and per-source de
 test("shelf tools call the Shelf Space routes and keep clearing values", async () => {
   apiRequests.length = 0;
   shelfBodies.length = 0;
-  const next = await rpc("tools/call", { name: "list_geo_shelf_next", arguments: { projectId: "active", limit: 3 } });
+  const next = await rpc("tools/call", {
+    name: "list_geo_shelf",
+    arguments: { projectId: "active", view: "next", limit: 3 },
+  });
   assert.equal(next.structuredContent.entries[0].nextStep.kind, "get_listed");
   const list = await rpc("tools/call", { name: "list_geo_shelf", arguments: { projectId: "active", ticket: "mine" } });
   assert.equal(list.structuredContent.totalCount, 1852);

@@ -16,13 +16,15 @@ import { summarizeCompetitorDelete, summarizeCompetitorUpsert } from "../utils/g
 import { toImportSource } from "../utils/import-source.js";
 import { handleError } from "../utils/mcp.js";
 import { apiOutputSchema } from "../utils/output-schema.js";
+import { pagedOutput } from "../schemas/pagination.js";
+import { pageList } from "../utils/pagination.js";
 
 export function registerGeoCompetitorTools(server: ToolRegistry, client: NotraClient) {
   server.tool(
     {
       name: "list_geo_competitors",
       description:
-        "List the competitors tracked for a project's GEO share-of-voice reporting. Returns each competitor's ID, name, domain, synonyms that count as mentions, kind (direct or indirect) and chart color, plus the organization.",
+        "List the competitors tracked for a project's GEO share-of-voice reporting. Returns each competitor's ID, name, domain, synonyms that count as mentions, kind (direct or indirect) and chart color, plus the organization. Pages with limit and cursor: pass nextCursor until it is null; totalCount counts every row.",
       annotations: {
         title: "List GEO Competitors",
         readOnlyHint: true,
@@ -31,16 +33,17 @@ export function registerGeoCompetitorTools(server: ToolRegistry, client: NotraCl
         idempotentHint: true,
       },
       inputSchema: shareJsonSchema(listGeoCompetitorsSchema),
-      outputSchema: shareJsonSchema(apiOutputSchema("listGeoCompetitors")),
+      outputSchema: shareJsonSchema(pagedOutput("listGeoCompetitors")),
     },
-    ({ projectId }) => handleError(() => client.listGeoCompetitors(projectId)),
+    ({ projectId, limit, cursor }) =>
+      handleError(async () => pageList(await client.listGeoCompetitors(projectId), "competitors", limit, cursor)),
   );
 
   server.tool(
     {
       name: "upsert_geo_competitor",
       description:
-        "Create or update a tracked GEO competitor. Matches on name, case-insensitively; send previousName to rename an existing competitor. domain is always overwritten; omitted synonyms, kind and color keep their stored value. Reversible by upserting the previous values. Changes future share-of-voice reporting. Returns competitor (id, name, domain, synonyms, kind, color; null if the saved name could not be matched in the response), totalCompetitors after the change and the organization; call list_geo_competitors for the full list.",
+        "Create or update a tracked GEO competitor. Matches on name, case-insensitively; send previousName to rename an existing competitor. domain is always overwritten; omitted synonyms, kind and color keep their stored value. Reversible by upserting the previous values. Changes future share-of-voice reporting. competitor is null if the saved name could not be matched; call list_geo_competitors for the full list.",
       annotations: {
         title: "Upsert GEO Competitor",
         readOnlyHint: false,
@@ -59,9 +62,9 @@ export function registerGeoCompetitorTools(server: ToolRegistry, client: NotraCl
     {
       name: "suggest_geo_competitors",
       description:
-        "Discover likely competitors for a website domain using AI. Returns the domain, its detected field, suggested competitors (name, domain, description, confidence) and the organization. Suggestions are not tracked until you add them with upsert_geo_competitor or import_geo_competitors. Results are cached per organization and domain.",
+        "Discover likely competitors for a website domain using AI. Suggestions are not tracked until you add them with upsert_geo_competitor or import_geo_competitors. Results are cached per organization and domain.",
       annotations: {
-        title: "Suggest AI Search Competitors",
+        title: "Suggest Competitors for a Domain",
         readOnlyHint: false,
         openWorldHint: true,
         destructiveHint: false,
@@ -77,13 +80,13 @@ export function registerGeoCompetitorTools(server: ToolRegistry, client: NotraCl
     {
       name: "delete_geo_competitor",
       description:
-        "Stop tracking a GEO competitor so it no longer counts in share-of-voice reporting. The name is matched case-insensitively. To undo, add it again with upsert_geo_competitor, re-entering its domain, synonyms, kind and color. Returns the removed name and the remaining competitor count.",
+        "Confirm the workspace and target with the user first. Stop tracking a GEO competitor so it no longer counts in share-of-voice reporting. The name is matched case-insensitively. To undo, add it again with upsert_geo_competitor, re-entering its domain, synonyms, kind and color.",
       annotations: {
         title: "Delete GEO Competitor",
         readOnlyHint: false,
         openWorldHint: false,
         destructiveHint: true,
-        idempotentHint: true,
+        idempotentHint: false,
       },
       inputSchema: shareJsonSchema(deleteGeoCompetitorSchema),
       outputSchema: shareJsonSchema(deleteGeoCompetitorOutputSchema),
@@ -96,7 +99,7 @@ export function registerGeoCompetitorTools(server: ToolRegistry, client: NotraCl
     {
       name: "import_geo_competitors",
       description:
-        "Bulk import GEO competitors from structured rows or raw CSV text. New names are added; a row matching an existing competitor's name (case-insensitively) updates its domain, kind and synonyms when given. Repeated names in the input are skipped and nothing is deleted. Returns imported, updated and skipped counts, issues listing CSV lines rejected while parsing, the full competitor list (id, name, domain, synonyms, kind, color) and the organization.",
+        "Bulk import GEO competitors from structured rows or raw CSV text. New names are added; a row matching an existing competitor's name (case-insensitively) updates its domain, kind and synonyms when given. Repeated names in the input are skipped and nothing is deleted.",
       annotations: {
         title: "Import GEO Competitors",
         readOnlyHint: false,

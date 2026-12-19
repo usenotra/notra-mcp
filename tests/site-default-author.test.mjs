@@ -18,10 +18,11 @@ for (const operationId of [
   "importSiteAuthors",
 ]) {
   test(`${operationId} output requires defaultAuthorId and accepts null`, () => {
-    const schema = apiOutputSchema(operationId);
+    const { validate } = apiOutputSchema(operationId)["~standard"];
+    const valid = (value) => validate(value).issues === undefined;
     const extra = operationId === "importSiteAuthors" ? { imported: [], avatarsSkipped: [] } : {};
-    assert.equal(schema.safeParse({ ...authors, ...extra, defaultAuthorId: "dominik" }).success, true);
-    assert.equal(schema.safeParse({ ...authors, ...extra, defaultAuthorId: null }).success, true);
-    assert.equal(schema.safeParse({ ...authors, ...extra }).success, false);
+    assert.equal(valid({ ...authors, ...extra, defaultAuthorId: "dominik" }), true);
+    assert.equal(valid({ ...authors, ...extra, defaultAuthorId: null }), true);
+    assert.equal(valid({ ...authors, ...extra }), false);
   });
 }

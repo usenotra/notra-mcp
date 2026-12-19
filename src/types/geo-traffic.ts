@@ -1,4 +1,8 @@
-import type { GEO_TRAFFIC_CATEGORY_VALUES, GEO_TRAFFIC_VISITOR_TYPE_VALUES } from "../constants/geo.js";
+import type {
+  GEO_INGEST_FRAMEWORK_VALUES,
+  GEO_TRAFFIC_CATEGORY_VALUES,
+  GEO_TRAFFIC_VISITOR_TYPE_VALUES,
+} from "../constants/geo.js";
 import type { Organization } from "./api.js";
 import type { GeoWindowParams } from "./geo-common.js";
 
@@ -216,23 +220,62 @@ interface GeoWebScript {
   integrity: string;
 }
 
+export type GeoIngestFramework = (typeof GEO_INGEST_FRAMEWORK_VALUES)[number];
+
+type PerFramework = Record<GeoIngestFramework, string>;
+
+interface PerMcpTransport {
+  http: string;
+  stdio: string;
+}
+
 export interface GeoIngestSetupResponse {
   ingestUrl: string;
   snippet: string;
-  snippets: {
-    next: string;
-    nuxt: string;
-    netlify: string;
-    tanstack: string;
-    astro: string;
-    sveltekit: string;
-    reactRouter: string;
-  };
+  snippets: PerFramework;
   drainUrls: { vercel: string; cloudflare: string };
   /** notra.js fields, missing when web analytics is not enabled for the workspace. */
   webKey?: string;
   webSnippet?: string;
   webScript?: GeoWebScript;
   webPlusScript?: GeoWebScript;
+  agentPrompts: {
+    server: PerFramework;
+    /** Missing without a webKey. */
+    script?: string;
+    mcp: PerMcpTransport;
+    cloudflare: string;
+  };
+  mcpSnippets: PerMcpTransport;
+  docs: {
+    agentSetup: string;
+    overview: string;
+    script: string;
+    mcp: string;
+    serverLogs: string;
+    vercel: string;
+    cloudflare: string;
+    frameworks: PerFramework;
+  };
+  organization: Organization;
+}
+
+interface GeoTrackingSource {
+  detected: boolean;
+}
+
+export interface GeoTrackingStatusResponse {
+  configured: boolean;
+  projectId: string;
+  trackedHosts: string[];
+  rejectedHosts: string[];
+  web: GeoTrackingSource & { firstDay: string | null };
+  agent: GeoTrackingSource & { lastEventAt: string | null };
+  mcp: GeoTrackingSource & { lastEventAt: string | null };
+  organization: Organization;
+}
+
+export interface GeoTrackedDomainsResponse {
+  domains: string[];
   organization: Organization;
 }

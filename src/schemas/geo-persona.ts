@@ -6,7 +6,8 @@ import {
   GEO_PERSONA_SUMMARY_MAX_LENGTH,
 } from "../constants/geo.js";
 import { geoResourceIdSchema, geoWindowShape, projectIdSchema } from "./geo-fields.js";
-import { apiOutputSchema } from "../utils/output-schema.js";
+import { apiObjectOutputSchema } from "../utils/output-schema.js";
+import { listPageInput } from "./pagination.js";
 
 const personaIdSchema = geoResourceIdSchema.describe("ID of the GEO persona to act on. Get it from list_geo_personas.");
 
@@ -16,12 +17,17 @@ const personaProfileListSchema = z.array(personaFieldSchema).max(GEO_PERSONA_PRO
 
 export const listGeoPersonasSchema = z.object({
   projectId: projectIdSchema,
+  ...listPageInput,
 });
 
 export const updateGeoPersonaSchema = z
   .object({
     projectId: projectIdSchema,
     personaId: personaIdSchema,
+    archived: z
+      .boolean()
+      .optional()
+      .describe("true archives and disables the persona; false restores an archived one, disabled. Send it alone."),
     enabled: z
       .boolean()
       .optional()
@@ -67,20 +73,15 @@ export const updateGeoPersonaSchema = z
       .describe("Profile lists to replace. Omitted lists keep their value."),
   })
   .refine(
-    ({ enabled, name, role, company, summary, searchStyle, profile }) =>
-      [enabled, name, role, company, summary, searchStyle, profile].some((value) => value !== undefined),
+    ({ archived, enabled, name, role, company, summary, searchStyle, profile }) =>
+      [archived, enabled, name, role, company, summary, searchStyle, profile].some((value) => value !== undefined),
     { message: "Provide at least one field to update" },
+  )
+  .refine(
+    ({ archived, projectId: _projectId, personaId: _personaId, ...fields }) =>
+      archived === undefined || Object.values(fields).every((value) => value === undefined),
+    { message: "Send archived on its own", path: ["archived"] },
   );
-
-export const archiveGeoPersonaSchema = z.object({
-  projectId: projectIdSchema,
-  personaId: personaIdSchema,
-});
-
-export const restoreGeoPersonaSchema = z.object({
-  projectId: projectIdSchema,
-  personaId: personaIdSchema,
-});
 
 export const getGeoPersonaResultsSchema = z.object({
   projectId: projectIdSchema,
@@ -130,7 +131,7 @@ export const getGeoPersonaGenerationSchema = z.object({
   projectId: projectIdSchema,
 });
 
-export const geoPersonaActivityOutputSchema = (apiOutputSchema("getGeoPersonaActivity") as z.ZodObject).extend({
+export const geoPersonaActivityOutputSchema = apiObjectOutputSchema("getGeoPersonaActivity").extend({
   personas: z
     .array(z.object({ id: z.string(), name: z.string() }))
     .describe("Names of the project's personas, to label the personaId of each point"),

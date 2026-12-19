@@ -37,6 +37,7 @@ export function describeApiError(response: Response, data: unknown, describeMess
   const body = apiErrorSchema.safeParse(data).data;
   const fallback = `HTTP ${response.status}: ${response.statusText}`;
   const message = readApiErrorMessage(data) ?? fallback;
+  const gated = response.status === 404 && /^.+ is not available for this workspace(?: yet)?\.?$/.test(message);
   const described = describeMessage(message);
   // Workspace-selection errors are already rewritten into full instructions.
   if (described !== message) {
@@ -45,7 +46,8 @@ export function describeApiError(response: Response, data: unknown, describeMess
 
   const parts = [message];
   if (message !== fallback) {
-    parts[0] = `${message} (HTTP ${response.status}${body?.code ? `, ${body.code}` : ""})`;
+    const status = gated ? "403: feature not enabled for this workspace or plan" : response.status;
+    parts[0] = `${message} (HTTP ${status}${body?.code ? `, ${body.code}` : ""})`;
   } else if (body?.code) {
     parts[0] = `${message} (${body.code})`;
   }
