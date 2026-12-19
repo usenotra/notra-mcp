@@ -27,7 +27,7 @@ export function registerPostCommentTools(server: ToolRegistry, client: NotraClie
     {
       name: "list_commented_posts",
       description:
-        'Find the posts teammates left open comments on, newest first. Use it when the user asks to "fix the comments" or "work in the feedback" without naming a post: pass the preview or post link they gave as link, or leave it out to see every post with open comments (work on the only one, ask which if several). Returns posts (postId, title, openThreads, lastCommentAt, and siteId for a preview link: pass it to preview_post_on_site to rebuild; otherwise find the site with list_sites), hasMore (another page follows), total (posts with open comments across all pages: use it when asked how many) and the organization.',
+        'Find the posts teammates left open comments on, newest first. Use it when the user asks to "fix the comments" or "work in the feedback" without naming a post: pass the preview or post link they gave as link, or leave it out to see every post with open comments (work on the only one, ask which if several). Pass the siteId of a post to preview_post_on_site to rebuild its preview (otherwise find the site with list_sites); total counts posts with open comments across all pages: use it when asked how many.',
       annotations: { title: "List Commented Posts", ...READ },
       inputSchema: shareJsonSchema(listCommentedPostsSchema),
       outputSchema: shareJsonSchema(apiOutputSchema("listCommentedPosts")),
@@ -40,7 +40,7 @@ export function registerPostCommentTools(server: ToolRegistry, client: NotraClie
     {
       name: "list_post_comments",
       description:
-        "Read the comment threads teammates left on a post, in the editor or on its site preview. Each thread quotes the passage it is about and includes its replies; deleted marks a thread whose first comment was removed (act on its replies). To work the feedback in: read the open threads, revise the post with update_post, then reply in every thread you worked on with reply_to_post_comment (one or two sentences: what you changed, or why you left it, including for questions you leave open), resolve the ones your edit handled with resolve_post_comments, and rebuild the preview with preview_post_on_site so the team sees the new version. The team reads your replies on the page, so don't skip them. Returns threads, openThreads and the organization.",
+        "Read the comment threads teammates left on a post, in the editor or on its site preview. Each thread quotes the passage it is about and includes its replies; deleted marks a thread whose first comment was removed (act on its replies). To work the feedback in: read the open threads, revise the post with update_post, then reply in every thread you worked on with reply_to_post_comment (one or two sentences: what you changed, or why you left it, including for questions you leave open), resolve the ones your edit handled with resolve_post_comments, and rebuild the preview with preview_post_on_site so the team sees the new version. The team reads your replies on the page, so don't skip them.",
       annotations: { title: "List Post Comments", ...READ },
       inputSchema: shareJsonSchema(listPostCommentsSchema),
       outputSchema: shareJsonSchema(apiOutputSchema("listPostComments")),
@@ -52,7 +52,7 @@ export function registerPostCommentTools(server: ToolRegistry, client: NotraClie
     {
       name: "reply_to_post_comment",
       description:
-        "Answer an open comment thread, shown under the signed-in user's name. After revising a post for its comments, reply in every thread you worked on: say what you changed, or why you left it (for a question you can't answer, say it's left for the team). Do this before resolving. Needs an OAuth sign-in or account key; organization keys have no person to write as. Returns the reply's id.",
+        "Answer an open comment thread, shown under the signed-in user's name. After revising a post for its comments, reply in every thread you worked on: say what you changed, or why you left it (for a question you can't answer, say it's left for the team). Do this before resolving. Needs an OAuth sign-in or account key; organization keys have no person to write as.",
       annotations: {
         title: "Reply to Post Comment",
         readOnlyHint: false,
@@ -70,7 +70,7 @@ export function registerPostCommentTools(server: ToolRegistry, client: NotraClie
     {
       name: "resolve_post_comments",
       description:
-        "Mark comment threads done after your edit addressed them and you replied in them. Pass only threads your change actually handled; leave questions and anything you didn't change open. Returns resolved and skipped thread IDs (skipped: already resolved, replies, or not on this post).",
+        "Mark comment threads done after your edit addressed them and you replied in them. Pass only threads your change actually handled; leave questions and anything you didn't change open. skipped threads were already resolved, replies, or not on this post.",
       annotations: {
         title: "Resolve Post Comments",
         readOnlyHint: false,

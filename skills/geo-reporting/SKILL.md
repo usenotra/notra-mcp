@@ -11,7 +11,7 @@ Which tools answer common GEO questions. Start every project with `list_projects
 
 1. `get_geo_snapshot`: one-call diagnosis with recommended next actions (each names the tool and arguments to call).
 2. `list_geo_whats_next`: everything waiting on a person, ranked.
-3. `list_geo_shelf_next`: the Shelf Space pages (pages AI answers cite) worth working on next, each with its next step, why and first action.
+3. `list_geo_shelf` with `view: "next"`: the Shelf Space pages (pages AI answers cite) worth working on next, each with its next step, why and first action.
 
 ## How visible are we in AI answers?
 
@@ -46,10 +46,10 @@ Which tools answer common GEO questions. Start every project with `list_projects
 
 Needs `shoppingTracking` on (`get_geo_settings`). Read `triggerRate` first: it says how often ChatGPT showed products at all.
 
-- Our brand against others: `get_geo_shopping_brands`.
-- Which products appear and who sells them: `get_geo_shopping_products`.
-- Retailer share: `get_geo_shopping_merchants`.
-- Wrong prices or out-of-stock cards: `get_geo_shopping_issues`.
+- Our brand against others: `get_geo_shopping` with `view: "brands"`.
+- Which products appear and who sells them: `get_geo_shopping` with `view: "products"`.
+- Retailer share: `get_geo_shopping` with `view: "merchants"`.
+- Wrong prices or out-of-stock cards: `get_geo_shopping` with `view: "issues"`.
 
 ## What should we write next, and did it work?
 

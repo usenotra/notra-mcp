@@ -75,7 +75,7 @@ export function registerGeoSearchEngineTools(server: ToolRegistry, client: Notra
     {
       name: "get_geo_search_console_sitemaps",
       description:
-        "List the sitemaps submitted to Google Search Console for the project's property, read live from Google. Returns siteUrl, unavailable (why nothing could be read, such as no connection, else null), health (status, summary, totals of sitemaps with errors, warnings, pending or stale, and per sitemap its path, type, last submitted and downloaded times, error and warning counts and issues) and the organization. This tool only reads; submit or remove sitemaps in Google Search Console.",
+        "List the sitemaps submitted to Google Search Console for the project's property, read live from Google. unavailable says why nothing could be read, else null. This tool only reads; submit or remove sitemaps in Google Search Console.",
       annotations: { title: "Get Search Console Sitemaps", ...LIVE },
       inputSchema: shareJsonSchema(geoProjectOnlySchema),
       outputSchema: shareJsonSchema(apiOutputSchema("getGeoSearchConsoleSitemaps")),
@@ -86,7 +86,7 @@ export function registerGeoSearchEngineTools(server: ToolRegistry, client: Notra
     {
       name: "list_geo_search_console_sites",
       description:
-        "List every Search Console property the connected Google account can read, not just the one the project uses. Only use when the user asks which properties are available. Returns unavailable (why nothing could be read, else null), selectedSiteUrl, sites (siteUrl, permissionLevel, selected) and the organization. Change the project's property in the Notra dashboard.",
+        "List every Search Console property the connected Google account can read, not just the one the project uses. Only use when the user asks which properties are available. unavailable says why nothing could be read, else null. Change the project's property in the Notra dashboard.",
       annotations: { title: "List Search Console Properties", ...LIVE },
       inputSchema: shareJsonSchema(geoProjectOnlySchema),
       outputSchema: shareJsonSchema(apiOutputSchema("listGeoSearchConsoleSites")),
@@ -98,7 +98,7 @@ export function registerGeoSearchEngineTools(server: ToolRegistry, client: Notra
     {
       name: "get_geo_search_console",
       description:
-        "Get a project's Google Search Console data. Returns connected (false without a selected property), unavailable (why data is missing, else null), status (active, reauth_required or null), siteUrl as the Search Console property, lastSyncedAt, lastError, dataEnabled and queries from the last daily sync, ranked by opportunity: per query clicks, impressions, average position, the page Google showed most with its pagePosition and pageImpressions, and aiImpressions and aiClicks from AI Overviews and AI Mode where Google reported them. Pass minPosition and maxPosition to only get queries in that range of average positions, for example 5 and 20 for queries close to page one that are worth improving. dataEnabled false means the project turned Google Search data off, so nothing syncs and queries is empty. Use get_geo_search_console_ai_performance for AI Overview totals. Connect, change the property and turn the data on or off in the Notra dashboard.",
+        "Get a project's Google Search Console data. connected is false without a selected property; unavailable says why data is missing. queries come from the last daily sync, ranked by opportunity; aiImpressions and aiClicks are from AI Overviews and AI Mode where Google reported them. Pass minPosition and maxPosition to only get queries in that range of average positions, for example 5 and 20 for queries close to page one that are worth improving. dataEnabled false means the project turned Google Search data off, so nothing syncs and queries is empty. Use get_geo_search_console_ai_performance for AI Overview totals. Connect, change the property and turn the data on or off in the Notra dashboard.",
       annotations: { title: "Get Google Search Console Data", ...READ_ONLY },
       inputSchema: shareJsonSchema(getGeoSearchConsoleSchema),
       outputSchema: shareJsonSchema(searchConsoleOutput),
@@ -124,7 +124,7 @@ export function registerGeoSearchEngineTools(server: ToolRegistry, client: Notra
     {
       name: "get_geo_search_console_ai_performance",
       description:
-        "Get a project's Google AI Overviews and AI Mode performance, live from Google Search Console for the last 28 days. Returns performance with startDate, endDate, generativeAi (clicks, impressions and ctr from 0 to 1 in AI answers), overall (the same totals for all web search, to compare the AI share against), pages and queries that appeared in AI answers with their clicks, impressions and ctr. When performance is null, unavailable names the reason: not_connected, no_property, reauth_required or data_disabled. queries is null when Google returns no queries for this scope. Google reports this data from May 18, 2026. Rate limited per workspace because each call queries Google.",
+        "Get a project's Google AI Overviews and AI Mode performance, live from Google Search Console for the last 28 days. ctr is 0 to 1; overall covers all web search, to compare the AI share against. When performance is null, unavailable names the reason: not_connected, no_property, reauth_required or data_disabled. queries is null when Google returns no queries for this scope. Google reports this data from May 18, 2026. Rate limited per workspace because each call queries Google.",
       annotations: { title: "Get Google AI Overview Performance", ...READ_ONLY, openWorldHint: true },
       inputSchema: shareJsonSchema(geoProjectOnlySchema),
       outputSchema: shareJsonSchema(aiPerformanceOutput),
@@ -142,7 +142,7 @@ export function registerGeoSearchEngineTools(server: ToolRegistry, client: Notra
     {
       name: "get_geo_bing_webmaster",
       description:
-        "Get a project's Bing Webmaster Tools data. Returns connected, status (active, reauth_required or null), siteUrl, lastSyncedAt, lastError and queries from the last weekly sync, ranked by opportunity: per query clicks, impressions and average position over the last four weeks. Bing does not report AI answer data. Connect and change the site in the Notra dashboard.",
+        "Get a project's Bing Webmaster Tools data. queries come from the last weekly sync, ranked by opportunity, over the last four weeks. Bing does not report AI answer data. Connect and change the site in the Notra dashboard.",
       annotations: { title: "Get Bing Webmaster Tools Data", ...READ_ONLY },
       inputSchema: shareJsonSchema(geoProjectOnlySchema),
       outputSchema: shareJsonSchema(apiOutputSchema("getGeoBingWebmaster")),

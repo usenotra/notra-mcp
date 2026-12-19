@@ -54,6 +54,73 @@ test("initialize describes only tools in this connection, even on concurrent req
   assert.equal((await rpc("initialize", init, "?toolsets=typo")).error.code, -32602);
 });
 
+test("admin tools are opt-in and an admin tool call without it names the toolset", async (t) => {
+  t.mock.method(globalThis, "fetch", async () => Response.json({}));
+  const names = async (search) => new Set((await rpc("tools/list", {}, search)).result.tools.map((tool) => tool.name));
+  const [defaults, admin, content] = await Promise.all([
+    names(""),
+    names("?toolsets=content,admin"),
+    names("?toolsets=content"),
+  ]);
+  for (const name of ["delete_project", "deploy_site", "create_schedule", "update_feedback"]) {
+    assert.ok(!defaults.has(name), name);
+  }
+  assert.ok(admin.has("deploy_site") && admin.has("create_schedule") && admin.has("list_posts"));
+  assert.ok(!content.has("deploy_site"));
+  const hidden = await call("delete_project", { projectId: "p" });
+  assert.equal(hidden.isError, true);
+  assert.match(hidden.content[0].text, /not found.*toolsets=.*admin.*NOTRA_MCP_TOOLSETS/);
+  const init = { protocolVersion: "2025-06-18", clientInfo: { name: "test", version: "1" }, capabilities: {} };
+  assert.match((await rpc("initialize", init)).result.instructions, /admin toolset/);
+  assert.doesNotMatch((await rpc("initialize", init, "?toolsets=geo,admin")).result.instructions, /opt-in admin/);
+});
+
+test("the 1.6 GEO tool names stay callable, unlisted, and reach the same endpoints", async (t) => {
+  const fetch = t.mock.method(globalThis, "fetch", async () => Response.json({ error: "Not found" }, { status: 404 }));
+  const listed = new Set((await rpc("tools/list")).result.tools.map((tool) => tool.name));
+  for (const [name, args, method, path, body] of [
+    ["archive_geo_persona", { projectId: "p", personaId: "x" }, "DELETE", "/geo/personas/x"],
+    ["restore_geo_persona", { projectId: "p", personaId: "x" }, "POST", "/geo/personas/x/restore"],
+    ["accept_geo_name_collision", { projectId: "p", collisionId: "c" }, "POST", "/geo/name-collisions/c/accept"],
+    ["dismiss_geo_name_collision", { projectId: "p", collisionId: "c" }, "POST", "/geo/name-collisions/c/dismiss"],
+    [
+      "accept_geo_prompt_suggestion",
+      { projectId: "p", suggestionId: "s" },
+      "POST",
+      "/geo/prompts/suggestions/s/accept",
+    ],
+    [
+      "dismiss_geo_prompt_suggestion",
+      { projectId: "p", suggestionId: "s" },
+      "POST",
+      "/geo/prompts/suggestions/s/dismiss",
+    ],
+    [
+      "report_geo_content_agent_failure",
+      { projectId: "p", briefId: "b", reason: "Build failed" },
+      "POST",
+      "/geo/claims/failure",
+      { briefId: "b", reason: "Build failed" },
+    ],
+    ["list_geo_shelf_next", { projectId: "p" }, "GET", "/geo/shelf/next?limit=5"],
+    [
+      "get_geo_web_analytics_utm",
+      { projectId: "p", dimension: "source" },
+      "GET",
+      "/geo/traffic/web/utm?dimension=source",
+    ],
+  ]) {
+    assert.ok(!listed.has(name), name);
+    const result = await call(name, args);
+    assert.match(result.content[0].text, /HTTP 404/, name);
+    const [url, init] = fetch.mock.calls.at(-1).arguments;
+    assert.equal(`${init.method} ${url}`, `${method} ${base}/v1/projects/p${path}`, name);
+    if (body) assert.deepEqual(JSON.parse(init.body), body, name);
+  }
+  const invalid = await call("archive_geo_persona", { projectId: "p", personaId: "x", name: "New" });
+  assert.match(invalid.content[0].text, /archived.*on its own/);
+});
+
 test("tool discovery names confirmations, author lookup and the Search Console handoff", async (t) => {
   t.mock.method(globalThis, "fetch", async (url) => {
     assert.equal(url, `${base}/v1/me/workspaces`);
@@ -63,7 +130,7 @@ test("tool discovery names confirmations, author lookup and the Search Console h
     result: { tools },
   } = await rpc("tools/list");
   const byName = (name) => tools.find((tool) => tool.name === name);
-  for (const tool of tools.filter((t) => t.name.startsWith("delete_") || t.name === "dismiss_geo_prompt_suggestion")) {
+  for (const tool of tools.filter((t) => t.name.startsWith("delete_") || t.name === "resolve_geo_prompt_suggestion")) {
     assert.equal(tool.annotations.destructiveHint, true, tool.name);
     assert.match(tool.description, /confirm/i, tool.name);
   }
@@ -120,7 +187,7 @@ test("bodyless scans and workflow runs don't announce malformed JSON, including 
   for (const [name, args] of [
     ["create_geo_scan", { projectId: "p" }],
     ["rescan_geo_prompt", { projectId: "p", promptId: "q" }],
-    ["run_autopilot_workflow", { workflowId: "w" }],
+    ["act_on_autopilot_workflow", { workflowId: "w", action: "run" }],
     ["create_post", { title: "Café", contentType: "blog_post" }],
     ["generate_post", { contentType: "changelog" }],
     ["run_autopilot", { kind: "links" }],

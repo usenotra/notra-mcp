@@ -40,6 +40,39 @@ export function withWriteReceipt(schema: StandardSchemaWithJSON): StandardSchema
   };
 }
 
+/** Output of a tool whose result has one of several shapes, such as one per action. */
+export function anyOfOutputSchema(...schemas: StandardSchemaWithJSON[]): StandardSchemaWithJSON {
+  const convert =
+    (io: "input" | "output") =>
+    (options: JsonSchemaOptions): Record<string, unknown> => {
+      const branches = [
+        ...new Map(
+          schemas.map((schema) => {
+            const json = schema["~standard"].jsonSchema[io](options);
+            return [JSON.stringify(json), json] as const;
+          }),
+        ).values(),
+      ];
+      return branches.length === 1 ? branches[0] : { type: "object", anyOf: branches };
+    };
+  return shareJsonSchema({
+    "~standard": {
+      version: 1,
+      vendor: "notra",
+      validate: async (data: unknown) => {
+        let failure: Awaited<ReturnType<StandardSchemaWithJSON["~standard"]["validate"]>> | undefined;
+        for (const schema of schemas) {
+          const result = await schema["~standard"].validate(data);
+          if (!result.issues) return result;
+          failure ??= result;
+        }
+        return failure!;
+      },
+      jsonSchema: { input: convert("input"), output: convert("output") },
+    },
+  } as StandardSchemaWithJSON);
+}
+
 export function compactOutputSchema(schema: Record<string, unknown>) {
   const cached = compactSchemas.get(schema);
   if (cached) return cached;

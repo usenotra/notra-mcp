@@ -48,7 +48,7 @@ export function registerGeoKeywordTools(server: ToolRegistry, client: NotraClien
     {
       name: "refresh_geo_keywords",
       description:
-        "Rebuild a project's keyword clusters from the latest Search Console, Bing and AI search data with a model call, pairing each with a tracked prompt. Takes up to a minute and changes cluster IDs. Limited to 5 per workspace every 10 minutes, so list_geo_keywords first and refresh only when refreshedAt is old or the sources changed. Returns the new clusters.",
+        "Rebuild a project's keyword clusters from the latest Search Console, Bing and AI search data with a model call, pairing each with a tracked prompt. Takes up to a minute and changes cluster IDs. Limited to 5 per workspace every 10 minutes, so list_geo_keywords first and refresh only when refreshedAt is old or the sources changed.",
       annotations: {
         title: "Refresh GEO Keywords",
         readOnlyHint: false,
@@ -66,7 +66,7 @@ export function registerGeoKeywordTools(server: ToolRegistry, client: NotraClien
     {
       name: "queue_geo_keyword_autopilot",
       description:
-        "Queue a keyword cluster's next step in Autopilot as an idea, like the Keywords page: a fix for the page its searches land on (nextAction fix_page) or a new page (write_page). Nothing is written or charged until someone writes the idea. Needs a workspace owner or admin and the Autopilot plan. Fails for clusters whose nextAction is track_prompt or covered, or when Autopilot already has the idea. Returns findingId; follow it with the Autopilot tools.",
+        "Queue a keyword cluster's next step in Autopilot as an idea, like the Keywords page: a fix for the page its searches land on (nextAction fix_page) or a new page (write_page). Nothing is written or charged until someone writes the idea. Needs a workspace owner or admin and the Autopilot plan. Fails for clusters whose nextAction is track_prompt or covered, or when Autopilot already has the idea. Follow findingId with the Autopilot tools.",
       annotations: {
         title: "Queue GEO Keyword in Autopilot",
         readOnlyHint: false,

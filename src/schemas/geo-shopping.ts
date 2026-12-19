@@ -5,6 +5,11 @@ import { geoResourceIdSchema, geoWindowShape, projectIdSchema } from "./geo-fiel
 
 export const getGeoShoppingSchema = z.object({
   projectId: projectIdSchema,
+  view: z
+    .enum(["products", "brands", "merchants", "issues"])
+    .describe(
+      "products: the products shown, most often first. brands: product brands ranked, the project's own marked. merchants: merchants by share of all cards. issues: cards whose merchant page disagrees on price or stock.",
+    ),
   ...geoWindowShape,
   scanId: geoResourceIdSchema
     .optional()
@@ -23,6 +28,8 @@ const geoShoppingTriggerRateSchema = z
     "runsWithProducts / runs, from 0 to 1: how often a sampled ChatGPT answer showed any product at all. Null when no answers were sampled. A low rate means the prompts rarely lead ChatGPT to shop, so every visibility rate in this report is low too.",
   );
 
-export function geoShoppingOutputSchema(operationId: ApiOperationId) {
-  return apiObjectOutputSchema(operationId).extend({ triggerRate: geoShoppingTriggerRateSchema });
-}
+export const geoShoppingOutputSchema = (
+  ["getGeoShoppingProducts", "getGeoShoppingBrands", "getGeoShoppingMerchants", "getGeoShoppingIssues"] as const
+).map((operationId: ApiOperationId) =>
+  apiObjectOutputSchema(operationId).extend({ triggerRate: geoShoppingTriggerRateSchema }),
+);

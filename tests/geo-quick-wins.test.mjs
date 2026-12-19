@@ -197,32 +197,30 @@ test("invalid Search Console filters and credentials are refused before dispatch
   assert.equal(requests.length, count);
 });
 
-test("shopping tools are read-only GEO tools that pass filters through and add the trigger rate", async () => {
+test("get_geo_shopping is a read-only GEO tool that passes filters through and adds the trigger rate", async () => {
   const { result } = await rpc("tools/list");
-  const names = [
-    "get_geo_shopping_products",
-    "get_geo_shopping_brands",
-    "get_geo_shopping_merchants",
-    "get_geo_shopping_issues",
-  ];
-  for (const name of names) {
-    const tool = result.tools.find((candidate) => candidate.name === name);
-    assert.ok(tool, name);
-    assert.equal(tool.annotations.readOnlyHint, true, name);
-    assert.ok(tool.outputSchema.required.includes("triggerRate"), name);
-    assert.deepEqual(Object.keys(tool.inputSchema.properties).sort(), [
-      "days",
-      "from",
-      "project_id",
-      "prompt_id",
-      "scan_id",
-      "to",
-    ]);
-    assert.match(tool.description, /notra:\/\/geo\/glossary/);
+  const tool = result.tools.find((candidate) => candidate.name === "get_geo_shopping");
+  assert.ok(tool);
+  assert.equal(tool.annotations.readOnlyHint, true);
+  assert.equal(tool.outputSchema.anyOf.length, 4);
+  for (const branch of tool.outputSchema.anyOf) assert.ok(branch.required.includes("triggerRate"));
+  assert.deepEqual(Object.keys(tool.inputSchema.properties).sort(), [
+    "days",
+    "from",
+    "project_id",
+    "prompt_id",
+    "scan_id",
+    "to",
+    "view",
+  ]);
+  assert.match(tool.description, /notra:\/\/geo\/glossary/);
+  for (const old of ["products", "brands", "merchants", "issues"]) {
+    assert.ok(!result.tools.some((candidate) => candidate.name === `get_geo_shopping_${old}`));
   }
 
-  const brandsResult = await callTool("get_geo_shopping_brands", {
+  const brandsResult = await callTool("get_geo_shopping", {
     projectId: "project-1",
+    view: "brands",
     days: 7,
     scanId: "scan-1",
     promptId: "prompt-1",
@@ -231,10 +229,12 @@ test("shopping tools are read-only GEO tools that pass filters through and add t
   assert.equal(brandsResult.triggerRate, 0.25);
   assert.deepEqual(brandsResult.brands, brands);
 
-  assert.equal((await callTool("get_geo_shopping_merchants", { projectId: "project-1" })).triggerRate, null);
-  const issues = await callTool("get_geo_shopping_issues", { projectId: "project-1" });
+  assert.equal((await callTool("get_geo_shopping", { projectId: "project-1", view: "merchants" })).triggerRate, null);
+  const issues = await callTool("get_geo_shopping", { projectId: "project-1", view: "issues" });
   assert.equal(issues.checkedOffers, 5);
   assert.deepEqual(issues.issues, [issue]);
+  assert.equal((await callTool("get_geo_shopping", { projectId: "project-1", view: "products" })).runs, 12);
+  // The 1.6 names stay callable until 1.8.
   assert.equal((await callTool("get_geo_shopping_products", { projectId: "project-1" })).runs, 12);
 });
 
@@ -356,6 +356,7 @@ test("the server card carries the instructions and a capability summary", async 
     "geo",
     "autopilot",
     "settings",
+    "admin",
     "resources",
   ]);
   assert.match(SERVER_INSTRUCTIONS, /notra:\/\/geo\/glossary/);

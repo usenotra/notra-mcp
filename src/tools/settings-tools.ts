@@ -49,7 +49,7 @@ export function registerSettingsDirectory(server: ToolRegistry, client: NotraCli
     {
       name: "list_settings",
       description:
-        "Find workspace settings, related tools enabled on this connection and dashboard links. This is a directory, not an access grant: roles, scopes and plan still apply. For actions without a tool, give the user the link; never ask for credentials. If selectionRequired, ask which workspace to use first.",
+        "Find workspace settings, related tools enabled on this connection and dashboard links. This is a directory, not an access grant: roles, scopes and plan still apply. For actions without a tool, give the user the link; never ask for credentials. Setup and delete tools in the admin toolset are listed only when it is on: to use one, reconnect with ?toolsets=…,admin. If selectionRequired, ask which workspace to use first.",
       annotations: { title: "List Settings", ...readOnly },
       inputSchema: emptyInput,
       outputSchema: shareJsonSchema(settingsDirectory),
@@ -79,7 +79,7 @@ export function registerNotificationTools(server: ToolRegistry, client: NotraCli
     {
       name: "get_notification_settings",
       description:
-        "Read the selected workspace's scheduled content, GEO and Autopilot email toggles. Excludes personal marketing consent. Requires notifications.read. Returns all six toggles, true when that email is on.",
+        "Read the selected workspace's scheduled content, GEO and Autopilot email toggles. Excludes personal marketing consent. Requires notifications.read. A toggle is true when that email is on.",
       annotations: { title: "Get Notification Settings", ...readOnly },
       inputSchema: emptyInput,
       outputSchema: shareJsonSchema(apiOutputSchema("getNotificationSettings")),
@@ -90,7 +90,7 @@ export function registerNotificationTools(server: ToolRegistry, client: NotraCli
     {
       name: "update_notification_settings",
       description:
-        "Change only the specified workspace-wide email toggles. Confirm the workspace and exact changes first, especially before silencing failure or usage alerts. Requires notifications.write and the owner's OAuth connection or account key. The expected ID checks the selected workspace; it cannot switch workspaces. Returns all six toggles as saved after the update, true when that email is on.",
+        "Change only the specified workspace-wide email toggles. Confirm the workspace and exact changes first, especially before silencing failure or usage alerts. Requires notifications.write and the owner's OAuth connection or account key. The expected ID checks the selected workspace; it cannot switch workspaces.",
       annotations: {
         title: "Update Notification Settings",
         readOnlyHint: false,

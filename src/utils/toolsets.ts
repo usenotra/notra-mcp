@@ -1,9 +1,10 @@
-import { TOOLSET_VALUES } from "../constants/toolset.js";
+import { OPT_IN_TOOLSETS, TOOLSET_VALUES } from "../constants/toolset.js";
 import type { Toolset } from "../types/toolset.js";
 
 /**
  * Parses a comma-separated toolset list such as `content,geo`. Empty input
- * enables every toolset; unknown names throw so typos don't silently hide tools.
+ * enables every toolset except the opt-in ones (`admin`); unknown names throw
+ * so typos don't silently hide tools.
  */
 export function parseToolsets(value: string | undefined): ReadonlySet<Toolset> {
   const names = (value ?? "")
@@ -11,7 +12,7 @@ export function parseToolsets(value: string | undefined): ReadonlySet<Toolset> {
     .map((name) => name.trim().toLowerCase())
     .filter(Boolean);
   if (names.length === 0) {
-    return new Set(TOOLSET_VALUES);
+    return new Set(TOOLSET_VALUES.filter((name) => !OPT_IN_TOOLSETS.has(name)));
   }
 
   const unknown = names.filter((name) => !(TOOLSET_VALUES as readonly string[]).includes(name));

@@ -48,8 +48,9 @@ export const listGeoPromptSuggestionsSchema = z.object({
   ...listPageInput,
 });
 
-export const geoPromptSuggestionSchema = z.object({
+export const resolveGeoPromptSuggestionSchema = z.object({
   projectId: projectIdSchema,
+  action: z.enum(["accept", "dismiss"]),
   suggestionId: geoResourceIdSchema.describe("The suggestion ID from list_geo_prompt_suggestions"),
 });
 

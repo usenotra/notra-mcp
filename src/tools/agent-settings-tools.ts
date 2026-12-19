@@ -37,7 +37,7 @@ export function registerSiteSettingsTools(server: ToolRegistry, client: NotraCli
   server.tool(
     {
       name: "update_site_settings",
-      description: `Change only the given settings of a Notra Site: name, repository, production branch, root directory, previews, preview comments and visibility, branding, analytics, headless mode (headlessEnabled, hostedSiteEnabled, frontendOrigin). Read current values with get_site first and confirm the change with the user: a new repository or branch rebuilds the Site, and turning off hosted pages sends visitors to frontendOrigin, so hostedSiteEnabled false or a frontendOrigin needs confirm true after the user agreed. Preview passwords, domains and content keys stay in the dashboard. Only workspace owners and admins can change settings, through OAuth or an account API key. Returns the saved Site and rebuilding, true when a build started. Requires sites.write.`,
+      description: `Change only the given settings of a Notra Site: name, repository, production branch, root directory, previews, preview comments and visibility, branding, analytics, headless mode (headlessEnabled, hostedSiteEnabled, frontendOrigin). Read current values with get_site first and confirm the change with the user: a new repository or branch rebuilds the Site, and turning off hosted pages sends visitors to frontendOrigin, so hostedSiteEnabled false or a frontendOrigin needs confirm true after the user agreed. Preview passwords, domains and content keys stay in the dashboard. Only workspace owners and admins can change settings, through OAuth or an account API key. rebuilding is true when a build started. Requires sites.write.`,
       annotations: { title: "Update Site Settings", ...REMOVE, openWorldHint: true },
       inputSchema: shareJsonSchema(updateSiteSettingsSchema),
       outputSchema: shareJsonSchema(apiOutputSchema("updateSiteSettings")),
@@ -196,7 +196,7 @@ export function registerGeoBrandTools(server: ToolRegistry, client: NotraClient)
     {
       name: "set_geo_competitor_ignored",
       description:
-        "Hide a brand from competitor suggestions (ignored true) or show it again (false). Tracked competitors are not affected; stop tracking one with delete_geo_competitor. Returns every hidden brand. Requires competitors.write.",
+        "Hide a brand from competitor suggestions (ignored true) or show it again (false). Tracked competitors are not affected; stop tracking one with delete_geo_competitor. Requires competitors.write.",
       annotations: { title: "Ignore GEO Competitor", ...WRITE },
       inputSchema: shareJsonSchema(setGeoCompetitorIgnoredSchema),
       outputSchema: shareJsonSchema(apiOutputSchema("setGeoCompetitorIgnored")),
