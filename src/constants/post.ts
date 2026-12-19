@@ -24,7 +24,7 @@ export const POST_SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 /** The API gives opening a post's pull request up to 150 seconds. */
 export const POST_PULL_REQUEST_TIMEOUT_MS = 160_000;
 
-/** Images are optimized like dashboard editor uploads, so the API accepts the same 20 MB. */
+/** The API's limit for an image URL, both the upload_image source and a cover image. */
 export const POST_IMAGE_URL_MAX_LENGTH = 2048;
 /**
  * Base64 must fit in one MCP request (MCP_JSON_BODY_LIMIT_BYTES, 4 MiB), so the

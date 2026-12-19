@@ -189,7 +189,7 @@ export function registerPostTools(server: ToolRegistry, client: NotraClient) {
         title: "Set Post Cover",
         readOnlyHint: false,
         openWorldHint: true,
-        destructiveHint: false,
+        destructiveHint: true,
         idempotentHint: true,
       },
       inputSchema: shareJsonSchema(setPostCoverSchema),

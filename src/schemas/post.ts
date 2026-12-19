@@ -496,7 +496,7 @@ const coverImageUrlSchema = z
   .string()
   .trim()
   .min(1)
-  .max(2048)
+  .max(POST_IMAGE_URL_MAX_LENGTH)
   .refine((value) => value.startsWith("/api/uploads/") || isHttpsUrl(value), {
     error: "Use an https URL, such as one upload_image returned",
   });
