@@ -4,7 +4,20 @@ export const MCP_EVENTS_EXTENSION = "io.modelcontextprotocol/events";
 /** The first protocol version whose clients must send `Mcp-Name` (SEP-2243). */
 export const MCP_ROUTING_HEADERS_PROTOCOL_VERSION = "2026-07-28";
 
-export const MCP_EVENTS_METHODS = ["events/list", "events/subscribe", "events/unsubscribe"] as const;
+export const MCP_EVENTS_METHODS = ["events/list", "events/poll", "events/subscribe", "events/unsubscribe"] as const;
+
+/** `nextPollMs` when nothing more is waiting. */
+export const MCP_EVENTS_POLL_INTERVAL_MS = 30_000;
+
+/** Events per poll without `maxEvents`, and the most one poll returns (the event log's page size). */
+export const MCP_EVENTS_POLL_DEFAULT_EVENTS = 50;
+export const MCP_EVENTS_POLL_MAX_EVENTS = 100;
+
+/**
+ * A `since` no event has reached: the event log then returns no events and a
+ * cursor at its head, which is what a poll with `cursor: null` ("from now") needs.
+ */
+export const MCP_EVENTS_LOG_HEAD_SINCE = "9999-12-31T00:00:00Z";
 
 /** JSON-RPC codes from the extension's error table. */
 export const MCP_EVENTS_ERROR_CODES = {

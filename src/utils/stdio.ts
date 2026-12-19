@@ -34,7 +34,9 @@ function protocolHeaders(message: JsonRpcMessage, negotiated?: string): Record<s
   const name =
     method === "resources/read"
       ? params?.uri
-      : method === "tools/call" || method === "prompts/get" || (method.startsWith("events/") && method !== "events/list")
+      : method === "tools/call" ||
+          method === "prompts/get" ||
+          (method.startsWith("events/") && method !== "events/list")
         ? params?.name
         : ["tasks/get", "tasks/update", "tasks/cancel"].includes(method)
           ? params?.taskId

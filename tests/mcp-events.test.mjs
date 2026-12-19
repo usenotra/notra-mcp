@@ -139,6 +139,102 @@ test("events/unsubscribe forwards only the key and returns an empty result", asy
   });
 });
 
+const loggedEvent = {
+  id: "whev_1",
+  type: "autopilot.run.finished",
+  apiVersion: "2026-10-06",
+  createdAt: "2026-12-19T20:00:00.000Z",
+  organizationId: "org_1",
+  data: { runId: "run_1", workflowId: null, status: "completed" },
+};
+
+test("events/poll from null starts at the event log's head and returns no events", async () => {
+  reply = () => [200, { events: [loggedEvent], nextCursor: "head", hasMore: true }];
+  const { message } = await post(
+    "events/poll",
+    { name: "autopilot.run.finished", arguments: {}, cursor: null },
+    { "Mcp-Name": "autopilot.run.finished" },
+  );
+  assert.deepEqual(message.result, {
+    resultType: "complete",
+    events: [],
+    cursor: "head",
+    truncated: false,
+    hasMore: false,
+    nextPollMs: 30_000,
+  });
+  const query = new URL(requests[0].url, "http://x").searchParams;
+  assert.equal(new URL(requests[0].url, "http://x").pathname, "/v1/events");
+  assert.equal(query.get("types"), "autopilot.run.finished");
+  assert.equal(query.get("cursor"), null);
+  assert.ok(Date.parse(query.get("since")) > Date.now());
+});
+
+test("events/poll with a cursor returns the logged events as occurrences", async () => {
+  reply = () => [200, { events: [loggedEvent], nextCursor: "next", hasMore: true }];
+  const { message } = await post("events/poll", {
+    name: "autopilot.run.finished",
+    cursor: "prev",
+    maxEvents: 500,
+    maxAgeMs: 60_000,
+  });
+  assert.deepEqual(message.result, {
+    resultType: "complete",
+    events: [
+      {
+        eventId: "whev_1",
+        name: "autopilot.run.finished",
+        timestamp: "2026-12-19T20:00:00.000Z",
+        data: loggedEvent.data,
+      },
+    ],
+    cursor: "next",
+    truncated: false,
+    hasMore: true,
+    nextPollMs: 30_000,
+  });
+  const query = new URL(requests[0].url, "http://x").searchParams;
+  assert.equal(query.get("cursor"), "prev");
+  assert.equal(query.get("limit"), "100");
+  const since = Date.parse(query.get("since"));
+  assert.ok(since <= Date.now() - 59_000 && since > Date.now() - 70_000);
+});
+
+test("events/poll answers an unreadable cursor from now, marked truncated", async () => {
+  reply = (req) =>
+    req.url.includes("cursor=")
+      ? [400, { error: "Invalid cursor" }]
+      : [200, { events: [], nextCursor: "head", hasMore: false }];
+  const { message } = await post("events/poll", { name: "post.created", cursor: "garbage" });
+  assert.equal(message.result.truncated, true);
+  assert.equal(message.result.cursor, "head");
+  assert.deepEqual(message.result.events, []);
+  assert.equal(requests.length, 2);
+});
+
+test("events/poll refuses unknown events and arguments before calling the API", async () => {
+  const unknown = await post("events/poll", { name: "made.up", cursor: null });
+  assert.equal(unknown.message.error.code, -32023);
+  assert.deepEqual(unknown.message.error.data, { kind: "event" });
+  const args = await post("events/poll", { name: "post.created", arguments: { a: 1 } });
+  assert.equal(args.message.error.code, -32602);
+  const max = await post("events/poll", { name: "post.created", maxEvents: 0 });
+  assert.equal(max.message.error.code, -32602);
+  const missing = await post(
+    "events/poll",
+    { name: "post.created" },
+    { "MCP-Protocol-Version": "2026-07-28", "Mcp-Method": "events/poll" },
+  );
+  assert.equal(missing.message.error.code, -32020);
+  assert.equal(requests.length, 0);
+});
+
+test("events/poll maps a missing events.read scope to Forbidden", async () => {
+  reply = () => [403, { error: "Insufficient permissions" }];
+  const { message } = await post("events/poll", { name: "post.created", cursor: "x" });
+  assert.equal(message.error.code, -32024);
+});
+
 test("API errors map to the extension's JSON-RPC codes", async () => {
   const cases = [
     [
@@ -258,6 +354,9 @@ test("stdio serves 2026-07-28 clients that skip initialize and name the version 
     const subscribed = await call(2, "events/subscribe", subscribeParams);
     assert.equal(subscribed.result.id, subscription.id);
     assert.equal(requests.at(-1).url, "/v1/events/subscriptions");
+    reply = () => [200, { events: [], nextCursor: "head", hasMore: false }];
+    const polled = await call(3, "events/poll", { name: "autopilot.run.finished", cursor: null });
+    assert.equal(polled.result.cursor, "head");
   } finally {
     child.kill();
   }

@@ -2,12 +2,22 @@ import type { Context, Next } from "hono";
 import {
   MCP_EVENTS_ERROR_CODES,
   MCP_EVENTS_EXTENSION,
+  MCP_EVENTS_LOG_HEAD_SINCE,
   MCP_EVENTS_METHODS,
+  MCP_EVENTS_POLL_DEFAULT_EVENTS,
+  MCP_EVENTS_POLL_INTERVAL_MS,
+  MCP_EVENTS_POLL_MAX_EVENTS,
   MCP_ROUTING_HEADERS_PROTOCOL_VERSION,
 } from "../constants/mcp-events.js";
+import { WEBHOOK_EVENT_VALUES } from "../constants/webhook.js";
 import { NotraClient } from "../notra-client.js";
 import type { AuthContext } from "../types/auth.js";
-import type { McpEventsErrorCode, SubscribeEventsRequest, UnsubscribeEventsRequest } from "../types/mcp-events.js";
+import type {
+  McpEventsErrorCode,
+  PollEventsRequest,
+  SubscribeEventsRequest,
+  UnsubscribeEventsRequest,
+} from "../types/mcp-events.js";
 import { NotraApiError } from "./api-error.js";
 import { authenticateBearerToken, parseBearerToken } from "./auth.js";
 import { InvalidWorkspaceSelectionError, selectRequestOrganization } from "./organization.js";
@@ -162,12 +172,82 @@ function toFailure(error: unknown): McpEventsFailure {
   return new McpEventsFailure("internal_error", error.message);
 }
 
+function isEventName(name: string): name is (typeof WEBHOOK_EVENT_VALUES)[number] {
+  return (WEBHOOK_EVENT_VALUES as readonly string[]).includes(name);
+}
+
+function isInvalidCursor(error: unknown) {
+  return (
+    error instanceof NotraApiError &&
+    error.status === 400 &&
+    isObject(error.body) &&
+    error.body.error === "Invalid cursor"
+  );
+}
+
+/**
+ * `events/poll` over the workspace event log (`GET /v1/events`), which keeps
+ * every event for 30 days, so any cursor it handed out can be resumed. A
+ * `null` cursor starts from now: no events, and a cursor at the log's head.
+ */
+async function poll(client: NotraClient, params: PollEventsRequest) {
+  const { name } = params;
+  if (!isEventName(name)) {
+    throw new McpEventsFailure("not_found", `Unknown event: ${name}`, { kind: "event" });
+  }
+  if (params.arguments != null && (!isObject(params.arguments) || Object.keys(params.arguments).length > 0)) {
+    throw new McpEventsFailure("invalid_params", `${name} takes no arguments`);
+  }
+  for (const field of ["maxEvents", "maxAgeMs"] as const) {
+    const value = params[field];
+    if (value != null && (!Number.isInteger(value) || value < (field === "maxEvents" ? 1 : 0))) {
+      throw new McpEventsFailure(
+        "invalid_params",
+        `${field} must be a ${field === "maxEvents" ? "positive" : "non-negative"} integer`,
+      );
+    }
+  }
+  const limit = Math.min(params.maxEvents ?? MCP_EVENTS_POLL_DEFAULT_EVENTS, MCP_EVENTS_POLL_MAX_EVENTS);
+  const fromNow = () => client.listEvents({ types: [name], since: MCP_EVENTS_LOG_HEAD_SINCE, limit: 1 });
+  let truncated = false;
+  let page;
+  if (params.cursor == null) {
+    page = await fromNow();
+  } else {
+    const since = params.maxAgeMs == null ? undefined : new Date(Date.now() - params.maxAgeMs).toISOString();
+    try {
+      page = await client.listEvents({ types: [name], cursor: params.cursor, since, limit });
+    } catch (error) {
+      // A cursor the log can't read (corrupted, or from another server) resumes from now.
+      if (!isInvalidCursor(error)) throw error;
+      page = await fromNow();
+      truncated = true;
+    }
+  }
+  const events = params.cursor == null ? [] : page.events;
+  return {
+    resultType: "complete",
+    events: events.map((event) => ({
+      eventId: event.id,
+      name: event.type,
+      timestamp: event.createdAt,
+      data: event.data,
+    })),
+    cursor: page.nextCursor,
+    truncated,
+    hasMore: params.cursor != null && page.hasMore,
+    nextPollMs: MCP_EVENTS_POLL_INTERVAL_MS,
+  };
+}
+
 async function dispatch(client: NotraClient, method: EventsMethod, params: Record<string, unknown>) {
   switch (method) {
     case "events/list": {
       const catalog = await client.listEventTypes();
       return { resultType: "complete", events: catalog.events };
     }
+    case "events/poll":
+      return poll(client, params as unknown as PollEventsRequest);
     case "events/subscribe": {
       const result = await client.subscribeEvents(params as unknown as SubscribeEventsRequest);
       return { resultType: "complete", ...result };
@@ -182,9 +262,10 @@ async function dispatch(client: NotraClient, method: EventsMethod, params: Recor
 
 /**
  * Serves the MCP Events extension ahead of mcp-use, which has no hook for
- * custom methods or capabilities: answers `events/list`, `events/subscribe`
- * and `events/unsubscribe` through the Notra API, and adds the extension to
- * the `initialize` capabilities. Every other request passes through.
+ * custom methods or capabilities: answers `events/list`, `events/poll`,
+ * `events/subscribe` and `events/unsubscribe` through the Notra API, and adds
+ * the extension to the `initialize` and `server/discover` capabilities. Every
+ * other request passes through.
  */
 export function mcpEvents() {
   const client = new NotraClient(getRequestAuth);

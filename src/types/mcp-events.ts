@@ -6,7 +6,7 @@ interface EventDescriptor {
   name: string;
   title: string;
   description: string;
-  delivery: "webhook"[];
+  delivery: ("poll" | "webhook")[];
   inputSchema: Record<string, unknown>;
   payloadSchema: Record<string, unknown>;
 }
@@ -41,4 +41,12 @@ export interface SubscribeEventsResponse {
     lastError: string | null;
     failedSince?: string;
   };
+}
+
+export interface PollEventsRequest {
+  name: string;
+  arguments?: Record<string, unknown> | null;
+  cursor?: string | null;
+  maxAgeMs?: number | null;
+  maxEvents?: number | null;
 }
