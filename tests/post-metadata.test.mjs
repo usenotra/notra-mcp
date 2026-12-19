@@ -19,6 +19,7 @@ const post = {
   rawHtml: null,
   recommendations: null,
   metadata: null,
+  site: null,
 };
 const job = (status) => ({
   organization,

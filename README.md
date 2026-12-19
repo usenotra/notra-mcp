@@ -214,14 +214,14 @@ All toolsets are exposed by default. The [Autopilot outreach tools](#autopilot) 
 
 Workspace discovery, `list_settings`, `get_credits` and `submit_feedback` are independent of toolset filters.
 
-Measured on December 17, 2026 with the local HTTP server, no workspace pinned, and outreach disabled. Counts include the shared tools. Tokens use `o200k_base` on the entire uncompressed `tools/list` response (protocol 2025-06-18), not just descriptions. Clients may load tools lazily or omit fields.
+Measured on December 19, 2026 with the local HTTP server, no workspace pinned, and outreach disabled. Counts include the shared tools. Tokens use `o200k_base` on the entire uncompressed `tools/list` response (protocol 2025-06-18), not just descriptions. Clients may load tools lazily or omit fields.
 
 | Toolsets    | Tools |   Bytes |  Tokens |
 | ----------- | ----: | ------: | ------: |
-| All         |   241 | 449,680 | 103,634 |
+| All         |   243 | 453,321 | 104,491 |
 | `core`      |    14 |  32,537 |   7,409 |
-| `geo`       |   135 | 240,225 |  55,951 |
-| `content`   |    79 | 153,977 |  34,927 |
+| `geo`       |   135 | 240,425 |  55,996 |
+| `content`   |    81 | 157,418 |  35,739 |
 | `autopilot` |    29 |  54,302 |  12,528 |
 | `settings`  |    14 |  20,552 |   4,463 |
 

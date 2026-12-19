@@ -52,8 +52,6 @@ const EXCLUDED_SPEC_ROUTES = {
     "agent hand-off runs before MCP is connected and needs an agent registration token, not an MCP session",
   "GET /v1/geo/handoffs/{handoffId}": "agent hand-off polling needs the same agent registration token",
   "POST /v1/geo/handoffs/{handoffId}/claim": "agent hand-off claim links need the same agent registration token",
-  "POST /v1/posts/images":
-    "new in notra#4043; an upload_post_image tool (URL or base64 input) is a separate follow-up, not part of this change",
 };
 
 /** Routes covered by code that does not go through NotraClient. */
@@ -62,54 +60,7 @@ const MANUAL_COVERAGE = {
 };
 
 /** Client routes the production API has not shipped yet. Remove entries once they appear in the spec. */
-const PENDING_API_ROUTES = {
-  "PATCH /v1/sites/{siteId}/settings": "Site settings awaiting API deployment (usenotra/notra#4037)",
-  "GET /v1/members": "Members and invitations awaiting API deployment (usenotra/notra#4037)",
-  "GET /v1/invitations": "Members and invitations awaiting API deployment (usenotra/notra#4037)",
-  "GET /v1/alerts": "Alerts awaiting API deployment (usenotra/notra#4037)",
-  "GET /v1/alerts/destinations": "Alerts awaiting API deployment (usenotra/notra#4037)",
-  "POST /v1/alerts": "Alerts awaiting API deployment (usenotra/notra#4037)",
-  "PUT /v1/alerts/{alertId}": "Alerts awaiting API deployment (usenotra/notra#4037)",
-  "DELETE /v1/alerts/{alertId}": "Alerts awaiting API deployment (usenotra/notra#4037)",
-  "GET /v1/projects/{projectId}/geo/languages":
-    "GEO languages and products awaiting API deployment (usenotra/notra#4037)",
-  "GET /v1/projects/{projectId}/geo/products":
-    "GEO languages and products awaiting API deployment (usenotra/notra#4037)",
-  "POST /v1/projects/{projectId}/geo/products":
-    "GEO languages and products awaiting API deployment (usenotra/notra#4037)",
-  "PATCH /v1/projects/{projectId}/geo/products/{productId}":
-    "GEO languages and products awaiting API deployment (usenotra/notra#4037)",
-  "DELETE /v1/projects/{projectId}/geo/products/{productId}":
-    "GEO languages and products awaiting API deployment (usenotra/notra#4037)",
-  "PUT /v1/projects/{projectId}/geo/competitors/ignored":
-    "Ignored competitors awaiting API deployment (usenotra/notra#4037)",
-  "GET /v1/projects/{projectId}/geo/prompts/translations":
-    "Prompt translations awaiting API deployment (usenotra/notra#4037)",
-  "PUT /v1/projects/{projectId}/geo/prompts/translations/{language}/{promptId}/selected":
-    "Prompt translations awaiting API deployment (usenotra/notra#4037)",
-  "PUT /v1/projects/{projectId}/geo/prompts/translations/{language}/{promptId}":
-    "Prompt translations awaiting API deployment (usenotra/notra#4037)",
-  "DELETE /v1/projects/{projectId}/geo/prompts/translations/{language}/{promptId}":
-    "Prompt translations awaiting API deployment (usenotra/notra#4037)",
-  "POST /v1/projects/{projectId}/geo/prompts/translations/translate":
-    "Prompt translations awaiting API deployment (usenotra/notra#4037)",
-  "PUT /v1/projects/{projectId}/geo/search-console/property":
-    "Search engine actions awaiting API deployment (usenotra/notra#4037)",
-  "PUT /v1/projects/{projectId}/geo/search-console/data":
-    "Search engine actions awaiting API deployment (usenotra/notra#4037)",
-  "POST /v1/projects/{projectId}/geo/search-console/sync":
-    "Search engine actions awaiting API deployment (usenotra/notra#4037)",
-  "DELETE /v1/projects/{projectId}/geo/search-console/connection":
-    "Search engine actions awaiting API deployment (usenotra/notra#4037)",
-  "GET /v1/projects/{projectId}/geo/bing-webmaster/sites":
-    "Search engine actions awaiting API deployment (usenotra/notra#4037)",
-  "PUT /v1/projects/{projectId}/geo/bing-webmaster/site":
-    "Search engine actions awaiting API deployment (usenotra/notra#4037)",
-  "POST /v1/projects/{projectId}/geo/bing-webmaster/sync":
-    "Search engine actions awaiting API deployment (usenotra/notra#4037)",
-  "DELETE /v1/projects/{projectId}/geo/bing-webmaster/connection":
-    "Search engine actions awaiting API deployment (usenotra/notra#4037)",
-};
+const PENDING_API_ROUTES = {};
 
 function normalizeSpecPath(specPath) {
   return specPath.replace(/\{[^}]+\}/g, PLACEHOLDER);

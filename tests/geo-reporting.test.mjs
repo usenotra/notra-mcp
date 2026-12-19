@@ -297,6 +297,7 @@ before(
           to: day,
           published: 2,
           cited: 1,
+          citations: 9,
           medianDaysToFirstCitation: 4,
           impactMinAnswers: 8,
           posts: [
@@ -308,6 +309,10 @@ before(
               firstCitedDay: null,
               daysToFirstCitation: null,
               firstCitedBy: null,
+              origin: "manual",
+              citations: 0,
+              citingPrompts: 0,
+              engines: [],
               impact: null,
             },
             {
@@ -318,6 +323,10 @@ before(
               firstCitedDay: "2026-10-24",
               daysToFirstCitation: 4,
               firstCitedBy: "openai/gpt-5.4-grounded",
+              origin: "brief",
+              citations: 9,
+              citingPrompts: 2,
+              engines: [{ engine: "openai/gpt-5.4-grounded", citations: 9, firstCitedDay: "2026-10-24" }],
               impact: {
                 status: "ok",
                 windowDays: 14,
