@@ -5,7 +5,7 @@ import {
   ORGANIZATION_SELECTION_REQUIRED_ERROR,
   WORKSPACE_CHOICES_LOOKUP_TIMEOUT_MS,
 } from "./constants/organization.js";
-import { POST_PULL_REQUEST_TIMEOUT_MS } from "./constants/post.js";
+import { POST_IMAGE_UPLOAD_TIMEOUT_MS, POST_PULL_REQUEST_TIMEOUT_MS } from "./constants/post.js";
 import { SITE_WRITE_TIMEOUT_MS } from "./constants/site.js";
 import type {
   BrandColorDeleteResponse,
@@ -53,6 +53,8 @@ import type {
   UpdateBrandIdentityRequest,
   UpdatePostRequest,
   UpdatePostResponse,
+  UploadPostImageRequest,
+  UploadPostImageResponse,
   UpdateSkillRequest,
 } from "./types/api.js";
 import type { AuthContext } from "./types/auth.js";
@@ -838,6 +840,13 @@ export class NotraClient {
     return this.request<GeneratePostResponse, GeneratePostRequest>("POST", "/v1/posts/generate", {
       body,
       idempotencyKey,
+    });
+  }
+
+  async uploadPostImage(body: UploadPostImageRequest): Promise<UploadPostImageResponse> {
+    return this.request<UploadPostImageResponse, UploadPostImageRequest>("POST", "/v1/posts/images", {
+      body,
+      timeoutMs: POST_IMAGE_UPLOAD_TIMEOUT_MS,
     });
   }
 

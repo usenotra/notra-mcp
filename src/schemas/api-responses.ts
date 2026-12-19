@@ -2543,9 +2543,29 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
           publishedAt: {
             type: ["string", "null"],
             description:
-              "When the post first reached published status in Notra, as an ISO 8601 timestamp. For a Notra Site pull request, this is the day the post went live. Null for drafts. This is separate from creation (createdAt), the last change (updatedAt) and the date chosen for display (metadata.displayDate).",
+              "When the post first reached published status in Notra, as an ISO 8601 timestamp. A post on a Notra Site is published once the Site's live build serves its page, and this is the date its entry shows. Null for drafts. This is separate from creation (createdAt), the last change (updatedAt) and the date chosen for display (metadata.displayDate).",
           },
           updatedAt: { type: "string", description: "When the post was last changed, as an ISO 8601 timestamp." },
+          site: {
+            type: ["object", "null"],
+            properties: {
+              siteId: { type: "string", description: "ID of the Notra Site." },
+              url: { type: "string", description: "Full URL of the page, in the post's own language." },
+              live: {
+                type: "boolean",
+                description:
+                  "Whether the Site's live production build serves the page. False after a rollback or a build that dropped it.",
+              },
+              liveSince: {
+                type: ["string", "null"],
+                description:
+                  "When a build first served the page, as an ISO 8601 timestamp. Null for pages that were already live when Notra started tracking the Site.",
+              },
+            },
+            required: ["siteId", "url", "live", "liveSince"],
+            description:
+              "The post's page on a Notra Site, from the pages its production builds serve. Null when no build of a Site has served it.",
+          },
         },
         required: [
           "id",
@@ -2562,6 +2582,7 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
           "createdAt",
           "publishedAt",
           "updatedAt",
+          "site",
         ],
         description: "The created post.",
       },
@@ -4699,6 +4720,74 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
           keyword: { type: ["string", "null"] },
           competitors: { type: "array", items: { type: "string" } },
           confidence: { type: ["number", "null"] },
+          autonomy: {
+            type: ["object", "null"],
+            properties: {
+              version: { type: "integer" },
+              model: { type: "string" },
+              at: { type: "string", format: "date-time", description: "When the gate judged the post" },
+              action: {
+                type: "string",
+                enum: ["auto", "review", "drop"],
+                description: "auto: would publish on its own. review: would wait for a person. drop: would not publish",
+              },
+              reasons: { type: "array", items: { type: "string" } },
+              rails: {
+                type: "array",
+                items: {
+                  type: "object",
+                  properties: {
+                    rail: { type: "string" },
+                    source: { type: "string", enum: ["code", "judge"] },
+                    quote: { type: "string" },
+                  },
+                  required: ["rail", "source", "quote"],
+                },
+              },
+              assessment: {
+                type: "object",
+                properties: {
+                  need: { type: "number" },
+                  quality: { type: "number" },
+                  grounding: { type: "number" },
+                  duplication: { type: "number" },
+                  publishUnchanged: { type: "number" },
+                  contradicted: { type: "array", items: { type: "string" } },
+                  unsupported: { type: "array", items: { type: "string" } },
+                  summary: { type: "string" },
+                },
+                required: [
+                  "need",
+                  "quality",
+                  "grounding",
+                  "duplication",
+                  "publishUnchanged",
+                  "contradicted",
+                  "unsupported",
+                  "summary",
+                ],
+              },
+              tokens: {
+                type: ["object", "null"],
+                properties: { input: { type: "number" }, output: { type: "number" } },
+                required: ["input", "output"],
+              },
+              contentHash: { type: "string" },
+              editedBeforePullRequest: {
+                type: "boolean",
+                description: "Someone edited the Notra draft before its pull request opened",
+              },
+              headSha: { type: ["string", "null"] },
+              mergedHeadSha: {
+                type: ["string", "null"],
+                description: "The commit GitHub merged; another than headSha means the post was changed first",
+              },
+            },
+            required: ["version", "model", "at", "action", "reasons", "rails", "assessment", "tokens"],
+            description:
+              "What the autonomy gate would have done with a new post, in its test run. Nothing acts on it yet",
+          },
+          autoPublished: { type: "boolean", description: "Autopilot's scheduled publish merged it, not a person" },
           openedAt: { type: ["string", "null"], format: "date-time" },
           mergedAt: { type: ["string", "null"], format: "date-time" },
           dismissedAt: { type: ["string", "null"], format: "date-time" },
@@ -6651,6 +6740,7 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
       to: { type: "string", description: "Last UTC day of the range." },
       published: { type: "integer", description: "Posts published for the project in the range." },
       cited: { type: "integer", description: "Of those, the ones an AI answer has cited since." },
+      citations: { type: "integer", description: "Answers in the range that cited any listed post." },
       medianDaysToFirstCitation: {
         type: ["integer", "null"],
         description: "Median days to the first citation of the cited ones.",
@@ -6680,6 +6770,38 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
               description: "Whole UTC days from publishing to that first citation.",
             },
             firstCitedBy: { type: ["string", "null"], description: "Engine of the first answer that cited it." },
+            origin: {
+              type: "string",
+              enum: ["autopilot", "brief", "manual"],
+              description:
+                "Who wrote it: autopilot for an Autopilot draft, brief for the GEO writer working from a brief, manual for anything else.",
+            },
+            citations: {
+              type: "integer",
+              description:
+                "Answers in the range that listed its URL (or its Markdown copy) as a source, across engines. Each answer counts once.",
+            },
+            citingPrompts: {
+              type: "integer",
+              description: "Distinct tracked prompts whose answers cited it in the range.",
+            },
+            engines: {
+              type: "array",
+              items: {
+                type: "object",
+                properties: {
+                  engine: { type: "string", description: "Answer engine id, as listed by listGeoEngines." },
+                  citations: { type: "integer", description: "Answers from this engine in the range that cited it." },
+                  firstCitedDay: {
+                    type: "string",
+                    description: "UTC day this engine first cited it after publishing, which can be before the range.",
+                  },
+                },
+                required: ["engine", "citations", "firstCitedDay"],
+              },
+              description:
+                "Per engine, most citations in the range first. An engine that cited it only before the range is listed with 0.",
+            },
             impact: {
               type: ["object", "null"],
               properties: {
@@ -6738,6 +6860,10 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
             "firstCitedDay",
             "daysToFirstCitation",
             "firstCitedBy",
+            "origin",
+            "citations",
+            "citingPrompts",
+            "engines",
             "impact",
           ],
         },
@@ -6790,6 +6916,7 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
       "to",
       "published",
       "cited",
+      "citations",
       "medianDaysToFirstCitation",
       "impactMinAnswers",
       "posts",
@@ -12505,9 +12632,29 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
           publishedAt: {
             type: ["string", "null"],
             description:
-              "When the post first reached published status in Notra, as an ISO 8601 timestamp. For a Notra Site pull request, this is the day the post went live. Null for drafts. This is separate from creation (createdAt), the last change (updatedAt) and the date chosen for display (metadata.displayDate).",
+              "When the post first reached published status in Notra, as an ISO 8601 timestamp. A post on a Notra Site is published once the Site's live build serves its page, and this is the date its entry shows. Null for drafts. This is separate from creation (createdAt), the last change (updatedAt) and the date chosen for display (metadata.displayDate).",
           },
           updatedAt: { type: "string", description: "When the post was last changed, as an ISO 8601 timestamp." },
+          site: {
+            type: ["object", "null"],
+            properties: {
+              siteId: { type: "string", description: "ID of the Notra Site." },
+              url: { type: "string", description: "Full URL of the page, in the post's own language." },
+              live: {
+                type: "boolean",
+                description:
+                  "Whether the Site's live production build serves the page. False after a rollback or a build that dropped it.",
+              },
+              liveSince: {
+                type: ["string", "null"],
+                description:
+                  "When a build first served the page, as an ISO 8601 timestamp. Null for pages that were already live when Notra started tracking the Site.",
+              },
+            },
+            required: ["siteId", "url", "live", "liveSince"],
+            description:
+              "The post's page on a Notra Site, from the pages its production builds serve. Null when no build of a Site has served it.",
+          },
         },
         required: [
           "id",
@@ -12524,6 +12671,7 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
           "createdAt",
           "publishedAt",
           "updatedAt",
+          "site",
         ],
         description: "Null when no post with this ID exists in the organization; the response is still 200.",
       },
@@ -13271,6 +13419,33 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
             description:
               "Whether the live production site serves Notra's cookieless notra.js script and counts visitors and AI agent visits into the project's AI traffic and web analytics. On by default; previews are never counted.",
           },
+          previewCommentsEnabled: {
+            type: "boolean",
+            description: "Whether signed-in workspace members can comment on preview deployments.",
+          },
+          showBranding: {
+            type: "boolean",
+            description: "Whether the Site shows the small Powered by Notra badge. Turning it off needs a paid plan.",
+          },
+          headlessEnabled: {
+            type: "boolean",
+            description:
+              "Whether builds also publish the content API, so your own frontend can read posts from contentApiUrl with a content key.",
+          },
+          hostedSiteEnabled: {
+            type: "boolean",
+            description:
+              "Whether Notra still serves the hosted pages. A headless Site can turn them off once its own frontend is live.",
+          },
+          frontendOrigin: {
+            type: ["string", "null"],
+            description:
+              "Origin of a headless Site's own frontend, used for links in previews and emails. Null when none is set.",
+          },
+          contentApiUrl: {
+            type: "string",
+            description: "Base URL of the Site's content API. Only serves content while headlessEnabled is true.",
+          },
           liveDeploymentId: {
             type: ["string", "null"],
             description: "Production deployment serving visitors now, or null when nothing is live.",
@@ -13302,6 +13477,12 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
           "previewVisibility",
           "smartDeployments",
           "analyticsEnabled",
+          "previewCommentsEnabled",
+          "showBranding",
+          "headlessEnabled",
+          "hostedSiteEnabled",
+          "frontendOrigin",
+          "contentApiUrl",
           "liveDeploymentId",
           "rollbackActive",
           "liveSince",
@@ -21272,9 +21453,29 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
             publishedAt: {
               type: ["string", "null"],
               description:
-                "When the post first reached published status in Notra, as an ISO 8601 timestamp. For a Notra Site pull request, this is the day the post went live. Null for drafts. This is separate from creation (createdAt), the last change (updatedAt) and the date chosen for display (metadata.displayDate).",
+                "When the post first reached published status in Notra, as an ISO 8601 timestamp. A post on a Notra Site is published once the Site's live build serves its page, and this is the date its entry shows. Null for drafts. This is separate from creation (createdAt), the last change (updatedAt) and the date chosen for display (metadata.displayDate).",
             },
             updatedAt: { type: "string", description: "When the post was last changed, as an ISO 8601 timestamp." },
+            site: {
+              type: ["object", "null"],
+              properties: {
+                siteId: { type: "string", description: "ID of the Notra Site." },
+                url: { type: "string", description: "Full URL of the page, in the post's own language." },
+                live: {
+                  type: "boolean",
+                  description:
+                    "Whether the Site's live production build serves the page. False after a rollback or a build that dropped it.",
+                },
+                liveSince: {
+                  type: ["string", "null"],
+                  description:
+                    "When a build first served the page, as an ISO 8601 timestamp. Null for pages that were already live when Notra started tracking the Site.",
+                },
+              },
+              required: ["siteId", "url", "live", "liveSince"],
+              description:
+                "The post's page on a Notra Site, from the pages its production builds serve. Null when no build of a Site has served it.",
+            },
           },
           required: [
             "id",
@@ -21291,6 +21492,7 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
             "createdAt",
             "publishedAt",
             "updatedAt",
+            "site",
           ],
           description: "A post with its content and site metadata.",
         },
@@ -24879,68 +25081,58 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
     description: "Which prompts each translated language scans, and their wording.",
   },
   selectGeoSearchConsoleProperty: {
-    allOf: [
-      {
+    type: "object",
+    properties: {
+      status: {
+        type: "string",
+        enum: ["completed", "skipped", "failed", "invalid_payload"],
+        description:
+          "`completed` when the sync ran. `skipped` when a sync route ran but nothing was synced, for example no property or site picked yet; `reason` says why. PUT .../search-console/data never returns a skipped sync: it returns `sync: null` when it did not sync.",
+      },
+      keywords: { type: "integer", description: "Queries stored by the sync." },
+      suggestionsAdded: { type: "integer", description: "New prompt suggestions made from the queries." },
+      reason: { type: "string", description: "Why the sync was skipped or failed." },
+      organization: {
         type: "object",
         properties: {
-          status: {
+          id: {
             type: "string",
-            enum: ["completed", "skipped", "failed", "invalid_payload"],
+            description: "Workspace ID. Account API keys can send it, or the slug, as X-Notra-Organization-Id.",
+          },
+          slug: { type: "string", description: "URL-safe workspace handle, unique across Notra." },
+          name: { type: "string", description: "Workspace display name." },
+          logo: { type: ["string", "null"], description: "Workspace logo image URL. Null when none is set." },
+          category: {
+            type: ["string", "null"],
+            enum: [
+              "developer_tools",
+              "saas",
+              "ecommerce",
+              "accommodation",
+              "airline",
+              "travel",
+              "food_and_beverage",
+              "fintech",
+              "healthcare",
+              "education",
+              "real_estate",
+              "media",
+              "gaming",
+              "professional_services",
+              "nonprofit",
+              "agency",
+              "other",
+              null,
+            ],
             description:
-              "`completed` when the sync ran. `skipped` when a sync route ran but nothing was synced, for example no property or site picked yet; `reason` says why. PUT .../search-console/data never returns a skipped sync: it returns `sync: null` when it did not sync.",
-          },
-          keywords: { type: "integer", description: "Queries stored by the sync." },
-          suggestionsAdded: { type: "integer", description: "New prompt suggestions made from the queries." },
-          reason: { type: "string", description: "Why the sync was skipped or failed." },
-        },
-        required: ["status"],
-      },
-      {
-        type: "object",
-        properties: {
-          organization: {
-            type: "object",
-            properties: {
-              id: {
-                type: "string",
-                description: "Workspace ID. Account API keys can send it, or the slug, as X-Notra-Organization-Id.",
-              },
-              slug: { type: "string", description: "URL-safe workspace handle, unique across Notra." },
-              name: { type: "string", description: "Workspace display name." },
-              logo: { type: ["string", "null"], description: "Workspace logo image URL. Null when none is set." },
-              category: {
-                type: ["string", "null"],
-                enum: [
-                  "developer_tools",
-                  "saas",
-                  "ecommerce",
-                  "accommodation",
-                  "airline",
-                  "travel",
-                  "food_and_beverage",
-                  "fintech",
-                  "healthcare",
-                  "education",
-                  "real_estate",
-                  "media",
-                  "gaming",
-                  "professional_services",
-                  "nonprofit",
-                  "agency",
-                  "other",
-                  null,
-                ],
-                description:
-                  "Industry category of the workspace. Notra picks it from the workspace website and members can change it in settings. Null until one is set.",
-              },
-            },
-            required: ["id", "slug", "name", "logo", "category"],
-            description: "Workspace the request ran in.",
+              "Industry category of the workspace. Notra picks it from the workspace website and members can change it in settings. Null until one is set.",
           },
         },
-        required: ["organization"],
+        required: ["id", "slug", "name", "logo", "category"],
+        description: "Workspace the request ran in.",
       },
-    ],
+    },
+    required: ["status", "organization"],
   },
   sendAgentSessionMessage: {
     type: "object",
@@ -25776,132 +25968,112 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
     description: "Competitors suggested for a website domain, which Notra does not save.",
   },
   syncGeoBingWebmaster: {
-    allOf: [
-      {
+    type: "object",
+    properties: {
+      status: {
+        type: "string",
+        enum: ["completed", "skipped", "failed", "invalid_payload"],
+        description:
+          "`completed` when the sync ran. `skipped` when a sync route ran but nothing was synced, for example no property or site picked yet; `reason` says why. PUT .../search-console/data never returns a skipped sync: it returns `sync: null` when it did not sync.",
+      },
+      keywords: { type: "integer", description: "Queries stored by the sync." },
+      suggestionsAdded: { type: "integer", description: "New prompt suggestions made from the queries." },
+      reason: { type: "string", description: "Why the sync was skipped or failed." },
+      organization: {
         type: "object",
         properties: {
-          status: {
+          id: {
             type: "string",
-            enum: ["completed", "skipped", "failed", "invalid_payload"],
+            description: "Workspace ID. Account API keys can send it, or the slug, as X-Notra-Organization-Id.",
+          },
+          slug: { type: "string", description: "URL-safe workspace handle, unique across Notra." },
+          name: { type: "string", description: "Workspace display name." },
+          logo: { type: ["string", "null"], description: "Workspace logo image URL. Null when none is set." },
+          category: {
+            type: ["string", "null"],
+            enum: [
+              "developer_tools",
+              "saas",
+              "ecommerce",
+              "accommodation",
+              "airline",
+              "travel",
+              "food_and_beverage",
+              "fintech",
+              "healthcare",
+              "education",
+              "real_estate",
+              "media",
+              "gaming",
+              "professional_services",
+              "nonprofit",
+              "agency",
+              "other",
+              null,
+            ],
             description:
-              "`completed` when the sync ran. `skipped` when a sync route ran but nothing was synced, for example no property or site picked yet; `reason` says why. PUT .../search-console/data never returns a skipped sync: it returns `sync: null` when it did not sync.",
-          },
-          keywords: { type: "integer", description: "Queries stored by the sync." },
-          suggestionsAdded: { type: "integer", description: "New prompt suggestions made from the queries." },
-          reason: { type: "string", description: "Why the sync was skipped or failed." },
-        },
-        required: ["status"],
-      },
-      {
-        type: "object",
-        properties: {
-          organization: {
-            type: "object",
-            properties: {
-              id: {
-                type: "string",
-                description: "Workspace ID. Account API keys can send it, or the slug, as X-Notra-Organization-Id.",
-              },
-              slug: { type: "string", description: "URL-safe workspace handle, unique across Notra." },
-              name: { type: "string", description: "Workspace display name." },
-              logo: { type: ["string", "null"], description: "Workspace logo image URL. Null when none is set." },
-              category: {
-                type: ["string", "null"],
-                enum: [
-                  "developer_tools",
-                  "saas",
-                  "ecommerce",
-                  "accommodation",
-                  "airline",
-                  "travel",
-                  "food_and_beverage",
-                  "fintech",
-                  "healthcare",
-                  "education",
-                  "real_estate",
-                  "media",
-                  "gaming",
-                  "professional_services",
-                  "nonprofit",
-                  "agency",
-                  "other",
-                  null,
-                ],
-                description:
-                  "Industry category of the workspace. Notra picks it from the workspace website and members can change it in settings. Null until one is set.",
-              },
-            },
-            required: ["id", "slug", "name", "logo", "category"],
-            description: "Workspace the request ran in.",
+              "Industry category of the workspace. Notra picks it from the workspace website and members can change it in settings. Null until one is set.",
           },
         },
-        required: ["organization"],
+        required: ["id", "slug", "name", "logo", "category"],
+        description: "Workspace the request ran in.",
       },
-    ],
+    },
+    required: ["status", "organization"],
   },
   syncGeoSearchConsole: {
-    allOf: [
-      {
+    type: "object",
+    properties: {
+      status: {
+        type: "string",
+        enum: ["completed", "skipped", "failed", "invalid_payload"],
+        description:
+          "`completed` when the sync ran. `skipped` when a sync route ran but nothing was synced, for example no property or site picked yet; `reason` says why. PUT .../search-console/data never returns a skipped sync: it returns `sync: null` when it did not sync.",
+      },
+      keywords: { type: "integer", description: "Queries stored by the sync." },
+      suggestionsAdded: { type: "integer", description: "New prompt suggestions made from the queries." },
+      reason: { type: "string", description: "Why the sync was skipped or failed." },
+      organization: {
         type: "object",
         properties: {
-          status: {
+          id: {
             type: "string",
-            enum: ["completed", "skipped", "failed", "invalid_payload"],
+            description: "Workspace ID. Account API keys can send it, or the slug, as X-Notra-Organization-Id.",
+          },
+          slug: { type: "string", description: "URL-safe workspace handle, unique across Notra." },
+          name: { type: "string", description: "Workspace display name." },
+          logo: { type: ["string", "null"], description: "Workspace logo image URL. Null when none is set." },
+          category: {
+            type: ["string", "null"],
+            enum: [
+              "developer_tools",
+              "saas",
+              "ecommerce",
+              "accommodation",
+              "airline",
+              "travel",
+              "food_and_beverage",
+              "fintech",
+              "healthcare",
+              "education",
+              "real_estate",
+              "media",
+              "gaming",
+              "professional_services",
+              "nonprofit",
+              "agency",
+              "other",
+              null,
+            ],
             description:
-              "`completed` when the sync ran. `skipped` when a sync route ran but nothing was synced, for example no property or site picked yet; `reason` says why. PUT .../search-console/data never returns a skipped sync: it returns `sync: null` when it did not sync.",
-          },
-          keywords: { type: "integer", description: "Queries stored by the sync." },
-          suggestionsAdded: { type: "integer", description: "New prompt suggestions made from the queries." },
-          reason: { type: "string", description: "Why the sync was skipped or failed." },
-        },
-        required: ["status"],
-      },
-      {
-        type: "object",
-        properties: {
-          organization: {
-            type: "object",
-            properties: {
-              id: {
-                type: "string",
-                description: "Workspace ID. Account API keys can send it, or the slug, as X-Notra-Organization-Id.",
-              },
-              slug: { type: "string", description: "URL-safe workspace handle, unique across Notra." },
-              name: { type: "string", description: "Workspace display name." },
-              logo: { type: ["string", "null"], description: "Workspace logo image URL. Null when none is set." },
-              category: {
-                type: ["string", "null"],
-                enum: [
-                  "developer_tools",
-                  "saas",
-                  "ecommerce",
-                  "accommodation",
-                  "airline",
-                  "travel",
-                  "food_and_beverage",
-                  "fintech",
-                  "healthcare",
-                  "education",
-                  "real_estate",
-                  "media",
-                  "gaming",
-                  "professional_services",
-                  "nonprofit",
-                  "agency",
-                  "other",
-                  null,
-                ],
-                description:
-                  "Industry category of the workspace. Notra picks it from the workspace website and members can change it in settings. Null until one is set.",
-              },
-            },
-            required: ["id", "slug", "name", "logo", "category"],
-            description: "Workspace the request ran in.",
+              "Industry category of the workspace. Notra picks it from the workspace website and members can change it in settings. Null until one is set.",
           },
         },
-        required: ["organization"],
+        required: ["id", "slug", "name", "logo", "category"],
+        description: "Workspace the request ran in.",
       },
-    ],
+    },
+    required: ["status", "organization"],
   },
   translateGeoPrompts: {
     type: "object",
@@ -28346,9 +28518,29 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
           publishedAt: {
             type: ["string", "null"],
             description:
-              "When the post first reached published status in Notra, as an ISO 8601 timestamp. For a Notra Site pull request, this is the day the post went live. Null for drafts. This is separate from creation (createdAt), the last change (updatedAt) and the date chosen for display (metadata.displayDate).",
+              "When the post first reached published status in Notra, as an ISO 8601 timestamp. A post on a Notra Site is published once the Site's live build serves its page, and this is the date its entry shows. Null for drafts. This is separate from creation (createdAt), the last change (updatedAt) and the date chosen for display (metadata.displayDate).",
           },
           updatedAt: { type: "string", description: "When the post was last changed, as an ISO 8601 timestamp." },
+          site: {
+            type: ["object", "null"],
+            properties: {
+              siteId: { type: "string", description: "ID of the Notra Site." },
+              url: { type: "string", description: "Full URL of the page, in the post's own language." },
+              live: {
+                type: "boolean",
+                description:
+                  "Whether the Site's live production build serves the page. False after a rollback or a build that dropped it.",
+              },
+              liveSince: {
+                type: ["string", "null"],
+                description:
+                  "When a build first served the page, as an ISO 8601 timestamp. Null for pages that were already live when Notra started tracking the Site.",
+              },
+            },
+            required: ["siteId", "url", "live", "liveSince"],
+            description:
+              "The post's page on a Notra Site, from the pages its production builds serve. Null when no build of a Site has served it.",
+          },
         },
         required: [
           "id",
@@ -28365,6 +28557,7 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
           "createdAt",
           "publishedAt",
           "updatedAt",
+          "site",
         ],
         description: "The post after the update was saved.",
       },

@@ -221,14 +221,14 @@ Measured on December 19, 2026 with the local HTTP server, no workspace pinned, a
 
 | Toolsets                  | Tools |   Bytes | Tokens |
 | ------------------------- | ----: | ------: | -----: |
-| Default (all but `admin`) |   194 | 342,919 | 79,314 |
+| Default (all but `admin`) |   196 | 346,403 | 80,137 |
 | `core`                    |    14 |  31,275 |  7,146 |
-| `geo`                     |   119 | 203,603 | 47,568 |
-| `content`                 |    56 |  94,916 | 21,599 |
+| `geo`                     |   119 | 203,646 | 47,579 |
+| `content`                 |    58 |  98,357 | 22,411 |
 | `autopilot`               |    21 |  43,085 |  9,905 |
 | `settings`                |    14 |  20,367 |  4,429 |
 | `admin`                   |    34 |  66,203 | 15,052 |
-| Every toolset             |   223 | 403,102 | 93,049 |
+| Every toolset             |   225 | 406,586 | 93,872 |
 
 ```bash
 NOTRA_MCP_TOOLSETS=autopilot npx -y @usenotra/mcp
@@ -378,6 +378,8 @@ Use OAuth, an account API key with a selected workspace, or an organization API 
 | `get_post_agent_reach`       | AI crawler, citation and referral visits to a post's live page on its Notra Site                   |
 | `create_post`                | Create a post from your own title and markdown                                                     |
 | `update_post`                | Update a post's title, markdown, status, or credited authors                                       |
+| `upload_image`               | Store an image from a public URL or base64 and get a public URL for post markdown or covers        |
+| `set_post_cover`             | Set or remove a blog post's or changelog's cover image                                             |
 | `delete_post`                | Delete a post                                                                                      |
 | `generate_post`              | Queue async post generation from GitHub activity, one pull request, or your own brief              |
 | `get_post_generation_status` | Check the status of a post generation job                                                          |
@@ -385,6 +387,8 @@ Use OAuth, an account API key with a selected workspace, or an organization API 
 | `get_post_schedule`          | Get a post's publishing schedule and per-destination status                                        |
 | `schedule_post`              | Schedule an existing post for publishing in Notra and optionally GitHub, X, or LinkedIn            |
 | `cancel_post_schedule`       | Cancel pending publishing destinations; pass `withdraw` to also close the post's open pull request |
+
+To illustrate a post, call `upload_image` with `url` when the image is online, or `base64` for a local or generated image up to about 3 MB, and put the returned URL in the markdown as `![alt text](url)`. Pass the same kind of URL to `set_post_cover` to set the cover, or `null` to remove it. Uploaded images are public and permanent, even while the post is a draft.
 
 To turn a pull request into a post, call `generate_post` with `pull_request` (`owner`, `repo`, `number`) and optionally a `brief`, poll `get_post_generation_status` for the `postId`, then call `create_post_pull_request` to open a draft pull request with the post. It opens in the repository the post was generated from; when several repositories could take the post, pass `integration_id` from `list_integrations`. Calling it again updates that pull request. A `brief` also works on its own to say what a post from recent activity should cover.
 

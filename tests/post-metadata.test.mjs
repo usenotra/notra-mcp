@@ -19,6 +19,7 @@ const post = {
   rawHtml: null,
   recommendations: null,
   metadata: null,
+  site: null,
 };
 const job = (status) => ({
   organization,
@@ -62,6 +63,18 @@ before(async () => {
         },
       ],
       "GET /v1/sites/site-1/publications/post-1": [200, {}, job("succeeded")],
+      "POST /v1/posts/images": [
+        201,
+        {},
+        {
+          organization,
+          image: {
+            url: "https://assets.usenotra.com/organization/workspace-test/content/img.png",
+            mimeType: "image/png",
+            bytes: 1234,
+          },
+        },
+      ],
     };
     const publish = route === "POST /v1/sites/site-1/publications" ? publishReplies.shift() : undefined;
     if (publish && publishReplies.length === 0) publishReplies.push(publish);
@@ -245,4 +258,48 @@ test("publish_post_to_site retries a busy lock only once", async () => {
   const text = await rejectedText("publish_post_to_site", { siteId: "site-1", postId: "post-1", waitSeconds: 5 });
   assert.match(text, /Retry after 1s/);
   assert.equal(routesCalled().length, 2);
+});
+
+test("upload_image forwards a URL and returns the stored image", async () => {
+  const result = await callTool("upload_image", { url: "https://images.example.com/editor.png" });
+  assert.deepEqual(requests[0], {
+    route: "POST /v1/posts/images",
+    body: { url: "https://images.example.com/editor.png" },
+  });
+  assert.equal(
+    result.structuredContent.image.url,
+    "https://assets.usenotra.com/organization/workspace-test/content/img.png",
+  );
+});
+
+test("upload_image forwards base64", async () => {
+  const base64 = Buffer.from("png bytes").toString("base64");
+  await callTool("upload_image", { base64 });
+  assert.deepEqual(requests[0].body, { base64 });
+});
+
+test("upload_image needs exactly one source and an https URL", async () => {
+  assert.match(await rejectedText("upload_image", {}), /exactly one of url or base64/);
+  assert.match(
+    await rejectedText("upload_image", { url: "https://a.example/x.png", base64: "AA==" }),
+    /exactly one of url or base64/,
+  );
+  assert.match(await rejectedText("upload_image", { url: "http://a.example/x.png" }), /https URL/);
+  assert.deepEqual(routesCalled(), []);
+});
+
+test("set_post_cover sets the cover with alt text and removes it with null", async () => {
+  await callTool("set_post_cover", { postId: "post-1", url: "https://cdn.example.com/c.png", alt: "Cover" });
+  assert.deepEqual(requests[0], {
+    route: "PATCH /v1/posts/post-1",
+    body: { metadata: { coverImage: { url: "https://cdn.example.com/c.png", alt: "Cover" } } },
+  });
+  requests.length = 0;
+  await callTool("set_post_cover", { post_id: "post-1", url: null });
+  assert.deepEqual(requests[0].body, { metadata: { coverImage: null } });
+});
+
+test("set_post_cover rejects a plain http cover before calling the API", async () => {
+  assert.match(await rejectedText("set_post_cover", { postId: "post-1", url: "http://a.example/c.png" }), /https URL/);
+  assert.deepEqual(routesCalled(), []);
 });
