@@ -81,10 +81,16 @@ const shelfEntryIdSchema = z
   .trim()
   .min(1)
   .max(200)
-  .describe("Shelf entry ID: the id of an entry from list_geo_shelf or list_geo_shelf_next");
+  .describe("Shelf entry ID: the id of an entry from list_geo_shelf");
 
 export const listGeoShelfSchema = z.object({
   projectId: projectIdSchema,
+  view: z
+    .enum(["list", "next"])
+    .default("list")
+    .describe(
+      "list (default): filtered and sorted pages. next: the few pages worth the most work now; ignores the filters.",
+    ),
   filter: z
     .enum(["next_steps", "relevant", "opportunities", "on_shelf", "unknown", "all"])
     .default("next_steps")
@@ -107,12 +113,13 @@ export const listGeoShelfSchema = z.object({
     .default("priority")
     .describe("priority (default): what the next step is worth, highest first. citations: AI answers in 30 days."),
   offset: z.number().int().min(0).max(100_000).default(0).describe("Pass nextOffset from the previous page."),
-  limit: z.number().int().min(1).max(50).default(10).describe("Entries per page, about 1.3 KB each."),
-});
-
-export const listGeoShelfNextSchema = z.object({
-  projectId: projectIdSchema,
-  limit: z.number().int().min(1).max(50).default(5).describe("How many entries to return, best first."),
+  limit: z
+    .number()
+    .int()
+    .min(1)
+    .max(50)
+    .optional()
+    .describe("Entries per page, about 1.3 KB each. Defaults to 10, or 5 for next."),
 });
 
 export const getGeoShelfEntrySchema = z.object({ projectId: projectIdSchema, entryId: shelfEntryIdSchema });

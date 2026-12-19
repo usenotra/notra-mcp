@@ -24,6 +24,10 @@ export const updateGeoPersonaSchema = z
   .object({
     projectId: projectIdSchema,
     personaId: personaIdSchema,
+    archived: z
+      .boolean()
+      .optional()
+      .describe("true archives and disables the persona; false restores an archived one, disabled. Send it alone."),
     enabled: z
       .boolean()
       .optional()
@@ -69,20 +73,15 @@ export const updateGeoPersonaSchema = z
       .describe("Profile lists to replace. Omitted lists keep their value."),
   })
   .refine(
-    ({ enabled, name, role, company, summary, searchStyle, profile }) =>
-      [enabled, name, role, company, summary, searchStyle, profile].some((value) => value !== undefined),
+    ({ archived, enabled, name, role, company, summary, searchStyle, profile }) =>
+      [archived, enabled, name, role, company, summary, searchStyle, profile].some((value) => value !== undefined),
     { message: "Provide at least one field to update" },
+  )
+  .refine(
+    ({ archived, projectId: _projectId, personaId: _personaId, ...fields }) =>
+      archived === undefined || Object.values(fields).every((value) => value === undefined),
+    { message: "Send archived on its own", path: ["archived"] },
   );
-
-export const archiveGeoPersonaSchema = z.object({
-  projectId: projectIdSchema,
-  personaId: personaIdSchema,
-});
-
-export const restoreGeoPersonaSchema = z.object({
-  projectId: projectIdSchema,
-  personaId: personaIdSchema,
-});
 
 export const getGeoPersonaResultsSchema = z.object({
   projectId: projectIdSchema,

@@ -1,7 +1,6 @@
 import * as z from "zod";
 import type {
-  approveAutopilotItemSchema,
-  declineAutopilotItemSchema,
+  actOnAutopilotItemSchema,
   editOutreachPitchSchema,
   getAutopilotSettingsSchema,
   listAutopilotFindingsSchema,
@@ -21,14 +20,9 @@ export type RunAutopilotWorkflowRequest = Omit<
 export type UpdateAutopilotSettingsRequest = Omit<z.infer<typeof updateAutopilotSettingsSchema>, "projectId">;
 export type GetAutopilotSettingsParams = z.infer<typeof getAutopilotSettingsSchema>;
 export type ListAutopilotFindingsParams = z.infer<typeof listAutopilotFindingsSchema>;
-export type ApproveAutopilotItemRequest = Omit<
-  z.infer<ReturnType<typeof approveAutopilotItemSchema>>,
-  "itemId" | "projectId"
->;
-export type DeclineAutopilotItemRequest = Omit<
-  z.infer<ReturnType<typeof declineAutopilotItemSchema>>,
-  "itemId" | "projectId"
->;
+type AutopilotItemInput = z.infer<ReturnType<typeof actOnAutopilotItemSchema>>;
+export type ApproveAutopilotItemRequest = Omit<AutopilotItemInput, "itemId" | "projectId" | "decision" | "reason">;
+export type DeclineAutopilotItemRequest = Pick<AutopilotItemInput, "action" | "reason">;
 export type ListOutreachPitchesParams = z.infer<typeof listOutreachPitchesSchema>;
 export type LogOutreachContactRequest = Omit<z.infer<typeof logOutreachContactSchema>, "projectId">;
 export type EditOutreachPitchRequest = Omit<z.infer<typeof editOutreachPitchSchema>, "pitchId" | "projectId">;

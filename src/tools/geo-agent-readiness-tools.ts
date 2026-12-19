@@ -13,7 +13,7 @@ export function registerGeoAgentReadinessTools(server: ToolRegistry, client: Not
     {
       name: "get_geo_agent_readiness",
       description:
-        "Get the stored agent readiness results for the project's website. Never starts a scan. Returns targetUrl, report (the latest completed report or null: score, scoreLabel, scoreBreakdown, issues with each failed or partial check's details and recommendation, scannedAt), scan (a newer run that is still running or failed, or null), history (completed scans oldest first with score and failed and partial counts), comparison (checks resolved, added, improved or worsened since the previous scan, null until there are two) and the organization.",
+        "Get the stored agent readiness results for the project's website. Never starts a scan. report is the latest completed report or null; scan is a newer run still running or failed, or null; comparison is null until there are two scans.",
       annotations: {
         title: "Get Website AI Agent Readiness",
         readOnlyHint: true,
@@ -37,7 +37,7 @@ export function registerGeoAgentReadinessTools(server: ToolRegistry, client: Not
     {
       name: "start_geo_agent_readiness_scan",
       description:
-        "Queue an agent readiness scan of the project's website. Returns reportId, alreadyRunning (true when a scan against the same URL was already running and is reused) and the organization. Poll get_geo_agent_readiness for the result. Requires the agent readiness feature for the organization.",
+        "Queue an agent readiness scan of the project's website. alreadyRunning is true when a scan against the same URL was already running and is reused. Poll get_geo_agent_readiness for the result. Requires the agent readiness feature for the organization.",
       annotations: {
         title: "Start Agent Readiness Scan",
         readOnlyHint: false,

@@ -202,7 +202,7 @@ Without a token, tracking is disabled. OAuth calls are attributed to the WorkOS 
 
 ## Toolsets
 
-All toolsets are exposed by default. The [Autopilot outreach tools](#autopilot) require an opt-in. Start with `core` for the smallest general-purpose catalog. Pick toolsets with `NOTRA_MCP_TOOLSETS` (stdio and HTTP) or the `toolsets` query parameter on the remote endpoint:
+Every toolset except `admin` is exposed by default. The [Autopilot outreach tools](#autopilot) require an opt-in. Start with `core` for the smallest general-purpose catalog. Pick toolsets with `NOTRA_MCP_TOOLSETS` (stdio and HTTP) or the `toolsets` query parameter on the remote endpoint:
 
 | Toolset     | Tools                                                                                                     |
 | ----------- | --------------------------------------------------------------------------------------------------------- |
@@ -211,19 +211,24 @@ All toolsets are exposed by default. The [Autopilot outreach tools](#autopilot) 
 | `geo`       | Projects and every GEO tool                                                                               |
 | `autopilot` | Project lookup, Autopilot settings, findings, rules, workflows, runs, the daily brief and opt-in outreach |
 | `settings`  | Workspace notification preferences, alerts, and the member and invitation lists                           |
+| `admin`     | Opt-in: rarely used setup and delete tools, listed below                                                  |
 
 Workspace discovery, `list_settings`, `get_credits` and `submit_feedback` are independent of toolset filters.
 
+`admin` is off unless named, for example `?toolsets=content,geo,admin` or `NOTRA_MCP_TOOLSETS=content,admin`. It holds Site author, design and deploy tools (`upsert_site_author`, `delete_site_author`, `import_site_authors`, `set_site_author_page`, `publish_site_design`, `deploy_site`, `redeploy_site_deployment`, `update_site_sections`), integration and webhook admin (`create_github_integration`, `delete_integration`, `delete_webhook_endpoint`, `retry_webhook_delivery`), event trigger and schedule writes (`create_event_trigger`, `update_event_trigger`, `delete_event_trigger`, `create_schedule`, `update_schedule`, `delete_schedule`, `run_schedule`), persona runs and sequence writes (`run_geo_persona`, `create_geo_sequence`, `update_geo_sequence`, `delete_geo_sequence`, `run_geo_sequence`), brand colors (`create_brand_color`, `update_brand_color`, `delete_brand_color`), `delete_project` and `delete_brand_identity`. Calling one without `admin` returns "not found" with a hint to enable it.
+
 Measured on December 19, 2026 with the local HTTP server, no workspace pinned, and outreach disabled. Counts include the shared tools. Tokens use `o200k_base` on the entire uncompressed `tools/list` response (protocol 2025-06-18), not just descriptions. Clients may load tools lazily or omit fields.
 
-| Toolsets    | Tools |   Bytes |  Tokens |
-| ----------- | ----: | ------: | ------: |
-| All         |   243 | 453,321 | 104,491 |
-| `core`      |    14 |  32,537 |   7,409 |
-| `geo`       |   135 | 240,425 |  55,996 |
-| `content`   |    81 | 157,418 |  35,739 |
-| `autopilot` |    29 |  54,302 |  12,528 |
-| `settings`  |    14 |  20,552 |   4,463 |
+| Toolsets                  | Tools |   Bytes | Tokens |
+| ------------------------- | ----: | ------: | -----: |
+| Default (all but `admin`) |   196 | 346,403 | 80,137 |
+| `core`                    |    14 |  31,275 |  7,146 |
+| `geo`                     |   119 | 203,646 | 47,579 |
+| `content`                 |    58 |  98,357 | 22,411 |
+| `autopilot`               |    21 |  43,085 |  9,905 |
+| `settings`                |    14 |  20,367 |  4,429 |
+| `admin`                   |    34 |  66,203 | 15,052 |
+| Every toolset             |   225 | 406,586 | 93,872 |
 
 ```bash
 NOTRA_MCP_TOOLSETS=autopilot npx -y @usenotra/mcp
@@ -232,6 +237,26 @@ NOTRA_MCP_TOOLSETS=autopilot npx -y @usenotra/mcp
 ```text
 https://mcp.usenotra.com/mcp?toolsets=geo
 ```
+
+### Renamed tools
+
+1.7.0 merged related tools into one tool with an `action` or `view`. The old names still work until 1.8.0 but are no longer listed:
+
+| Old names                                                                                                                                | New tool                                                             |
+| ---------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
+| `get_geo_shopping_products`, `_brands`, `_merchants`, `_issues`                                                                          | `get_geo_shopping` (`view`)                                          |
+| `write_autopilot_finding`, `dismiss_autopilot_finding`, `merge_autopilot_finding`, `hold_autopilot_finding`, `request_autopilot_changes` | `act_on_autopilot_finding` (`action`)                                |
+| `run_autopilot_workflow`, `set_autopilot_workflow_enabled`, `delete_autopilot_workflow`                                                  | `act_on_autopilot_workflow` (`action`: run, enable, disable, delete) |
+| `approve_autopilot_item`, `decline_autopilot_item`                                                                                       | `act_on_autopilot_item` (`decision`)                                 |
+| `add_autopilot_rule`, `delete_autopilot_rule`                                                                                            | `update_autopilot_rules` (`action`)                                  |
+| `archive_geo_persona`, `restore_geo_persona`                                                                                             | `update_geo_persona` (`archived`)                                    |
+| `accept_geo_name_collision`, `dismiss_geo_name_collision`                                                                                | `resolve_geo_name_collision` (`action`)                              |
+| `accept_geo_prompt_suggestion`, `dismiss_geo_prompt_suggestion`                                                                          | `resolve_geo_prompt_suggestion` (`action`)                           |
+| `report_geo_content_agent_failure`                                                                                                       | `release_geo_content_claim` (`reason`)                               |
+| `list_geo_shelf_next`                                                                                                                    | `list_geo_shelf` (`view: "next"`)                                    |
+| `get_geo_web_analytics_utm`                                                                                                              | `get_geo_web_analytics_breakdowns` (`utm_dimension`)                 |
+
+Hosted usage statistics record calls to an old name under that name, so we can see who still uses them before removing them.
 
 ## Tools
 
@@ -253,7 +278,7 @@ Tool results are capped at 96 KiB, including text and metadata. If a read is too
 
 ### Retrying writes
 
-`create_post`, `generate_post`, `create_geo_scan`, `rescan_geo_prompt`, `run_autopilot` and `run_autopilot_workflow` accept an optional `idempotency_key`. Choose a new unique value (for example, a UUID) before the first request. Retry the same operation with the same arguments, key, workspace and credential. The API can replay a stored success for 24 hours. A different request using the same key fails; a request still in progress needs time to finish. Storage is best effort, so check the result before retrying an uncertain write.
+`create_post`, `generate_post`, `create_geo_scan`, `rescan_geo_prompt`, `run_autopilot` and `act_on_autopilot_workflow` (`action: "run"`) accept an optional `idempotency_key`. Choose a new unique value (for example, a UUID) before the first request. Retry the same operation with the same arguments, key, workspace and credential. The API can replay a stored success for 24 hours. A different request using the same key fails; a request still in progress needs time to finish. Storage is best effort, so check the result before retrying an uncertain write.
 
 ### Workspace
 
@@ -306,48 +331,40 @@ After confirming the change, pass the IDs to `update_autopilot_settings` and rea
 
 `channel_id: "me"` opens a direct message and sends a welcome to the verified caller. `slack: null` clears the destination. Changing `timezone` affects the whole workspace. A selected `site_id` sets the publishing repository and folder; unlink it with `site_id: null` to supply your own. Only send `reset_onboarding: true` by itself (plus `project_id`), after confirming that the user wants to pause Autopilot and restart setup.
 
-An item with a `destinationNotice` has no blog or GitHub destination connected. Show the notice and ask whether the user wants a Notra draft. Only after they explicitly choose a draft, pass `draft_only: true` to `write_autopilot_finding` or to `approve_autopilot_item` with `action: "write"`. Otherwise omit the flag. A missing destination isn't consent to draft.
+An item with a `destinationNotice` has no blog or GitHub destination connected. Show the notice and ask whether the user wants a Notra draft. Only after they explicitly choose a draft, pass `draft_only: true` to `act_on_autopilot_finding` with `action: "write"` or to `act_on_autopilot_item` with `decision: "approve"` and `action: "write"`. Otherwise omit the flag. A missing destination isn't consent to draft.
 
 Outreach pitch and mailbox tools are off by default. Set `NOTRA_MCP_ENABLE_OUTREACH=true` in the stdio process or HTTP server environment before starting it to expose them and allow changes to `jobs.outreach` through `update_autopilot_settings`. The flag changes the MCP interface only; it doesn't change existing Notra workspace settings or stop scheduled outreach.
 
-| Tool                             | Description                                                                                   |
-| -------------------------------- | --------------------------------------------------------------------------------------------- |
-| `get_autopilot_status`           | Inspect settings, active runs, open findings, custom workflows and standing rules             |
-| `get_autopilot_settings`         | Read current settings and discover Slack, publishing, schedule or usage options               |
-| `update_autopilot_settings`      | Change automations, approvals, the daily brief, reviewers, release filters and other settings |
-| `run_autopilot`                  | Start a full run or one built-in automation                                                   |
-| `stop_autopilot_run`             | Stop an active run without undoing completed work                                             |
-| `list_autopilot_runs`            | List recent runs and what each came to                                                        |
-| `get_autopilot_run`              | Read a run and its step-by-step log                                                           |
-| `get_autopilot_brief`            | Read today's or a given day's brief, with what approving each item does                       |
-| `list_autopilot_approvals`       | List pull requests, drafts, ideas and pitches waiting for a yes or no                         |
-| `approve_autopilot_item`         | Approve one waiting item as the brief's button does: merge, write, publish or send            |
-| `decline_autopilot_item`         | Decline one waiting item as Close does, optionally teaching a rule                            |
-| `list_autopilot_findings`        | List ideas, drafts and pull requests by status or automation                                  |
-| `get_autopilot_finding`          | Read why a finding was picked, its pull request and publish time                              |
-| `write_autopilot_finding`        | Write a suggested idea now                                                                    |
-| `dismiss_autopilot_finding`      | Drop an idea or close its pull request, optionally teaching a rule                            |
-| `merge_autopilot_finding`        | Merge a finding's pull request                                                                |
-| `hold_autopilot_finding`         | Stop an automatic publish so a person decides                                                 |
-| `request_autopilot_changes`      | Ask Autopilot to change an open pull request                                                  |
-| `add_autopilot_rule`             | Add a standing rule                                                                           |
-| `delete_autopilot_rule`          | Delete a standing rule                                                                        |
-| `run_autopilot_workflow`         | Start a saved custom workflow, optionally with an `input` object (8 KB) saying why            |
-| `set_autopilot_workflow_enabled` | Turn a custom workflow's schedule on or off                                                   |
-| `delete_autopilot_workflow`      | Delete a custom workflow                                                                      |
-| `list_outreach_pitches`          | List outreach pitches by status, stage or due follow-up                                       |
-| `get_outreach_pitch`             | Read a pitch, its reply thread and deal                                                       |
-| `log_outreach_contact`           | Log someone you contacted yourself, with stage, follow-up and notes                           |
-| `edit_outreach_pitch`            | Edit a draft's recipient, subject or body                                                     |
-| `send_outreach_pitch`            | Send a pitch now, at a time or at its suggested morning                                       |
-| `cancel_outreach_pitch`          | Cancel a scheduled pitch                                                                      |
-| `mark_outreach_pitch_sent`       | Mark a pitch sent outside Notra                                                               |
-| `mark_outreach_pitch_listed`     | Mark a pitch listed                                                                           |
-| `set_outreach_pitch_later`       | Put a draft off until the next brief, or undo that                                            |
-| `update_outreach_pitch_details`  | Correct a pitch's stage, follow-up date, deal or notes                                        |
-| `delete_outreach_pitch`          | Delete a pitch                                                                                |
-| `get_outreach_mailbox`           | Read the sending mailbox and its connect link                                                 |
-| `disconnect_outreach_mailbox`    | Disconnect the sending mailbox                                                                |
+| Tool                            | Description                                                                                       |
+| ------------------------------- | ------------------------------------------------------------------------------------------------- |
+| `get_autopilot_status`          | Inspect settings, active runs, open findings, custom workflows and standing rules                 |
+| `get_autopilot_settings`        | Read current settings and discover Slack, publishing, schedule or usage options                   |
+| `update_autopilot_settings`     | Change automations, approvals, the daily brief, reviewers, release filters and other settings     |
+| `run_autopilot`                 | Start a full run or one built-in automation                                                       |
+| `stop_autopilot_run`            | Stop an active run without undoing completed work                                                 |
+| `list_autopilot_runs`           | List recent runs and what each came to                                                            |
+| `get_autopilot_run`             | Read a run and its step-by-step log                                                               |
+| `get_autopilot_brief`           | Read today's or a given day's brief, with what approving each item does                           |
+| `list_autopilot_approvals`      | List pull requests, drafts, ideas and pitches waiting for a yes or no                             |
+| `act_on_autopilot_item`         | Approve one waiting item as the brief's button does (merge, write, publish or send) or decline it |
+| `list_autopilot_findings`       | List ideas, drafts and pull requests by status or automation                                      |
+| `get_autopilot_finding`         | Read why a finding was picked, its pull request and publish time                                  |
+| `act_on_autopilot_finding`      | Write, dismiss, merge, hold or request changes on a finding                                       |
+| `update_autopilot_rules`        | Add or delete a standing rule                                                                     |
+| `act_on_autopilot_workflow`     | Run a saved custom workflow (with an optional 8 KB `input`), turn it on or off, or delete it      |
+| `list_outreach_pitches`         | List outreach pitches by status, stage or due follow-up                                           |
+| `get_outreach_pitch`            | Read a pitch, its reply thread and deal                                                           |
+| `log_outreach_contact`          | Log someone you contacted yourself, with stage, follow-up and notes                               |
+| `edit_outreach_pitch`           | Edit a draft's recipient, subject or body                                                         |
+| `send_outreach_pitch`           | Send a pitch now, at a time or at its suggested morning                                           |
+| `cancel_outreach_pitch`         | Cancel a scheduled pitch                                                                          |
+| `mark_outreach_pitch_sent`      | Mark a pitch sent outside Notra                                                                   |
+| `mark_outreach_pitch_listed`    | Mark a pitch listed                                                                               |
+| `set_outreach_pitch_later`      | Put a draft off until the next brief, or undo that                                                |
+| `update_outreach_pitch_details` | Correct a pitch's stage, follow-up date, deal or notes                                            |
+| `delete_outreach_pitch`         | Delete a pitch                                                                                    |
+| `get_outreach_mailbox`          | Read the sending mailbox and its connect link                                                     |
+| `disconnect_outreach_mailbox`   | Disconnect the sending mailbox                                                                    |
 
 Use OAuth, an account API key with a selected workspace, or an organization API key. Reading requires `autopilot.read`. Starting or stopping a run or workflow requires `autopilot.write`, from a workspace owner or admin or an organization API key an owner or admin granted it. Every other change requires `autopilot.write` and a current workspace owner or admin through OAuth or an account API key. Outreach tools refuse organization API keys: reading pitches and the mailbox needs `autopilot.read`, and changing them needs `autopilot.write` and a workspace owner or admin. Confirm before running, merging, dismissing, requesting changes, setting an approval to `auto`, deleting or sending a pitch: these can use AI credits, change GitHub or the live site, or email people outside the company. Connecting a repository, Slack channel, site or mailbox needs the person's own sign-in and stays in the dashboard.
 
@@ -519,8 +536,7 @@ GEO features are scoped to a project. Most GEO tools take a `project_id`; call `
 | `import_geo_prompts`            | Bulk import prompts from rows or CSV                             |
 | `bulk_update_geo_prompts`       | Enable, disable or delete many prompts, with a result per prompt |
 | `list_geo_prompt_suggestions`   | List prompts suggested from Search Console or Bing queries       |
-| `accept_geo_prompt_suggestion`  | Track a suggested prompt                                         |
-| `dismiss_geo_prompt_suggestion` | Dismiss a suggested prompt                                       |
+| `resolve_geo_prompt_suggestion` | Track (`accept`) or dismiss a suggested prompt                   |
 | `list_geo_sequences`            | List multi-turn prompt sequences                                 |
 | `create_geo_sequence`           | Create a prompt sequence                                         |
 | `update_geo_sequence`           | Update a sequence's name, steps or enabled state                 |
@@ -534,17 +550,15 @@ GEO features are scoped to a project. Most GEO tools take a `project_id`; call `
 
 ### GEO personas
 
-| Tool                                | Description                                                                           |
-| ----------------------------------- | ------------------------------------------------------------------------------------- |
-| `list_geo_personas`                 | List buyer personas with their profile, memories and conversation prompts             |
-| `update_geo_persona`                | Turn a persona on or off, or edit its details (clears its conversation prompts)       |
-| `archive_geo_persona`               | Archive a persona; its past results stay readable                                     |
-| `restore_geo_persona`               | Restore an archived persona, disabled                                                 |
-| `get_geo_persona_results`           | Get one scan's persona conversation turns per engine                                  |
-| `get_geo_persona_activity`          | Get daily checks and mentions per persona                                             |
-| `run_geo_persona`                   | Play a persona's conversation now; consumer apps queue a scan (uses AI credits at 2x) |
-| `generate_geo_personas`             | Generate a full set, add one from a brief, or regenerate one (uses AI credits)        |
-| `get_geo_persona_generation_status` | Check the latest persona generation job                                               |
+| Tool                                | Description                                                                               |
+| ----------------------------------- | ----------------------------------------------------------------------------------------- |
+| `list_geo_personas`                 | List buyer personas with their profile, memories and conversation prompts                 |
+| `update_geo_persona`                | Turn a persona on or off, edit its details (clears its prompts), or archive or restore it |
+| `get_geo_persona_results`           | Get one scan's persona conversation turns per engine                                      |
+| `get_geo_persona_activity`          | Get daily checks and mentions per persona                                                 |
+| `run_geo_persona`                   | Play a persona's conversation now; consumer apps queue a scan (uses AI credits at 2x)     |
+| `generate_geo_personas`             | Generate a full set, add one from a brief, or regenerate one (uses AI credits)            |
+| `get_geo_persona_generation_status` | Check the latest persona generation job                                                   |
 
 ### GEO competitors
 
@@ -563,8 +577,7 @@ GEO features are scoped to a project. Most GEO tools take a `project_id`; call `
 | ---------------------------- | ------------------------------------------------------- |
 | `list_geo_name_collisions`   | List accepted exclusions and citation-based suggestions |
 | `add_geo_name_collision`     | Add a same-named product by name and domain             |
-| `accept_geo_name_collision`  | Accept a name collision suggested from scan citations   |
-| `dismiss_geo_name_collision` | Dismiss a suggestion or remove an entry                 |
+| `resolve_geo_name_collision` | Accept a suggested collision, or dismiss or remove one  |
 
 ### GEO keywords
 
@@ -585,8 +598,7 @@ GEO features are scoped to a project. Most GEO tools take a `project_id`; call `
 | `get_geo_scan`                     | Get a scan and its status                                                                                            |
 | `get_geo_snapshot`                 | Compact cross-signal diagnosis and recommended next actions                                                          |
 | `list_geo_whats_next`              | Everything waiting on a person, ranked by what to do first                                                           |
-| `list_geo_shelf`                   | Shelf Space pages with their next step, why and action                                                               |
-| `list_geo_shelf_next`              | The few Shelf Space pages worth the most work right now                                                              |
+| `list_geo_shelf`                   | Shelf Space pages with their next step, why and action; `view: "next"` for the few worth the most work now           |
 | `get_geo_shelf_entry`              | One page: citing prompts, contacts on the page, outreach                                                             |
 | `update_geo_shelf_entry`           | Open, assign, schedule or close a Shelf Space ticket                                                                 |
 | `add_geo_shelf_entry`              | Add a page to Shelf Space by hand                                                                                    |
@@ -612,27 +624,23 @@ Use `list_geo_sentiment_evidence` with `{"project_id":"active","sentiment":"all"
 
 Needs `shoppingTracking` on in the project's GEO settings. Every result includes `triggerRate` (`runsWithProducts / runs`), the share of sampled answers that showed any product.
 
-| Tool                         | Description                                                    |
-| ---------------------------- | -------------------------------------------------------------- |
-| `get_geo_shopping_products`  | Products ChatGPT shows, with merchants, prices and top prompts |
-| `get_geo_shopping_brands`    | Brand visibility and best position, own brand marked           |
-| `get_geo_shopping_merchants` | Merchants' share of product cards                              |
-| `get_geo_shopping_issues`    | Cards whose merchant page shows another price or no stock      |
+| Tool               | Description                                                           |
+| ------------------ | --------------------------------------------------------------------- |
+| `get_geo_shopping` | `view`: `products`, `brands`, `merchants` or price and stock `issues` |
 
 ### GEO content briefs
 
-| Tool                               | Description                                                   |
-| ---------------------------------- | ------------------------------------------------------------- |
-| `list_geo_content_gaps`            | Prompts where competitors are mentioned and this brand is not |
-| `update_geo_content_gap`           | Ignore a prompt gap or restore it                             |
-| `list_geo_content_briefs`          | List content briefs and their statuses                        |
-| `plan_geo_content_brief`           | Research a topic and plan a brief (billed, can take minutes)  |
-| `get_geo_content_brief`            | Get a brief with the full document and writer status          |
-| `update_geo_content_brief`         | Edit a draft brief's outline and planning fields              |
-| `approve_geo_content_brief`        | Approve a brief and start the article writer                  |
-| `claim_geo_content`                | Claim a gap or brief before your own agent writes it          |
-| `release_geo_content_claim`        | Release your claim on a gap or brief                          |
-| `report_geo_content_agent_failure` | Release your claim and record why your agent could not finish |
+| Tool                        | Description                                                                       |
+| --------------------------- | --------------------------------------------------------------------------------- |
+| `list_geo_content_gaps`     | Prompts where competitors are mentioned and this brand is not                     |
+| `update_geo_content_gap`    | Ignore a prompt gap or restore it                                                 |
+| `list_geo_content_briefs`   | List content briefs and their statuses                                            |
+| `plan_geo_content_brief`    | Research a topic and plan a brief (billed, can take minutes)                      |
+| `get_geo_content_brief`     | Get a brief with the full document and writer status                              |
+| `update_geo_content_brief`  | Edit a draft brief's outline and planning fields                                  |
+| `approve_geo_content_brief` | Approve a brief and start the article writer                                      |
+| `claim_geo_content`         | Claim a gap or brief before your own agent writes it                              |
+| `release_geo_content_claim` | Release your claim on a gap or brief; add `reason` if your agent could not finish |
 
 ### Agent readiness
 
@@ -662,12 +670,11 @@ To have a coding agent install tracking, use the `setup-analytics` prompt or ski
 
 Page views and outbound link clicks from the notra.js script, plus history imports. Rotate the web key and start imports in the dashboard.
 
-| Tool                               | Description                                                                                  |
-| ---------------------------------- | -------------------------------------------------------------------------------------------- |
-| `get_geo_web_analytics`            | Views, visitors, sessions and AI visitors against the previous window, daily trend and hosts |
-| `get_geo_web_analytics_breakdowns` | Pages, sources, countries, devices, languages, outbound links, vitals and errors             |
-| `get_geo_web_analytics_utm`        | Sessions per UTM source, medium, campaign, term or content                                   |
-| `list_geo_analytics_imports`       | History imports and their progress                                                           |
+| Tool                               | Description                                                                                                       |
+| ---------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `get_geo_web_analytics`            | Views, visitors, sessions and AI visitors against the previous window, daily trend and hosts                      |
+| `get_geo_web_analytics_breakdowns` | Pages, sources, countries, devices, languages, outbound links, vitals and errors, or sessions per `utm_dimension` |
+| `list_geo_analytics_imports`       | History imports and their progress                                                                                |
 
 ### Search engines
 

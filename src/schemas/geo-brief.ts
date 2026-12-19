@@ -199,10 +199,6 @@ export const claimGeoContentSchema = z
   .refine(hasOneClaimTarget, { message: claimTargetMessage });
 
 export const releaseGeoContentClaimSchema = z
-  .object(geoClaimTargetShape)
-  .refine(hasOneClaimTarget, { message: claimTargetMessage });
-
-export const reportGeoContentAgentFailureSchema = z
   .object({
     ...geoClaimTargetShape,
     reason: z
@@ -210,6 +206,9 @@ export const reportGeoContentAgentFailureSchema = z
       .trim()
       .min(1)
       .max(GEO_CLAIM_REASON_MAX_LENGTH)
-      .describe("Why your agent could not finish. Saved as the error on the gap's open brief, if it has one."),
+      .optional()
+      .describe(
+        "Only when your agent could not finish: why. Saved as the error on the gap's open brief, if it has one.",
+      ),
   })
   .refine(hasOneClaimTarget, { message: claimTargetMessage });

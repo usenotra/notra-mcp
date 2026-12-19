@@ -641,7 +641,10 @@ test("what's next keeps the API's ranked items, featured flags and per-source de
 test("shelf tools call the Shelf Space routes and keep clearing values", async () => {
   apiRequests.length = 0;
   shelfBodies.length = 0;
-  const next = await rpc("tools/call", { name: "list_geo_shelf_next", arguments: { projectId: "active", limit: 3 } });
+  const next = await rpc("tools/call", {
+    name: "list_geo_shelf",
+    arguments: { projectId: "active", view: "next", limit: 3 },
+  });
   assert.equal(next.structuredContent.entries[0].nextStep.kind, "get_listed");
   const list = await rpc("tools/call", { name: "list_geo_shelf", arguments: { projectId: "active", ticket: "mine" } });
   assert.equal(list.structuredContent.totalCount, 1852);

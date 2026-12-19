@@ -1,10 +1,13 @@
 import "zod/compile";
 import type { HonoRequest } from "hono";
-import { MCPServer, registerSkills, registerViews } from "mcp-use";
+import { MCPServer, registerSkills, registerViews, type StandardSchemaWithJSON } from "mcp-use";
 import type { OAuthAuthInfo } from "mcp-use/oauth";
 import { MCP_BASE_PATH } from "./constants/http.js";
-import { CORE_TOOLS } from "./constants/toolset.js";
+import * as z from "zod";
+import { LEGACY_TOOL_ALIASES } from "./constants/legacy-tool-aliases.js";
+import { ADMIN_TOOLS, CORE_TOOLS } from "./constants/toolset.js";
 import { formatToolResult } from "./utils/tool-result.js";
+import { shareJsonSchema } from "./utils/json-schema-cache.js";
 import { compactOutputSchema, withWriteReceipt } from "./utils/output-schema.js";
 import {
   serverInstructions,
@@ -71,7 +74,7 @@ import { skillsHttpMiddleware } from "./utils/skills-http.js";
 import { loadViewsManifest, withWidgetDomain } from "./utils/views.js";
 import { inputVocabulary, snakeCaseTool } from "./utils/snake-case-input.js";
 
-export const SERVER_VERSION = "1.6.0";
+export const SERVER_VERSION = "1.7.0";
 
 process.env.MCP_USE_ANONYMIZED_TELEMETRY ??= "false";
 
@@ -127,7 +130,7 @@ const SHARED_REGISTRARS: readonly Registrar[] = [
         url: `${NOTRA_API_BASE}/v1/feedback/notra`,
         productName: "Notra",
         description:
-          "Send feedback to the Notra team. Only call this when the user explicitly asks to send feedback, and only include content the user wants shared. Do not call it proactively after errors or unsupported requests. Notra sees which workspace sent it, and which user when signed in with OAuth. Returns the recorded entry's id and deduplicated, which is true when the same feedback was already sent in the last 10 minutes. If a call fails or times out, retry it with the same input within those 10 minutes: the repeat is not filed twice.",
+          "Send feedback to the Notra team. Only call this when the user explicitly asks to send feedback, and only include content the user wants shared. Do not call it proactively after errors or unsupported requests. Notra sees which workspace sent it, and which user when signed in with OAuth. deduplicated is true when the same feedback was already sent in the last 10 minutes. If a call fails or times out, retry it with the same input within those 10 minutes: the repeat is not filed twice.",
         defaults: { agentClient: "notra-mcp", toolVersion: SERVER_VERSION },
       },
       client,
@@ -151,6 +154,62 @@ function requestAuth(authInfo: OAuthAuthInfo | undefined, headers: Headers | und
     return organizationId ? { ...auth, organizationId } : auth;
   }
   return auth;
+}
+
+type ToolDefinition = Parameters<ToolRegistry["tool"]>[0];
+type ToolCallback = (args: Record<string, unknown>, ctx: unknown) => ReturnType<Parameters<ToolRegistry["tool"]>[1]>;
+const aliasInput = z.looseObject({});
+
+/**
+ * Old tool names stay callable but unlisted. The SDK looks a tool up and
+ * validates its input before any middleware runs, so each alias is its own
+ * hidden tool: it rewrites the old arguments and validates them against the
+ * new tool's schema. Calls are recorded under the old name; visibility follows
+ * the new tool's toolset.
+ */
+function registerLegacyAliases(
+  server: NotraMcpServer,
+  registered: ReadonlyMap<string, [ToolDefinition, ToolCallback]>,
+  toolOwners: Map<string, Toolset | undefined>,
+  writeTools: Set<string>,
+) {
+  for (const [alias, { tool: name, args: rewrite, check }] of Object.entries(LEGACY_TOOL_ALIASES)) {
+    const target = registered.get(name);
+    if (!target) continue;
+    const [definition, callback] = target;
+    toolOwners.set(alias, toolOwners.get(name));
+    if (writeTools.has(name)) writeTools.add(alias);
+    server.tool(
+      {
+        name: alias,
+        description: `Deprecated: use ${name}.`,
+        annotations: definition.annotations,
+        inputSchema: shareJsonSchema(aliasInput),
+        outputSchema: definition.outputSchema,
+      },
+      async (args, ctx) => {
+        const invalid = (message: string) => ({
+          isError: true as const,
+          content: [{ type: "text" as const, text: `Invalid arguments for tool ${alias}: ${message}` }],
+        });
+        const problem = check?.(args);
+        if (problem) return invalid(problem);
+        const schema = definition.inputSchema as StandardSchemaWithJSON;
+        const result = await schema["~standard"].validate(rewrite(args));
+        if (result.issues) {
+          return invalid(
+            result.issues
+              .map(
+                ({ path, message }) =>
+                  `${(path ?? []).map((segment) => (typeof segment === "object" ? segment.key : segment)).join(".")}: ${message}`,
+              )
+              .join("; "),
+          );
+        }
+        return callback(result.value as Record<string, unknown>, ctx);
+      },
+    );
+  }
 }
 
 export function createServer(options: CreateServerOptions = {}): NotraMcpServer {
@@ -192,6 +251,7 @@ export function createServer(options: CreateServerOptions = {}): NotraMcpServer 
   const client = new NotraClient(getRequestAuth);
   const toolOwners = new Map<string, Toolset | undefined>();
   const writeTools = new Set<string>();
+  const registered = new Map<string, [ToolDefinition, ToolCallback]>();
   const toolsets: [readonly Registrar[], Toolset | undefined][] = [
     [CONTENT_REGISTRARS, "content"],
     [GEO_REGISTRARS, "geo"],
@@ -216,17 +276,21 @@ export function createServer(options: CreateServerOptions = {}): NotraMcpServer 
   for (const [registrars, toolset] of toolsets) {
     const registry: ToolRegistry = {
       tool: (definition, callback) => {
-        toolOwners.set(definition.name, toolset);
+        toolOwners.set(definition.name, ADMIN_TOOLS.has(definition.name) ? "admin" : toolset);
         if (definition.annotations?.readOnlyHint === false) writeTools.add(definition.name);
         const tool = snakeCaseTool(definition, allInputNames, allInputPaths);
-        if (tool.outputSchema && writeTools.has(tool.name)) {
-          return server.tool({ ...tool, outputSchema: withWriteReceipt(tool.outputSchema) }, callback);
-        }
-        return server.tool(tool, callback);
+        const final =
+          tool.outputSchema && writeTools.has(tool.name)
+            ? { ...tool, outputSchema: withWriteReceipt(tool.outputSchema) }
+            : tool;
+        registered.set(tool.name, [final, callback as ToolCallback]);
+        return server.tool(final, callback);
       },
     };
     for (const registrar of registrars) registrar(registry, client);
   }
+
+  registerLegacyAliases(server, registered, toolOwners, writeTools);
 
   registerGeoResources(server);
   const promptOwners = registerPrompts(server);
@@ -271,7 +335,7 @@ export function createServer(options: CreateServerOptions = {}): NotraMcpServer 
 
   server.use("mcp:tools/list", async (ctx, next) => {
     const enabled = getRequestToolsets() ?? requestToolsets(ctx.req);
-    const tools = (await next()).filter((tool) => isVisible(tool.name, enabled));
+    const tools = (await next()).filter((tool) => !(tool.name in LEGACY_TOOL_ALIASES) && isVisible(tool.name, enabled));
     if (ctx.req?.query("schemas") === "full") return tools;
     return tools.map((tool) =>
       tool.outputSchema ? { ...tool, outputSchema: compactOutputSchema(tool.outputSchema) } : tool,
@@ -281,7 +345,11 @@ export function createServer(options: CreateServerOptions = {}): NotraMcpServer 
   server.use("mcp:tools/call", async (ctx, next) => {
     const enabled = getRequestToolsets() ?? requestToolsets(ctx.req);
     if (!isVisible(ctx.params.name, enabled)) {
-      return { isError: true, content: [{ type: "text", text: `Tool ${ctx.params.name} not found` }] };
+      const hint =
+        toolOwners.get(ctx.params.name) === "admin"
+          ? ". It is in the admin toolset: reconnect with ?toolsets=…,admin or set NOTRA_MCP_TOOLSETS to include admin."
+          : "";
+      return { isError: true, content: [{ type: "text", text: `Tool ${ctx.params.name} not found${hint}` }] };
     }
     const result = await runInRequestScope(
       {

@@ -86,7 +86,7 @@ export function registerFeedbackInboxTools(server: ToolRegistry, client: NotraCl
     {
       name: "list_feedback",
       description:
-        "List feedback your organization received through its feedback URL, MCP servers or SDKs, filtered by triage status, kind or project. Returns feedback (each entry's id, projectId, source, kind, sentiment, status, title, message, agent details, contextUrl, metadata and timestamps) and pagination (limit, currentPage, nextPage, previousPage, totalPages, totalItems).",
+        "List feedback your organization received through its feedback URL, MCP servers or SDKs, filtered by triage status, kind or project.",
       annotations: {
         title: "List Feedback",
         readOnlyHint: true,
@@ -103,8 +103,7 @@ export function registerFeedbackInboxTools(server: ToolRegistry, client: NotraCl
   server.tool(
     {
       name: "get_feedback",
-      description:
-        "Get one feedback entry by ID. Returns feedback with its id, projectId, full message, title, kind, sentiment, triage status, source, agentClient, agentModel, toolVersion, userAgent, contextUrl, metadata, resolvedAt, createdAt and updatedAt.",
+      description: "Get one feedback entry by ID.",
       annotations: {
         title: "Get Feedback",
         readOnlyHint: true,
@@ -122,7 +121,7 @@ export function registerFeedbackInboxTools(server: ToolRegistry, client: NotraCl
     {
       name: "update_feedback",
       description:
-        "Set a feedback entry's triage status. Only the status changes, the feedback itself is untouched, and the status can be set back at any time. Get feedbackId from list_feedback. Returns the updated feedback entry, with the same fields as get_feedback.",
+        "Set a feedback entry's triage status. Only the status changes, the feedback itself is untouched, and the status can be set back at any time. Get feedbackId from list_feedback.",
       annotations: {
         title: "Update Feedback",
         readOnlyHint: false,

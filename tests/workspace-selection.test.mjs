@@ -372,15 +372,24 @@ test("partial updates reject empty changes and misspelled fields before dispatch
     ["update_skill", { currentName: "notes" }, { description: "New description" }],
     ["update_geo_settings", { projectId: "project" }, { aliases: [] }],
   ]) {
-    const call = (fields) => rpc("tools/call", { name, arguments: { ...ids, ...fields } }, { workspace: "brew" });
+    const call = (fields) =>
+      rpc(
+        "tools/call",
+        { name, arguments: { ...ids, ...fields } },
+        { workspace: "brew", toolsets: "content,geo,admin" },
+      );
     assert.match((await call({})).content[0].text, /at least one field/, name);
     assert.match((await call({ ...change, typo: true })).content[0].text, /typo/, name);
     // The test upstream returns 404 for valid updates, including explicit clears.
     assert.match((await call(change)).content[0].text, /HTTP 404/, name);
   }
-  const sections = await rpc("tools/call", {
-    name: "update_site_sections",
-    arguments: { siteId: "site", blog: "/blog", changeLog: "/news" },
-  });
+  const sections = await rpc(
+    "tools/call",
+    {
+      name: "update_site_sections",
+      arguments: { siteId: "site", blog: "/blog", changeLog: "/news" },
+    },
+    { toolsets: "admin" },
+  );
   assert.match(sections.content[0].text, /changeLog/);
 });

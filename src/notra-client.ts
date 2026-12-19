@@ -1622,7 +1622,7 @@ export class NotraClient {
 
   async listGeoShelf(
     projectId: string,
-    params: Omit<ListGeoShelfInput, "projectId">,
+    params: Omit<ListGeoShelfInput, "projectId" | "view">,
   ): Promise<GeoShelfEntryListResponse> {
     return this.request<GeoShelfEntryListResponse>("GET", this.geoPath(projectId, "/shelf"), { params });
   }

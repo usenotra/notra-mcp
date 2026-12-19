@@ -139,7 +139,7 @@ async function collectSourceFiles(dir) {
 
 /** Tool names the built server registers at runtime. */
 async function listRegisteredTools() {
-  delete process.env.NOTRA_MCP_TOOLSETS;
+  process.env.NOTRA_MCP_TOOLSETS = "content,geo,autopilot,settings,admin";
   process.env.NOTRA_MCP_ENABLE_OUTREACH = "true";
   const originalFetch = globalThis.fetch;
   globalThis.fetch = async (url) => {

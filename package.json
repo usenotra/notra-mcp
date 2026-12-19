@@ -1,6 +1,6 @@
 {
   "name": "@usenotra/mcp",
-  "version": "1.6.0",
+  "version": "1.7.0",
   "description": "Track what ChatGPT, Claude and Gemini say about you, find missed prompts, write content to fix it.",
   "mcpName": "io.github.usenotra/notra",
   "type": "module",

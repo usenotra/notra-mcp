@@ -224,11 +224,12 @@ export const getGeoWebAnalyticsSchema = z.object({
   ...geoTrafficFilterShape,
 });
 
-export const getGeoWebAnalyticsUtmSchema = z.object({
+export const getGeoWebAnalyticsBreakdownsSchema = z.object({
   projectId: projectIdSchema,
-  dimension: z
+  utmDimension: z
     .enum(["source", "medium", "campaign", "term", "content"])
-    .describe("UTM parameter to break sessions down by"),
+    .optional()
+    .describe("UTM parameter to break sessions down by. Omit for the page, source, country and other breakdowns."),
   ...geoTrafficWindowShape,
   ...geoTrafficFilterShape,
 });

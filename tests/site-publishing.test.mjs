@@ -107,7 +107,7 @@ after(async () => {
 
 async function callTool(name, args) {
   const id = nextId++;
-  const response = await fetch(url, {
+  const response = await fetch(`${url}?toolsets=content,admin`, {
     method: "POST",
     headers: {
       Authorization: "Bearer test-account-key",
