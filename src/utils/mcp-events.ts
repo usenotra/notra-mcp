@@ -198,9 +198,12 @@ async function poll(client: NotraClient, params: PollEventsRequest) {
   if (params.arguments != null && (!isObject(params.arguments) || Object.keys(params.arguments).length > 0)) {
     throw new McpEventsFailure("invalid_params", `${name} takes no arguments`);
   }
+  if (params.cursor != null && (typeof params.cursor !== "string" || params.cursor.length === 0)) {
+    throw new McpEventsFailure("invalid_params", "cursor must be a non-empty string or null");
+  }
   for (const field of ["maxEvents", "maxAgeMs"] as const) {
     const value = params[field];
-    if (value != null && (!Number.isInteger(value) || value < (field === "maxEvents" ? 1 : 0))) {
+    if (value != null && (!Number.isSafeInteger(value) || value < (field === "maxEvents" ? 1 : 0))) {
       throw new McpEventsFailure(
         "invalid_params",
         `${field} must be a ${field === "maxEvents" ? "positive" : "non-negative"} integer`,
@@ -214,7 +217,9 @@ async function poll(client: NotraClient, params: PollEventsRequest) {
   if (params.cursor == null) {
     page = await fromNow();
   } else {
-    const since = params.maxAgeMs == null ? undefined : new Date(Date.now() - params.maxAgeMs).toISOString();
+    // An age past the epoch just means "everything the log still holds".
+    const since =
+      params.maxAgeMs == null ? undefined : new Date(Math.max(0, Date.now() - params.maxAgeMs)).toISOString();
     try {
       page = await client.listEvents({ types: [name], cursor: params.cursor, since, limit });
     } catch (error) {

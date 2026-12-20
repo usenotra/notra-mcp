@@ -200,6 +200,18 @@ test("events/poll with a cursor returns the logged events as occurrences", async
   assert.ok(since <= Date.now() - 59_000 && since > Date.now() - 70_000);
 });
 
+test("events/poll reads a maxAgeMs older than the epoch as the whole log", async () => {
+  reply = () => [200, { events: [], nextCursor: "next", hasMore: false }];
+  const { message } = await post("events/poll", {
+    name: "post.created",
+    cursor: "prev",
+    maxAgeMs: Number.MAX_SAFE_INTEGER,
+  });
+  assert.equal(message.result.cursor, "next");
+  const query = new URL(requests[0].url, "http://x").searchParams;
+  assert.equal(query.get("since"), "1970-01-01T00:00:00.000Z");
+});
+
 test("events/poll answers an unreadable cursor from now, marked truncated", async () => {
   reply = (req) =>
     req.url.includes("cursor=")
@@ -220,6 +232,12 @@ test("events/poll refuses unknown events and arguments before calling the API", 
   assert.equal(args.message.error.code, -32602);
   const max = await post("events/poll", { name: "post.created", maxEvents: 0 });
   assert.equal(max.message.error.code, -32602);
+  for (const cursor of ["", 42, { at: 1 }]) {
+    const bad = await post("events/poll", { name: "post.created", cursor });
+    assert.equal(bad.message.error.code, -32602);
+  }
+  const huge = await post("events/poll", { name: "post.created", cursor: "c1", maxAgeMs: 1e300 });
+  assert.equal(huge.message.error.code, -32602);
   const missing = await post(
     "events/poll",
     { name: "post.created" },
