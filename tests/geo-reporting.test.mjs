@@ -183,6 +183,38 @@ before(
           hints: [{ code: "no_competitors_tracked", message: "Add competitors." }],
           organization,
         };
+      } else if (path.endsWith("/shelf-sources/platforms")) {
+        const entry = {
+          platform: "reddit",
+          citations: 6,
+          previousCitations: null,
+          trend: null,
+          engines: ["openai/chatgpt"],
+          prompts: [{ promptId: "prompt-1", prompt: "best seo tool", engines: ["openai/chatgpt"], citations: 6 }],
+          lastCitedAt: "2026-10-31T10:00:00.000Z",
+          brandState: "absent",
+          competitorsPresent: ["Rally"],
+        };
+        data = {
+          from: "2026-10-03",
+          to: day,
+          trackedEngines: ["openai/chatgpt"],
+          platforms: [
+            { platform: "reddit", citations: 6, previousCitations: null, trend: null, pageCount: 1, groupCount: 1 },
+          ],
+          pages: [
+            {
+              ...entry,
+              url: "https://www.reddit.com/r/SEO/comments/abc/best_tools/",
+              title: null,
+              label: "Best tools",
+              group: { key: "r/seo", label: "r/SEO", url: "https://www.reddit.com/r/SEO/" },
+              shelfSourceId: null,
+            },
+          ],
+          groups: [{ ...entry, key: "r/seo", label: "r/SEO", url: "https://www.reddit.com/r/SEO/", pageCount: 1 }],
+          organization,
+        };
       } else if (/\/geo\/shelf(\/|$)/.test(path)) {
         const chunks = [];
         for await (const chunk of req) chunks.push(chunk);
@@ -619,6 +651,29 @@ test("cited source scores send the filters and keep nullable trend fields and hi
     structuredContent.hints.map((hint) => hint.code),
     ["no_competitors_tracked"],
   );
+});
+
+test("cited platforms send the platform, group and limit filters and keep nullable trends", async () => {
+  apiRequests.length = 0;
+  const { content, structuredContent } = await rpc("tools/call", {
+    name: "list_cited_platforms",
+    arguments: { projectId: "active", platform: ["reddit", "youtube"], group: "r/seo", limit: 25, days: 14 },
+  });
+  assert.deepEqual(JSON.parse(content[0].text), structuredContent);
+  const request = apiRequests.find((url) => url.pathname.endsWith("/shelf-sources/platforms"));
+  assert.ok(request, "cited platforms route was not called");
+  assert.match(request.pathname, /\/projects\/active\/geo\/shelf-sources\/platforms$/);
+  assert.equal(request.searchParams.get("platform"), "reddit,youtube");
+  assert.equal(request.searchParams.get("group"), "r/seo");
+  assert.equal(request.searchParams.get("limit"), "25");
+  assert.equal(request.searchParams.get("days"), "14");
+  assert.equal(structuredContent.platforms[0].trend, null);
+  assert.deepEqual(structuredContent.pages[0].group, {
+    key: "r/seo",
+    label: "r/SEO",
+    url: "https://www.reddit.com/r/SEO/",
+  });
+  assert.equal(structuredContent.groups[0].prompts[0].citations, 6);
 });
 
 test("what's next keeps the API's ranked items, featured flags and per-source details", async () => {
