@@ -283,6 +283,8 @@ import {
 } from "./utils/api-error.js";
 import { withoutHiddenReadinessChecks } from "./utils/geo-agent-readiness.js";
 import { appendQueryParams } from "./utils/query-params.js";
+import { geoExportQuery } from "./utils/geo-export.js";
+import type { GeoChecksExportResponse, GeoCitationsExportResponse, GeoExportParams } from "./types/geo-export.js";
 import {
   activeWorkspaces,
   describeOrganizationError,
@@ -1595,6 +1597,18 @@ export class NotraClient {
       this.geoPath(projectId, "/visibility/prompt-results/summaries"),
       { params },
     );
+  }
+
+  async exportGeoChecks(projectId: string, params: GeoExportParams): Promise<GeoChecksExportResponse> {
+    return this.request<GeoChecksExportResponse>("GET", this.geoPath(projectId, "/checks"), {
+      params: geoExportQuery(params),
+    });
+  }
+
+  async exportGeoCitations(projectId: string, params: GeoExportParams): Promise<GeoCitationsExportResponse> {
+    return this.request<GeoCitationsExportResponse>("GET", this.geoPath(projectId, "/citations"), {
+      params: geoExportQuery(params),
+    });
   }
 
   async getGeoPromptResultDetail(projectId: string, checkId: string): Promise<GeoPromptResultDetailResponse> {
