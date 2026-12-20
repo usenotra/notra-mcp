@@ -148,6 +148,14 @@ https://mcp.usenotra.com/.well-known/oauth-protected-resource/mcp
 
 That metadata points to the Notra authorization server (WorkOS AuthKit) at `https://oauth.usenotra.com`, which supports dynamic client registration (RFC 7591). The MCP server also mirrors the authorization server metadata at `https://mcp.usenotra.com/.well-known/oauth-authorization-server`.
 
+### Permissions
+
+The consent screen binds the token to one workspace and either an access level (`read`, `write` or `full`) or a choice per resource. Each choice becomes the API scopes `<resource>.read` and, for write, `<resource>.write`; the Notra API enforces them on every call. The server maps every resource the API defines:
+
+`notifications`, `webhooks`, `events`, `posts`, `brand-identities`, `integrations`, `autopilot`, `schedules`, `event-triggers`, `chats`, `skills`, `sites`, `members`, `alerts`, `feedback`, `projects`, `geo-settings`, `prompts`, `competitors`, `scans`, `visibility`, `shelf`, `briefs`, `whats-next`, `agent-readiness`, `search-engines`, `keywords`, `traffic`.
+
+`whoami` lists the scopes a connection has. A tool that answers HTTP 403 names the scope it needs.
+
 ### Workspace-scoped URL
 
 Add a workspace id or slug to the URL to pin a connection to one workspace: `https://mcp.usenotra.com/mcp/<workspace>`. This is the way to pick a workspace in clients that only accept a URL and can't send custom headers.
