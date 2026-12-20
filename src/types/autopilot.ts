@@ -8,6 +8,7 @@ import type {
   logOutreachContactSchema,
   runAutopilotSchema,
   runAutopilotWorkflowSchema,
+  setupAutopilotSchema,
   updateAutopilotSettingsSchema,
   updateOutreachPitchDetailsSchema,
 } from "../schemas/autopilot.js";
@@ -17,6 +18,7 @@ export type RunAutopilotWorkflowRequest = Omit<
   z.infer<typeof runAutopilotWorkflowSchema>,
   "workflowId" | "projectId" | "idempotencyKey"
 >;
+export type SetupAutopilotRequest = Omit<z.infer<ReturnType<typeof setupAutopilotSchema>>, "projectId">;
 export type UpdateAutopilotSettingsRequest = Omit<z.infer<typeof updateAutopilotSettingsSchema>, "projectId">;
 export type GetAutopilotSettingsParams = z.infer<typeof getAutopilotSettingsSchema>;
 export type ListAutopilotFindingsParams = z.infer<typeof listAutopilotFindingsSchema>;

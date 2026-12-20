@@ -312,7 +312,9 @@ Deploy the dashboard handler first, then the API and finally the MCP server. The
 
 ### Autopilot
 
-If the workspace runs one Autopilot, leave out `project_id`. If it runs several, pass the chosen project's `id` as `project_id` on each project-specific call, including outreach pitches. Find the ID with `list_projects` (requires `projects.read`) or ask the user for it if the connection only has Autopilot permissions. The outreach mailbox is shared: disconnecting it affects the entire workspace even when you pass a project ID.
+If settings are null, confirm with the user and call `setup_autopilot` with `project_id`. Optionally pass `site_id`, `enabled`, `jobs` and `approvals`. Setup completes onboarding without starting a run. Scheduled runs are enabled by default and may use credits later. Send `enabled: false` to start paused. Repeating setup returns `created: false` and the existing settings unchanged.
+
+For other tools, if the workspace runs one Autopilot, leave out `project_id`. If it runs several, pass the chosen project's `id` as `project_id` on each project-specific call, including outreach pitches. Find the ID with `list_projects` (requires `projects.read`) or ask the user for it if the connection only has Autopilot permissions. The outreach mailbox is shared: disconnecting it affects the entire workspace even when you pass a project ID.
 
 Call `get_autopilot_settings` with `options: "slack"` for channels and the direct-message choice. Include `integration_id` and `channel_id` to list mention candidates. Use `options: "schedule"` for timezones and send hours, `"publishing"` for sites, repositories and authors, or `"usage"` for credits. Slack and publishing choices need an owner or admin using OAuth or an account API key.
 
@@ -333,12 +335,13 @@ After confirming the change, pass the IDs to `update_autopilot_settings` and rea
 
 An item with a `destinationNotice` has no blog or GitHub destination connected. Show the notice and ask whether the user wants a Notra draft. Only after they explicitly choose a draft, pass `draft_only: true` to `act_on_autopilot_finding` with `action: "write"` or to `act_on_autopilot_item` with `decision: "approve"` and `action: "write"`. Otherwise omit the flag. A missing destination isn't consent to draft.
 
-Outreach pitch and mailbox tools are off by default. Set `NOTRA_MCP_ENABLE_OUTREACH=true` in the stdio process or HTTP server environment before starting it to expose them and allow changes to `jobs.outreach` through `update_autopilot_settings`. The flag changes the MCP interface only; it doesn't change existing Notra workspace settings or stop scheduled outreach.
+Outreach pitch and mailbox tools are off by default. Set `NOTRA_MCP_ENABLE_OUTREACH=true` in the stdio process or HTTP server environment before starting it to expose them and allow changes to `jobs.outreach` through `setup_autopilot` and `update_autopilot_settings`. The flag changes the MCP interface only; it doesn't change existing Notra workspace settings or stop scheduled outreach.
 
 | Tool                            | Description                                                                                       |
 | ------------------------------- | ------------------------------------------------------------------------------------------------- |
 | `get_autopilot_status`          | Inspect settings, active runs, open findings, custom workflows and standing rules                 |
 | `get_autopilot_settings`        | Read current settings and discover Slack, publishing, schedule or usage options                   |
+| `setup_autopilot`               | Set up a project without starting a run or overwriting existing settings                          |
 | `update_autopilot_settings`     | Change automations, approvals, the daily brief, reviewers, release filters and other settings     |
 | `run_autopilot`                 | Start a full run or one built-in automation                                                       |
 | `stop_autopilot_run`            | Stop an active run without undoing completed work                                                 |

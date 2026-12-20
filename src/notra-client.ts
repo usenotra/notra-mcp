@@ -70,6 +70,7 @@ import type {
   LogOutreachContactRequest,
   RunAutopilotRequest,
   RunAutopilotWorkflowRequest,
+  SetupAutopilotRequest,
   UpdateAutopilotSettingsRequest,
   UpdateOutreachPitchDetailsRequest,
   StartAutopilotRunResponse,
@@ -484,6 +485,13 @@ export class NotraClient {
 
   async getAutopilotSettings(params: GetAutopilotSettingsParams): Promise<AutopilotApiObject> {
     return this.request<AutopilotApiObject>("GET", "/v1/autopilot/settings", { params });
+  }
+
+  async setupAutopilot(body: SetupAutopilotRequest, projectId: string): Promise<AutopilotApiObject> {
+    return this.request<AutopilotApiObject, SetupAutopilotRequest>("POST", "/v1/autopilot/setup", {
+      params: { projectId },
+      body,
+    });
   }
 
   async updateAutopilotSettings(body: UpdateAutopilotSettingsRequest, projectId?: string): Promise<AutopilotApiObject> {
