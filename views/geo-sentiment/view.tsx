@@ -76,6 +76,9 @@ export default function GeoSentiment() {
       {(output, theme) => {
         const points = [...output.points].sort((a, b) => a.day.localeCompare(b.day));
         const previous = output.comparison?.summary;
+        const engines = groupEngines(output.engines.filter((engine) => isAnswerEngine(engine.engine)))
+          .filter((engine) => engine.mentions > 0)
+          .sort((a, b) => b.mentions - a.mentions);
         const parts = (counts: Pick<Counts, "positive" | "neutral" | "negative">) => [
           { label: "Positive", value: counts.positive, color: SENTIMENT.positive[theme] },
           { label: "Neutral", value: counts.neutral, color: SENTIMENT.neutral[theme] },
@@ -111,12 +114,14 @@ export default function GeoSentiment() {
                 }))}
               />
             </Card>
-            <Card title="By engine" readout="Score /100">
-              <ul className="nv-list" aria-label="Sentiment score per engine">
-                {groupEngines(output.engines.filter((engine) => isAnswerEngine(engine.engine)))
-                  .filter((engine) => engine.mentions > 0)
-                  .sort((a, b) => b.mentions - a.mentions)
-                  .map((engine) => (
+            <Card
+              title="By engine"
+              readout={engines.length ? "Score /100" : undefined}
+              footer={engines.length ? "Sentiment score out of 100, weighted by classified mentions." : undefined}
+            >
+              {engines.length ? (
+                <ul className="nv-list" aria-label="Sentiment score per engine">
+                  {engines.map((engine) => (
                     <li className="nv-row" key={engine.engine}>
                       <span className="nv-row-label" title={engine.engine}>
                         {engine.engine}
@@ -132,7 +137,12 @@ export default function GeoSentiment() {
                       </span>
                     </li>
                   ))}
-              </ul>
+                </ul>
+              ) : (
+                <p className="text-muted-foreground py-2 text-center text-sm">
+                  No answer-engine mentions in this period yet.
+                </p>
+              )}
             </Card>
           </>
         );

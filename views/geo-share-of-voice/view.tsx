@@ -127,7 +127,7 @@ function ShareOfVoiceBody({ output, model }: { output: Output; model: ReturnType
     setHidden((current) => {
       const next = new Set(current);
       if (next.has(key)) next.delete(key);
-      else next.add(key);
+      else if (next.size < model.brands.length - 1) next.add(key);
       return next;
     });
 
