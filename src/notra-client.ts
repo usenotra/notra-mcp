@@ -232,6 +232,7 @@ import type {
 } from "./types/geo-visibility.js";
 import type {
   CreateGeoShelfEntryInput,
+  GeoCitedPlatformsResponse,
   GeoCitedSourceScoresResponse,
   GeoShelfEntryListResponse,
   GeoShelfEntryResponse,
@@ -1670,6 +1671,24 @@ export class NotraClient {
     options?: RequestTimeoutOptions,
   ): Promise<GeoCitedSourceScoresResponse> {
     return this.request<GeoCitedSourceScoresResponse>("GET", this.geoPath(projectId, "/shelf-sources/scores"), {
+      params,
+      ...options,
+    });
+  }
+
+  async listCitedPlatforms(
+    projectId: string,
+    params?: {
+      days?: number;
+      from?: string;
+      to?: string;
+      platform?: string[];
+      group?: string;
+      limit?: number;
+    },
+    options?: RequestTimeoutOptions,
+  ): Promise<GeoCitedPlatformsResponse> {
+    return this.request<GeoCitedPlatformsResponse>("GET", this.geoPath(projectId, "/shelf-sources/platforms"), {
       params,
       ...options,
     });

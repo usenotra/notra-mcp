@@ -614,6 +614,7 @@ GEO features are scoped to a project. Most GEO tools take a `project_id`; call `
 | `list_geo_sentiment_evidence`      | Negative (default), positive, neutral or all mentions                                                                |
 | `list_geo_shelf_sources`           | Paginated citation shelf and opportunity state                                                                       |
 | `list_cited_source_scores`         | Cited domains scored and ranked, with outreach targets                                                               |
+| `list_cited_platforms`             | Cited Reddit, YouTube, Wikipedia, LinkedIn, G2, Stack Overflow, GitHub and Medium pages, by subreddit or channel     |
 | `get_geo_competitor_share`         | Top brands by share of voice, with brand filter and limit                                                            |
 | `get_geo_language_share`           | Mention rates per tracked language                                                                                   |
 | `get_geo_competitor_detail`        | One competitor's mention history and the prompts driving it                                                          |

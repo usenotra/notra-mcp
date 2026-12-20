@@ -4,6 +4,7 @@ import type {
   listGeoShelfSchema,
   updateGeoShelfEntrySchema,
 } from "../schemas/geo-diagnostics.js";
+import type { GEO_CITED_PLATFORMS } from "../constants/geo.js";
 import type { Organization } from "./api.js";
 
 export type ListGeoShelfInput = z.infer<typeof listGeoShelfSchema>;
@@ -124,6 +125,43 @@ export interface GeoCitedSourceScoresResponse {
     }
   >;
   hints: Array<{ code: GeoCitedSourceHintCode; message: string }>;
+  organization: Organization;
+}
+
+type GeoCitedPlatform = (typeof GEO_CITED_PLATFORMS)[number];
+
+interface GeoCitedPlatformCitationFields {
+  citations: number;
+  previousCitations: number | null;
+  trend: "rising" | "steady" | "falling" | "new" | null;
+}
+
+interface GeoCitedPlatformEntryFields extends GeoCitedPlatformCitationFields {
+  platform: GeoCitedPlatform;
+  engines: string[];
+  prompts: Array<{ promptId: string; prompt: string; engines: string[]; citations: number }>;
+  lastCitedAt: string;
+  brandState: "present" | "absent" | "unknown" | "blocked";
+  competitorsPresent: string[];
+}
+
+export interface GeoCitedPlatformsResponse {
+  from: string;
+  to: string;
+  trackedEngines: string[];
+  platforms: Array<
+    GeoCitedPlatformCitationFields & { platform: GeoCitedPlatform; pageCount: number; groupCount: number }
+  >;
+  pages: Array<
+    GeoCitedPlatformEntryFields & {
+      url: string;
+      title: string | null;
+      label: string;
+      group: { key: string; label: string; url: string } | null;
+      shelfSourceId: string | null;
+    }
+  >;
+  groups: Array<GeoCitedPlatformEntryFields & { key: string; label: string; url: string; pageCount: number }>;
   organization: Organization;
 }
 

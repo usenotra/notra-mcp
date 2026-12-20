@@ -1,7 +1,7 @@
 import * as z from "zod";
 import { listPageInput, pageInput } from "./pagination.js";
 import { visibilityEnginesSchema } from "./geo-visibility.js";
-import { GEO_SENTIMENT_LABELS } from "../constants/geo.js";
+import { GEO_CITED_PLATFORMS, GEO_SENTIMENT_LABELS } from "../constants/geo.js";
 import { apiObjectOutputSchema, apiResponsePropertySchema } from "../utils/output-schema.js";
 import { trafficClassificationSchema } from "./geo-traffic.js";
 import { geoResourceIdSchema, geoWindowShape, projectIdSchema } from "./geo-fields.js";
@@ -232,6 +232,30 @@ export const listCitedSourceScoresSchema = z.object({
     .max(50)
     .optional()
     .describe("Scored URLs per domain in topUrls, most cited first, up to 50. Defaults to 3."),
+});
+
+export const listCitedPlatformsSchema = z.object({
+  projectId: projectIdSchema,
+  ...geoWindowShape,
+  platform: z
+    .array(z.enum(GEO_CITED_PLATFORMS))
+    .min(1)
+    .optional()
+    .describe('Only these platforms, for example ["reddit", "youtube"]. Omit for all of them.'),
+  group: z
+    .string()
+    .min(1)
+    .max(500)
+    .optional()
+    .describe(
+      "Only pages in this group, using a group's key from a previous call, such as a subreddit or YouTube channel. Groups and platform totals are unaffected.",
+    ),
+  limit: z
+    .int()
+    .min(1)
+    .max(200)
+    .default(10)
+    .describe("Pages and groups per platform, most cited first, up to 200. Defaults to 10."),
 });
 
 const readinessReportStatusSchema = apiResponsePropertySchema("getGeoAgentReadiness", "report", "status");
