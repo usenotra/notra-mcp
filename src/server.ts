@@ -70,6 +70,7 @@ import { selectRequestOrganization } from "./utils/organization.js";
 import { getOrganizationScope, getRequestAuth, getRequestToolsets, runInRequestScope } from "./utils/request-scope.js";
 import { readSkillsSnapshot } from "./utils/skills-snapshot.js";
 import { primeToolSchemas } from "./utils/tool-schema-snapshot.js";
+import { landingPage } from "./utils/landing-page.js";
 import { skillsHttpMiddleware } from "./utils/skills-http.js";
 import { loadViewsManifest, withWidgetDomain } from "./utils/views.js";
 import { inputVocabulary, snakeCaseTool } from "./utils/snake-case-input.js";
@@ -236,6 +237,7 @@ export function createServer(options: CreateServerOptions = {}): NotraMcpServer 
   });
   if (!options.withoutSkills) server[registerSkills](readSkillsSnapshot());
   server.use(MCP_BASE_PATH, skillsHttpMiddleware);
+  server.use(MCP_BASE_PATH, landingPage);
 
   server.use(MCP_BASE_PATH, async (c, next) => {
     let toolsets: ReadonlySet<Toolset>;
