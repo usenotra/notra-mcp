@@ -58,3 +58,14 @@ export const GEO_COMPETITOR_SHARE_MAX_LIMIT = 50;
 
 export const GEO_SHARE_OF_VOICE_VIEW_META_KEY = "notra/shareOfVoiceTrend";
 export const GEO_SHARE_OF_VOICE_CHECKS_TIMEOUT_MS = 5_000;
+
+export const GEO_CITED_PLATFORMS = [
+  "reddit",
+  "youtube",
+  "wikipedia",
+  "linkedin",
+  "g2",
+  "stack_overflow",
+  "github",
+  "medium",
+] as const;
