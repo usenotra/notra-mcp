@@ -106,6 +106,7 @@ before(
           scanStartedAt: null,
           lastScanAt: null,
           isScanning: false,
+          rescore: null,
           createdAt: day,
           updatedAt: day,
         };
