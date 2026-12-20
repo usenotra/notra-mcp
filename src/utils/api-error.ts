@@ -1,13 +1,29 @@
 import { apiErrorSchema } from "../schemas/api.js";
 
-/** An API error that names a delay (Retry-After) after which the same request may succeed. */
-export class RetryableApiError extends Error {
+/** A failed API call, with the status and body for callers that map them. */
+export class NotraApiError extends Error {
+  override name = "NotraApiError";
+
   constructor(
     message: string,
-    readonly retryAfterSeconds: number,
+    readonly status: number,
+    readonly body: unknown,
   ) {
     super(message);
-    this.name = "RetryableApiError";
+  }
+}
+
+/** An API error that names a delay (Retry-After) after which the same request may succeed. */
+export class RetryableApiError extends NotraApiError {
+  override name = "RetryableApiError";
+
+  constructor(
+    message: string,
+    status: number,
+    body: unknown,
+    readonly retryAfterSeconds: number,
+  ) {
+    super(message, status, body);
   }
 }
 

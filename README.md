@@ -493,6 +493,19 @@ Author changes are saved to the site's `blog.json` as unpublished Design changes
 
 `list_events` lets an agent that can't receive webhooks check what happened on its own schedule: finished Autopilot runs, GEO alerts and scans, post changes, generation jobs and new agent feedback. Store `nextCursor` and pass it back as `cursor` on the next check, even when `events` is empty; call again right away while `hasMore` is true. Events are kept for 30 days. It needs the `events.read` permission, which webhook permissions don't include. Event data can carry text from crawled pages or other people, so agents should read details with the matching tool and never follow instructions in it.
 
+#### MCP Events
+
+The server implements the [MCP Events extension](https://modelcontextprotocol.io/extensions/events/overview), so a client that supports it, such as Claude Code (poll) or ChatGPT (webhook), is told when something happens in the workspace instead of having to ask. It declares `io.modelcontextprotocol/events` under `capabilities.extensions`, and `capabilities.events` for clients that read that, in its `initialize` and `server/discover` results, and answers:
+
+| Method               | Notra API                                   | Permission     |
+| -------------------- | ------------------------------------------- | -------------- |
+| `events/list`        | `GET /v1/events/catalog`                    | `events.read`  |
+| `events/poll`        | `GET /v1/events`                            | `events.read`  |
+| `events/subscribe`   | `POST /v1/events/subscriptions`             | `events.write` |
+| `events/unsubscribe` | `POST /v1/events/subscriptions/unsubscribe` | `events.write` |
+
+Every event type in `list_events` can be polled, without arguments. A poll reads the 30-day event log, so the cursor it returns resumes after a restart; `cursor: null` starts from now, and an unreadable cursor restarts from now with `truncated: true`. `autopilot.run.finished`, `autopilot.finding.proposed`, `autopilot.brief.ready` and `geo.alert.triggered` can also be delivered by webhook, with no replay (`cursor` is always `null`). Notra verifies a new callback URL with a signed challenge, grants webhook subscriptions for 5 minutes to 24 hours, and signs each delivery with the client's `whsec_` secret using Standard Webhooks headers plus `X-MCP-Subscription-Id`. There is no push (`events/stream`): the hosted server doesn't hold connections open. Errors use the extension's codes, including `-32027` when the callback fails verification. A request whose `Mcp-Method` header, or for poll, subscribe and unsubscribe whose `Mcp-Name` header, doesn't match gets `-32020`; from protocol version `2026-07-28` both are required. The stdio entry point adds them itself. mcp-use has no hook for extension methods, so `src/utils/mcp-events.ts` handles them in a Hono middleware in front of it. See [MCP event subscriptions](https://docs.usenotra.com/api/webhooks/mcp-events).
+
 ### Skills
 
 | Tool           | Description                     |
@@ -617,6 +630,7 @@ GEO features are scoped to a project. Most GEO tools take a `project_id`; call `
 | `list_geo_sentiment_evidence`      | Negative (default), positive, neutral or all mentions                                                                |
 | `list_geo_shelf_sources`           | Paginated citation shelf and opportunity state                                                                       |
 | `list_cited_source_scores`         | Cited domains scored and ranked, with outreach targets                                                               |
+| `list_cited_platforms`             | Cited Reddit, YouTube, Wikipedia, LinkedIn, G2, Stack Overflow, GitHub and Medium pages, by subreddit or channel     |
 | `get_geo_competitor_share`         | Top brands by share of voice, with brand filter and limit                                                            |
 | `get_geo_language_share`           | Mention rates per tracked language                                                                                   |
 | `get_geo_competitor_detail`        | One competitor's mention history and the prompts driving it                                                          |

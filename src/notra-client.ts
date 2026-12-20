@@ -99,6 +99,12 @@ import type {
 } from "./types/event-trigger.js";
 import type { EventListResponse, ListEventsParams } from "./types/event.js";
 import type {
+  EventCatalogResponse,
+  SubscribeEventsRequest,
+  SubscribeEventsResponse,
+  UnsubscribeEventsRequest,
+} from "./types/mcp-events.js";
+import type {
   ListWebhookDeliveriesParams,
   WebhookDeliveryListResponse,
   WebhookDeliveryResponse,
@@ -233,6 +239,7 @@ import type {
 } from "./types/geo-visibility.js";
 import type {
   CreateGeoShelfEntryInput,
+  GeoCitedPlatformsResponse,
   GeoCitedSourceScoresResponse,
   GeoShelfEntryListResponse,
   GeoShelfEntryResponse,
@@ -267,7 +274,13 @@ import type {
   StartSiteDeploymentResponse,
 } from "./types/site.js";
 import type { CreditsResponse, WorkspaceContextResponse } from "./types/workspace.js";
-import { describeApiError, readApiErrorMessage, RetryableApiError, retryAfterSeconds } from "./utils/api-error.js";
+import {
+  describeApiError,
+  NotraApiError,
+  readApiErrorMessage,
+  RetryableApiError,
+  retryAfterSeconds,
+} from "./utils/api-error.js";
 import { withoutHiddenReadinessChecks } from "./utils/geo-agent-readiness.js";
 import { appendQueryParams } from "./utils/query-params.js";
 import {
@@ -279,9 +292,11 @@ import {
 import { createRequestSignal } from "./utils/request-scope.js";
 
 /** A failed response as an error, retryable when it names a Retry-After delay. */
-function apiError(response: Response, message: string): Error {
+function apiError(response: Response, message: string, body: unknown): NotraApiError {
   const retryAfter = retryAfterSeconds(response.headers.get("retry-after"));
-  return retryAfter === undefined ? new Error(message) : new RetryableApiError(message, retryAfter);
+  return retryAfter === undefined
+    ? new NotraApiError(message, response.status, body)
+    : new RetryableApiError(message, response.status, body, retryAfter);
 }
 
 function sitePath(siteId: string, suffix: string): string {
@@ -427,6 +442,7 @@ export class NotraClient {
         throw apiError(
           response,
           describeApiError(response, undefined, (message) => message),
+          undefined,
         );
       }
       throw new Error("Invalid JSON response from API");
@@ -442,7 +458,7 @@ export class NotraClient {
       if (apiMessage && isInvalidSelectionError(apiMessage, auth)) {
         throw new InvalidWorkspaceSelectionError(message);
       }
-      throw apiError(response, message);
+      throw apiError(response, message, data);
     }
 
     return data as T;
@@ -1154,6 +1170,25 @@ export class NotraClient {
     return this.request<EventListResponse>("GET", "/v1/events", { params });
   }
 
+  async listEventTypes(): Promise<EventCatalogResponse> {
+    return this.request<EventCatalogResponse>("GET", "/v1/events/catalog");
+  }
+
+  async subscribeEvents(body: SubscribeEventsRequest): Promise<SubscribeEventsResponse> {
+    return this.request<SubscribeEventsResponse, SubscribeEventsRequest>("POST", "/v1/events/subscriptions", {
+      body,
+      timeoutMs: 15_000,
+    });
+  }
+
+  async unsubscribeEvents(body: UnsubscribeEventsRequest): Promise<Record<string, never>> {
+    return this.request<Record<string, never>, UnsubscribeEventsRequest>(
+      "POST",
+      "/v1/events/subscriptions/unsubscribe",
+      { body },
+    );
+  }
+
   async listFeedback(params?: ListFeedbackParams): Promise<FeedbackListResponse> {
     return this.request<FeedbackListResponse>("GET", "/v1/feedback", { params });
   }
@@ -1678,6 +1713,24 @@ export class NotraClient {
     options?: RequestTimeoutOptions,
   ): Promise<GeoCitedSourceScoresResponse> {
     return this.request<GeoCitedSourceScoresResponse>("GET", this.geoPath(projectId, "/shelf-sources/scores"), {
+      params,
+      ...options,
+    });
+  }
+
+  async listCitedPlatforms(
+    projectId: string,
+    params?: {
+      days?: number;
+      from?: string;
+      to?: string;
+      platform?: string[];
+      group?: string;
+      limit?: number;
+    },
+    options?: RequestTimeoutOptions,
+  ): Promise<GeoCitedPlatformsResponse> {
+    return this.request<GeoCitedPlatformsResponse>("GET", this.geoPath(projectId, "/shelf-sources/platforms"), {
       params,
       ...options,
     });
