@@ -271,7 +271,10 @@ async function main() {
     unknownRoutes.push(`${normalized.replaceAll(PLACEHOLDER, "{…}")}  client: ${[...clientMethods].join(", ")}`);
   }
 
-  const unusedMethods = methods.filter((name) => !usage.has(name));
+  const manualMethods = new Set(
+    Object.keys(MANUAL_COVERAGE).flatMap((key) => [...(recorded.get(normalizeSpecPath(key)) ?? [])]),
+  );
+  const unusedMethods = methods.filter((name) => !usage.has(name) && !manualMethods.has(name));
 
   console.log(`Notra API coverage: ${covered.length}/${specRoutes.size} spec routes reachable through MCP tools`);
   console.log(
