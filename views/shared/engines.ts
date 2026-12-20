@@ -58,7 +58,7 @@ const ENGINE_FAMILY_RULES: readonly EngineFamilyRule[] = [
   },
   {
     key: "amazon",
-    patterns: ["amazonbot", "amzn-"],
+    patterns: ["amazonbot", "amzn-", "amazon-bedrock"],
     exact: ["amazon"],
   },
   {
@@ -71,7 +71,7 @@ const ENGINE_FAMILY_RULES: readonly EngineFamilyRule[] = [
   },
   {
     key: "tiktok",
-    patterns: ["tiktok", "bytespider", "bytedance", "trae"],
+    patterns: ["tiktok", "bytespider", "bytedance", "doubao", "trae"],
   },
   {
     key: "mozilla",
@@ -202,7 +202,17 @@ const ENGINE_FAMILY_RULES: readonly EngineFamilyRule[] = [
   },
   {
     key: "agent",
-    patterns: ["ai2bot", "omgili", "yiyanbot", "baidu", "browser-imitating", "markdown-negotiating"],
+    patterns: [
+      "ai2bot",
+      "omgili",
+      "yiyanbot",
+      "baidu",
+      "erniebot",
+      "warpbot",
+      "browser-imitating",
+      "markdown-negotiating",
+      "markdown-fetching",
+    ],
   },
 ];
 
