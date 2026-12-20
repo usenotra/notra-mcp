@@ -97,7 +97,17 @@ const pitch = {
 };
 const ruleId = `autopilot-rule-${"a".repeat(64)}`;
 const findingAction = { status: "proposed" };
+const setupSettings = {
+  ...status.settings,
+  projectId: "project-1",
+  siteId: "site-1",
+  onboarded: true,
+  slackIntegrationId: null,
+  slackChannelId: null,
+  slackDirectMessage: false,
+};
 const manageRoutes = {
+  "POST /v1/autopilot/setup": { created: true, settings: setupSettings },
   "GET /v1/autopilot/settings?options=slack&integrationId=slack-1&channelId=C123": {
     projectId: "project-1",
     canManage: true,
@@ -409,6 +419,7 @@ const WRITE_TOOLS = [
   "run_autopilot",
   "send_outreach_pitch",
   "set_outreach_pitch_later",
+  "setup_autopilot",
   "stop_autopilot_run",
   "update_autopilot_rules",
   "update_autopilot_settings",
@@ -441,6 +452,12 @@ test("discovers the Autopilot tools and enforces toolset filtering", async () =>
   assert.ok(!geo.result.tools.some((tool) => isAutopilotTool(tool.name)));
   const settings = autopilot.result.tools.find((tool) => tool.name === "update_autopilot_settings");
   assert.ok(settings.inputSchema.properties.jobs.propertyNames.enum.includes("outreach"));
+  assert.match(settings.description, /settings are null, call setup_autopilot first/i);
+  const setup = autopilot.result.tools.find((tool) => tool.name === "setup_autopilot");
+  assert.equal(setup.annotations.idempotentHint, true);
+  assert.equal(setup.annotations.destructiveHint, false);
+  assert.ok(setup.inputSchema.properties.jobs.propertyNames.enum.includes("outreach"));
+  assert.deepEqual(setup.outputSchema.anyOf[0].required, ["created", "settings"]);
   const { result: initialized } = await rpc("initialize", initializeParams);
   assert.match(initialized.instructions, /list_outreach_pitches/);
   const hidden = await callTool("get_autopilot_status", {}, { toolsets: "geo" });
@@ -458,6 +475,11 @@ test("Autopilot-only connections can find a project and select it on every tool"
     assert.ok(!tools.some((tool) => tool.name === "create_project"));
     for (const tool of tools.filter((tool) => isAutopilotTool(tool.name))) {
       assert.equal(tool.inputSchema.properties.project_id.type, "string", tool.name);
+      if (tool.name === "setup_autopilot") {
+        assert.deepEqual(tool.inputSchema.required, ["project_id"]);
+        assert.match(tool.description, /project_id.*list_projects.*projects\.read.*ask the user/i);
+        continue;
+      }
       assert.ok(!tool.inputSchema.required?.includes("project_id"), tool.name);
       assert.match(
         tool.description,
@@ -554,6 +576,7 @@ test("does not advertise or dispatch outreach by default, even with the Autopilo
   for (const [name, args] of [
     ["list_outreach_pitches", {}],
     ["send_outreach_pitch", { pitchId: "pitch-1" }],
+    ["setup_autopilot", { project_id: "project-1", jobs: { outreach: true } }],
     ["update_autopilot_settings", { jobs: { outreach: true } }],
     ["act_on_autopilot_item", { itemId: "pitch-1", decision: "approve", action: "send", version: "0123456789abcdef" }],
     ["act_on_autopilot_item", { itemId: "pitch-1", decision: "decline", action: "send" }],
@@ -613,6 +636,63 @@ test("forwards status and run controls with the request's workspace and account 
     assert.deepEqual(requests.at(-1), { route, body, authorization: bearer, workspace });
     await assertScopedCall(tool, args, route, body, expected);
   }
+});
+
+test("setup sends the project in the query and only the initial settings in the body", async () => {
+  const options = { endpointUrl: defaultUrl, toolsets: "autopilot" };
+  const { result } = await callTool(
+    "setup_autopilot",
+    {
+      project_id: "project-1",
+      site_id: "site-1",
+      enabled: true,
+      jobs: { links: true },
+      approvals: { posts: "ask" },
+    },
+    options,
+  );
+  assert.deepEqual(result.structuredContent, manageRoutes["POST /v1/autopilot/setup"]);
+  assert.deepEqual(requests.at(-1), {
+    route: "POST /v1/autopilot/setup?projectId=project-1",
+    body: { siteId: "site-1", enabled: true, jobs: { links: true }, approvals: { posts: "ask" } },
+    authorization: bearer,
+    workspace,
+  });
+});
+
+test("setup returns the client's new or existing settings without applying changes", async () => {
+  const { registerAutopilotTools } = await import("../build/tools/autopilot-tools.js");
+  const tools = new Map();
+  const calls = [];
+  const client = {
+    async setupAutopilot(body, projectId) {
+      calls.push({ body, projectId });
+      return { created: calls.length === 1, settings: setupSettings };
+    },
+  };
+  registerAutopilotTools(
+    {
+      tool({ name }, handler) {
+        tools.set(name, handler);
+      },
+    },
+    client,
+    false,
+  );
+  const setup = tools.get("setup_autopilot");
+  const projectId = "project-1";
+  for (const [input, created] of [
+    [{ projectId }, true],
+    [{ projectId, enabled: false }, false],
+  ]) {
+    const result = await setup(input);
+    assert.deepEqual(result.structuredContent, { created, settings: setupSettings });
+    assert.deepEqual(JSON.parse(result.content[0].text), result.structuredContent);
+  }
+  assert.deepEqual(calls, [
+    { body: {}, projectId },
+    { body: { enabled: false }, projectId },
+  ]);
 });
 
 test("forwards settings, findings, rules, workflows, runs, the brief and outreach", async () => {
@@ -824,6 +904,11 @@ test("rejects invalid inputs before calling the API and reports an API permissio
     ["get_autopilot_status", { organizationId: "other" }],
     ["get_autopilot_status", { project_id: "  " }],
     ["get_autopilot_status", { projectId: "x".repeat(65) }],
+    ["setup_autopilot", {}],
+    ["setup_autopilot", { project_id: "project-1", site_id: null }],
+    ["setup_autopilot", { project_id: "project-1", brief_hour: 11 }],
+    ["setup_autopilot", { project_id: "project-1", jobs: { competitors: true } }],
+    ["setup_autopilot", { project_id: "project-1", approvals: { posts: "yes" } }],
     ["update_autopilot_settings", { project_id: "project-1" }],
     ["get_autopilot_settings", { options: "schedule", channel_id: "C123" }],
     ["update_autopilot_settings", { reset_onboarding: true, enabled: true }],

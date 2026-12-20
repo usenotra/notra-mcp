@@ -113,14 +113,12 @@ const repositorySchema = z
   .max(201)
   .regex(/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/);
 
+const siteIdSchema = z.string().trim().min(1).max(64);
+
 export const updateAutopilotSettingsSchema = autopilotProjectSchema
   .extend({
     enabled: z.boolean().optional().describe("false pauses Autopilot entirely, true turns it back on."),
-    siteId: z
-      .string()
-      .trim()
-      .min(1)
-      .max(64)
+    siteId: siteIdSchema
       .nullable()
       .optional()
       .describe("A site from the publishing options sets the repository and folder. Use null to unlink it."),
@@ -252,6 +250,19 @@ export const updateAutopilotSettingsSchema = autopilotProjectSchema
 export const updateAutopilotSettingsWithoutOutreachSchema = updateAutopilotSettingsSchema.safeExtend({
   jobs: autopilotJobsSchema(false),
 });
+
+export function setupAutopilotSchema(outreachEnabled: boolean) {
+  const { projectId, enabled, approvals } = updateAutopilotSettingsSchema.shape;
+  return z.strictObject({
+    projectId: projectId.unwrap().describe("Project to set up, from list_projects."),
+    siteId: siteIdSchema
+      .optional()
+      .describe("A workspace Site with a repository and blog folder. It can be unpublished."),
+    enabled: enabled.describe("Defaults to true. Set false to start paused."),
+    jobs: autopilotJobsSchema(outreachEnabled),
+    approvals: approvals.describe("Approval modes for new settings. Omitted kinds default to ask."),
+  });
+}
 
 export const listAutopilotFindingsSchema = autopilotProjectSchema.extend({
   status: z

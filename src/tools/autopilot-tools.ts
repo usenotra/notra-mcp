@@ -13,6 +13,7 @@ import {
   listAutopilotFindingsSchema,
   listAutopilotRunsSchema,
   runAutopilotSchema,
+  setupAutopilotSchema,
   stopAutopilotRunSchema,
   updateAutopilotSettingsSchema,
   updateAutopilotRulesSchema,
@@ -25,7 +26,8 @@ import { anyOfOutputSchema, apiOutputSchema } from "../utils/output-schema.js";
 import { chartView } from "../utils/views.js";
 
 const READ = `Requires autopilot.read, through OAuth, an account API key with a selected workspace, or an organization API key; an organization key sees canManage false. ${AUTOPILOT_PROJECT}`;
-const WRITE = `Requires a workspace owner or admin, through OAuth or an account API key with a selected workspace, and autopilot.write; organization API keys are refused. ${AUTOPILOT_PROJECT}`;
+const WRITE_ACCESS = `Requires a workspace owner or admin, through OAuth or an account API key with a selected workspace, and autopilot.write; organization API keys are refused.`;
+const WRITE = `${WRITE_ACCESS} ${AUTOPILOT_PROJECT}`;
 const DRAFT_ONLY =
   "If the item has a destinationNotice, no blog/GitHub destination is connected: show it and ask the user. Pass draftOnly true only when the user explicitly asks to write a new idea as a Notra draft.";
 /** Without the outreach opt-in, pitches stay out of what the approval tools read. */
@@ -110,8 +112,25 @@ export function registerAutopilotTools(server: ToolRegistry, client: NotraClient
 
   server.tool(
     {
+      name: "setup_autopilot",
+      description: `Complete first-time Autopilot setup for a project. This does not start a run or spend credits and will not overwrite existing settings. Returns created=false with the saved settings if already configured. Scheduled runs are enabled by default and may spend credits later. Get explicit user confirmation first. Pass project_id from list_projects (requires projects.read) or ask the user for it. ${WRITE_ACCESS}`,
+      annotations: {
+        title: "Set Up Autopilot",
+        readOnlyHint: false,
+        openWorldHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+      },
+      inputSchema: shareJsonSchema(setupAutopilotSchema(outreachEnabled)),
+      outputSchema: shareJsonSchema(apiOutputSchema("setupAutopilot")),
+    },
+    ({ projectId, ...body }) => handleError(() => client.setupAutopilot(body, projectId)),
+  );
+
+  server.tool(
+    {
       name: "update_autopilot_settings",
-      description: `Change only the given settings: automations, approvals, publishing destination, daily brief, Slack delivery and mentions, workspace timezone, draft emails, reviewers, stale drafts or release filters. Find choices with get_autopilot_settings. Automatic approval can publish without review, a direct message sends a welcome, and restarting setup pauses Autopilot. Get explicit user confirmation first. ${WRITE}`,
+      description: `Change only the given settings: automations, approvals, publishing destination, daily brief, Slack delivery and mentions, workspace timezone, draft emails, reviewers, stale drafts or release filters. Find choices with get_autopilot_settings. If settings are null, call setup_autopilot first. Automatic approval can publish without review, a direct message sends a welcome, and restarting setup pauses Autopilot. Get explicit user confirmation first. ${WRITE}`,
       annotations: {
         title: "Update Autopilot Settings",
         readOnlyHint: false,
