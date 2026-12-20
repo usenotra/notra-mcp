@@ -146,10 +146,12 @@ export type ApiOperationId =
   | "listBrandColors"
   | "listBrandIdentities"
   | "listChats"
+  | "listCitedPlatforms"
   | "listCitedSourceScores"
   | "listCommentedPosts"
   | "listEvents"
   | "listEventTriggers"
+  | "listEventTypes"
   | "listFeedback"
   | "listGeoAnalyticsImports"
   | "listGeoBingWebmasterSites"
@@ -236,11 +238,13 @@ export type ApiOperationId =
   | "stopAutopilotRun"
   | "submitFeedback"
   | "submitOrganizationFeedback"
+  | "subscribeEvents"
   | "suggestGeoCompetitors"
   | "syncGeoBingWebmaster"
   | "syncGeoSearchConsole"
   | "translateGeoPrompts"
   | "undoLaterOutreachPitch"
+  | "unsubscribeEvents"
   | "updateAlert"
   | "updateAutopilotSettings"
   | "updateBrandColor"
@@ -15886,6 +15890,278 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
     required: ["chats"],
     description: "The organization's chat sessions, without their messages.",
   },
+  listCitedPlatforms: {
+    type: "object",
+    properties: {
+      from: { type: "string", format: "date" },
+      to: { type: "string", format: "date" },
+      trackedEngines: { type: "array", items: { type: "string" } },
+      platforms: {
+        type: "array",
+        items: {
+          type: "object",
+          properties: {
+            platform: {
+              type: "string",
+              enum: ["reddit", "youtube", "wikipedia", "linkedin", "g2", "stack_overflow", "github", "medium"],
+              description:
+                "reddit, youtube, wikipedia, linkedin, g2, stack_overflow (Stack Overflow and the Stack Exchange sites), github or medium.",
+            },
+            citations: {
+              type: "integer",
+              minimum: 0,
+              description:
+                "Answers in the window that cited it. A group counts an answer once, however many of its pages the answer cites.",
+            },
+            previousCitations: {
+              type: ["integer", "null"],
+              minimum: 0,
+              description:
+                "Answers that cited it in the window of the same length just before. For a domain this includes pages cited only then. `null` when there is no earlier window.",
+            },
+            trend: {
+              type: ["string", "null"],
+              enum: ["rising", "steady", "falling", "new", null],
+              description:
+                "citations against previousCitations. rising: at least 25% more. falling: at least 20% fewer. new: none before. `null` without an earlier window. Only sources cited in the window are listed.",
+            },
+            pageCount: { type: "integer", minimum: 0 },
+            groupCount: { type: "integer", minimum: 0 },
+          },
+          required: ["platform", "citations", "previousCitations", "trend", "pageCount", "groupCount"],
+        },
+      },
+      pages: {
+        type: "array",
+        items: {
+          type: "object",
+          properties: {
+            platform: {
+              type: "string",
+              enum: ["reddit", "youtube", "wikipedia", "linkedin", "g2", "stack_overflow", "github", "medium"],
+              description:
+                "reddit, youtube, wikipedia, linkedin, g2, stack_overflow (Stack Overflow and the Stack Exchange sites), github or medium.",
+            },
+            url: { type: "string" },
+            title: { type: ["string", "null"] },
+            label: {
+              type: "string",
+              description: "The title the engines gave, or one read from the URL when they gave none.",
+            },
+            group: {
+              type: ["object", "null"],
+              properties: { key: { type: "string" }, label: { type: "string" }, url: { type: "string" } },
+              required: ["key", "label", "url"],
+              description:
+                "Where the page lives: the subreddit, YouTube channel, Wikipedia language, LinkedIn profile or company, G2 product, Stack Exchange site, GitHub repository or Medium publication. `null` when the URL doesn't name it, as with most YouTube video links.",
+            },
+            shelfSourceId: {
+              type: ["string", "null"],
+              description:
+                "The shelf entry for the page, when there is one. Read it with GET /v1/projects/{projectId}/geo/shelf/{entryId}.",
+            },
+            citations: {
+              type: "integer",
+              minimum: 0,
+              description:
+                "Answers in the window that cited it. A group counts an answer once, however many of its pages the answer cites.",
+            },
+            previousCitations: {
+              type: ["integer", "null"],
+              minimum: 0,
+              description:
+                "Answers that cited it in the window of the same length just before. For a domain this includes pages cited only then. `null` when there is no earlier window.",
+            },
+            trend: {
+              type: ["string", "null"],
+              enum: ["rising", "steady", "falling", "new", null],
+              description:
+                "citations against previousCitations. rising: at least 25% more. falling: at least 20% fewer. new: none before. `null` without an earlier window. Only sources cited in the window are listed.",
+            },
+            engines: {
+              type: "array",
+              items: { type: "string" },
+              description: "Engines that cited it, sorted alphabetically.",
+            },
+            prompts: {
+              type: "array",
+              items: {
+                type: "object",
+                properties: {
+                  promptId: { type: "string" },
+                  prompt: { type: "string", description: "The prompt text as asked, including sequence follow-ups." },
+                  engines: {
+                    type: "array",
+                    items: { type: "string" },
+                    description: "Engines whose answers to this prompt cited it.",
+                  },
+                  citations: { type: "integer", minimum: 0, description: "Answers to this prompt that cited it." },
+                },
+                required: ["promptId", "prompt", "engines", "citations"],
+              },
+              description: "Prompts whose answers cited it, most citing first.",
+            },
+            lastCitedAt: { type: "string", format: "date-time" },
+            brandState: {
+              type: "string",
+              enum: ["present", "absent", "unknown", "blocked"],
+              description:
+                "present or absent: Notra read the page and found your brand or not. blocked: the page refused automated reads (403, captcha or challenge page). unknown: not read yet.",
+            },
+            competitorsPresent: {
+              type: "array",
+              items: { type: "string" },
+              description: "Tracked competitors Notra found on the page. For a group, on any of its pages.",
+            },
+          },
+          required: [
+            "platform",
+            "url",
+            "title",
+            "label",
+            "group",
+            "shelfSourceId",
+            "citations",
+            "previousCitations",
+            "trend",
+            "engines",
+            "prompts",
+            "lastCitedAt",
+            "brandState",
+            "competitorsPresent",
+          ],
+        },
+      },
+      groups: {
+        type: "array",
+        items: {
+          type: "object",
+          properties: {
+            platform: {
+              type: "string",
+              enum: ["reddit", "youtube", "wikipedia", "linkedin", "g2", "stack_overflow", "github", "medium"],
+              description:
+                "reddit, youtube, wikipedia, linkedin, g2, stack_overflow (Stack Overflow and the Stack Exchange sites), github or medium.",
+            },
+            key: { type: "string" },
+            label: { type: "string" },
+            url: { type: "string" },
+            pageCount: { type: "integer", minimum: 0, description: "Cited pages in the group." },
+            citations: {
+              type: "integer",
+              minimum: 0,
+              description:
+                "Answers in the window that cited it. A group counts an answer once, however many of its pages the answer cites.",
+            },
+            previousCitations: {
+              type: ["integer", "null"],
+              minimum: 0,
+              description:
+                "Answers that cited it in the window of the same length just before. For a domain this includes pages cited only then. `null` when there is no earlier window.",
+            },
+            trend: {
+              type: ["string", "null"],
+              enum: ["rising", "steady", "falling", "new", null],
+              description:
+                "citations against previousCitations. rising: at least 25% more. falling: at least 20% fewer. new: none before. `null` without an earlier window. Only sources cited in the window are listed.",
+            },
+            engines: {
+              type: "array",
+              items: { type: "string" },
+              description: "Engines that cited it, sorted alphabetically.",
+            },
+            prompts: {
+              type: "array",
+              items: {
+                type: "object",
+                properties: {
+                  promptId: { type: "string" },
+                  prompt: { type: "string", description: "The prompt text as asked, including sequence follow-ups." },
+                  engines: {
+                    type: "array",
+                    items: { type: "string" },
+                    description: "Engines whose answers to this prompt cited it.",
+                  },
+                  citations: { type: "integer", minimum: 0, description: "Answers to this prompt that cited it." },
+                },
+                required: ["promptId", "prompt", "engines", "citations"],
+              },
+              description: "Prompts whose answers cited it, most citing first.",
+            },
+            lastCitedAt: { type: "string", format: "date-time" },
+            brandState: {
+              type: "string",
+              enum: ["present", "absent", "unknown", "blocked"],
+              description:
+                "present when your brand is on any cited page in the group, absent when every checked page lacks it, blocked or unknown otherwise.",
+            },
+            competitorsPresent: {
+              type: "array",
+              items: { type: "string" },
+              description: "Tracked competitors Notra found on the page. For a group, on any of its pages.",
+            },
+          },
+          required: [
+            "platform",
+            "key",
+            "label",
+            "url",
+            "pageCount",
+            "citations",
+            "previousCitations",
+            "trend",
+            "engines",
+            "prompts",
+            "lastCitedAt",
+            "brandState",
+            "competitorsPresent",
+          ],
+        },
+      },
+      organization: {
+        type: "object",
+        properties: {
+          id: {
+            type: "string",
+            description: "Workspace ID. Account API keys can send it, or the slug, as X-Notra-Organization-Id.",
+          },
+          slug: { type: "string", description: "URL-safe workspace handle, unique across Notra." },
+          name: { type: "string", description: "Workspace display name." },
+          logo: { type: ["string", "null"], description: "Workspace logo image URL. Null when none is set." },
+          category: {
+            type: ["string", "null"],
+            enum: [
+              "developer_tools",
+              "saas",
+              "ecommerce",
+              "accommodation",
+              "airline",
+              "travel",
+              "food_and_beverage",
+              "fintech",
+              "healthcare",
+              "education",
+              "real_estate",
+              "media",
+              "gaming",
+              "professional_services",
+              "nonprofit",
+              "agency",
+              "other",
+              null,
+            ],
+            description:
+              "Industry category of the workspace. Notra picks it from the workspace website and members can change it in settings. Null until one is set.",
+          },
+        },
+        required: ["id", "slug", "name", "logo", "category"],
+        description: "Workspace the request ran in.",
+      },
+    },
+    required: ["from", "to", "trackedEngines", "platforms", "pages", "groups", "organization"],
+    description:
+      "Cited pages on community and reference platforms (Reddit threads, YouTube videos, Wikipedia articles and more), grouped by platform and by subreddit, channel or similar.",
+  },
   listCitedSourceScores: {
     type: "object",
     properties: {
@@ -16468,6 +16744,34 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
     },
     required: ["eventTriggers", "repositoryMap", "organization"],
     description: "The workspace's event triggers with labels for the repositories they target.",
+  },
+  listEventTypes: {
+    type: "object",
+    properties: {
+      events: {
+        type: "array",
+        items: {
+          type: "object",
+          properties: {
+            name: { type: "string" },
+            title: { type: "string" },
+            description: { type: "string" },
+            delivery: {
+              type: "array",
+              items: { type: "string", enum: ["poll", "webhook"] },
+              description: "How a client can receive the type: poll from the event log, and for some types webhook.",
+            },
+            inputSchema: { type: "object", additionalProperties: {} },
+            payloadSchema: { type: "object", additionalProperties: {} },
+          },
+          required: ["name", "title", "description", "delivery", "inputSchema", "payloadSchema"],
+        },
+        description:
+          "Event types an MCP client can subscribe to, how each can be delivered, and JSON Schemas for their arguments and data.",
+      },
+    },
+    required: ["events"],
+    description: "The result of an MCP events/list request.",
   },
   listFeedback: {
     type: "object",
@@ -25891,6 +26195,40 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
     required: ["feedback", "deduplicated"],
     description: "Feedback as filed and whether it matched an earlier submission.",
   },
+  subscribeEvents: {
+    type: "object",
+    properties: {
+      id: {
+        type: "string",
+        description:
+          "Subscription ID, sent in X-MCP-Subscription-Id on every delivery. The same caller, URL, event and arguments always get the same ID.",
+      },
+      refreshBefore: {
+        type: "string",
+        description:
+          "When the subscription expires, as an ISO 8601 timestamp. Subscribe again with the same fields before then to keep it.",
+      },
+      cursor: { type: "null", description: "Always null: these event types don't replay." },
+      truncated: { type: "boolean", description: "Always false." },
+      deliveryStatus: {
+        type: "object",
+        properties: {
+          active: { type: "boolean" },
+          lastDeliveryAt: { type: ["string", "null"] },
+          lastError: {
+            type: ["string", "null"],
+            enum: ["connection_refused", "timeout", "http_4xx", "http_5xx", null],
+          },
+          failedSince: { type: "string" },
+        },
+        required: ["active", "lastDeliveryAt", "lastError"],
+        description:
+          "Delivery health: when the last delivery succeeded and, if the latest attempt failed, its error category.",
+      },
+    },
+    required: ["id", "refreshBefore", "cursor", "truncated", "deliveryStatus"],
+    description: "The result of an MCP events/subscribe request.",
+  },
   suggestGeoCompetitors: {
     type: "object",
     properties: {
@@ -26305,6 +26643,7 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
     },
     required: ["pitch"],
   },
+  unsubscribeEvents: { type: "object", properties: {}, description: "An empty result: the subscription is gone." },
   updateAlert: {
     type: "object",
     properties: {
