@@ -29,7 +29,7 @@ export function registerGeoVisibilityTools(server: ToolRegistry, client: NotraCl
     {
       name: "get_geo_visibility_overview",
       description:
-        "Get GEO mention and visibility rates per answer engine. Defaults to 30 days; pass scanId to read one scan on its own. Currently tracked engines come first. Retired engines have active false, and active is null if settings are unavailable. Metric definitions: notra://geo/glossary.",
+        "Get GEO mention, visibility and recommendation rates per answer engine. recommendationRate counts answers that picked the brand, not only named it. Defaults to 30 days; pass scanId to read one scan on its own. Currently tracked engines come first. Retired engines have active false, and active is null if settings are unavailable. Metric definitions: notra://geo/glossary.",
       annotations: {
         title: "Get GEO Visibility Overview",
         readOnlyHint: true,
@@ -53,7 +53,7 @@ export function registerGeoVisibilityTools(server: ToolRegistry, client: NotraCl
     {
       name: "get_geo_visibility_timeseries",
       description:
-        "Get daily GEO visibility per answer engine, at most 90 days per call. Without days or from, covers the last 30 days; page back through older history with consecutive from and to windows.",
+        "Get daily GEO visibility per answer engine, including how many answers recommended the brand, at most 365 days per call. Without days or from, covers the last 30 days; page back through older history with consecutive from and to windows.",
       annotations: {
         title: "Get GEO Visibility Timeseries",
         readOnlyHint: true,
@@ -102,7 +102,7 @@ export function registerGeoVisibilityTools(server: ToolRegistry, client: NotraCl
     {
       name: "list_geo_prompt_result_summaries",
       description:
-        "List the latest GEO answer per prompt and engine, filtered and paginated, without full answer text or sources. Without days or from, covers all stored history; pass scanId to list one scan's answers. nextCursor is null on the last page. Pass a row's checkId to get_geo_prompt_result_detail for the full answer.",
+        "List the latest GEO answer per prompt and engine, filtered and paginated, without full answer text or sources. Each row says why the brand lost (lossReason), which brands the answer recommended instead and the downside it named, so you rarely need the full answer. Without days or from, covers all stored history; pass scanId to list one scan's answers. nextCursor is null on the last page. Pass a row's checkId to get_geo_prompt_result_detail for the full answer.",
       annotations: {
         title: "List GEO Prompt Result Summaries",
         readOnlyHint: true,
@@ -119,7 +119,8 @@ export function registerGeoVisibilityTools(server: ToolRegistry, client: NotraCl
   server.tool(
     {
       name: "get_geo_prompt_result_detail",
-      description: "Get the full record of one GEO check.",
+      description:
+        "Get the full record of one GEO check: answer, sources, the judge's verdict (recommended brands, lossReason, downside) and, for consumer apps, the ads and products shown (surfaces).",
       annotations: {
         title: "Get GEO Prompt Result Detail",
         readOnlyHint: true,
@@ -171,7 +172,7 @@ export function registerGeoVisibilityTools(server: ToolRegistry, client: NotraCl
     {
       name: "get_geo_language_share",
       description:
-        "Get GEO visibility broken down by tracked language. Only tracked prompts count, not sequences or personas. Covers at most 90 days per call; without days or from, the last 30 days. Read older history with an earlier from and to window.",
+        "Get GEO visibility broken down by tracked language. Only tracked prompts count, not sequences or personas. Covers at most 365 days per call; without days or from, the last 30 days. Read older history with an earlier from and to window.",
       annotations: {
         title: "Get GEO Language Share",
         readOnlyHint: true,

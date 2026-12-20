@@ -23,7 +23,7 @@ Which tools answer common GEO questions. Start every project with `list_projects
 
 ## Why does a prompt win or lose?
 
-1. `list_geo_prompt_result_summaries` filtered by `engine`, `mentioned: false` or `query`.
+1. `list_geo_prompt_result_summaries` filtered by `engine`, `mentioned: false` or `query`. Read `lossReason` and `recommended` on each row before opening answers.
 2. `get_geo_prompt_result_detail` with a row's `checkId` as `check_id` for the full answer, its searches and sources.
 3. `get_geo_prompt_history` for the same prompt across scans.
 
@@ -99,6 +99,8 @@ How Notra counts every GEO number the tools return. Rates are fractions from 0 t
 - **Mention rate** = mentions / checks. Every check weighs the same and answers that leave the brand out count as zero, so adding prompts or engines where the brand is weak lowers it.
 - **Citation** (`citations`, `ownedSourceCited`): the answer cited a page on the brand's website or one of its tracked domains as a source. A citation is not a mention: an engine can cite the site without naming the brand, and the other way round.
 - **Visibility** = checks that mentioned the brand or cited its site. **Visibility rate** = visibility / checks, so it is always at least the mention rate. Visibility tools rank engines and languages by it.
+- **Recommendation** (`recommended`, `recommendationRate`): the judge lists the brands an answer tells the reader to pick; a check counts when the brand is among them. Answers judged before this was recorded count when they mention the brand positively and, in a ranked list, within the top 3. **Recommendation rate** = recommended / checks, always at most the mention rate.
+- **Loss reason** (`lossReason`, per answer): why the answer did not recommend the brand, first match wins: `wrong_facts` (named it but got what it does wrong), `no_recommendation` (recommended no brand), `named_not_picked` (named it, recommended a rival: write a comparison page), `cited_not_picked` (cited its site, recommended a rival), `not_mentioned` (recommended rivals without naming or citing it). Null when the answer recommended the brand, and for older answers (then `recommended` is null too). **downside**: the main drawback the answer states about the brand.
 - **Position** / **avgPosition**: the brand's 1-based rank when an answer lists brands. Prose mentions and answers without the brand have no position, so avgPosition averages only ranked mentions (rounded to 1 decimal, null when there are none). Read it next to the mention rate, never alone; lower is better.
 - **What counts**: the overview, timeseries and sentiment count every answer in the window: all tracked languages, sequences and personas. `get_geo_language_share` counts tracked prompts only, and in a scan that ran several languages a prompt counts only where the same engine also answered it in another language. Per-prompt views (prompt-result summaries, gaps) show each prompt once, in the prompt language.
 
@@ -157,6 +159,6 @@ Only collected when `shoppingTracking` is on in the project settings, which need
 
 - `days` is a rolling window ending today; `from`/`to` is a fixed window of UTC days and replaces `days`.
 - Without either, `list_geo_prompt_result_summaries` and `get_geo_competitor_share` cover all stored history. `get_geo_visibility_overview` and the windowed sections of `get_geo_snapshot` default to 30 days. Pass `scan_id` to read a single scan, including older ones, in the overview.
-- Without either, these cover the last 30 days: `get_geo_visibility_timeseries` and `get_geo_language_share` (both take at most 90 days per call), `get_geo_competitor_detail`, sentiment, `get_geo_persona_activity`, `get_geo_content_citations`, `list_cited_source_scores`, shopping, AI traffic and website analytics. MCP server analytics cover the last 14 days. `get_geo_traffic_log` returns the latest events from the last 90 days.
+- Without either, these cover the last 30 days: `get_geo_visibility_timeseries` and `get_geo_language_share` (both take at most 365 days per call), `get_geo_competitor_detail`, sentiment, `get_geo_persona_activity`, `get_geo_content_citations`, `list_cited_source_scores`, shopping, AI traffic and website analytics. MCP server analytics cover the last 14 days. `get_geo_traffic_log` returns the latest events from the last 90 days.
 - Content gaps use the latest answers from the last 30 days and take no window. `get_geo_changes` compares the two latest scans. In `get_geo_snapshot`, `days` or `from` applies to the visibility, competitor, sentiment and traffic sections only.
 - Pass the same `days` or `from`/`to` to every tool when comparing numbers across tools.

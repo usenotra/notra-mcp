@@ -37,6 +37,10 @@ export const OAUTH_PERMISSION_RESOURCES = [
   "briefs",
   "agent-readiness",
   "traffic",
+  "members",
+  "alerts",
+  "search-engines",
+  "sites",
 ] as const;
 
 export const OAUTH_ACCESS_CLAIM = "urn:notra:access";

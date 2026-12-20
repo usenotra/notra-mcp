@@ -216,6 +216,7 @@ test("a result that only fits as structuredContent drops the duplicate JSON text
     mentions: 3,
     citations: 1,
     visibility: 3,
+    recommended: 1,
     avgPosition: 2.5,
   }));
   t.mock.method(globalThis, "fetch", async () => Response.json({ organization, configured: true, points }));
@@ -242,6 +243,8 @@ test("overview labels retired engines and does not narrow a specific scan", asyn
       citations: 0,
       visibility: 0,
       visibilityRate: 0,
+      recommended: 0,
+      recommendationRate: 0,
       avgPosition: null,
       lastCheckedAt: "2026-01-01T00:00:00Z",
     }));

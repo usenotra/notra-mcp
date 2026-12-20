@@ -8215,6 +8215,23 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
               type: "string",
               description: "Language the prompt was asked in, such as `English`. An empty string means English.",
             },
+            recommended: {
+              type: ["array", "null"],
+              items: { type: "string" },
+              description:
+                "Brands the answer recommends, in its order, your own brand included when it is picked. Null for answers judged before recommendations were recorded.",
+            },
+            lossReason: {
+              type: ["string", "null"],
+              enum: ["wrong_facts", "no_recommendation", "named_not_picked", "cited_not_picked", "not_mentioned", null],
+              description:
+                "Why the answer did not recommend your brand. `wrong_facts`: names you but gets what you do wrong. `no_recommendation`: recommends no brand at all. `named_not_picked`: names you but recommends a rival. `cited_not_picked`: cites your site but recommends a rival. `not_mentioned`: recommends rivals without naming or citing you. Null when the answer recommended you, and for answers judged before loss reasons were recorded (then `recommended` is null too).",
+            },
+            downside: {
+              type: ["string", "null"],
+              description:
+                "The main drawback the answer states about your brand, as a short phrase. Null when it names none or does not mention you.",
+            },
             capturedAt: { type: "string", description: "ISO timestamp when the answer was captured." },
           },
           required: [
@@ -8226,6 +8243,9 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
             "sentiment",
             "competitors",
             "language",
+            "recommended",
+            "lossReason",
+            "downside",
             "capturedAt",
           ],
         },
@@ -8341,6 +8361,82 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
             description:
               "Pages the engine retrieved while searching but did not cite. Reported for ChatGPT, Perplexity and Copilot.",
           },
+          recommended: {
+            type: ["array", "null"],
+            items: { type: "string" },
+            description:
+              "Brands the answer recommends, in its order, your own brand included when it is picked. Null for answers judged before recommendations were recorded.",
+          },
+          lossReason: {
+            type: ["string", "null"],
+            enum: ["wrong_facts", "no_recommendation", "named_not_picked", "cited_not_picked", "not_mentioned", null],
+            description:
+              "Why the answer did not recommend your brand. `wrong_facts`: names you but gets what you do wrong. `no_recommendation`: recommends no brand at all. `named_not_picked`: names you but recommends a rival. `cited_not_picked`: cites your site but recommends a rival. `not_mentioned`: recommends rivals without naming or citing you. Null when the answer recommended you, and for answers judged before loss reasons were recorded (then `recommended` is null too).",
+          },
+          downside: {
+            type: ["string", "null"],
+            description:
+              "The main drawback the answer states about your brand, as a short phrase. Null when it names none or does not mention you.",
+          },
+          surfaces: {
+            type: ["object", "null"],
+            properties: {
+              provider: {
+                type: "string",
+                enum: ["olostep"],
+                description: "The service that captured the consumer app's page.",
+              },
+              model: { type: ["string", "null"], description: "Model the app said it used, such as `gpt-5`." },
+              webSearched: {
+                type: ["boolean", "null"],
+                description: "Whether the app searched the web for this answer.",
+              },
+              ads: {
+                type: ["array", "null"],
+                items: {
+                  type: "object",
+                  properties: {
+                    brand: { type: ["string", "null"] },
+                    domain: { type: ["string", "null"] },
+                    cards: { type: "integer", description: "Ad cards shown for this advertiser." },
+                  },
+                  required: ["brand", "domain", "cards"],
+                },
+                description:
+                  "Sponsored placements shown with the answer. An empty list means none were shown; null means the app did not report ads.",
+              },
+              products: {
+                type: ["array", "null"],
+                items: {
+                  type: "object",
+                  properties: {
+                    title: { type: "string" },
+                    price: { type: ["number", "null"] },
+                    currency: { type: ["string", "null"] },
+                    vendors: {
+                      type: "array",
+                      items: { type: "string" },
+                      description: "Merchants offering the product, up to 5.",
+                    },
+                  },
+                  required: ["title", "price", "currency", "vendors"],
+                },
+                description: "Products the app showed. Null when the app did not report products.",
+              },
+              shoppingCards: {
+                type: ["integer", "null"],
+                description: "Shopping cards shown. Null when the app did not report them.",
+              },
+              relatedQueries: {
+                type: "array",
+                items: { type: "string" },
+                description: "Follow-up searches the app suggested.",
+              },
+            },
+            required: ["provider", "model", "webSearched", "ads", "products", "shoppingCards", "relatedQueries"],
+            description:
+              "What a consumer app (such as ChatGPT in a browser) rendered around its answer: ads, shopping and the model it used. Null for engines answered through an API.",
+          },
           lastCheckedAt: { type: "string", description: "ISO timestamp when this answer was captured." },
           finishReason: {
             type: ["string", "null"],
@@ -8378,6 +8474,10 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
           "searchQueries",
           "sources",
           "retrievedSources",
+          "recommended",
+          "lossReason",
+          "downside",
+          "surfaces",
           "lastCheckedAt",
           "finishReason",
           "promptTokens",
@@ -11310,6 +11410,16 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
               type: "number",
               description: "visibility / checks as a fraction from 0 to 1, rounded to 3 decimals.",
             },
+            recommended: {
+              type: "integer",
+              description:
+                "Checks whose answer recommended your brand. Answers judged before recommendations were recorded count when they mention you positively within the top 3 of a list, or positively outside a list.",
+            },
+            recommendationRate: {
+              type: "number",
+              description:
+                "recommended / checks as a fraction from 0 to 1, rounded to 3 decimals. Stricter than visibilityRate: the answer has to pick your brand, not only name it.",
+            },
             avgPosition: {
               type: ["number", "null"],
               description:
@@ -11328,6 +11438,8 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
             "citations",
             "visibility",
             "visibilityRate",
+            "recommended",
+            "recommendationRate",
             "avgPosition",
             "lastCheckedAt",
           ],
@@ -11456,6 +11568,82 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
               description:
                 "Pages the engine retrieved while searching but did not cite. Reported for ChatGPT, Perplexity and Copilot.",
             },
+            recommended: {
+              type: ["array", "null"],
+              items: { type: "string" },
+              description:
+                "Brands the answer recommends, in its order, your own brand included when it is picked. Null for answers judged before recommendations were recorded.",
+            },
+            lossReason: {
+              type: ["string", "null"],
+              enum: ["wrong_facts", "no_recommendation", "named_not_picked", "cited_not_picked", "not_mentioned", null],
+              description:
+                "Why the answer did not recommend your brand. `wrong_facts`: names you but gets what you do wrong. `no_recommendation`: recommends no brand at all. `named_not_picked`: names you but recommends a rival. `cited_not_picked`: cites your site but recommends a rival. `not_mentioned`: recommends rivals without naming or citing you. Null when the answer recommended you, and for answers judged before loss reasons were recorded (then `recommended` is null too).",
+            },
+            downside: {
+              type: ["string", "null"],
+              description:
+                "The main drawback the answer states about your brand, as a short phrase. Null when it names none or does not mention you.",
+            },
+            surfaces: {
+              type: ["object", "null"],
+              properties: {
+                provider: {
+                  type: "string",
+                  enum: ["olostep"],
+                  description: "The service that captured the consumer app's page.",
+                },
+                model: { type: ["string", "null"], description: "Model the app said it used, such as `gpt-5`." },
+                webSearched: {
+                  type: ["boolean", "null"],
+                  description: "Whether the app searched the web for this answer.",
+                },
+                ads: {
+                  type: ["array", "null"],
+                  items: {
+                    type: "object",
+                    properties: {
+                      brand: { type: ["string", "null"] },
+                      domain: { type: ["string", "null"] },
+                      cards: { type: "integer", description: "Ad cards shown for this advertiser." },
+                    },
+                    required: ["brand", "domain", "cards"],
+                  },
+                  description:
+                    "Sponsored placements shown with the answer. An empty list means none were shown; null means the app did not report ads.",
+                },
+                products: {
+                  type: ["array", "null"],
+                  items: {
+                    type: "object",
+                    properties: {
+                      title: { type: "string" },
+                      price: { type: ["number", "null"] },
+                      currency: { type: ["string", "null"] },
+                      vendors: {
+                        type: "array",
+                        items: { type: "string" },
+                        description: "Merchants offering the product, up to 5.",
+                      },
+                    },
+                    required: ["title", "price", "currency", "vendors"],
+                  },
+                  description: "Products the app showed. Null when the app did not report products.",
+                },
+                shoppingCards: {
+                  type: ["integer", "null"],
+                  description: "Shopping cards shown. Null when the app did not report them.",
+                },
+                relatedQueries: {
+                  type: "array",
+                  items: { type: "string" },
+                  description: "Follow-up searches the app suggested.",
+                },
+              },
+              required: ["provider", "model", "webSearched", "ads", "products", "shoppingCards", "relatedQueries"],
+              description:
+                "What a consumer app (such as ChatGPT in a browser) rendered around its answer: ads, shopping and the model it used. Null for engines answered through an API.",
+            },
             lastCheckedAt: { type: "string", description: "ISO timestamp when this answer was captured." },
           },
           required: [
@@ -11472,6 +11660,10 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
             "searchQueries",
             "sources",
             "retrievedSources",
+            "recommended",
+            "lossReason",
+            "downside",
+            "surfaces",
             "lastCheckedAt",
           ],
         },
@@ -11546,13 +11738,18 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
               description: "Checks whose answer cited a page on your website or tracked domains.",
             },
             visibility: { type: "integer", description: "Checks that mentioned your brand or cited your site." },
+            recommended: {
+              type: "integer",
+              description:
+                "Checks whose answer recommended your brand. Answers judged before recommendations were recorded count when they mention you positively within the top 3 of a list, or positively outside a list.",
+            },
             avgPosition: {
               type: ["number", "null"],
               description:
                 "Average 1-based rank of your brand in answers that listed brands, rounded to 1 decimal. Null when no mentioned answer had a rank.",
             },
           },
-          required: ["day", "engine", "checks", "mentions", "citations", "visibility"],
+          required: ["day", "engine", "checks", "mentions", "citations", "visibility", "recommended"],
         },
         description: "One point per day and engine that had checks, oldest first. Days without checks are omitted.",
       },
@@ -18452,6 +18649,23 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
               items: { type: "string" },
               description: "Alternative brands the answer offered instead of yours, in order of first appearance.",
             },
+            recommended: {
+              type: ["array", "null"],
+              items: { type: "string" },
+              description:
+                "Brands the answer recommends, in its order, your own brand included when it is picked. Null for answers judged before recommendations were recorded.",
+            },
+            lossReason: {
+              type: ["string", "null"],
+              enum: ["wrong_facts", "no_recommendation", "named_not_picked", "cited_not_picked", "not_mentioned", null],
+              description:
+                "Why the answer did not recommend your brand. `wrong_facts`: names you but gets what you do wrong. `no_recommendation`: recommends no brand at all. `named_not_picked`: names you but recommends a rival. `cited_not_picked`: cites your site but recommends a rival. `not_mentioned`: recommends rivals without naming or citing you. Null when the answer recommended you, and for answers judged before loss reasons were recorded (then `recommended` is null too).",
+            },
+            downside: {
+              type: ["string", "null"],
+              description:
+                "The main drawback the answer states about your brand, as a short phrase. Null when it names none or does not mention you.",
+            },
             lastCheckedAt: { type: "string", description: "ISO timestamp when this answer was captured." },
             checkId: { type: "string", description: "Id of this answer; pass it to getGeoPromptResultDetail." },
             scanId: { type: "string", description: "Id of the scan that captured this answer." },
@@ -18472,6 +18686,9 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
             "position",
             "sentiment",
             "competitors",
+            "recommended",
+            "lossReason",
+            "downside",
             "lastCheckedAt",
             "checkId",
             "scanId",
