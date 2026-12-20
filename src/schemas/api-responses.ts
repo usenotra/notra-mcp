@@ -156,6 +156,8 @@ export type ApiOperationId =
   | "listGeoAnalyticsImports"
   | "listGeoBingWebmasterSites"
   | "listGeoChanges"
+  | "listGeoChecks"
+  | "listGeoCitations"
   | "listGeoCompetitors"
   | "listGeoContentBriefs"
   | "listGeoContentGaps"
@@ -17291,6 +17293,319 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
     },
     required: ["previousScan", "currentScan", "summary", "events", "organization"],
     description: "What changed in brand mentions, positions and citations between the two latest completed scans.",
+  },
+  listGeoChecks: {
+    type: "object",
+    properties: {
+      checks: {
+        type: "array",
+        items: {
+          type: "object",
+          properties: {
+            checkId: {
+              type: "string",
+              description: "Id of the stored answer. Pass it to getGeoPromptResultDetail for the full record.",
+            },
+            scanId: { type: "string", description: "Id of the scan that captured the answer." },
+            capturedAt: { type: "string", description: "When the engine answered, ISO 8601 UTC." },
+            updatedAt: {
+              type: "string",
+              description:
+                "When the row last changed: its capture time, or a later rescore or branded change. Drives `updatedSince`.",
+            },
+            date: { type: "string", description: "UTC day of `capturedAt` (YYYY-MM-DD)." },
+            engine: { type: "string", description: "Answer engine id, such as `chatgpt`." },
+            language: { type: "string", description: "Language the prompt was asked in." },
+            promptId: {
+              type: "string",
+              description:
+                "Prompt id as the prompt endpoints return it. For sequences and personas it is the synthetic id of that run.",
+            },
+            promptKind: {
+              type: "string",
+              enum: ["prompt", "sequence", "persona"],
+              description:
+                "`prompt`: a tracked prompt. `sequence`: one turn of a multi-turn sequence. `persona`: one turn of a persona conversation.",
+            },
+            sequenceId: { type: ["string", "null"], description: "Sequence id when `promptKind` is `sequence`." },
+            personaId: { type: ["string", "null"], description: "Persona id when `promptKind` is `persona`." },
+            turn: { type: "integer", description: "0-based turn within a sequence or persona conversation." },
+            prompt: { type: "string", description: "The text sent to the engine." },
+            mentioned: { type: "boolean", description: "Whether the answer named your brand or one of its aliases." },
+            ownedSourceCited: {
+              type: "boolean",
+              description: "Whether the answer cited a page on your owned domains.",
+            },
+            visible: { type: "boolean", description: "`mentioned` or `ownedSourceCited`." },
+            branded: {
+              type: "boolean",
+              description: "Whether the prompt names your brand. Branded prompts are left out of visibility rates.",
+            },
+            position: {
+              type: ["integer", "null"],
+              description:
+                "1-based rank of your brand when the answer lists brands. Null when not mentioned or not in a list.",
+            },
+            sentiment: {
+              type: ["string", "null"],
+              description: "Tone toward your brand: positive, neutral or negative. Null when not mentioned.",
+            },
+            lossReason: {
+              type: ["string", "null"],
+              enum: ["wrong_facts", "no_recommendation", "named_not_picked", "cited_not_picked", "not_mentioned", null],
+              description:
+                "Why the answer did not recommend your brand: `wrong_facts`, `no_recommendation`, `named_not_picked`, `cited_not_picked` or `not_mentioned`. Null when it recommended you, and for answers judged before loss reasons were recorded.",
+            },
+            recommended: {
+              type: ["array", "null"],
+              items: { type: "string" },
+              description:
+                "Brands the answer recommends, in order. Null for answers judged before recommendations were recorded.",
+            },
+            downside: {
+              type: ["string", "null"],
+              description: "The main drawback the answer states about your brand. Null when it names none.",
+            },
+            competitors: {
+              type: "array",
+              items: { type: "string" },
+              description: "Other brands the answer named, in order of first appearance.",
+            },
+            citedUrls: {
+              type: "array",
+              items: { type: "string" },
+              description:
+                "Every URL the answer cited, deduplicated, in the answer's order. GET /geo/citations has one row per URL.",
+            },
+            citedDomains: { type: "array", items: { type: "string" }, description: "Distinct domains of `citedUrls`." },
+            citationCount: { type: "integer", description: "Number of `citedUrls`." },
+            ownedCitationCount: { type: "integer", description: "How many `citedUrls` are on your owned domains." },
+            searchQueries: {
+              type: "array",
+              items: { type: "string" },
+              description: "Web searches the engine ran while answering, when reported.",
+            },
+            answer: { type: "string", description: "Full answer text." },
+            excerpt: {
+              type: "string",
+              description: "Up to 300 characters around the mention, or the start of the answer.",
+            },
+            finishReason: {
+              type: ["string", "null"],
+              description: "Why the engine stopped generating, when reported.",
+            },
+            promptTokens: { type: ["integer", "null"] },
+            outputTokens: { type: ["integer", "null"] },
+            reasoningTokens: { type: ["integer", "null"] },
+          },
+          required: [
+            "checkId",
+            "scanId",
+            "capturedAt",
+            "updatedAt",
+            "date",
+            "engine",
+            "language",
+            "promptId",
+            "promptKind",
+            "sequenceId",
+            "personaId",
+            "turn",
+            "prompt",
+            "mentioned",
+            "ownedSourceCited",
+            "visible",
+            "branded",
+            "position",
+            "sentiment",
+            "lossReason",
+            "recommended",
+            "downside",
+            "competitors",
+            "citedUrls",
+            "citedDomains",
+            "citationCount",
+            "ownedCitationCount",
+            "searchQueries",
+            "answer",
+            "excerpt",
+            "finishReason",
+            "promptTokens",
+            "outputTokens",
+            "reasoningTokens",
+          ],
+          description: "One stored answer: one prompt asked to one engine once.",
+        },
+        description: "Oldest first by `capturedAt`, or by `updatedAt` with `updatedSince`.",
+      },
+      nextCursor: {
+        type: ["string", "null"],
+        description:
+          "Pass as `cursor` for the next page. Null on the last page. CSV and NDJSON responses send it in the `Notra-Next-Cursor` header instead.",
+      },
+      organization: {
+        type: "object",
+        properties: {
+          id: {
+            type: "string",
+            description: "Workspace ID. Account API keys can send it, or the slug, as X-Notra-Organization-Id.",
+          },
+          slug: { type: "string", description: "URL-safe workspace handle, unique across Notra." },
+          name: { type: "string", description: "Workspace display name." },
+          logo: { type: ["string", "null"], description: "Workspace logo image URL. Null when none is set." },
+          category: {
+            type: ["string", "null"],
+            enum: [
+              "developer_tools",
+              "saas",
+              "ecommerce",
+              "accommodation",
+              "airline",
+              "travel",
+              "food_and_beverage",
+              "fintech",
+              "healthcare",
+              "education",
+              "real_estate",
+              "media",
+              "gaming",
+              "professional_services",
+              "nonprofit",
+              "agency",
+              "other",
+              null,
+            ],
+            description:
+              "Industry category of the workspace. Notra picks it from the workspace website and members can change it in settings. Null until one is set.",
+          },
+        },
+        required: ["id", "slug", "name", "logo", "category"],
+        description: "Workspace the request ran in.",
+      },
+    },
+    required: ["checks", "nextCursor", "organization"],
+    description: "A page of stored answers, one row per check.",
+  },
+  listGeoCitations: {
+    type: "object",
+    properties: {
+      citations: {
+        type: "array",
+        items: {
+          type: "object",
+          properties: {
+            checkId: {
+              type: "string",
+              description: "Id of the stored answer. Pass it to getGeoPromptResultDetail for the full record.",
+            },
+            scanId: { type: "string", description: "Id of the scan that captured the answer." },
+            capturedAt: { type: "string", description: "When the engine answered, ISO 8601 UTC." },
+            updatedAt: {
+              type: "string",
+              description:
+                "When the row last changed: its capture time, or a later rescore or branded change. Drives `updatedSince`.",
+            },
+            date: { type: "string", description: "UTC day of `capturedAt` (YYYY-MM-DD)." },
+            engine: { type: "string", description: "Answer engine id, such as `chatgpt`." },
+            language: { type: "string", description: "Language the prompt was asked in." },
+            promptId: {
+              type: "string",
+              description:
+                "Prompt id as the prompt endpoints return it. For sequences and personas it is the synthetic id of that run.",
+            },
+            promptKind: {
+              type: "string",
+              enum: ["prompt", "sequence", "persona"],
+              description:
+                "`prompt`: a tracked prompt. `sequence`: one turn of a multi-turn sequence. `persona`: one turn of a persona conversation.",
+            },
+            prompt: { type: "string", description: "The text sent to the engine." },
+            rank: { type: "integer", description: "1-based position of the URL among the answer's citations." },
+            url: { type: "string", description: "Cited page URL." },
+            domain: {
+              type: "string",
+              description: "Domain of the URL without `www.`; empty when it can't be derived.",
+            },
+            title: { type: "string", description: "Page title, falling back to the domain or URL." },
+            owned: { type: "boolean", description: "Whether the URL is on your brand website or tracked domains." },
+            mentioned: { type: "boolean", description: "Whether the answer named your brand or one of its aliases." },
+            lossReason: {
+              type: ["string", "null"],
+              enum: ["wrong_facts", "no_recommendation", "named_not_picked", "cited_not_picked", "not_mentioned", null],
+              description:
+                "Why the answer did not recommend your brand: `wrong_facts`, `no_recommendation`, `named_not_picked`, `cited_not_picked` or `not_mentioned`. Null when it recommended you, and for answers judged before loss reasons were recorded.",
+            },
+          },
+          required: [
+            "checkId",
+            "scanId",
+            "capturedAt",
+            "updatedAt",
+            "date",
+            "engine",
+            "language",
+            "promptId",
+            "promptKind",
+            "prompt",
+            "rank",
+            "url",
+            "domain",
+            "title",
+            "owned",
+            "mentioned",
+            "lossReason",
+          ],
+          description: "One URL an answer cited, joined to that answer.",
+        },
+        description: "Grouped by answer, oldest answer first, URLs in citation order.",
+      },
+      nextCursor: {
+        type: ["string", "null"],
+        description:
+          "Pass as `cursor` for the next page. Null on the last page. CSV and NDJSON responses send it in the `Notra-Next-Cursor` header instead.",
+      },
+      organization: {
+        type: "object",
+        properties: {
+          id: {
+            type: "string",
+            description: "Workspace ID. Account API keys can send it, or the slug, as X-Notra-Organization-Id.",
+          },
+          slug: { type: "string", description: "URL-safe workspace handle, unique across Notra." },
+          name: { type: "string", description: "Workspace display name." },
+          logo: { type: ["string", "null"], description: "Workspace logo image URL. Null when none is set." },
+          category: {
+            type: ["string", "null"],
+            enum: [
+              "developer_tools",
+              "saas",
+              "ecommerce",
+              "accommodation",
+              "airline",
+              "travel",
+              "food_and_beverage",
+              "fintech",
+              "healthcare",
+              "education",
+              "real_estate",
+              "media",
+              "gaming",
+              "professional_services",
+              "nonprofit",
+              "agency",
+              "other",
+              null,
+            ],
+            description:
+              "Industry category of the workspace. Notra picks it from the workspace website and members can change it in settings. Null until one is set.",
+          },
+        },
+        required: ["id", "slug", "name", "logo", "category"],
+        description: "Workspace the request ran in.",
+      },
+    },
+    required: ["citations", "nextCursor", "organization"],
+    description: "A page of cited URLs, one row per check and URL.",
   },
   listGeoCompetitors: {
     type: "object",

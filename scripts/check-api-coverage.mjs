@@ -66,6 +66,8 @@ const MANUAL_COVERAGE = {
 /** Client routes the production API has not shipped yet. Remove entries once they appear in the spec. */
 const PENDING_API_ROUTES = {
   "POST /v1/autopilot/setup": "First-time project setup is pending deployment.",
+  "GET /v1/projects/{projectId}/geo/checks": "The checks export is pending deployment.",
+  "GET /v1/projects/{projectId}/geo/citations": "The citations export is pending deployment.",
 };
 
 function normalizeSpecPath(specPath) {
