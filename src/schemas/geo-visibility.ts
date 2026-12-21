@@ -54,6 +54,17 @@ export const getGeoContentCitationsSchema = z.object({
   ...geoWindowShape,
 });
 
+export const listGeoFanoutsSchema = z.object({
+  projectId: projectIdSchema,
+  ...geoWindowShape,
+});
+
+export const getGeoPromptFanoutsSchema = z.object({
+  projectId: projectIdSchema,
+  promptId: geoResourceIdSchema.describe("Tracked prompt ID from list_geo_prompts or list_geo_fanouts"),
+  ...geoWindowShape,
+});
+
 export const listGeoPromptResultSummariesSchema = z.object({
   projectId: projectIdSchema,
   ...geoWindowShape,

@@ -633,6 +633,8 @@ GEO features are scoped to a project. Most GEO tools take a `project_id`; call `
 | `list_geo_prompt_result_summaries` | Filtered, paginated results without full answers or URLs                                                             |
 | `get_geo_prompt_result_detail`     | Full answer and sources for one check                                                                                |
 | `get_geo_prompt_history`           | Compact historical checks for one prompt                                                                             |
+| `list_geo_fanouts`                 | Web searches engines ran behind their answers, with prompts, citations and search rank                               |
+| `get_geo_prompt_fanouts`           | One prompt's searches per engine                                                                                     |
 | `export_geo_checks`                | Bulk export of stored answers, one row per check, with verdict and cited URLs                                        |
 | `export_geo_citations`             | Bulk export of cited URLs, one row per check and URL, with ownership                                                 |
 | `get_geo_sentiment`                | Sentiment and period comparison. `include_daily: true` adds daily rows to text; structured data always includes them |

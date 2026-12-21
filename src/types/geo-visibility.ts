@@ -73,6 +73,55 @@ export interface GeoContentCitationsResponse {
   organization: Organization;
 }
 
+type GeoFanoutAvailability = "available" | "noSearches" | "unavailable";
+
+interface GeoFanoutEngineSummary {
+  engine: string;
+  availability: GeoFanoutAvailability;
+  answers: number;
+  searchedAnswers: number;
+}
+
+export interface GeoFanoutsResponse {
+  answers: number;
+  searchedAnswers: number;
+  distinctQueries: number;
+  engines: GeoFanoutEngineSummary[];
+  queries: Array<{
+    query: string;
+    answers: number;
+    engines: string[];
+    promptCount: number;
+    prompts: Array<{ id: string; prompt: string }>;
+    citedAnswers: number;
+    mentionedAnswers: number;
+    searchRank: {
+      engine: "google" | "bing" | "combined";
+      position: number | null;
+      clicks: number;
+      impressions: number;
+      page: string | null;
+    } | null;
+    lastSeenAt: string;
+  }>;
+  searchData: {
+    googleConnected: boolean;
+    bingConnected: boolean;
+    refreshedAt: string | null;
+  };
+  organization: Organization;
+}
+
+export interface GeoPromptFanoutsResponse {
+  promptId: string;
+  engines: Array<
+    GeoFanoutEngineSummary & {
+      queries: Array<{ query: string; answers: number; lastSeenAt: string }>;
+    }
+  >;
+  organization: Organization;
+}
+
 interface GeoVisibilityPromptResultsResponse {
   configured: boolean;
   results: Array<{

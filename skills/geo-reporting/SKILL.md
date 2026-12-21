@@ -27,6 +27,11 @@ Which tools answer common GEO questions. Start every project with `list_projects
 2. `get_geo_prompt_result_detail` with a row's `checkId` as `check_id` for the full answer, its searches and sources.
 3. `get_geo_prompt_history` for the same prompt across scans.
 
+## What do engines search for behind their answers?
+
+- Across the project: `list_geo_fanouts` for the searches engines ran most, which prompts they came from, how often those answers cited or mentioned us and where we rank for each search in Google or Bing. A frequent search we don't rank for is a page worth writing.
+- One prompt: `get_geo_prompt_fanouts` with the prompt's ID for each engine's searches. Engines with `availability: "unavailable"` don't report their searches.
+
 ## How do we compare with competitors?
 
 - Share of voice: `get_geo_competitor_share` (set `include_trends` for daily lines).
@@ -159,6 +164,6 @@ Only collected when `shoppingTracking` is on in the project settings, which need
 
 - `days` is a rolling window ending today; `from`/`to` is a fixed window of UTC days and replaces `days`.
 - Without either, `list_geo_prompt_result_summaries` and `get_geo_competitor_share` cover all stored history. `get_geo_visibility_overview` and the windowed sections of `get_geo_snapshot` default to 30 days. Pass `scan_id` to read a single scan, including older ones, in the overview.
-- Without either, these cover the last 30 days: `get_geo_visibility_timeseries` and `get_geo_language_share` (both take at most 365 days per call), `get_geo_competitor_detail`, sentiment, `get_geo_persona_activity`, `get_geo_content_citations`, `list_cited_source_scores`, shopping, AI traffic and website analytics. MCP server analytics cover the last 14 days. `get_geo_traffic_log` returns the latest events from the last 90 days.
+- Without either, these cover the last 30 days: `get_geo_visibility_timeseries` and `get_geo_language_share` (both take at most 365 days per call), `get_geo_competitor_detail`, sentiment, `get_geo_persona_activity`, `get_geo_content_citations`, `list_geo_fanouts`, `get_geo_prompt_fanouts`, `list_cited_source_scores`, shopping, AI traffic and website analytics. MCP server analytics cover the last 14 days. `get_geo_traffic_log` returns the latest events from the last 90 days.
 - Content gaps use the latest answers from the last 30 days and take no window. `get_geo_changes` compares the two latest scans. In `get_geo_snapshot`, `days` or `from` applies to the visibility, competitor, sentiment and traffic sections only.
 - Pass the same `days` or `from`/`to` to every tool when comparing numbers across tools.

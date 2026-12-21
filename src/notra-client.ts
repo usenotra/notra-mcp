@@ -228,6 +228,8 @@ import type {
 } from "./types/geo-search-engines.js";
 import type {
   GeoContentCitationsResponse,
+  GeoFanoutsResponse,
+  GeoPromptFanoutsResponse,
   GeoPromptResultDetailResponse,
   GeoPromptResultSummariesResponse,
   GeoPromptResultSummaryParams,
@@ -1586,6 +1588,22 @@ export class NotraClient {
     return this.request<GeoContentCitationsResponse>("GET", this.geoPath(projectId, "/visibility/content-citations"), {
       params,
     });
+  }
+
+  async listGeoFanouts(projectId: string, params?: GeoWindowParams): Promise<GeoFanoutsResponse> {
+    return this.request<GeoFanoutsResponse>("GET", this.geoPath(projectId, "/visibility/fan-outs"), { params });
+  }
+
+  async getGeoPromptFanouts(
+    projectId: string,
+    promptId: string,
+    params?: GeoWindowParams,
+  ): Promise<GeoPromptFanoutsResponse> {
+    return this.request<GeoPromptFanoutsResponse>(
+      "GET",
+      this.geoPath(projectId, `/visibility/fan-outs/${encodeURIComponent(promptId)}`),
+      { params },
+    );
   }
 
   async listGeoPromptResultSummaries(
