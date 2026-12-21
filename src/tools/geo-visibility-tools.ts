@@ -3,6 +3,8 @@ import {
   visibilityOverviewOutputSchema,
   getGeoVisibilityTimeseriesSchema,
   getGeoContentCitationsSchema,
+  listGeoFanoutsSchema,
+  getGeoPromptFanoutsSchema,
   getGeoPromptResultDetailSchema,
   getGeoCompetitorShareSchema,
   geoCompetitorShareOutputSchema,
@@ -96,6 +98,42 @@ export function registerGeoVisibilityTools(server: ToolRegistry, client: NotraCl
       ),
     },
     ({ projectId, ...params }) => handleError(() => client.getGeoContentCitations(projectId, params)),
+  );
+
+  server.tool(
+    {
+      name: "list_geo_fanouts",
+      description:
+        "List the web searches (query fan-outs) AI engines ran behind their answers to the project's tracked prompts, most frequent first. Without days or from, the last 30 days. Each query shows how many answers ran it, which engines, the prompts behind it, how many of those answers cited your pages or mentioned your brand, and where you rank for it in Google Search Console or Bing Webmaster Tools (searchRank, null when neither reports it). engines[].availability is unavailable for engines that don't report their searches and noSearches when they answered without searching. Use get_geo_prompt_fanouts for one prompt's searches per engine.",
+      annotations: {
+        title: "List GEO Fan-out Searches",
+        readOnlyHint: true,
+        openWorldHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+      },
+      inputSchema: shareJsonSchema(listGeoFanoutsSchema),
+      outputSchema: shareJsonSchema(apiOutputSchema("listGeoFanouts")),
+    },
+    ({ projectId, ...params }) => handleError(() => client.listGeoFanouts(projectId, params)),
+  );
+
+  server.tool(
+    {
+      name: "get_geo_prompt_fanouts",
+      description:
+        "Get the web searches each AI engine ran behind its answers to one tracked prompt: up to 50 per engine, most frequent first, with answer counts and when each was last seen. Searches that differ only in case or spacing are merged. Without days or from, the last 30 days.",
+      annotations: {
+        title: "Get GEO Prompt Fan-out Searches",
+        readOnlyHint: true,
+        openWorldHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+      },
+      inputSchema: shareJsonSchema(getGeoPromptFanoutsSchema),
+      outputSchema: shareJsonSchema(apiOutputSchema("getGeoPromptFanouts")),
+    },
+    ({ projectId, promptId, ...params }) => handleError(() => client.getGeoPromptFanouts(projectId, promptId, params)),
   );
 
   server.tool(

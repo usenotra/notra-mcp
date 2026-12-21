@@ -84,6 +84,7 @@ export type ApiOperationId =
   | "getGeoPersonaActivity"
   | "getGeoPersonaGeneration"
   | "getGeoPersonaResults"
+  | "getGeoPromptFanouts"
   | "getGeoPromptHistory"
   | "getGeoPromptResultDetail"
   | "getGeoScan"
@@ -162,6 +163,7 @@ export type ApiOperationId =
   | "listGeoContentBriefs"
   | "listGeoContentGaps"
   | "listGeoEngines"
+  | "listGeoFanouts"
   | "listGeoKeywords"
   | "listGeoLanguages"
   | "listGeoNameCollisions"
@@ -8185,6 +8187,89 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
     required: ["results", "scans", "selectedScanId", "organization"],
     description: "A persona's conversation answers from one scan, the scans available to pick from and the workspace.",
   },
+  getGeoPromptFanouts: {
+    type: "object",
+    properties: {
+      promptId: { type: "string" },
+      engines: {
+        type: "array",
+        items: {
+          type: "object",
+          properties: {
+            engine: { type: "string", description: "Answer engine ID." },
+            availability: {
+              type: "string",
+              enum: ["available", "noSearches", "unavailable"],
+              description:
+                "`available` when at least one answer reported its searches, `noSearches` when the engine reports them but answered without searching, and `unavailable` when the engine does not report the searches it runs.",
+            },
+            answers: { type: "integer", description: "Answers from this engine in the window." },
+            searchedAnswers: {
+              type: "integer",
+              description: "Answers from this engine that reported at least one search.",
+            },
+            queries: {
+              type: "array",
+              items: {
+                type: "object",
+                properties: {
+                  query: { type: "string", description: "The search text." },
+                  answers: { type: "integer", description: "Answers from this engine that ran this search." },
+                  lastSeenAt: { type: "string", description: "When an answer last ran this search (ISO 8601)." },
+                },
+                required: ["query", "answers", "lastSeenAt"],
+              },
+              description:
+                "The 50 searches the engine ran most often for this prompt, most frequent first. Searches that differ only in case or spacing are merged.",
+            },
+          },
+          required: ["engine", "availability", "answers", "searchedAnswers", "queries"],
+        },
+      },
+      organization: {
+        type: "object",
+        properties: {
+          id: {
+            type: "string",
+            description: "Workspace ID. Account API keys can send it, or the slug, as X-Notra-Organization-Id.",
+          },
+          slug: { type: "string", description: "URL-safe workspace handle, unique across Notra." },
+          name: { type: "string", description: "Workspace display name." },
+          logo: { type: ["string", "null"], description: "Workspace logo image URL. Null when none is set." },
+          category: {
+            type: ["string", "null"],
+            enum: [
+              "developer_tools",
+              "saas",
+              "ecommerce",
+              "accommodation",
+              "airline",
+              "travel",
+              "food_and_beverage",
+              "fintech",
+              "healthcare",
+              "education",
+              "real_estate",
+              "media",
+              "gaming",
+              "professional_services",
+              "nonprofit",
+              "agency",
+              "other",
+              null,
+            ],
+            description:
+              "Industry category of the workspace. Notra picks it from the workspace website and members can change it in settings. Null until one is set.",
+          },
+        },
+        required: ["id", "slug", "name", "logo", "category"],
+        description: "Workspace the request ran in.",
+      },
+    },
+    required: ["promptId", "engines", "organization"],
+    description:
+      "The web searches each engine ran to answer one tracked prompt, counted across the scans in the window.",
+  },
   getGeoPromptHistory: {
     type: "object",
     properties: {
@@ -15712,6 +15797,53 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
   listAutopilotApprovals: {
     type: "object",
     properties: {
+      repositorySetups: {
+        type: "array",
+        items: {
+          type: "object",
+          properties: {
+            id: { type: "string" },
+            status: { type: "string", enum: ["pending", "executing"] },
+            githubRepositoryId: { type: "string", description: "GitHub's immutable id of the repository" },
+            repository: { type: "string", description: "owner/name" },
+            branch: { type: "string", description: "The default branch it commits to" },
+            path: { type: "string" },
+            content: { type: "string", description: "The exact file content it writes" },
+            contentSha256: { type: "string" },
+            commitsDirectlyToDefaultBranch: {
+              type: "boolean",
+              enum: [true],
+              description: "It commits straight to the default branch, without a pull request",
+            },
+            approval: {
+              type: "string",
+              enum: ["dashboard_only"],
+              description:
+                "The API, API keys and MCP can't approve or decline this. A signed-in owner or admin approves it at approvalUrl",
+            },
+            approvalUrl: { type: "string" },
+            expiresAt: { type: "string", format: "date-time" },
+            createdAt: { type: "string", format: "date-time" },
+          },
+          required: [
+            "id",
+            "status",
+            "githubRepositoryId",
+            "repository",
+            "branch",
+            "path",
+            "content",
+            "contentSha256",
+            "commitsDirectlyToDefaultBranch",
+            "approval",
+            "approvalUrl",
+            "expiresAt",
+            "createdAt",
+          ],
+        },
+        description:
+          "First commits (blog.json) to empty Notra Sites repositories that wait for an owner or admin. Read-only here: share approvalUrl",
+      },
       items: {
         type: "array",
         items: {
@@ -18646,6 +18778,143 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
     },
     required: ["engines", "organization"],
     description: "AI engines the organization can track and the workspace they belong to.",
+  },
+  listGeoFanouts: {
+    type: "object",
+    properties: {
+      answers: { type: "integer" },
+      searchedAnswers: { type: "integer" },
+      distinctQueries: { type: "integer" },
+      engines: {
+        type: "array",
+        items: {
+          type: "object",
+          properties: {
+            engine: { type: "string", description: "Answer engine ID." },
+            availability: {
+              type: "string",
+              enum: ["available", "noSearches", "unavailable"],
+              description:
+                "`available` when at least one answer reported its searches, `noSearches` when the engine reports them but answered without searching, and `unavailable` when the engine does not report the searches it runs.",
+            },
+            answers: { type: "integer", description: "Answers from this engine in the window." },
+            searchedAnswers: {
+              type: "integer",
+              description: "Answers from this engine that reported at least one search.",
+            },
+          },
+          required: ["engine", "availability", "answers", "searchedAnswers"],
+        },
+      },
+      queries: {
+        type: "array",
+        items: {
+          type: "object",
+          properties: {
+            query: { type: "string" },
+            answers: { type: "integer", description: "Answers that ran this search in the window." },
+            engines: { type: "array", items: { type: "string" } },
+            promptCount: { type: "integer", description: "Tracked prompts whose answers ran this search." },
+            prompts: {
+              type: "array",
+              items: {
+                type: "object",
+                properties: { id: { type: "string" }, prompt: { type: "string" } },
+                required: ["id", "prompt"],
+              },
+              description: "Up to five of those prompts.",
+            },
+            citedAnswers: { type: "integer", description: "Of those answers, how many cited one of your pages." },
+            mentionedAnswers: { type: "integer", description: "Of those answers, how many mentioned your brand." },
+            searchRank: {
+              type: ["object", "null"],
+              properties: {
+                engine: {
+                  type: "string",
+                  enum: ["google", "bing", "combined"],
+                  description:
+                    "Where the numbers come from. `combined` when Search Console and Bing Webmaster Tools both report the query: clicks and impressions are summed and the position is averaged across both.",
+                },
+                position: {
+                  type: ["number", "null"],
+                  description: "Average search position for this query, when reported.",
+                },
+                clicks: { type: "integer" },
+                impressions: { type: "integer" },
+                page: { type: ["string", "null"], description: "Your page that ranks for the query, when known." },
+              },
+              required: ["engine", "position", "clicks", "impressions", "page"],
+              description:
+                "Where you rank for this search in Google Search Console or Bing Webmaster Tools. Null when neither reports the query.",
+            },
+            lastSeenAt: { type: "string" },
+          },
+          required: [
+            "query",
+            "answers",
+            "engines",
+            "promptCount",
+            "prompts",
+            "citedAnswers",
+            "mentionedAnswers",
+            "searchRank",
+            "lastSeenAt",
+          ],
+        },
+        description: "Top searches across the project, most frequent first.",
+      },
+      searchData: {
+        type: "object",
+        properties: {
+          googleConnected: { type: "boolean" },
+          bingConnected: { type: "boolean" },
+          refreshedAt: { type: ["string", "null"] },
+        },
+        required: ["googleConnected", "bingConnected", "refreshedAt"],
+      },
+      organization: {
+        type: "object",
+        properties: {
+          id: {
+            type: "string",
+            description: "Workspace ID. Account API keys can send it, or the slug, as X-Notra-Organization-Id.",
+          },
+          slug: { type: "string", description: "URL-safe workspace handle, unique across Notra." },
+          name: { type: "string", description: "Workspace display name." },
+          logo: { type: ["string", "null"], description: "Workspace logo image URL. Null when none is set." },
+          category: {
+            type: ["string", "null"],
+            enum: [
+              "developer_tools",
+              "saas",
+              "ecommerce",
+              "accommodation",
+              "airline",
+              "travel",
+              "food_and_beverage",
+              "fintech",
+              "healthcare",
+              "education",
+              "real_estate",
+              "media",
+              "gaming",
+              "professional_services",
+              "nonprofit",
+              "agency",
+              "other",
+              null,
+            ],
+            description:
+              "Industry category of the workspace. Notra picks it from the workspace website and members can change it in settings. Null until one is set.",
+          },
+        },
+        required: ["id", "slug", "name", "logo", "category"],
+        description: "Workspace the request ran in.",
+      },
+    },
+    required: ["answers", "searchedAnswers", "distinctQueries", "engines", "queries", "searchData", "organization"],
+    description:
+      "The web searches AI engines ran while answering the project's tracked prompts, with search rank and citation coverage.",
   },
   listGeoKeywords: {
     type: "object",
