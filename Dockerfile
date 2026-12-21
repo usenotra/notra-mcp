@@ -23,5 +23,6 @@ USER node
 ENV NODE_COMPILE_CACHE=/app/.cache/node-compile-cache
 RUN node --input-type=module -e 'await import("./build/server.js"); await import("./build/utils/auth.js"); await import("./build/utils/oauth-provider.js")'
 ENV PORT=3000
+ENV NOTRA_MCP_HOST=0.0.0.0
 EXPOSE 3000
 CMD ["node", "build/http.js"]

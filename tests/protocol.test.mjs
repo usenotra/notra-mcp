@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { createServer } from "node:http";
+import { createServer, request } from "node:http";
 import { createInterface } from "node:readline";
 import { Readable } from "node:stream";
 import { after, before, test } from "node:test";
@@ -33,6 +33,8 @@ function start(t, entry) {
     env: {
       ...process.env,
       PORT: "0",
+      NOTRA_MCP_HOST: "127.0.0.1",
+      NOTRA_MCP_RESOURCE: "https://mcp.usenotra.com/mcp",
       WORKOS_AUTHKIT_DOMAIN: "127.0.0.1:1",
       NOTRA_GEO_TOKEN: "",
       NOTRA_API_KEY: "synthetic",
@@ -218,3 +220,96 @@ for (const transport of ["HTTP", "scoped HTTP", "stdio"]) {
     await rpc("subscriptions/listen", { notifications: { toolsListChanged: true } });
   });
 }
+
+test("local HTTP checks Host independently of Origin and allows local browser clients", async (t) => {
+  const url = await http(t);
+  // Node fetch supplies its own Host header. Use an HTTP request to check the listener's Host policy.
+  const req = request(url, { headers: { Host: "untrusted.example" } });
+  req.end();
+  const [response] = await once(req, "response");
+  response.resume();
+  assert.equal(response.statusCode, 403);
+  for (const endpoint of [url, url + "/demo"]) {
+    const rpc = client(post(endpoint));
+    for (const Origin of [new URL(url).origin, "http://localhost:6274", "http://[::1]:6274"]) {
+      await rpc("server/discover", {}, { headers: { Origin } });
+    }
+    for (const method of ["POST", "GET", "DELETE", "OPTIONS"]) {
+      const res = await fetch(endpoint, { method, headers: { Origin: "https://untrusted.example" } });
+      assert.equal(res.status, 403, `${method} ${endpoint}`);
+      await res.body?.cancel();
+    }
+  }
+  const card = await fetch(url + "/server-card", { headers: { Origin: "https://directory.example" } });
+  assert.equal(card.status, 200);
+  assert.equal(card.headers.get("access-control-allow-origin"), "*");
+  await card.body.cancel();
+});
+
+test("hosted HTTP accepts connector origins and clients without Origin before dispatch", async (t) => {
+  process.env.NOTRA_API_BASE = `http://127.0.0.1:${api.address().port}`;
+  process.env.NOTRA_MCP_RESOURCE = "https://custom.example/mcp";
+  const { createServer } = await import("../build/server.js");
+  const { protectMcpHttp } = await import("../build/utils/http-origin.js");
+  const server = createServer();
+  const handle = protectMcpHttp(server.fetch, new URL(process.env.NOTRA_MCP_RESOURCE), false);
+  t.after(() => server.close());
+  const url = process.env.NOTRA_MCP_RESOURCE;
+  const discover = (endpoint, origin, host = "custom.example") =>
+    handle(
+      new Request(endpoint, {
+        method: "POST",
+        headers: {
+          Host: host,
+          ...(origin === undefined ? {} : { Origin: origin }),
+          Authorization: "Bearer synthetic",
+          "Content-Type": "application/json",
+          Accept: "application/json, text/event-stream",
+          "MCP-Protocol-Version": modern,
+          "Mcp-Method": "server/discover",
+        },
+        body: JSON.stringify({
+          jsonrpc: "2.0",
+          id: 1,
+          method: "server/discover",
+          params: {
+            _meta: {
+              "io.modelcontextprotocol/protocolVersion": modern,
+              "io.modelcontextprotocol/clientInfo": clientInfo,
+              "io.modelcontextprotocol/clientCapabilities": {},
+            },
+          },
+        }),
+      }),
+    );
+  assert.equal((await discover(url, undefined, "untrusted.example")).status, 403);
+  for (const origin of [
+    undefined,
+    "https://custom.example",
+    "https://app.usenotra.com",
+    "https://www.usenotra.com",
+    "https://claude.ai",
+    "https://chatgpt.com",
+    "https://cursor.com",
+  ]) {
+    const res = await discover(url, origin);
+    assert.equal(res.status, 200, origin);
+    assert.ok((await res.json()).result.supportedVersions.includes(modern));
+  }
+  for (const origin of [
+    "null",
+    "",
+    "http://localhost:6274",
+    "http://claude.ai",
+    "https://chatgpt.com:8443",
+    "https://cursor.com.example",
+    "https://custom.example/",
+    "https://claude.ai, https://chatgpt.com",
+  ]) {
+    for (const endpoint of [url, url + "/demo"]) {
+      const res = await discover(endpoint, origin);
+      assert.equal(res.status, 403, origin);
+      await res.body.cancel();
+    }
+  }
+});

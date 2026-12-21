@@ -148,6 +148,12 @@ https://mcp.usenotra.com/.well-known/oauth-protected-resource/mcp
 
 That metadata points to the Notra authorization server (WorkOS AuthKit) at `https://oauth.usenotra.com`, which supports dynamic client registration (RFC 7591). The MCP server also mirrors the authorization server metadata at `https://mcp.usenotra.com/.well-known/oauth-authorization-server`.
 
+### HTTP listener
+
+`pnpm start:http` binds to `127.0.0.1` by default. The Docker image sets `NOTRA_MCP_HOST=0.0.0.0` for ingress. When self-hosting, set `NOTRA_MCP_RESOURCE` to the external MCP URL and preserve its `Host` header at the proxy. Stdio opens no listening socket.
+
+Both MCP paths accept clients without an `Origin` header. Browser requests must use the configured resource origin or a listed Notra, Claude, ChatGPT or Cursor origin. Local runs also accept loopback browser origins, including MCP Inspector. Other origins receive HTTP 403 before authentication.
+
 ### Permissions
 
 The consent screen binds the token to one workspace and either an access level (`read`, `write` or `full`) or a choice per resource. Each choice becomes the API scopes `<resource>.read` and, for write, `<resource>.write`; the Notra API enforces them on every call. The server maps every resource the API defines:
