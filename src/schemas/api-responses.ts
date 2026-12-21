@@ -15797,6 +15797,53 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
   listAutopilotApprovals: {
     type: "object",
     properties: {
+      repositorySetups: {
+        type: "array",
+        items: {
+          type: "object",
+          properties: {
+            id: { type: "string" },
+            status: { type: "string", enum: ["pending", "executing"] },
+            githubRepositoryId: { type: "string", description: "GitHub's immutable id of the repository" },
+            repository: { type: "string", description: "owner/name" },
+            branch: { type: "string", description: "The default branch it commits to" },
+            path: { type: "string" },
+            content: { type: "string", description: "The exact file content it writes" },
+            contentSha256: { type: "string" },
+            commitsDirectlyToDefaultBranch: {
+              type: "boolean",
+              enum: [true],
+              description: "It commits straight to the default branch, without a pull request",
+            },
+            approval: {
+              type: "string",
+              enum: ["dashboard_only"],
+              description:
+                "The API, API keys and MCP can't approve or decline this. A signed-in owner or admin approves it at approvalUrl",
+            },
+            approvalUrl: { type: "string" },
+            expiresAt: { type: "string", format: "date-time" },
+            createdAt: { type: "string", format: "date-time" },
+          },
+          required: [
+            "id",
+            "status",
+            "githubRepositoryId",
+            "repository",
+            "branch",
+            "path",
+            "content",
+            "contentSha256",
+            "commitsDirectlyToDefaultBranch",
+            "approval",
+            "approvalUrl",
+            "expiresAt",
+            "createdAt",
+          ],
+        },
+        description:
+          "First commits (blog.json) to empty Notra Sites repositories that wait for an owner or admin. Read-only here: share approvalUrl",
+      },
       items: {
         type: "array",
         items: {
