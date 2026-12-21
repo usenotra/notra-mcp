@@ -152,7 +152,7 @@ That metadata points to the Notra authorization server (WorkOS AuthKit) at `http
 
 `pnpm start:http` binds to `127.0.0.1` by default. The Docker image sets `NOTRA_MCP_HOST=0.0.0.0` for ingress, and Unkey builds default to it. When self-hosting, set `NOTRA_MCP_RESOURCE` to the external MCP URL. Loopback listeners also check the `Host` header. Stdio opens no listening socket.
 
-Both MCP paths accept clients without an `Origin` header. Web pages must use the configured resource origin or a listed Notra, Claude, ChatGPT or Cursor origin. Loopback origins such as MCP Inspector, and app origins such as `vscode-file://vscode-app` and browser extensions, are accepted too. Other websites and `Origin: null` receive HTTP 403 before authentication.
+Both MCP paths accept clients without an `Origin` header. Web pages must use the configured resource origin or a listed origin: Notra, Claude, ChatGPT, Cursor, VS Code for the Web, github.dev, Grok, Gemini, Perplexity or Mistral. Loopback origins such as MCP Inspector, and app origins such as `vscode-file://vscode-app` and browser extensions, are accepted too. Other websites and `Origin: null` receive HTTP 403 before authentication, and the server logs the refused scheme and host.
 
 ### Permissions
 

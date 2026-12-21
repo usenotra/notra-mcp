@@ -283,17 +283,35 @@ test("hosted HTTP accepts connector origins and clients without Origin before di
         }),
       }),
     );
+  const warn = t.mock.method(console, "warn", () => {});
   // Platform hostnames reach the same deployment, and a rebound page still sends its Origin.
   assert.equal((await discover(url, undefined, "deployment.example")).status, 200);
   assert.equal((await discover(url, "https://rebound.example", "rebound.example")).status, 403);
+  warn.mock.resetCalls();
   for (const origin of [
     undefined,
     "https://custom.example",
     "https://app.usenotra.com",
     "https://www.usenotra.com",
+    "https://usenotra.com",
     "https://claude.ai",
+    "https://www.claude.ai",
+    "https://claude.com",
+    "https://www.claude.com",
+    "https://app.claude.com",
     "https://chatgpt.com",
+    "https://chat.openai.com",
     "https://cursor.com",
+    "https://www.cursor.com",
+    "https://cursor.sh",
+    "https://vscode.dev",
+    "https://insiders.vscode.dev",
+    "https://github.dev",
+    "https://grok.com",
+    "https://gemini.google.com",
+    "https://www.perplexity.ai",
+    "https://perplexity.ai",
+    "https://chat.mistral.ai",
     "http://localhost:6274",
     "vscode-file://vscode-app",
     "chrome-extension://pghallcbnfabbgfijhbcldaapmgidnaa",
@@ -304,22 +322,32 @@ test("hosted HTTP accepts connector origins and clients without Origin before di
     assert.equal(res.status, 200, origin);
     assert.ok((await res.json()).result.supportedVersions.includes(modern));
   }
-  for (const origin of [
-    "null",
-    "",
-    "http://claude.ai",
-    "http://localhost.example:6274",
-    "HTTPS://untrusted.example",
-    "vscode-file://vscode-app, https://untrusted.example",
-    "https://chatgpt.com:8443",
-    "https://cursor.com.example",
-    "https://custom.example/",
-    "https://claude.ai, https://chatgpt.com",
+  assert.equal(warn.mock.callCount(), 0);
+  for (const [origin, logged] of [
+    ["null", "null"],
+    ["", "malformed"],
+    ["https://untrusted.example", "https://untrusted.example"],
+    ["http://claude.ai", "http://claude.ai"],
+    ["https://evil.claude.com", "https://evil.claude.com"],
+    ["http://localhost.example:6274", "http://localhost.example:6274"],
+    ["HTTPS://untrusted.example", "https://untrusted.example"],
+    ["vscode-file://vscode-app, https://untrusted.example", "malformed"],
+    ["https://chatgpt.com:8443", "https://chatgpt.com:8443"],
+    ["https://cursor.com.example", "https://cursor.com.example"],
+    ["https://custom.example/", "https://custom.example"],
+    ["https://claude.ai, https://chatgpt.com", "malformed"],
+    ["https://user:secret@untrusted.example/path?token=secret", "https://untrusted.example"],
+    [`https://${"a".repeat(500)}.example`, `https://${"a".repeat(192)}`],
   ]) {
     for (const endpoint of [url, url + "/demo"]) {
+      warn.mock.resetCalls();
       const res = await discover(endpoint, origin);
       assert.equal(res.status, 403, origin);
       await res.body.cancel();
+      assert.deepEqual(
+        warn.mock.calls.map((call) => call.arguments),
+        [["MCP request refused, origin not allowed:", logged]],
+      );
     }
   }
 });

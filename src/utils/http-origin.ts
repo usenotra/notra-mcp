@@ -4,6 +4,7 @@ import { NOTRA_DASHBOARD_URL } from "../constants/geo.js";
 import { SERVER_WEBSITE_URL } from "../constants/server.js";
 
 const loopback = ["localhost", "127.0.0.1", "[::1]"];
+const MAX_LOGGED_ORIGIN_LENGTH = 200;
 
 // Compare serialized origins, never a suffix or the request's Host/forwarding headers.
 // mcp-use's hostname-only allowlist skips GET and HEAD and accepts arbitrary ports.
@@ -17,11 +18,23 @@ export function protectMcpHttp(fetch: (request: Request) => Promise<Response>, r
     NOTRA_DASHBOARD_URL,
     "https://usenotra.com",
     "https://claude.ai",
+    "https://www.claude.ai",
+    "https://claude.com",
+    "https://www.claude.com",
+    "https://app.claude.com",
     "https://chatgpt.com",
     "https://chat.openai.com",
     "https://cursor.com",
     "https://www.cursor.com",
     "https://cursor.sh",
+    "https://vscode.dev",
+    "https://insiders.vscode.dev",
+    "https://github.dev",
+    "https://grok.com",
+    "https://gemini.google.com",
+    "https://www.perplexity.ai",
+    "https://perplexity.ai",
+    "https://chat.mistral.ai",
   ]);
   // The SDK OAuth gate runs before server.use(). Check the wire request first,
   // including workspace-scoped URLs, without changing public discovery or health checks.
@@ -31,6 +44,7 @@ export function protectMcpHttp(fetch: (request: Request) => Promise<Response>, r
     }
     const origin = request.headers.get("Origin");
     if (origin === null || allowed.has(origin) || isLoopbackOrigin(origin) || isAppOrigin(origin)) return next();
+    console.warn("MCP request refused, origin not allowed:", describeOrigin(origin));
     return Response.json(
       { jsonrpc: "2.0", id: null, error: { code: -32000, message: "Forbidden origin" } },
       { status: 403 },
@@ -39,6 +53,14 @@ export function protectMcpHttp(fetch: (request: Request) => Promise<Response>, r
   const handle = async (request: Request) =>
     matchesPathPrefix(request, MCP_BASE_PATH) ? guarded(request) : fetch(request);
   return local ? composeFetch(handle, hostValidationMiddleware(loopback)) : handle;
+}
+
+// The header is caller-controlled: log only its scheme and host, never userinfo, a path or a query.
+function describeOrigin(origin: string): string {
+  if (origin === "null") return origin;
+  if (!URL.canParse(origin)) return "malformed";
+  const { protocol, host } = new URL(origin);
+  return `${protocol}//${host}`.slice(0, MAX_LOGGED_ORIGIN_LENGTH);
 }
 
 // Desktop apps and browser extensions send their own scheme (vscode-file:, chrome-extension:)
