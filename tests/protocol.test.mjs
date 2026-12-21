@@ -28,7 +28,7 @@ before(async () => {
 });
 after(() => api.close());
 
-function start(t, entry) {
+function start(t, entry, env = {}) {
   const child = spawn(process.execPath, [`build/${entry}.js`], {
     env: {
       ...process.env,
@@ -41,6 +41,7 @@ function start(t, entry) {
       NOTRA_API_BASE: `http://127.0.0.1:${api.address().port}`,
       NOTRA_MCP_TOOLSETS: TOOLSET_VALUES.join(","),
       NOTRA_MCP_ENABLE_OUTREACH: "true",
+      ...env,
     },
   });
   t.after(() => child.kill());
@@ -64,8 +65,8 @@ function stdio(t) {
   };
 }
 
-async function http(t) {
-  const { lines } = start(t, "http");
+async function http(t, env) {
+  const { lines } = start(t, "http", env);
   for await (const line of lines) {
     const match = line.match(/listening on port (\d+)/);
     if (match) return `http://127.0.0.1:${match[1]}/mcp`;
@@ -282,7 +283,9 @@ test("hosted HTTP accepts connector origins and clients without Origin before di
         }),
       }),
     );
-  assert.equal((await discover(url, undefined, "untrusted.example")).status, 403);
+  // Platform hostnames reach the same deployment, and a rebound page still sends its Origin.
+  assert.equal((await discover(url, undefined, "deployment.example")).status, 200);
+  assert.equal((await discover(url, "https://rebound.example", "rebound.example")).status, 403);
   for (const origin of [
     undefined,
     "https://custom.example",
@@ -291,6 +294,11 @@ test("hosted HTTP accepts connector origins and clients without Origin before di
     "https://claude.ai",
     "https://chatgpt.com",
     "https://cursor.com",
+    "http://localhost:6274",
+    "vscode-file://vscode-app",
+    "chrome-extension://pghallcbnfabbgfijhbcldaapmgidnaa",
+    "moz-extension://2c127fa4-62c7-7e4f-90e5-472b45eecfdc",
+    "tauri://localhost",
   ]) {
     const res = await discover(url, origin);
     assert.equal(res.status, 200, origin);
@@ -299,8 +307,10 @@ test("hosted HTTP accepts connector origins and clients without Origin before di
   for (const origin of [
     "null",
     "",
-    "http://localhost:6274",
     "http://claude.ai",
+    "http://localhost.example:6274",
+    "HTTPS://untrusted.example",
+    "vscode-file://vscode-app, https://untrusted.example",
     "https://chatgpt.com:8443",
     "https://cursor.com.example",
     "https://custom.example/",
@@ -312,4 +322,14 @@ test("hosted HTTP accepts connector origins and clients without Origin before di
       await res.body.cancel();
     }
   }
+});
+
+test("an Unkey build without our Dockerfile listens on every interface", async (t) => {
+  const url = await http(t, { NOTRA_MCP_HOST: undefined, UNKEY_GIT_COMMIT_SHA: "synthetic" });
+  // Only loopback listeners check Host, so this shows the public listener was picked.
+  const req = request(url.replace("/mcp", "/health"), { headers: { Host: "deployment.example" } });
+  req.end();
+  const [response] = await once(req, "response");
+  response.resume();
+  assert.equal(response.statusCode, 200);
 });

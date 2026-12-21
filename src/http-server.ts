@@ -23,7 +23,10 @@ import { getAiCatalog, getServerCard } from "./utils/server-card.js";
 
 const oauthConfig = getOAuthConfig();
 const authorizationServerMetadata = await fetchAuthorizationServerMetadata(oauthConfig);
-const publicListener = process.env.NOTRA_MCP_HOST === "0.0.0.0";
+// Unkey sets the commit variable however the image is built, so a build that skips
+// our Dockerfile still listens where the gateway can reach it.
+const host = process.env.NOTRA_MCP_HOST ?? (process.env.UNKEY_GIT_COMMIT_SHA ? "0.0.0.0" : "127.0.0.1");
+const publicListener = !["127.0.0.1", "localhost", "::1"].includes(host);
 const server = createServer({ trackUsage: true, authorizationServerMetadata });
 
 function jsonRpcError(c: Context, status: 400 | 403 | 404 | 413 | 502, code: number, message: string) {
@@ -145,7 +148,7 @@ server.get("/favicon.svg", (c) => c.redirect(SERVER_ICON_SVG_URL, 301));
 server.get("/health", (c) => c.json({ status: "ok", commit: process.env.UNKEY_GIT_COMMIT_SHA ?? null }));
 
 const listener = createHttpServer(toNodeHandler({ fetch: protectMcpHttp(server.fetch, resource, !publicListener) }));
-listener.listen(Number(process.env.PORT ?? 3000), publicListener ? "0.0.0.0" : "127.0.0.1", () => {
+listener.listen(Number(process.env.PORT ?? 3000), host, () => {
   const address = listener.address();
   if (address && typeof address !== "string") console.log(`Notra MCP HTTP server listening on port ${address.port}`);
 });
