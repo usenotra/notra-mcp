@@ -17,6 +17,7 @@ export interface RequestOptions<
 }
 
 export type RequestScope = {
+  debugRequested?: boolean;
   toolsets?: ReadonlySet<Toolset>;
   isToolVisible?: (name: string) => boolean;
   signal?: AbortSignal;

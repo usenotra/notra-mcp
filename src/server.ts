@@ -68,7 +68,13 @@ import { instrumentMcpUsage } from "./utils/mcp-usage.js";
 import { getOAuthConfig } from "./utils/oauth-config.js";
 import { createOAuthProvider } from "./utils/oauth-provider.js";
 import { selectRequestOrganization } from "./utils/organization.js";
-import { getOrganizationScope, getRequestAuth, getRequestToolsets, runInRequestScope } from "./utils/request-scope.js";
+import {
+  getOrganizationScope,
+  getRequestAuth,
+  getRequestToolsets,
+  isDebugRequested,
+  runInRequestScope,
+} from "./utils/request-scope.js";
 import { readSkillsSnapshot } from "./utils/skills-snapshot.js";
 import { primeToolSchemas } from "./utils/tool-schema-snapshot.js";
 import { landingPage } from "./utils/landing-page.js";
@@ -288,7 +294,11 @@ export function createServer(options: CreateServerOptions = {}): NotraMcpServer 
             ? { ...tool, outputSchema: withWriteReceipt(tool.outputSchema) }
             : tool;
         registered.set(tool.name, [final, callback as ToolCallback]);
-        return server.tool(final, callback);
+        const titled: typeof definition = { ...final, title: final.title ?? final.annotations?.title };
+        return server.tool(titled, async (args, ctx) => {
+          if (isDebugRequested()) await ctx.sendLog("debug", { tool: final.name });
+          return callback(args, ctx);
+        });
       },
     };
     for (const registrar of registrars) registrar(registry, client);

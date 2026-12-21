@@ -180,7 +180,7 @@ async function listAllSkills(version) {
   return [...first.skills, ...second.skills];
 }
 
-for (const version of ["2025-06-18", MODERN]) {
+for (const version of ["2025-06-18", "2025-11-25", MODERN]) {
   test(`skills/list entries carry the spec-required size and digest (${version})`, async () => {
     const skills = await listAllSkills(version);
     assert.deepEqual(skills.map((skill) => skill.frontmatter.name).sort(), SKILLS);
@@ -198,6 +198,8 @@ test("2026-07-28 skill results carry ttlMs and cacheScope", async () => {
   const get = await rpc("skills/get", { uri: "skill://changelog/SKILL.md" }, { version: MODERN });
   const directory = await rpc("resources/directory/read", { uri: "skill://changelog" }, { version: MODERN });
   for (const result of [list, get, directory]) {
+    assert.equal(result.resultType, "complete");
+    assert.equal(result._meta["io.modelcontextprotocol/serverInfo"].name, "notra");
     assert.equal(result.ttlMs, 300_000);
     assert.equal(result.cacheScope, "private");
   }
@@ -223,7 +225,7 @@ test("skill methods refuse missing and invalid keys like every other endpoint", 
     ["resources/read", { uri: "skill://changelog/SKILL.md" }],
     ["resources/directory/read", { uri: "skill://changelog" }],
   ];
-  for (const version of ["2025-06-18", MODERN]) {
+  for (const version of ["2025-06-18", "2025-11-25", MODERN]) {
     for (const [method, params] of requests) {
       for (const key of [null, "garbage-key"]) {
         const response = await fetch(url, requestInit(method, params, { key, version }));
