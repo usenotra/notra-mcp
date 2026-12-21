@@ -222,6 +222,8 @@ test("request_geo_tracking_token asks a URL-elicitation client to open the Track
       options,
     );
     assert.equal(retry.error, undefined, JSON.stringify(retry.error));
+    assert.equal(retry.result.resultType, "complete");
+    assert.equal(retry.result._meta["io.modelcontextprotocol/serverInfo"].name, "notra");
     assert.equal(retry.result.structuredContent.status, status, action);
     assert.equal(retry.result.structuredContent.command.endsWith("--save-env .env"), true);
   }

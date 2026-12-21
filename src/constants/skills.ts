@@ -3,7 +3,7 @@ export const SKILLS_DIRECTORY = "skills";
 
 /**
  * SEP-2640 methods. They need a verified API key, and on 2026-07-28 their
- * results must carry `ttlMs` and `cacheScope`, which mcp-use leaves out.
+ * results must carry `ttlMs` and `cacheScope`, with our private five-minute cache policy.
  */
 export const SKILL_METHODS: ReadonlySet<string> = new Set(["skills/list", "skills/get", "resources/directory/read"]);
 

@@ -21,8 +21,13 @@ import {
 import { NOTRA_API_BASE } from "../notra-client.js";
 import { authenticateBearerToken, parseBearerToken } from "./auth.js";
 import { getMcpResourceUrl, getOAuthConfig } from "./oauth-config.js";
+import { runInRequestScope } from "./request-scope.js";
 
-type RpcMessage = { id?: unknown; method?: unknown; params?: { uri?: unknown; cursor?: unknown } };
+type RpcMessage = {
+  id?: unknown;
+  method?: unknown;
+  params?: { _meta?: Record<string, unknown>; uri?: unknown };
+};
 
 const verifiedKeys = new Map<string, number>();
 
@@ -96,55 +101,26 @@ function invalidKeyResponse(): Response {
   });
 }
 
-function encodeCursor(offset: number): string {
-  return Buffer.from(String(offset)).toString("base64url");
-}
-
-function decodeCursor(cursor: unknown): number | undefined {
-  if (cursor === undefined) return 0;
-  if (typeof cursor !== "string") return undefined;
-  const offset = Number(Buffer.from(cursor, "base64url").toString("utf8"));
-  return Number.isSafeInteger(offset) && offset > 0 && encodeCursor(offset) === cursor ? offset : undefined;
-}
-
-function listCursors(messages: RpcMessage[]): Map<unknown, unknown> {
-  return new Map(
-    messages
-      .filter((message) => message.method === "skills/list" && message.id !== undefined)
-      .map((message) => [message.id, message.params?.cursor]),
-  );
-}
-
-function paginate(message: Record<string, unknown>, cursors: Map<unknown, unknown>): Record<string, unknown> {
-  if (!cursors.has(message.id)) return message;
+function paginate(message: Record<string, unknown>): Record<string, unknown> {
   const result = message.result as { skills?: unknown } | undefined;
-  if (!Array.isArray(result?.skills)) return message;
-  const offset = decodeCursor(cursors.get(message.id));
-  if (offset === undefined || offset > result.skills.length) {
-    const { result: _result, ...rest } = message;
-    return { ...rest, error: { code: -32602, message: "Invalid cursor" } };
-  }
-  const end = offset + SKILLS_LIST_PAGE_SIZE;
-  const { nextCursor: _nextCursor, ...page } = result as Record<string, unknown>;
-  return {
-    ...message,
-    result: {
-      ...page,
-      skills: result.skills.slice(offset, end),
-      ...(end < result.skills.length && { nextCursor: encodeCursor(end) }),
-    },
-  };
+  if (!Array.isArray(result?.skills) || result.skills.length <= SKILLS_LIST_PAGE_SIZE) return message;
+  // mcp-use 2.14 applies the SDK cursor before returning up to 100 entries.
+  // Keep our smaller page and resume after its last URI using the SDK wire format.
+  const skills = result.skills.slice(0, SKILLS_LIST_PAGE_SIZE);
+  const nextCursor = Buffer.from(`after:${skills.at(-1).uri}`).toString("base64url");
+  return { ...message, result: { ...result, skills, nextCursor } };
 }
 
 function withCacheFields(message: Record<string, unknown>): Record<string, unknown> {
   const { result } = message as { result?: Record<string, unknown> };
   if (typeof result !== "object" || result === null) return message;
-  return { ...message, result: { ttlMs: SKILLS_CACHE_TTL_MS, cacheScope: SKILLS_CACHE_SCOPE, ...result } };
+  return { ...message, result: { ...result, ttlMs: SKILLS_CACHE_TTL_MS, cacheScope: SKILLS_CACHE_SCOPE } };
 }
 
-function rewriteMessage(message: unknown, cursors: Map<unknown, unknown>, cacheableIds: Set<unknown>): unknown {
+function rewriteMessage(message: unknown, listIds: Set<unknown>, cacheableIds: Set<unknown>): unknown {
   if (typeof message !== "object" || message === null) return message;
-  const page = paginate(message as Record<string, unknown>, cursors);
+  const reply = message as Record<string, unknown>;
+  const page = listIds.has(reply.id) ? paginate(reply) : reply;
   return cacheableIds.has(page.id) ? withCacheFields(page) : page;
 }
 
@@ -174,6 +150,15 @@ async function rewriteResponse(response: Response, rewrite: (message: unknown) =
  */
 export async function skillsHttpMiddleware(c: Context, next: Next) {
   const requests = await readMessages(c);
+  // mcp-use removes the protocol envelope before tools/call middleware runs.
+  const [request] = requests;
+  if (
+    requests.length === 1 &&
+    request?.method === "tools/call" &&
+    request.params?._meta?.["io.modelcontextprotocol/logLevel"] === "debug"
+  ) {
+    return runInRequestScope({ debugRequested: true }, next);
+  }
   const messages = requests.filter(readsSkills);
   if (!messages.length && !requests.some(({ method }) => method === "tools/list")) return next();
 
@@ -200,8 +185,12 @@ export async function skillsHttpMiddleware(c: Context, next: Next) {
           .map((message) => message.id)
       : [],
   );
-  const cursors = listCursors(messages);
-  if (cacheableIds.size > 0 || cursors.size > 0) {
-    c.res = await rewriteResponse(c.res, (message) => rewriteMessage(message, cursors, cacheableIds));
+  const listIds = new Set(
+    messages
+      .filter((message) => message.method === "skills/list" && message.id !== undefined)
+      .map((message) => message.id),
+  );
+  if (cacheableIds.size > 0 || listIds.size > 0) {
+    c.res = await rewriteResponse(c.res, (message) => rewriteMessage(message, listIds, cacheableIds));
   }
 }

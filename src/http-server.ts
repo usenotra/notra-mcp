@@ -1,5 +1,7 @@
 import "zod/compile";
 import "dotenv/config";
+import { createServer as createHttpServer } from "node:http";
+import { toNodeHandler } from "mcp-use/node";
 import type { Context } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { MCP_BASE_PATH, MCP_JSON_BODY_LIMIT_BYTES } from "./constants/http.js";
@@ -10,6 +12,7 @@ import { ORGANIZATION_SCOPE_PATTERN } from "./constants/organization.js";
 import { AI_CATALOG_CONTENT_TYPE, SERVER_CARD_CONTENT_TYPE, SERVER_ICON_SVG_URL } from "./constants/server.js";
 import { createServer, SERVER_VERSION } from "./server.js";
 import { authenticateBearerToken, parseBearerToken } from "./utils/auth.js";
+import { protectMcpHttp } from "./utils/http-origin.js";
 import { mcpEvents } from "./utils/mcp-events.js";
 import { trackInitialize } from "./utils/mcp-usage.js";
 import { getMcpResourceUrl, getOAuthConfig, getProtectedResourceMetadata } from "./utils/oauth-config.js";
@@ -20,6 +23,10 @@ import { getAiCatalog, getServerCard } from "./utils/server-card.js";
 
 const oauthConfig = getOAuthConfig();
 const authorizationServerMetadata = await fetchAuthorizationServerMetadata(oauthConfig);
+// Unkey sets the commit variable however the image is built, so a build that skips
+// our Dockerfile still listens where the gateway can reach it.
+const host = process.env.NOTRA_MCP_HOST ?? (process.env.UNKEY_GIT_COMMIT_SHA ? "0.0.0.0" : "127.0.0.1");
+const publicListener = !["127.0.0.1", "localhost", "::1"].includes(host);
 const server = createServer({ trackUsage: true, authorizationServerMetadata });
 
 function jsonRpcError(c: Context, status: 400 | 403 | 404 | 413 | 502, code: number, message: string) {
@@ -32,7 +39,7 @@ const limitBody = bodyLimit({
     jsonRpcError(c, 413, -32600, `Request body exceeds the ${MCP_JSON_BODY_LIMIT_BYTES / (1024 * 1024)} MB limit`),
 });
 
-const publicOrigin = new URL(getMcpResourceUrl(oauthConfig)).origin;
+const resource = new URL(getMcpResourceUrl(oauthConfig));
 
 function discoveryDocument(c: Context, body: unknown, contentType: string) {
   return c.body(JSON.stringify(body), 200, {
@@ -49,11 +56,13 @@ for (const path of [
   "/.well-known/mcp/server-card.json",
   "/.well-known/mcp-server-card",
 ]) {
-  server.get(path, (c) => discoveryDocument(c, getServerCard(publicOrigin, SERVER_VERSION), SERVER_CARD_CONTENT_TYPE));
+  server.get(path, (c) =>
+    discoveryDocument(c, getServerCard(resource.origin, SERVER_VERSION), SERVER_CARD_CONTENT_TYPE),
+  );
 }
 
 server.get("/.well-known/ai-catalog.json", (c) =>
-  discoveryDocument(c, getAiCatalog(publicOrigin), AI_CATALOG_CONTENT_TYPE),
+  discoveryDocument(c, getAiCatalog(resource.origin), AI_CATALOG_CONTENT_TYPE),
 );
 
 for (const path of [MCP_BASE_PATH, `${MCP_BASE_PATH}/*`] as const) {
@@ -138,5 +147,8 @@ server.get("/favicon.svg", (c) => c.redirect(SERVER_ICON_SVG_URL, 301));
 
 server.get("/health", (c) => c.json({ status: "ok", commit: process.env.UNKEY_GIT_COMMIT_SHA ?? null }));
 
-const { port } = await server.listen(undefined, { host: "0.0.0.0" });
-console.log(`Notra MCP HTTP server listening on port ${port}`);
+const listener = createHttpServer(toNodeHandler({ fetch: protectMcpHttp(server.fetch, resource, !publicListener) }));
+listener.listen(Number(process.env.PORT ?? 3000), host, () => {
+  const address = listener.address();
+  if (address && typeof address !== "string") console.log(`Notra MCP HTTP server listening on port ${address.port}`);
+});

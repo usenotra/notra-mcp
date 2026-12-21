@@ -12,6 +12,8 @@ import {
   SERVER_WEBSITE_URL,
 } from "../constants/server.js";
 
+const supportedProtocolVersions = ["2026-07-28", "2025-11-25", "2025-06-18"] as const;
+
 export function getServerCard(origin: string, version: string) {
   return {
     $schema: SERVER_CARD_SCHEMA_URL,
@@ -26,11 +28,12 @@ export function getServerCard(origin: string, version: string) {
       {
         type: "streamable-http",
         url: `${origin}${MCP_BASE_PATH}`,
-        supportedProtocolVersions: ["2026-07-28", "2025-11-25"],
+        supportedProtocolVersions,
       },
       {
         type: "streamable-http",
         url: `${origin}${MCP_BASE_PATH}/{organization}`,
+        supportedProtocolVersions,
         variables: { organization: { description: "Workspace ID or slug this connection acts on", isRequired: true } },
       },
     ],
