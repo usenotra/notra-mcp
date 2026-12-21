@@ -545,6 +545,12 @@ test("does not advertise or dispatch outreach by default, even with the Autopilo
 
   const approve = autopilotTools.find((tool) => tool.name === "act_on_autopilot_item");
   assert.ok(!approve.inputSchema.properties.action.enum.includes("send"));
+  // Repo setups commit to a default branch: only the dashboard approves them.
+  assert.match(approve.description, /repositorySetups item can't be approved or declined here.*approvalUrl/);
+  assert.match(
+    autopilotTools.find((tool) => tool.name === "list_autopilot_approvals").description,
+    /repositorySetups.*read-only.*approvalUrl.*owner or admin.*dashboard/,
+  );
   assert.ok(!("version" in approve.inputSchema.properties));
   const write = autopilotTools.find((tool) => tool.name === "act_on_autopilot_finding");
   for (const tool of [approve, write]) {
