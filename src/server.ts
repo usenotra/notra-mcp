@@ -53,6 +53,7 @@ import { registerPostTools } from "./tools/post-tools.js";
 import { registerPostScheduleTools } from "./tools/post-schedule-tools.js";
 import { registerProjectTools } from "./tools/project-tools.js";
 import { registerScheduleTools } from "./tools/schedule-tools.js";
+import { registerSiteNewsletterTools } from "./tools/site-newsletter-tools.js";
 import { registerSiteTools } from "./tools/site-tools.js";
 import { registerSkillTools } from "./tools/skill-tools.js";
 import { registerWebhookTools } from "./tools/webhook-tools.js";
@@ -94,6 +95,7 @@ const CONTENT_REGISTRARS: readonly Registrar[] = [
   registerPostScheduleTools,
   registerSiteTools,
   registerSiteSettingsTools,
+  registerSiteNewsletterTools,
   registerBrandIdentityTools,
   registerIntegrationTools,
   registerScheduleTools,

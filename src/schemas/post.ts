@@ -143,6 +143,12 @@ const postMetadataSchema = z.strictObject({
     .describe(
       "Hide the post from site listings, feeds, sitemaps, search indexing and generated AI indexes. Its direct URL still works, so it is not private.",
     ),
+  newsletter: z
+    .boolean()
+    .optional()
+    .describe(
+      "false keeps the post out of a Notra Site's newsletter. Set it before publishing; it can't recall an email that already went out.",
+    ),
   displayDate: z.iso
     .date("Expected a YYYY-MM-DD date")
     .nullable()
@@ -187,7 +193,7 @@ export const createPostSchema = z.object({
   metadata: postMetadataSchema
     .optional()
     .describe(
-      "Site metadata, for blog posts and changelogs only; the API rejects it for other content types. Omitted fields keep their defaults: no cover, tags, excerpt or authors, not featured, hidden or noindex, and the publish date as display date.",
+      "Site metadata, for blog posts and changelogs only; the API rejects it for other content types. Omitted fields keep their defaults: no cover, tags, excerpt or authors, not featured, hidden or noindex, included in the newsletter, and the publish date as display date.",
     ),
 });
 

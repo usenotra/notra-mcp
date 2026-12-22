@@ -9,6 +9,12 @@ const bearer = "Bearer test-account-key";
 const geo = "/v1/projects/project-1/geo";
 const operations = {
   "PATCH /v1/sites/site-1/settings": "updateSiteSettings",
+  "GET /v1/sites/site-1/newsletter": "getSiteNewsletter",
+  "PATCH /v1/sites/site-1/newsletter": "updateSiteNewsletter",
+  "GET /v1/sites/site-1/newsletter/emails": "listSiteNewsletterEmails",
+  "GET /v1/sites/site-1/newsletter/emails/snls_1": "getSiteNewsletterEmail",
+  "POST /v1/sites/site-1/newsletter/emails/snls_1/cancel": "cancelSiteNewsletterEmail",
+  "POST /v1/sites/site-1/newsletter/emails/snls_1/send": "sendSiteNewsletterEmail",
   "GET /v1/members": "listMembers",
   "GET /v1/invitations": "listInvitations",
   "GET /v1/alerts": "listAlerts",
@@ -68,6 +74,12 @@ const alertInput = {
 };
 const calls = [
   ["update_site_settings", { site_id: "site-1", headless_enabled: true }, { headlessEnabled: true }],
+  ["get_site_newsletter", { site_id: "site-1" }],
+  ["update_site_newsletter", { site_id: "site-1", email_blog_posts: false }, { emailBlogPosts: false }],
+  ["list_site_newsletter_emails", { site_id: "site-1" }],
+  ["get_site_newsletter_email", { site_id: "site-1", email_id: "snls_1" }],
+  ["cancel_site_newsletter_email", { site_id: "site-1", email_id: "snls_1" }],
+  ["send_site_newsletter_email", { site_id: "site-1", email_id: "snls_1", confirm: true }, { confirm: true }],
   ["list_members", {}],
   ["list_invitations", {}],
   ["list_alerts", {}],
@@ -120,7 +132,15 @@ const calls = [
   ["disconnect_geo_bing_webmaster", { project_id: "project-1", confirm: true }],
 ];
 const TOOLSETS = {
-  content: ["update_site_settings"],
+  content: [
+    "update_site_settings",
+    "get_site_newsletter",
+    "update_site_newsletter",
+    "list_site_newsletter_emails",
+    "get_site_newsletter_email",
+    "cancel_site_newsletter_email",
+    "send_site_newsletter_email",
+  ],
   settings: [
     "list_members",
     "list_invitations",
@@ -211,7 +231,7 @@ test("lists every new tool with an output schema, in the expected toolsets", asy
     const tool = all.find((candidate) => candidate.name === name);
     assert.ok(tool, name);
     assert.equal(tool.outputSchema?.type, "object", name);
-    assert.equal(tool.annotations.readOnlyHint, /^list_/.test(name), name);
+    assert.equal(tool.annotations.readOnlyHint, /^(?:list|get)_/.test(name), name);
   }
   for (const [toolset, members] of Object.entries(TOOLSETS)) {
     const listed = new Set((await rpc("tools/list", undefined, toolset)).result.tools.map(({ name }) => name));
@@ -235,6 +255,19 @@ test("disconnecting and translating say they need the user's confirmation", asyn
   assert.match(site.description, /confirm true after the user agreed/);
   assert.equal(site.annotations.openWorldHint, true);
   assert.equal(all.find(({ name }) => name === "update_alert").annotations.destructiveHint, true);
+});
+
+test("a newsletter digest is never sent without the user's confirmation", async () => {
+  const all = (await rpc("tools/list")).result.tools;
+  const send = all.find(({ name }) => name === "send_site_newsletter_email");
+  assert.deepEqual(send.inputSchema.required.sort(), ["confirm", "email_id", "site_id"]);
+  assert.equal(send.annotations.destructiveHint, true);
+  requests.length = 0;
+  for (const confirm of [undefined, false]) {
+    const reply = await callTool("send_site_newsletter_email", { site_id: "site-1", email_id: "snls_1", confirm });
+    assert.ok(reply.error || reply.result.isError, JSON.stringify(reply));
+  }
+  assert.deepEqual(requests, []);
 });
 
 test("sends confirm with a hosted-pages or frontendOrigin change", async () => {

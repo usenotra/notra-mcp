@@ -111,6 +111,7 @@ interface PostMetadataInput {
   featured?: boolean;
   noindex?: boolean;
   hidden?: boolean;
+  newsletter?: boolean;
   displayDate?: string | null;
 }
 

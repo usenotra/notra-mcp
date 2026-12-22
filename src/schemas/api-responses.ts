@@ -11,6 +11,7 @@ export type ApiOperationId =
   | "archiveGeoPersona"
   | "cancelOutreachPitch"
   | "cancelPostSchedule"
+  | "cancelSiteNewsletterEmail"
   | "claimGeoContent"
   | "createAgentSession"
   | "createAlert"
@@ -126,6 +127,8 @@ export type ApiOperationId =
   | "getPublicApiStatus"
   | "getSite"
   | "getSiteDeployment"
+  | "getSiteNewsletter"
+  | "getSiteNewsletterEmail"
   | "getSitePostPreview"
   | "getSitePublication"
   | "getSkill"
@@ -197,6 +200,7 @@ export type ApiOperationId =
   | "listSchedules"
   | "listSiteAuthors"
   | "listSiteDeployments"
+  | "listSiteNewsletterEmails"
   | "listSites"
   | "listSkills"
   | "listWebhookDeliveries"
@@ -232,6 +236,7 @@ export type ApiOperationId =
   | "selectGeoSearchConsoleProperty"
   | "sendAgentSessionMessage"
   | "sendOutreachPitch"
+  | "sendSiteNewsletterEmail"
   | "setAutopilotWorkflowEnabled"
   | "setGeoCompetitorIgnored"
   | "setGeoSearchConsoleData"
@@ -271,6 +276,7 @@ export type ApiOperationId =
   | "updateProject"
   | "updateSchedule"
   | "updateSiteAuthorPage"
+  | "updateSiteNewsletter"
   | "updateSiteSections"
   | "updateSiteSettings"
   | "uploadPostImage"
@@ -1009,6 +1015,94 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
     required: ["organization", "withdrawn", "canceled", "inProgress"],
     description: "Result of canceling the post's schedule.",
   },
+  cancelSiteNewsletterEmail: {
+    type: "object",
+    properties: {
+      email: {
+        type: "object",
+        properties: {
+          id: { type: "string", description: "Used as emailId in /v1/sites/{siteId}/newsletter/emails/{emailId}." },
+          type: {
+            type: "string",
+            enum: ["post", "digest"],
+            description:
+              "post emails one post. digest groups the posts of a build that added more than five and waits for approval.",
+          },
+          status: {
+            type: "string",
+            enum: ["scheduled", "needs_approval", "sending", "sent", "failed", "unconfirmed", "not_sent"],
+            description:
+              "scheduled goes out at scheduledFor. needs_approval is a digest waiting for the send endpoint. unconfirmed means the provider never said whether it went out; Notra doesn't send it again. sent, failed, unconfirmed and not_sent are final.",
+          },
+          reason: {
+            type: ["string", "null"],
+            description: "Why the email failed, wasn't sent or is unconfirmed. Null otherwise.",
+          },
+          posts: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: {
+                title: { type: "string" },
+                url: { type: "string" },
+                section: { type: "string", enum: ["blog", "changelog"] },
+              },
+              required: ["title", "url", "section"],
+            },
+            description: "The posts in the email, newest first.",
+          },
+          scheduledFor: {
+            type: ["string", "null"],
+            description: "When a scheduled email goes out, as an ISO 8601 timestamp. Cancel it before then.",
+          },
+          sentAt: { type: ["string", "null"], description: "When the provider accepted the email." },
+          createdAt: { type: "string" },
+        },
+        required: ["id", "type", "status", "reason", "posts", "scheduledFor", "sentAt", "createdAt"],
+      },
+      organization: {
+        type: "object",
+        properties: {
+          id: {
+            type: "string",
+            description: "Workspace ID. Account API keys can send it, or the slug, as X-Notra-Organization-Id.",
+          },
+          slug: { type: "string", description: "URL-safe workspace handle, unique across Notra." },
+          name: { type: "string", description: "Workspace display name." },
+          logo: { type: ["string", "null"], description: "Workspace logo image URL. Null when none is set." },
+          category: {
+            type: ["string", "null"],
+            enum: [
+              "developer_tools",
+              "saas",
+              "ecommerce",
+              "accommodation",
+              "airline",
+              "travel",
+              "food_and_beverage",
+              "fintech",
+              "healthcare",
+              "education",
+              "real_estate",
+              "media",
+              "gaming",
+              "professional_services",
+              "nonprofit",
+              "agency",
+              "other",
+              null,
+            ],
+            description:
+              "Industry category of the workspace. Notra picks it from the workspace website and members can change it in settings. Null until one is set.",
+          },
+        },
+        required: ["id", "slug", "name", "logo", "category"],
+        description: "Workspace the request ran in.",
+      },
+    },
+    required: ["email", "organization"],
+    description: "The newsletter email with its new status.",
+  },
   claimGeoContent: {
     type: "object",
     properties: {
@@ -1090,14 +1184,16 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
                 enum: [
                   "visibility_drop",
                   "mention_lost",
+                  "mention_gained",
                   "competitor_gain",
                   "citation_lost",
+                  "citation_gained",
                   "scan_failed",
                   "scan_summary",
                   "feedback_received",
                 ],
                 description:
-                  "What the alert watches. visibility_drop: the brand's mention rate fell by at least threshold points (default 10). mention_lost: at least threshold prompts stopped mentioning the brand. competitor_gain: a competitor appeared where the brand did not. citation_lost: the brand's site stopped being cited. scan_failed and scan_summary: a GEO scan failed or finished. feedback_received: agent feedback arrived; bugs and negative feedback go out right away.",
+                  "What the alert watches. visibility_drop: the brand's mention rate fell by at least threshold points (default 10). mention_lost and mention_gained: mentions fell from at least 2 of 3 answers to none, or rose from none to at least 2 of 3, between full scans. Both share 2 extra billable answers per engine for each of the first 10 buying prompts. competitor_gain: a competitor appeared where the brand did not. citation_lost: the brand's site stopped being cited. citation_gained: the same engine started citing the site for a prompt and still cited it in the next full scan (3 scans, no extra samples). scan_failed and scan_summary: a GEO scan failed or finished. feedback_received: agent feedback arrived; bugs and negative feedback go out right away.",
               },
               projectId: {
                 type: ["string", "null"],
@@ -1108,7 +1204,7 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
                 minimum: 1,
                 maximum: 100,
                 description:
-                  "Minimum change that fires the alert, for visibility_drop (points), mention_lost, competitor_gain and citation_lost. Omitted uses the default; other signals take none.",
+                  "Minimum change that fires the alert, for visibility_drop (points), mention_lost, mention_gained, competitor_gain, citation_lost and citation_gained. Omitted uses the default; other signals take none.",
               },
               feedbackScope: {
                 type: "string",
@@ -1124,7 +1220,8 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
             properties: {
               slack: {
                 type: "boolean",
-                description: "Post in the workspace's Slack notification channel. See GET /v1/alerts/destinations.",
+                description:
+                  "Post in the workspace's Slack notification channel. Turning Slack on requires an enabled integration with a notification channel. You can keep Slack selected on an existing alert while disconnected. See GET /v1/alerts/destinations.",
               },
               email: {
                 type: "boolean",
@@ -2533,12 +2630,27 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
                 description:
                   "Reachable by direct link, but excluded from hosted site listings, feeds, search engine indexing, sitemaps and generated AI indexes. Not private.",
               },
+              newsletter: {
+                type: "boolean",
+                description:
+                  "Whether a Notra Site with a connected newsletter emails the post to its subscribers when it first goes live.",
+              },
               displayDate: {
                 type: ["string", "null"],
                 description: "Date shown on the post as YYYY-MM-DD. Null means the publish date is used.",
               },
             },
-            required: ["coverImage", "tags", "excerpt", "authors", "featured", "noindex", "hidden", "displayDate"],
+            required: [
+              "coverImage",
+              "tags",
+              "excerpt",
+              "authors",
+              "featured",
+              "noindex",
+              "hidden",
+              "newsletter",
+              "displayDate",
+            ],
             description:
               "Cover image, tags, excerpt, authors and other site metadata. Set for blog posts and changelogs, null for every other content type.",
           },
@@ -12987,12 +13099,27 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
                 description:
                   "Reachable by direct link, but excluded from hosted site listings, feeds, search engine indexing, sitemaps and generated AI indexes. Not private.",
               },
+              newsletter: {
+                type: "boolean",
+                description:
+                  "Whether a Notra Site with a connected newsletter emails the post to its subscribers when it first goes live.",
+              },
               displayDate: {
                 type: ["string", "null"],
                 description: "Date shown on the post as YYYY-MM-DD. Null means the publish date is used.",
               },
             },
-            required: ["coverImage", "tags", "excerpt", "authors", "featured", "noindex", "hidden", "displayDate"],
+            required: [
+              "coverImage",
+              "tags",
+              "excerpt",
+              "authors",
+              "featured",
+              "noindex",
+              "hidden",
+              "newsletter",
+              "displayDate",
+            ],
             description:
               "Cover image, tags, excerpt, authors and other site metadata. Set for blog posts and changelogs, null for every other content type.",
           },
@@ -14189,6 +14316,194 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
     },
     required: ["deployment", "log", "logTruncated", "organization"],
     description: "The deployment with its build log.",
+  },
+  getSiteNewsletter: {
+    type: "object",
+    properties: {
+      newsletter: {
+        type: "object",
+        properties: {
+          status: {
+            type: "string",
+            enum: ["not_connected", "active", "paused"],
+            description:
+              "active while the Site collects subscribers and emails new posts, paused while the workspace is on the free plan, which keeps the connection and its subscribers.",
+          },
+          provider: {
+            type: ["string", "null"],
+            enum: ["brew", "resend", null],
+            description: "Email service the workspace connected. Null when none is connected.",
+          },
+          sender: {
+            type: ["object", "null"],
+            properties: { name: { type: "string" }, email: { type: "string" }, replyTo: { type: ["string", "null"] } },
+            required: ["name", "email", "replyTo"],
+            description: "Who the emails come from.",
+          },
+          emailBlogPosts: { type: "boolean", description: "Whether new blog posts are emailed." },
+          emailChangelogEntries: { type: "boolean", description: "Whether new changelog entries are emailed." },
+          subscriberCount: {
+            type: ["integer", "null"],
+            description:
+              "Confirmed subscribers, read from the provider. Null for Resend, which has no count, and when the provider didn't answer.",
+          },
+          dashboardUrl: {
+            type: "string",
+            description:
+              "The Site's Newsletter page. Send the user here to connect or disconnect Brew or Resend: the API never takes a provider's API key, so don't ask the user for one.",
+          },
+        },
+        required: [
+          "status",
+          "provider",
+          "sender",
+          "emailBlogPosts",
+          "emailChangelogEntries",
+          "subscriberCount",
+          "dashboardUrl",
+        ],
+      },
+      organization: {
+        type: "object",
+        properties: {
+          id: {
+            type: "string",
+            description: "Workspace ID. Account API keys can send it, or the slug, as X-Notra-Organization-Id.",
+          },
+          slug: { type: "string", description: "URL-safe workspace handle, unique across Notra." },
+          name: { type: "string", description: "Workspace display name." },
+          logo: { type: ["string", "null"], description: "Workspace logo image URL. Null when none is set." },
+          category: {
+            type: ["string", "null"],
+            enum: [
+              "developer_tools",
+              "saas",
+              "ecommerce",
+              "accommodation",
+              "airline",
+              "travel",
+              "food_and_beverage",
+              "fintech",
+              "healthcare",
+              "education",
+              "real_estate",
+              "media",
+              "gaming",
+              "professional_services",
+              "nonprofit",
+              "agency",
+              "other",
+              null,
+            ],
+            description:
+              "Industry category of the workspace. Notra picks it from the workspace website and members can change it in settings. Null until one is set.",
+          },
+        },
+        required: ["id", "slug", "name", "logo", "category"],
+        description: "Workspace the request ran in.",
+      },
+    },
+    required: ["newsletter", "organization"],
+    description: "The Site's newsletter.",
+  },
+  getSiteNewsletterEmail: {
+    type: "object",
+    properties: {
+      email: {
+        type: "object",
+        properties: {
+          id: { type: "string", description: "Used as emailId in /v1/sites/{siteId}/newsletter/emails/{emailId}." },
+          type: {
+            type: "string",
+            enum: ["post", "digest"],
+            description:
+              "post emails one post. digest groups the posts of a build that added more than five and waits for approval.",
+          },
+          status: {
+            type: "string",
+            enum: ["scheduled", "needs_approval", "sending", "sent", "failed", "unconfirmed", "not_sent"],
+            description:
+              "scheduled goes out at scheduledFor. needs_approval is a digest waiting for the send endpoint. unconfirmed means the provider never said whether it went out; Notra doesn't send it again. sent, failed, unconfirmed and not_sent are final.",
+          },
+          reason: {
+            type: ["string", "null"],
+            description: "Why the email failed, wasn't sent or is unconfirmed. Null otherwise.",
+          },
+          posts: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: {
+                title: { type: "string" },
+                url: { type: "string" },
+                section: { type: "string", enum: ["blog", "changelog"] },
+              },
+              required: ["title", "url", "section"],
+            },
+            description: "The posts in the email, newest first.",
+          },
+          scheduledFor: {
+            type: ["string", "null"],
+            description: "When a scheduled email goes out, as an ISO 8601 timestamp. Cancel it before then.",
+          },
+          sentAt: { type: ["string", "null"], description: "When the provider accepted the email." },
+          createdAt: { type: "string" },
+        },
+        required: ["id", "type", "status", "reason", "posts", "scheduledFor", "sentAt", "createdAt"],
+      },
+      content: {
+        type: "object",
+        properties: {
+          subject: { type: "string" },
+          previewText: { type: "string" },
+          html: { type: "string" },
+          text: { type: "string" },
+        },
+        required: ["subject", "previewText", "html", "text"],
+        description: "What subscribers received or, for an email that is still waiting, what they would receive now.",
+      },
+      organization: {
+        type: "object",
+        properties: {
+          id: {
+            type: "string",
+            description: "Workspace ID. Account API keys can send it, or the slug, as X-Notra-Organization-Id.",
+          },
+          slug: { type: "string", description: "URL-safe workspace handle, unique across Notra." },
+          name: { type: "string", description: "Workspace display name." },
+          logo: { type: ["string", "null"], description: "Workspace logo image URL. Null when none is set." },
+          category: {
+            type: ["string", "null"],
+            enum: [
+              "developer_tools",
+              "saas",
+              "ecommerce",
+              "accommodation",
+              "airline",
+              "travel",
+              "food_and_beverage",
+              "fintech",
+              "healthcare",
+              "education",
+              "real_estate",
+              "media",
+              "gaming",
+              "professional_services",
+              "nonprofit",
+              "agency",
+              "other",
+              null,
+            ],
+            description:
+              "Industry category of the workspace. Notra picks it from the workspace website and members can change it in settings. Null until one is set.",
+          },
+        },
+        required: ["id", "slug", "name", "logo", "category"],
+        description: "Workspace the request ran in.",
+      },
+    },
+    required: ["email", "content", "organization"],
+    description: "The newsletter email with its content.",
   },
   getSitePostPreview: {
     type: "object",
@@ -15691,14 +16006,16 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
                   enum: [
                     "visibility_drop",
                     "mention_lost",
+                    "mention_gained",
                     "competitor_gain",
                     "citation_lost",
+                    "citation_gained",
                     "scan_failed",
                     "scan_summary",
                     "feedback_received",
                   ],
                   description:
-                    "What the alert watches. visibility_drop: the brand's mention rate fell by at least threshold points (default 10). mention_lost: at least threshold prompts stopped mentioning the brand. competitor_gain: a competitor appeared where the brand did not. citation_lost: the brand's site stopped being cited. scan_failed and scan_summary: a GEO scan failed or finished. feedback_received: agent feedback arrived; bugs and negative feedback go out right away.",
+                    "What the alert watches. visibility_drop: the brand's mention rate fell by at least threshold points (default 10). mention_lost and mention_gained: mentions fell from at least 2 of 3 answers to none, or rose from none to at least 2 of 3, between full scans. Both share 2 extra billable answers per engine for each of the first 10 buying prompts. competitor_gain: a competitor appeared where the brand did not. citation_lost: the brand's site stopped being cited. citation_gained: the same engine started citing the site for a prompt and still cited it in the next full scan (3 scans, no extra samples). scan_failed and scan_summary: a GEO scan failed or finished. feedback_received: agent feedback arrived; bugs and negative feedback go out right away.",
                 },
                 projectId: {
                   type: ["string", "null"],
@@ -15709,7 +16026,7 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
                   minimum: 1,
                   maximum: 100,
                   description:
-                    "Minimum change that fires the alert, for visibility_drop (points), mention_lost, competitor_gain and citation_lost. Omitted uses the default; other signals take none.",
+                    "Minimum change that fires the alert, for visibility_drop (points), mention_lost, mention_gained, competitor_gain, citation_lost and citation_gained. Omitted uses the default; other signals take none.",
                 },
                 feedbackScope: {
                   type: "string",
@@ -15725,7 +16042,8 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
               properties: {
                 slack: {
                   type: "boolean",
-                  description: "Post in the workspace's Slack notification channel. See GET /v1/alerts/destinations.",
+                  description:
+                    "Post in the workspace's Slack notification channel. Turning Slack on requires an enabled integration with a notification channel. You can keep Slack selected on an existing alert while disconnected. See GET /v1/alerts/destinations.",
                 },
                 email: {
                   type: "boolean",
@@ -22625,12 +22943,27 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
                   description:
                     "Reachable by direct link, but excluded from hosted site listings, feeds, search engine indexing, sitemaps and generated AI indexes. Not private.",
                 },
+                newsletter: {
+                  type: "boolean",
+                  description:
+                    "Whether a Notra Site with a connected newsletter emails the post to its subscribers when it first goes live.",
+                },
                 displayDate: {
                   type: ["string", "null"],
                   description: "Date shown on the post as YYYY-MM-DD. Null means the publish date is used.",
                 },
               },
-              required: ["coverImage", "tags", "excerpt", "authors", "featured", "noindex", "hidden", "displayDate"],
+              required: [
+                "coverImage",
+                "tags",
+                "excerpt",
+                "authors",
+                "featured",
+                "noindex",
+                "hidden",
+                "newsletter",
+                "displayDate",
+              ],
               description:
                 "Cover image, tags, excerpt, authors and other site metadata. Set for blog posts and changelogs, null for every other content type.",
             },
@@ -23404,6 +23737,98 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
     },
     required: ["deployments", "organization"],
     description: "The Site's recent deployments.",
+  },
+  listSiteNewsletterEmails: {
+    type: "object",
+    properties: {
+      emails: {
+        type: "array",
+        items: {
+          type: "object",
+          properties: {
+            id: { type: "string", description: "Used as emailId in /v1/sites/{siteId}/newsletter/emails/{emailId}." },
+            type: {
+              type: "string",
+              enum: ["post", "digest"],
+              description:
+                "post emails one post. digest groups the posts of a build that added more than five and waits for approval.",
+            },
+            status: {
+              type: "string",
+              enum: ["scheduled", "needs_approval", "sending", "sent", "failed", "unconfirmed", "not_sent"],
+              description:
+                "scheduled goes out at scheduledFor. needs_approval is a digest waiting for the send endpoint. unconfirmed means the provider never said whether it went out; Notra doesn't send it again. sent, failed, unconfirmed and not_sent are final.",
+            },
+            reason: {
+              type: ["string", "null"],
+              description: "Why the email failed, wasn't sent or is unconfirmed. Null otherwise.",
+            },
+            posts: {
+              type: "array",
+              items: {
+                type: "object",
+                properties: {
+                  title: { type: "string" },
+                  url: { type: "string" },
+                  section: { type: "string", enum: ["blog", "changelog"] },
+                },
+                required: ["title", "url", "section"],
+              },
+              description: "The posts in the email, newest first.",
+            },
+            scheduledFor: {
+              type: ["string", "null"],
+              description: "When a scheduled email goes out, as an ISO 8601 timestamp. Cancel it before then.",
+            },
+            sentAt: { type: ["string", "null"], description: "When the provider accepted the email." },
+            createdAt: { type: "string" },
+          },
+          required: ["id", "type", "status", "reason", "posts", "scheduledFor", "sentAt", "createdAt"],
+        },
+        description: "The Site's 20 newest emails, newest first.",
+      },
+      organization: {
+        type: "object",
+        properties: {
+          id: {
+            type: "string",
+            description: "Workspace ID. Account API keys can send it, or the slug, as X-Notra-Organization-Id.",
+          },
+          slug: { type: "string", description: "URL-safe workspace handle, unique across Notra." },
+          name: { type: "string", description: "Workspace display name." },
+          logo: { type: ["string", "null"], description: "Workspace logo image URL. Null when none is set." },
+          category: {
+            type: ["string", "null"],
+            enum: [
+              "developer_tools",
+              "saas",
+              "ecommerce",
+              "accommodation",
+              "airline",
+              "travel",
+              "food_and_beverage",
+              "fintech",
+              "healthcare",
+              "education",
+              "real_estate",
+              "media",
+              "gaming",
+              "professional_services",
+              "nonprofit",
+              "agency",
+              "other",
+              null,
+            ],
+            description:
+              "Industry category of the workspace. Notra picks it from the workspace website and members can change it in settings. Null until one is set.",
+          },
+        },
+        required: ["id", "slug", "name", "logo", "category"],
+        description: "Workspace the request ran in.",
+      },
+    },
+    required: ["emails", "organization"],
+    description: "The Site's newest newsletter emails.",
   },
   listSites: {
     type: "object",
@@ -26480,6 +26905,94 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
     },
     required: ["pitch", "scheduledAt"],
   },
+  sendSiteNewsletterEmail: {
+    type: "object",
+    properties: {
+      email: {
+        type: "object",
+        properties: {
+          id: { type: "string", description: "Used as emailId in /v1/sites/{siteId}/newsletter/emails/{emailId}." },
+          type: {
+            type: "string",
+            enum: ["post", "digest"],
+            description:
+              "post emails one post. digest groups the posts of a build that added more than five and waits for approval.",
+          },
+          status: {
+            type: "string",
+            enum: ["scheduled", "needs_approval", "sending", "sent", "failed", "unconfirmed", "not_sent"],
+            description:
+              "scheduled goes out at scheduledFor. needs_approval is a digest waiting for the send endpoint. unconfirmed means the provider never said whether it went out; Notra doesn't send it again. sent, failed, unconfirmed and not_sent are final.",
+          },
+          reason: {
+            type: ["string", "null"],
+            description: "Why the email failed, wasn't sent or is unconfirmed. Null otherwise.",
+          },
+          posts: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: {
+                title: { type: "string" },
+                url: { type: "string" },
+                section: { type: "string", enum: ["blog", "changelog"] },
+              },
+              required: ["title", "url", "section"],
+            },
+            description: "The posts in the email, newest first.",
+          },
+          scheduledFor: {
+            type: ["string", "null"],
+            description: "When a scheduled email goes out, as an ISO 8601 timestamp. Cancel it before then.",
+          },
+          sentAt: { type: ["string", "null"], description: "When the provider accepted the email." },
+          createdAt: { type: "string" },
+        },
+        required: ["id", "type", "status", "reason", "posts", "scheduledFor", "sentAt", "createdAt"],
+      },
+      organization: {
+        type: "object",
+        properties: {
+          id: {
+            type: "string",
+            description: "Workspace ID. Account API keys can send it, or the slug, as X-Notra-Organization-Id.",
+          },
+          slug: { type: "string", description: "URL-safe workspace handle, unique across Notra." },
+          name: { type: "string", description: "Workspace display name." },
+          logo: { type: ["string", "null"], description: "Workspace logo image URL. Null when none is set." },
+          category: {
+            type: ["string", "null"],
+            enum: [
+              "developer_tools",
+              "saas",
+              "ecommerce",
+              "accommodation",
+              "airline",
+              "travel",
+              "food_and_beverage",
+              "fintech",
+              "healthcare",
+              "education",
+              "real_estate",
+              "media",
+              "gaming",
+              "professional_services",
+              "nonprofit",
+              "agency",
+              "other",
+              null,
+            ],
+            description:
+              "Industry category of the workspace. Notra picks it from the workspace website and members can change it in settings. Null until one is set.",
+          },
+        },
+        required: ["id", "slug", "name", "logo", "category"],
+        description: "Workspace the request ran in.",
+      },
+    },
+    required: ["email", "organization"],
+    description: "The newsletter email with its new status.",
+  },
   setAutopilotWorkflowEnabled: {
     type: "object",
     properties: {
@@ -27632,14 +28145,16 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
                 enum: [
                   "visibility_drop",
                   "mention_lost",
+                  "mention_gained",
                   "competitor_gain",
                   "citation_lost",
+                  "citation_gained",
                   "scan_failed",
                   "scan_summary",
                   "feedback_received",
                 ],
                 description:
-                  "What the alert watches. visibility_drop: the brand's mention rate fell by at least threshold points (default 10). mention_lost: at least threshold prompts stopped mentioning the brand. competitor_gain: a competitor appeared where the brand did not. citation_lost: the brand's site stopped being cited. scan_failed and scan_summary: a GEO scan failed or finished. feedback_received: agent feedback arrived; bugs and negative feedback go out right away.",
+                  "What the alert watches. visibility_drop: the brand's mention rate fell by at least threshold points (default 10). mention_lost and mention_gained: mentions fell from at least 2 of 3 answers to none, or rose from none to at least 2 of 3, between full scans. Both share 2 extra billable answers per engine for each of the first 10 buying prompts. competitor_gain: a competitor appeared where the brand did not. citation_lost: the brand's site stopped being cited. citation_gained: the same engine started citing the site for a prompt and still cited it in the next full scan (3 scans, no extra samples). scan_failed and scan_summary: a GEO scan failed or finished. feedback_received: agent feedback arrived; bugs and negative feedback go out right away.",
               },
               projectId: {
                 type: ["string", "null"],
@@ -27650,7 +28165,7 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
                 minimum: 1,
                 maximum: 100,
                 description:
-                  "Minimum change that fires the alert, for visibility_drop (points), mention_lost, competitor_gain and citation_lost. Omitted uses the default; other signals take none.",
+                  "Minimum change that fires the alert, for visibility_drop (points), mention_lost, mention_gained, competitor_gain, citation_lost and citation_gained. Omitted uses the default; other signals take none.",
               },
               feedbackScope: {
                 type: "string",
@@ -27666,7 +28181,8 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
             properties: {
               slack: {
                 type: "boolean",
-                description: "Post in the workspace's Slack notification channel. See GET /v1/alerts/destinations.",
+                description:
+                  "Post in the workspace's Slack notification channel. Turning Slack on requires an enabled integration with a notification channel. You can keep Slack selected on an existing alert while disconnected. See GET /v1/alerts/destinations.",
               },
               email: {
                 type: "boolean",
@@ -29895,12 +30411,27 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
                 description:
                   "Reachable by direct link, but excluded from hosted site listings, feeds, search engine indexing, sitemaps and generated AI indexes. Not private.",
               },
+              newsletter: {
+                type: "boolean",
+                description:
+                  "Whether a Notra Site with a connected newsletter emails the post to its subscribers when it first goes live.",
+              },
               displayDate: {
                 type: ["string", "null"],
                 description: "Date shown on the post as YYYY-MM-DD. Null means the publish date is used.",
               },
             },
-            required: ["coverImage", "tags", "excerpt", "authors", "featured", "noindex", "hidden", "displayDate"],
+            required: [
+              "coverImage",
+              "tags",
+              "excerpt",
+              "authors",
+              "featured",
+              "noindex",
+              "hidden",
+              "newsletter",
+              "displayDate",
+            ],
             description:
               "Cover image, tags, excerpt, authors and other site metadata. Set for blog posts and changelogs, null for every other content type.",
           },
@@ -30446,6 +30977,95 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
     required: ["site", "authors", "authorPage", "hasUnpublishedChanges", "defaultAuthorId"],
     description:
       "The Site's authors and author page layout in blog.json after the request, including unpublished changes.",
+  },
+  updateSiteNewsletter: {
+    type: "object",
+    properties: {
+      newsletter: {
+        type: "object",
+        properties: {
+          status: {
+            type: "string",
+            enum: ["not_connected", "active", "paused"],
+            description:
+              "active while the Site collects subscribers and emails new posts, paused while the workspace is on the free plan, which keeps the connection and its subscribers.",
+          },
+          provider: {
+            type: ["string", "null"],
+            enum: ["brew", "resend", null],
+            description: "Email service the workspace connected. Null when none is connected.",
+          },
+          sender: {
+            type: ["object", "null"],
+            properties: { name: { type: "string" }, email: { type: "string" }, replyTo: { type: ["string", "null"] } },
+            required: ["name", "email", "replyTo"],
+            description: "Who the emails come from.",
+          },
+          emailBlogPosts: { type: "boolean", description: "Whether new blog posts are emailed." },
+          emailChangelogEntries: { type: "boolean", description: "Whether new changelog entries are emailed." },
+          subscriberCount: {
+            type: ["integer", "null"],
+            description:
+              "Confirmed subscribers, read from the provider. Null for Resend, which has no count, and when the provider didn't answer.",
+          },
+          dashboardUrl: {
+            type: "string",
+            description:
+              "The Site's Newsletter page. Send the user here to connect or disconnect Brew or Resend: the API never takes a provider's API key, so don't ask the user for one.",
+          },
+        },
+        required: [
+          "status",
+          "provider",
+          "sender",
+          "emailBlogPosts",
+          "emailChangelogEntries",
+          "subscriberCount",
+          "dashboardUrl",
+        ],
+      },
+      organization: {
+        type: "object",
+        properties: {
+          id: {
+            type: "string",
+            description: "Workspace ID. Account API keys can send it, or the slug, as X-Notra-Organization-Id.",
+          },
+          slug: { type: "string", description: "URL-safe workspace handle, unique across Notra." },
+          name: { type: "string", description: "Workspace display name." },
+          logo: { type: ["string", "null"], description: "Workspace logo image URL. Null when none is set." },
+          category: {
+            type: ["string", "null"],
+            enum: [
+              "developer_tools",
+              "saas",
+              "ecommerce",
+              "accommodation",
+              "airline",
+              "travel",
+              "food_and_beverage",
+              "fintech",
+              "healthcare",
+              "education",
+              "real_estate",
+              "media",
+              "gaming",
+              "professional_services",
+              "nonprofit",
+              "agency",
+              "other",
+              null,
+            ],
+            description:
+              "Industry category of the workspace. Notra picks it from the workspace website and members can change it in settings. Null until one is set.",
+          },
+        },
+        required: ["id", "slug", "name", "logo", "category"],
+        description: "Workspace the request ran in.",
+      },
+    },
+    required: ["newsletter", "organization"],
+    description: "The Site's newsletter.",
   },
   updateSiteSections: {
     type: "object",

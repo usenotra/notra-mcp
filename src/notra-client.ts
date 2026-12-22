@@ -2081,6 +2081,35 @@ export class NotraClient {
     });
   }
 
+  private siteNewsletterPath(siteId: string, emailId?: string) {
+    const newsletter = `/v1/sites/${encodeURIComponent(siteId)}/newsletter`;
+    return emailId === undefined ? newsletter : `${newsletter}/emails/${encodeURIComponent(emailId)}`;
+  }
+
+  async getSiteNewsletter(siteId: string) {
+    return this.request("GET", this.siteNewsletterPath(siteId));
+  }
+
+  async updateSiteNewsletter(siteId: string, body: { emailBlogPosts?: boolean; emailChangelogEntries?: boolean }) {
+    return this.request<unknown, typeof body>("PATCH", this.siteNewsletterPath(siteId), { body });
+  }
+
+  async listSiteNewsletterEmails(siteId: string) {
+    return this.request("GET", `${this.siteNewsletterPath(siteId)}/emails`);
+  }
+
+  async getSiteNewsletterEmail(siteId: string, emailId: string) {
+    return this.request("GET", this.siteNewsletterPath(siteId, emailId));
+  }
+
+  async cancelSiteNewsletterEmail(siteId: string, emailId: string) {
+    return this.request("POST", `${this.siteNewsletterPath(siteId, emailId)}/cancel`);
+  }
+
+  async sendSiteNewsletterEmail(siteId: string, emailId: string, body: { confirm: true }) {
+    return this.request<unknown, typeof body>("POST", `${this.siteNewsletterPath(siteId, emailId)}/send`, { body });
+  }
+
   async listMembers() {
     return this.request("GET", "/v1/members");
   }
