@@ -1112,6 +1112,9 @@ test("Autopilot modes: schedules_paused maps to schedulesPaused and the descript
     assert.doesNotMatch(inputSchema.properties.enabled.description, /pauses Autopilot entirely|start paused/i, name);
   }
   assert.match(tool("update_autopilot_settings").description, /enabled true alone keeps the saved schedules_paused/i);
+  for (const name of ["get_autopilot_status", "get_autopilot_settings"]) {
+    assert.match(tool(name).description, /enabled true with schedulesPaused true means Manual runs only/i, name);
+  }
   const updateEnabled = tool("update_autopilot_settings").inputSchema.properties.enabled.description;
   assert.match(updateEnabled, /no runs at all, manual or scheduled/i);
   assert.match(updateEnabled, /leave enabled true and set schedules_paused true/i);

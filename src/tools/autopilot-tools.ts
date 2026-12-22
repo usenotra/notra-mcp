@@ -40,13 +40,16 @@ function withoutPitches(items: unknown) {
 const MODES =
   "Autopilot has three modes. Off is enabled false: no run starts, by hand or on the schedule, runs already in progress stop before their next paid step or write, and scheduled publishes are cancelled. Manual runs only is enabled true with schedules_paused true: runs start only when asked and nothing starts on the schedule, but pull requests already set to publish on their own still publish (set that approval to ask to hold them). Scheduled and manual is enabled true with schedules_paused false.";
 
+const READ_MODE =
+  "In settings, enabled false means Off, and enabled true with schedulesPaused true means Manual runs only: nothing starts on the schedule.";
+
 const RUN = `Requires autopilot.write: a workspace owner or admin through OAuth or an account API key with a selected workspace, or an organization API key an owner or admin granted autopilot.write. ${AUTOPILOT_PROJECT}`;
 
 export function registerAutopilotTools(server: ToolRegistry, client: NotraClient, outreachEnabled: boolean) {
   server.tool(
     {
       name: "get_autopilot_status",
-      description: `Read a snapshot of Autopilot in the current workspace: its settings (automations, approvals, brief time, reviewers, release filters), active runs, recent open findings, the names and IDs of saved custom workflows, standing rules, and whether the authenticated member can manage Autopilot. This only reads stored data and never starts, changes or runs anything. Use it first to find run, workflow and rule IDs and to read current settings before changing them. ${READ}`,
+      description: `Read a snapshot of Autopilot in the current workspace: its settings (automations, approvals, brief time, reviewers, release filters), active runs, recent open findings, the names and IDs of saved custom workflows, standing rules, and whether the authenticated member can manage Autopilot. This only reads stored data and never starts, changes or runs anything. Use it first to find run, workflow and rule IDs and to read current settings before changing them. ${READ_MODE} ${READ}`,
       annotations: {
         title: "Get Autopilot Status",
         readOnlyHint: true,
@@ -105,7 +108,7 @@ export function registerAutopilotTools(server: ToolRegistry, client: NotraClient
   server.tool(
     {
       name: "get_autopilot_settings",
-      description: `Read this project's settings before changing them. Use options=slack to find channels and the direct-message choice, then pass channelId to see mention candidates. Use schedule for timezones and send hours, publishing for sites, repositories and authors, or usage for credits. Slack and publishing options need an owner or admin using OAuth or an account API key. ${READ}`,
+      description: `Read this project's settings before changing them. Use options=slack to find channels and the direct-message choice, then pass channelId to see mention candidates. Use schedule for timezones and send hours, publishing for sites, repositories and authors, or usage for credits. Slack and publishing options need an owner or admin using OAuth or an account API key. ${READ_MODE} ${READ}`,
       annotations: { title: "Get Autopilot Settings", ...readOnly, openWorldHint: true },
       inputSchema: shareJsonSchema(getAutopilotSettingsSchema),
       outputSchema: shareJsonSchema(apiOutputSchema("getAutopilotSettings")),
