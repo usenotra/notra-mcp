@@ -326,7 +326,7 @@ Deploy the dashboard handler first, then the API and finally the MCP server. The
 
 ### Autopilot
 
-If settings are null, confirm with the user and call `setup_autopilot` with `project_id`. Optionally pass `site_id`, `enabled`, `jobs` and `approvals`. Setup completes onboarding without starting a run. Scheduled runs are enabled by default and may use credits later. Send `enabled: false` to start paused. Repeating setup returns `created: false` and the existing settings unchanged.
+If settings are null, confirm with the user and call `setup_autopilot` with `project_id`. Optionally pass `site_id`, `enabled`, `schedules_paused`, `jobs` and `approvals`. Setup completes onboarding without starting a run. Scheduled runs are enabled by default and may use credits later. Send `schedules_paused: true` to start in Manual runs only, or `enabled: false` to start with Autopilot off. Repeating setup returns `created: false` and the existing settings unchanged.
 
 For other tools, if the workspace runs one Autopilot, leave out `project_id`. If it runs several, pass the chosen project's `id` as `project_id` on each project-specific call, including outreach pitches. Find the ID with `list_projects` (requires `projects.read`) or ask the user for it if the connection only has Autopilot permissions. The outreach mailbox is shared: disconnecting it affects the entire workspace even when you pass a project ID.
 
@@ -345,7 +345,7 @@ After confirming the change, pass the IDs to `update_autopilot_settings` and rea
 }
 ```
 
-`channel_id: "me"` opens a direct message and sends a welcome to the verified caller. `slack: null` clears the destination. Changing `timezone` affects the whole workspace. A selected `site_id` sets the publishing repository and folder; unlink it with `site_id: null` to supply your own. Only send `reset_onboarding: true` by itself (plus `project_id`), after confirming that the user wants to pause Autopilot and restart setup.
+`channel_id: "me"` opens a direct message and sends a welcome to the verified caller. `slack: null` clears the destination. Changing `timezone` affects the whole workspace. A selected `site_id` sets the publishing repository and folder; unlink it with `site_id: null` to supply your own. Only send `reset_onboarding: true` by itself (plus `project_id`), after confirming that the user wants to turn Autopilot off and restart setup.
 
 An item with a `destinationNotice` has no blog or GitHub destination connected. Show the notice and ask whether the user wants a Notra draft. Only after they explicitly choose a draft, pass `draft_only: true` to `act_on_autopilot_finding` with `action: "write"` or to `act_on_autopilot_item` with `decision: "approve"` and `action: "write"`. Otherwise omit the flag. A missing destination isn't consent to draft.
 

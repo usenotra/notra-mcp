@@ -1101,16 +1101,27 @@ test("Autopilot modes: schedules_paused maps to schedulesPaused and the descript
     const { inputSchema, description } = tool(name);
     assert.equal(inputSchema.properties.schedules_paused.type, "boolean", name);
     assert.doesNotMatch(JSON.stringify(inputSchema.properties.schedules_paused), /schedulesPaused/);
-    assert.match(description, /Off is enabled false.*including manual runs and runs already in progress/i, name);
+    assert.match(
+      description,
+      /Off is enabled false: no run starts, by hand or on the schedule, runs already in progress stop/i,
+      name,
+    );
     assert.match(description, /Manual runs only is enabled true with schedules_paused true/i, name);
     assert.match(description, /Scheduled and manual is enabled true with schedules_paused false/i, name);
+    assert.match(description, /already set to publish on their own still publish/i, name);
     assert.doesNotMatch(inputSchema.properties.enabled.description, /pauses Autopilot entirely|start paused/i, name);
   }
+  assert.match(tool("update_autopilot_settings").description, /enabled true alone keeps the saved schedules_paused/i);
   const updateEnabled = tool("update_autopilot_settings").inputSchema.properties.enabled.description;
   assert.match(updateEnabled, /no runs at all, manual or scheduled/i);
   assert.match(updateEnabled, /leave enabled true and set schedules_paused true/i);
   assert.match(tool("setup_autopilot").inputSchema.properties.schedules_paused.description, /Defaults to false/);
   assert.match(tool("run_autopilot").description, /Works in Manual runs only.*no bypass when Autopilot is Off/is);
+  assert.match(tool("run_autopilot").description, /send enabled true and schedules_paused true together/i);
+  assert.match(
+    tool("act_on_autopilot_workflow").description,
+    /also in Manual runs only, and is refused while Autopilot is Off/i,
+  );
   const { API_RESPONSE_SCHEMAS } = await import("../build/schemas/api-responses.js");
   for (const id of ["getAutopilotStatus", "getAutopilotSettings", "setupAutopilot"]) {
     assert.match(JSON.stringify(API_RESPONSE_SCHEMAS[id]), /"schedulesPaused":\{"type":"boolean","default":false/, id);

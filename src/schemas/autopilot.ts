@@ -121,7 +121,7 @@ export const updateAutopilotSettingsSchema = autopilotProjectSchema
       .boolean()
       .optional()
       .describe(
-        "false turns Autopilot off: no runs at all, manual or scheduled, and runs in progress stop before their next paid step or write. true turns it back on. To stop only scheduled runs and keep manual ones, leave enabled true and set schedules_paused true.",
+        "false turns Autopilot off: no runs at all, manual or scheduled, and runs in progress stop before their next paid step or write. true turns it back on and keeps the saved schedules_paused choice. To stop only scheduled runs and keep manual ones, leave enabled true and set schedules_paused true.",
       ),
     schedulesPaused: z
       .boolean()
@@ -151,7 +151,7 @@ export const updateAutopilotSettingsSchema = autopilotProjectSchema
       .literal(true)
       .optional()
       .describe(
-        "Only if canResetOnboarding: pause Autopilot and restart setup. Send alone with projectId after explicit confirmation.",
+        "Only if canResetOnboarding: turn Autopilot off and restart setup. Send alone with projectId after explicit confirmation.",
       ),
     dailyBrief: z
       .boolean()
