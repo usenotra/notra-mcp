@@ -15,6 +15,11 @@ export const emptyInputSchema = z.strictObject({});
 
 export const updateSiteSettingsSchema = z
   .strictObject({
+    projectId: projectIdSchema
+      .optional()
+      .describe("Destination in this workspace. Send alone first to preview the move."),
+    dryRun: z.boolean().optional().describe("Preview matching web and agent event counts without moving the Site."),
+    backfill: z.boolean().optional().describe("Move historical traffic with the Site. Defaults to true."),
     siteId: z.string().min(1).describe("ID of the Notra Site, from list_sites"),
     name: z.string().trim().min(1).max(80).optional().describe("Display name of the Site"),
     repositoryId: z
@@ -64,12 +69,19 @@ export const updateSiteSettingsSchema = z
       .literal(true)
       .optional()
       .describe(
-        "Required with hostedSiteEnabled false or any frontendOrigin, since either can send the Site's visitors elsewhere. Pass true only after the user confirmed.",
+        "Required to apply a project move after reviewing the event counts, or to turn off hosted pages or change frontendOrigin. Pass true only after the user confirmed.",
       ),
   })
   .refine(
     ({ siteId: _siteId, confirm: _confirm, ...settings }) => Object.keys(settings).length > 0,
     "Name at least one setting to change",
+  )
+  .refine(
+    ({ siteId: _site, projectId, backfill, dryRun, confirm, ...other }) =>
+      projectId
+        ? Object.keys(other).length === 0 && (dryRun !== false || confirm === true)
+        : backfill === undefined && dryRun === undefined,
+    "Submit a project move separately. Preview first, then confirm to apply.",
   )
   .refine(
     ({ hostedSiteEnabled, frontendOrigin, confirm }) =>

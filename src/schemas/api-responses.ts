@@ -4638,6 +4638,22 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
                   type: "string",
                   enum: ["idea", "writing", "in_review", "published", "verified", "not_moving", "closed", "failed"],
                 },
+                verification: {
+                  type: "object",
+                  properties: {
+                    status: { type: "string", enum: ["pending", "verified", "failed"] },
+                    attempts: { type: "number" },
+                    siteId: { type: ["string", "null"] },
+                    commitSha: { type: ["string", "null"] },
+                    filePath: { type: ["string", "null"] },
+                    startedAt: { type: "string" },
+                    checkedAt: { type: "string" },
+                    check: { type: "string", enum: ["deployment", "article", "rss", "sitemap"] },
+                    detail: { type: "string" },
+                    url: { type: "string" },
+                  },
+                  required: ["status", "attempts", "siteId", "commitSha", "filePath", "startedAt"],
+                },
                 destinationNotice: {
                   type: "string",
                   description:
@@ -4667,6 +4683,22 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
       finding: {
         type: "object",
         properties: {
+          verification: {
+            type: "object",
+            properties: {
+              status: { type: "string", enum: ["pending", "verified", "failed"] },
+              attempts: { type: "number" },
+              siteId: { type: ["string", "null"] },
+              commitSha: { type: ["string", "null"] },
+              filePath: { type: ["string", "null"] },
+              startedAt: { type: "string" },
+              checkedAt: { type: "string" },
+              check: { type: "string", enum: ["deployment", "article", "rss", "sitemap"] },
+              detail: { type: "string" },
+              url: { type: "string" },
+            },
+            required: ["status", "attempts", "siteId", "commitSha", "filePath", "startedAt"],
+          },
           destinationNotice: {
             type: "string",
             description: "When present, ask the user to choose a blog destination before writing or sending this item.",
@@ -5097,6 +5129,66 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
   getAutopilotStatus: {
     type: "object",
     properties: {
+      publishing: {
+        type: ["object", "null"],
+        properties: {
+          siteId: { type: ["string", "null"] },
+          suggestedSiteId: { type: ["string", "null"] },
+          repository: { type: ["string", "null"] },
+          branch: { type: "string" },
+          contentPath: { type: ["string", "null"] },
+          collectionFolder: { type: ["string", "null"] },
+          issue: { type: ["string", "null"] },
+          analytics: {
+            type: "object",
+            properties: {
+              days: { type: "number" },
+              since: { type: ["string", "null"] },
+              web: { type: ["number", "null"] },
+              agent: { type: ["number", "null"] },
+            },
+            required: ["days", "since", "web", "agent"],
+          },
+          publications: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: {
+                findingId: { type: "string" },
+                title: { type: "string" },
+                verification: {
+                  type: "object",
+                  properties: {
+                    status: { type: "string", enum: ["pending", "verified", "failed"] },
+                    attempts: { type: "number" },
+                    siteId: { type: ["string", "null"] },
+                    commitSha: { type: ["string", "null"] },
+                    filePath: { type: ["string", "null"] },
+                    startedAt: { type: "string" },
+                    checkedAt: { type: "string" },
+                    check: { type: "string", enum: ["deployment", "article", "rss", "sitemap"] },
+                    detail: { type: "string" },
+                    url: { type: "string" },
+                  },
+                  required: ["status", "attempts", "siteId", "commitSha", "filePath", "startedAt"],
+                },
+              },
+              required: ["findingId", "title", "verification"],
+            },
+          },
+        },
+        required: [
+          "siteId",
+          "suggestedSiteId",
+          "repository",
+          "branch",
+          "contentPath",
+          "collectionFolder",
+          "issue",
+          "analytics",
+          "publications",
+        ],
+      },
       canManage: { type: "boolean" },
       outreachAvailable: { type: "boolean", description: "Whether the workspace has rollout access to Outreach" },
       settings: {
@@ -15940,6 +16032,22 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
         items: {
           type: "object",
           properties: {
+            verification: {
+              type: "object",
+              properties: {
+                status: { type: "string", enum: ["pending", "verified", "failed"] },
+                attempts: { type: "number" },
+                siteId: { type: ["string", "null"] },
+                commitSha: { type: ["string", "null"] },
+                filePath: { type: ["string", "null"] },
+                startedAt: { type: "string" },
+                checkedAt: { type: "string" },
+                check: { type: "string", enum: ["deployment", "article", "rss", "sitemap"] },
+                detail: { type: "string" },
+                url: { type: "string" },
+              },
+              required: ["status", "attempts", "siteId", "commitSha", "filePath", "startedAt"],
+            },
             destinationNotice: {
               type: "string",
               description:
@@ -30494,6 +30602,18 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
   updateSiteSettings: {
     type: "object",
     properties: {
+      move: {
+        type: "object",
+        properties: {
+          fromProjectId: { type: "string" },
+          projectId: { type: "string" },
+          dryRun: { type: "boolean" },
+          backfill: { type: "boolean" },
+          web: { type: "number" },
+          agent: { type: "number" },
+        },
+        required: ["fromProjectId", "projectId", "dryRun", "backfill"],
+      },
       site: {
         type: "object",
         properties: {

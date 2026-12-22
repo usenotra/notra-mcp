@@ -5,6 +5,32 @@ import { after, before, test } from "node:test";
 import { exportJWK, generateKeyPair, SignJWT } from "jose";
 
 const status = {
+  publishing: {
+    siteId: null,
+    suggestedSiteId: "site-1",
+    repository: "example/docs",
+    branch: "main",
+    contentPath: "blog",
+    collectionFolder: "src/blog",
+    issue: "Set the content folder to src/blog/.",
+    analytics: { days: 7, since: "2026-11-13T09:00:00Z", web: 0, agent: 0 },
+    publications: [
+      {
+        findingId: "finding-2",
+        title: "Release notes",
+        verification: {
+          status: "failed",
+          check: "rss",
+          attempts: 7,
+          siteId: "site-1",
+          commitSha: "abc123",
+          filePath: "src/blog/release.md",
+          startedAt: "2026-11-20T09:00:00Z",
+          detail: "Missing /release",
+        },
+      },
+    ],
+  },
   canManage: true,
   settings: {
     enabled: true,

@@ -304,3 +304,34 @@ test("rejects unconfirmed or empty changes before calling the API", async () => 
   }
   assert.equal(requests.length, 0);
 });
+
+test("previews and confirms a Site move with native traffic counts", async () => {
+  const route = "PATCH /v1/sites/site-1/settings";
+  try {
+    for (const dryRun of [true, false]) {
+      const move = { fromProjectId: "old", projectId: "new", backfill: true, dryRun, web: 23, agent: 9 };
+      const data = sample(API_RESPONSE_SCHEMAS.updateSiteSettings);
+      data.site.projectId = dryRun ? "old" : "new";
+      overrides.set(route, { ...data, move });
+      requests.length = 0;
+      const { result } = await callTool("update_site_settings", {
+        site_id: "site-1",
+        project_id: "new",
+        backfill: true,
+        dry_run: dryRun,
+        ...(dryRun ? {} : { confirm: true }),
+      });
+      assert.notEqual(result.isError, true, JSON.stringify(result));
+      assert.deepEqual(requests[0].body, {
+        projectId: "new",
+        backfill: true,
+        dryRun,
+        ...(dryRun ? {} : { confirm: true }),
+      });
+      assert.deepEqual(result.structuredContent.move, move);
+      assert.equal(result.structuredContent.site.projectId, data.site.projectId);
+    }
+  } finally {
+    overrides.clear();
+  }
+});
