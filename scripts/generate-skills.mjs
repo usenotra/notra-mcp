@@ -88,6 +88,11 @@ const STEP_REWRITES = [
     "a published release from list_github_activity (type releases) contains it. The Notra MCP server has no deploy state, so when no release contains a change,",
   ],
   [
+    /When <publishes-to-site> is set, only the present tense\./g,
+    "For a site publishing immediately, use only the present tense and omit changes known to be awaiting deployment.",
+  ],
+  [/, unless <publishes-to-site> says otherwise\./g, ", unless the entry goes live immediately."],
+  [
     /^- Pull requests under skipped are from dependency or CI bots or titled as internal work; open one/gm,
     "- Leave out pull requests from dependency or CI bots and pull requests titled as internal work. Open one",
   ],
@@ -124,6 +129,7 @@ const STEP_REWRITES = [
     "When the user wants it saved, call createPost for $1. Otherwise give it in your reply.",
   ],
   [/^- recommendations: optional markdown string.*\n/gm, ""],
+  [/^- pullRequests: .*\n/gm, ""],
   [/^- (excerpt|tags): /gm, "- metadata.$1: "],
   [
     /^Recommendations are optional and should focus/gm,
@@ -144,6 +150,8 @@ const TOOL_NAMES = {
   createPost: "create_post",
   updatePost: "update_post",
   viewPost: "get_post",
+  listAvailableSkills: "list_skills",
+  getSkillByName: "get_skill",
   listMergedPullRequests: "list_github_activity",
   getPullRequests: "list_github_activity (detail full)",
   getCommitsByTimeframe: "list_github_activity (type commits)",
@@ -175,7 +183,7 @@ function inputsNote(text) {
   return `${MCP_NOTE}\n>\n> Notra's writer fills in these inputs itself, and over MCP you fill them in. ${lines.join(" ")}`;
 }
 
-function forMcp(name, content) {
+export function forMcp(name, content) {
   let text = content;
   const githubPages =
     "For each list_github_activity call, pass nextCursor as cursor with the same arguments until it is null. Then advance to pagination.nextPage without a cursor. Stop when both are null.";

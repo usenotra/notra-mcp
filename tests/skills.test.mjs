@@ -115,6 +115,17 @@ test("ships exactly the expected skill folders with valid frontmatter", () => {
   }
 });
 
+test("writer skill discovery and lookup map to the MCP tools", async () => {
+  const { forMcp } = await import("../scripts/generate-skills.mjs");
+  assert.equal(forMcp("example", "Call listAvailableSkills then getSkillByName."), "Call list_skills then get_skill.");
+});
+
+test("writing skills omit the writer-only deployment tag and unsupported create_post fields", () => {
+  for (const name of ["changelog", "linkedin", "twitter"]) {
+    assert.doesNotMatch(read(name), /<publishes-to-site>|^- pullRequests:/m);
+  }
+});
+
 test("skill files match Notra's system skills and the notra://geo resources", () => {
   const check = spawnSync(process.execPath, ["scripts/generate-skills.mjs", "--check"], {
     cwd: ROOT,

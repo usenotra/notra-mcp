@@ -409,6 +409,35 @@ test("large successful writes return a receipt instead of inviting a duplicate r
   assert.match(written.content[0].text, /verify the change instead of retrying/);
 });
 
+test("a low mention rate sends agents to the ranked queue instead of prioritizing gaps locally", async (t) => {
+  const engine = {
+    engine: "openai",
+    checks: 10,
+    mentions: 1,
+    mentionRate: 0.1,
+    citations: 0,
+    visibility: 1,
+    visibilityRate: 0.1,
+    recommended: 0,
+    recommendationRate: 0,
+    avgPosition: 2,
+    lastCheckedAt: "2026-01-01T00:00:00Z",
+  };
+  t.mock.method(globalThis, "fetch", async (url) =>
+    url.includes("/visibility/overview")
+      ? Response.json({ organization, configured: true, engines: [engine] })
+      : Response.json({ error: "Unavailable" }, { status: 503 }),
+  );
+  const result = await call("get_geo_snapshot", { project_id: "p" });
+  const actions = result.structuredContent.recommendedNextActions;
+  assert.deepEqual(
+    actions.map((action) => action.tool),
+    ["list_geo_whats_next"],
+  );
+  assert.deepEqual(actions[0].arguments, { project_id: "p" });
+  assert.equal(actions[0].usesCredits, false);
+});
+
 test("core snapshots hand off unavailable next actions without suggesting hidden calls", async (t) => {
   t.mock.method(globalThis, "fetch", async (url) =>
     url.includes("/visibility/overview")

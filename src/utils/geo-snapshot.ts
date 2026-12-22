@@ -157,7 +157,6 @@ export async function loadGeoSnapshot(
     });
   };
   const projectArgs = { project_id: projectId };
-  const windowArgs = { ...projectArgs, ...window };
 
   if (!overview.configured) {
     next("high", "configure_visibility", "The visibility analytics backend is not configured.", null, null);
@@ -170,53 +169,14 @@ export async function loadGeoSnapshot(
       projectArgs,
       true,
     );
-  } else if (mentionRate < 0.5) {
+  } else {
     next(
       "medium",
-      "review_content_gaps",
-      `The aggregate mention rate is ${Math.round(mentionRate * 100)}%.`,
-      "list_geo_content_gaps",
+      "review_ranked_tasks",
+      "Check the project's current priorities before choosing a fix.",
+      "list_geo_whats_next",
       projectArgs,
     );
-  }
-  if (changes && (changes.lost > 0 || changes.citationsRemoved > 0)) {
-    next(
-      "high",
-      "investigate_visibility_losses",
-      `${changes.lost} mentions and ${changes.citationsRemoved} citations were lost since the previous scan.`,
-      "get_geo_changes",
-      projectArgs,
-    );
-  }
-  if (contentGaps && contentGaps.promptGapCount + contentGaps.searchGapCount > 0) {
-    next(
-      "high",
-      "prioritize_content_gaps",
-      `${contentGaps.promptGapCount} prompt gaps and ${contentGaps.searchGapCount} search gaps are open.`,
-      "list_geo_content_gaps",
-      projectArgs,
-    );
-  }
-  if (sentiment && sentiment.negativeShare !== null && sentiment.negativeShare >= 0.25) {
-    next(
-      "medium",
-      "review_negative_sentiment",
-      `${Math.round(sentiment.negativeShare * 100)}% of classified mentions are negative.`,
-      "list_geo_sentiment_evidence",
-      windowArgs,
-    );
-  }
-  if (agentReadiness && agentReadiness.score !== null && agentReadiness.score < 80) {
-    next(
-      "medium",
-      "fix_agent_readiness",
-      `The latest agent readiness score is ${agentReadiness.score}.`,
-      "get_geo_agent_readiness",
-      projectArgs,
-    );
-  }
-  if (traffic && !traffic.configured) {
-    next("low", "configure_ai_traffic", "AI traffic measurement is not configured.", "get_geo_ingest_setup", {});
   }
 
   return {

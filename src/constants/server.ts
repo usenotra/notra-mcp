@@ -1,6 +1,22 @@
 import type { Toolset } from "../types/toolset.js";
 import { TOOLSET_VALUES } from "./toolset.js";
 
+function geoInstructions(enabled: ReadonlySet<Toolset>) {
+  return [
+    "GEO: choose a project with `list_projects` (workspace and GEO plan required).",
+    enabled.has("content") &&
+      "Check `list_events` for changes. Pass nextCursor as cursor while hasMore is true and next time, even after an empty page.",
+    "Read `list_geo_whats_next` in rank order. For fixes the user approves, use codingPrompt as context only.",
+    enabled.has("content") || enabled.has("core")
+      ? "For approved gaps, call `claim_geo_content` (skip on 409), then write and save the brief's draft markdown with `update_post`. If you can't save, call `release_geo_content_claim`."
+      : "To save drafts, enable the content toolset before `claim_geo_content`.",
+    "Use `get_geo_snapshot` for diagnosis. Confirm scans, sequence or persona runs, persona generation and briefs with the user first (billed credits).",
+    "See `notra://geo/glossary` and `notra://geo/reporting-guide`.",
+  ]
+    .filter(Boolean)
+    .join(" ");
+}
+
 export function serverInstructions(enabled: ReadonlySet<Toolset>, outreach: boolean, scoped: boolean) {
   return [
     "Notra: start with `whoami` to check the workspace. Use only tools listed for this connection. Before deleting anything, confirm the workspace and exact items with the user. Prefer reversible pauses. For writes that accept `idempotency_key`, choose a unique key before the first call and reuse it only to retry the same request.",
@@ -11,16 +27,15 @@ export function serverInstructions(enabled: ReadonlySet<Toolset>, outreach: bool
     "Only call `submit_feedback` when the user explicitly asks, with content they approved. Never send secrets, credentials, payment or health data, or unrelated personal information through tool inputs.",
     enabled.has("core") &&
       !(enabled.has("content") && enabled.has("geo")) &&
-      "Core: start with `list_projects`, then `get_geo_snapshot` or `get_geo_search_console`. Use `list_posts` and `get_post` to read posts. Confirm before publishing with `update_post`.",
+      "Core: find projects with `list_projects`. Use `get_geo_snapshot` for diagnosis or `get_geo_search_console` for search data. Read posts with `list_posts` and `get_post`. Confirm before publishing with `update_post`.",
     enabled.has("content") &&
       "Content: `list_integrations`, then `list_github_activity` shows what shipped. Draft with `create_post` or let Notra draft with `generate_post`. Look up workspace author ids with `list_post_authors`. Add images with `upload_image` (prefer a public url over base64) and use the returned url in markdown or with `set_post_cover`. Confirm before publishing with `update_post` or `schedule_post`.",
     enabled.has("content") &&
-      "Sites (hosted blogs and changelogs): start with `list_sites`. `preview_post_on_site` builds a private preview, `publish_post_to_site` opens a publishing pull request, `get_site_deployment` explains failed builds. Author edits stay unpublished until `publish_site_design` (admin toolset); credit a site author with its `site:<id>` ref in `update_post`'s `author_ids`. Confirm before `publish_site_design` or `force`.",
+      "Sites: start with `list_sites`. `preview_post_on_site` builds a private preview, `publish_post_to_site` opens a publishing pull request, `get_site_deployment` explains failed builds. Credit a site author with its `site:<id>` ref in `update_post`'s `author_ids`. Confirm before publishing author edits (admin toolset) or using `force`.",
     enabled.has("autopilot") &&
       "Autopilot: start with `get_autopilot_status` for settings, active runs, findings, custom workflows and rules. If settings are null, use `setup_autopilot` after confirmation. `update_autopilot_settings` changes only the fields given. Review work with `list_autopilot_findings`, `get_autopilot_finding` and `get_autopilot_brief`. To run the daily brief for the user, read `get_autopilot_brief` or `list_autopilot_approvals`, then `act_on_autopilot_item` (approve or decline) one item at a time with the action you read, after the user confirms each; explain what a run did with `list_autopilot_runs` and `get_autopilot_run`. Confirm with the user before starting or stopping a run, merging, dismissing, requesting changes, setting an approval to auto, or deleting: these can spend credits or change GitHub or the live site.",
     enabled.has("autopilot") && outreach && OUTREACH_INSTRUCTIONS,
-    enabled.has("geo") &&
-      "GEO: start with `list_projects`, then `get_geo_snapshot` for a diagnosis and next actions. Confirm with the user before scans (`create_geo_scan`), sequence or persona runs, persona generation and content briefs (they use billed AI credits). Prefer prompt-result summaries plus targeted detail. Read `notra://geo/glossary` for metrics and default windows, and `notra://geo/reporting-guide` for which tools answer common questions. GEO needs a selected workspace and the GEO plan.",
+    enabled.has("geo") && geoInstructions(enabled),
     enabled.has("geo") &&
       "Analytics setup (website, AI traffic and MCP analytics, no GEO plan needed): follow `notra://geo/analytics-setup`. `get_geo_ingest_setup` returns ready-to-run install prompts, `request_geo_tracking_token` gets the tracking token into the env file without it passing through the chat, and `get_geo_tracking_status` confirms events arrive. Never print, commit or ask for the tracking token.",
     scoped
