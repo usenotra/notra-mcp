@@ -114,6 +114,7 @@ test("projects sort prospects last and page after filtering; text-only clients r
     name,
     isPitch: index === 3,
     brandSettingsId: "brand",
+    projectType: "business",
     pitchEndsAt: null,
     createdAt: "2026-01-01T00:00:00Z",
   }));
@@ -318,6 +319,7 @@ test("tools/call caps an oversized result and tells the caller how to recover", 
       isPitch: false,
       pitchEndsAt: null,
       brandSettingsId: "b",
+      projectType: "business",
       createdAt: "2026-01-01T00:00:00Z",
     },
   ];
