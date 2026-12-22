@@ -277,11 +277,41 @@ export const listAutopilotFindingsSchema = autopilotProjectSchema.extend({
     .describe(
       `Only findings from this automation. ${JOB_KIND_DESCRIPTION} competitors: suggests competitors to track.`,
     ),
+  ready: z
+    .literal(true)
+    .optional()
+    .describe(
+      "true: only drafts and site fixes your own agent can take now, without a pull request and not claimed by another agent.",
+    ),
   limit: z.number().int().min(1).max(100).optional().describe("How many to return, newest first. Defaults to 25."),
 });
 
 export const autopilotFindingSchema = autopilotProjectSchema.extend({
   findingId: longIdSchema.describe("A finding's id from list_autopilot_findings or get_autopilot_status."),
+});
+
+const agentNameSchema = z.string().trim().min(1).max(80);
+
+export const claimAutopilotFindingSchema = autopilotFindingSchema.extend({
+  agent: agentNameSchema.describe('Name of your agent, for example "Claude Code".'),
+  ttlMinutes: z
+    .number()
+    .int()
+    .min(1)
+    .max(240)
+    .optional()
+    .describe("Minutes until the claim lapses unless renewed. Defaults to 30."),
+});
+
+export const reportAutopilotFindingShippedSchema = autopilotFindingSchema.extend({
+  url: z
+    .url()
+    .max(2048)
+    .optional()
+    .describe(
+      "The live page on the project's own domain, without a redirect. Required for a post; a site fix defaults to the scanned site.",
+    ),
+  agent: agentNameSchema.optional().describe('Name of your agent, for example "Claude Code".'),
 });
 
 const draftOnlySchema = z

@@ -14,6 +14,7 @@ export const WEBHOOK_EVENT_VALUES = [
   "geo.alert.triggered",
   "autopilot.run.finished",
   "autopilot.finding.proposed",
+  "autopilot.finding.ready",
   "autopilot.brief.ready",
   "feedback.received",
   "site.content.published",
