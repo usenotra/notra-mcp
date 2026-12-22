@@ -137,45 +137,49 @@ export async function loadGeoSnapshot(
       : positioned.reduce((sum, engine) => sum + (engine.avgPosition ?? 0) * engine.mentions, 0) / positionWeight;
   const mentionRate = checks === 0 ? 0 : mentions / checks;
   const visibilityRate = checks === 0 ? 0 : visibility / checks;
-  const recommendedNextActions: GeoNextAction[] = [];
-  const next = (
-    priority: GeoNextAction["priority"],
-    action: string,
-    reason: string,
-    tool: string | null,
-    args: Record<string, unknown> | null,
-    usesCredits = false,
-  ) => {
-    const hidden = tool && !isToolVisible(tool);
-    recommendedNextActions.push({
-      priority,
-      action,
-      usesCredits,
-      reason: hidden ? `${reason} Use the dashboard or enable the geo toolset.` : reason,
-      tool: hidden ? null : tool,
-      arguments: hidden ? null : args,
-    });
-  };
-  const projectArgs = { project_id: projectId };
+  const pointer = (reason: string, tool: string) =>
+    isToolVisible(tool)
+      ? { reason, tool, arguments: { project_id: projectId } }
+      : { reason: `${reason} Use the dashboard or enable the geo toolset.`, tool: null, arguments: null };
 
+  const recommendedNextActions: GeoNextAction[] = [];
   if (!overview.configured) {
-    next("high", "configure_visibility", "The visibility analytics backend is not configured.", null, null);
+    recommendedNextActions.push({
+      priority: "high",
+      action: "configure_visibility",
+      usesCredits: false,
+      reason: "The visibility analytics backend is not configured.",
+      tool: null,
+      arguments: null,
+    });
   } else if (checks === 0) {
-    next(
-      "high",
-      "run_geo_scan",
-      "No answer-engine checks exist in the selected window.",
-      "create_geo_scan",
-      projectArgs,
-      true,
-    );
+    recommendedNextActions.push({
+      priority: "high",
+      action: "run_geo_scan",
+      usesCredits: true,
+      ...pointer("No answer-engine checks exist in the selected window.", "create_geo_scan"),
+    });
   } else {
-    next(
-      "medium",
-      "review_ranked_tasks",
-      "Check the project's current priorities before choosing a fix.",
-      "list_geo_whats_next",
-      projectArgs,
+    recommendedNextActions.push({
+      priority: "medium",
+      action: "review_ranked_tasks",
+      usesCredits: false,
+      ...pointer("Check the project's current priorities before choosing a fix.", "list_geo_whats_next"),
+    });
+  }
+
+  const diagnosticHints = [];
+  if (changes && (changes.lost > 0 || changes.citationsRemoved > 0)) {
+    diagnosticHints.push(
+      pointer(
+        `Since the previous scan, mentions lost: ${changes.lost}, citations removed: ${changes.citationsRemoved}.`,
+        "get_geo_changes",
+      ),
+    );
+  }
+  if (traffic?.configured === false) {
+    diagnosticHints.push(
+      pointer("The AI traffic backend is not configured. Review tracking setup.", "get_geo_ingest_setup"),
     );
   }
 
@@ -201,6 +205,7 @@ export async function loadGeoSnapshot(
     agentReadiness,
     traffic,
     recommendedNextActions,
+    diagnosticHints,
     warnings,
     organization: overview.organization,
   };
