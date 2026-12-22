@@ -4928,7 +4928,12 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
       settings: {
         type: ["object", "null"],
         properties: {
-          enabled: { type: "boolean" },
+          enabled: { type: "boolean", description: "false: Autopilot is off, nothing runs" },
+          schedulesPaused: {
+            type: "boolean",
+            default: false,
+            description: "true with enabled: Manual runs only, the daily schedule starts nothing",
+          },
           dailyBrief: { type: "boolean" },
           briefHour: { type: "integer" },
           timezone: { type: "string" },
@@ -5102,7 +5107,12 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
       settings: {
         type: ["object", "null"],
         properties: {
-          enabled: { type: "boolean" },
+          enabled: { type: "boolean", description: "false: Autopilot is off, nothing runs" },
+          schedulesPaused: {
+            type: "boolean",
+            default: false,
+            description: "true with enabled: Manual runs only, the daily schedule starts nothing",
+          },
           dailyBrief: { type: "boolean" },
           briefHour: { type: "integer" },
           timezone: { type: "string" },
@@ -26616,7 +26626,12 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
       settings: {
         type: "object",
         properties: {
-          enabled: { type: "boolean" },
+          enabled: { type: "boolean", description: "false: Autopilot is off, nothing runs" },
+          schedulesPaused: {
+            type: "boolean",
+            default: false,
+            description: "true with enabled: Manual runs only, the daily schedule starts nothing",
+          },
           dailyBrief: { type: "boolean" },
           briefHour: { type: "integer" },
           timezone: { type: "string" },

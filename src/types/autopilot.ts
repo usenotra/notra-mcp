@@ -40,6 +40,8 @@ export interface AutopilotStatusResponse {
   canManage: boolean;
   settings: {
     enabled: boolean;
+    /** Manual runs only when enabled is true. Absent until Notra ships Manual runs only. */
+    schedulesPaused?: boolean;
     dailyBrief: boolean;
     briefHour: number;
     timezone: string;

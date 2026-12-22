@@ -8,6 +8,7 @@ const status = {
   canManage: true,
   settings: {
     enabled: true,
+    schedulesPaused: false,
     dailyBrief: false,
     briefHour: 9,
     timezone: "UTC",
@@ -1090,4 +1091,41 @@ test("the 1.6 Autopilot tool names stay callable but unlisted", async () => {
   assert.equal(requests.length, requestCount);
   const hidden = await callTool("hold_autopilot_finding", { findingId: "finding-1" }, { toolsets: "geo" });
   assert.equal(hidden.result.isError, true);
+});
+
+test("Autopilot modes: schedules_paused maps to schedulesPaused and the descriptions explain all three", async () => {
+  const options = { endpointUrl: defaultUrl, toolsets: "autopilot" };
+  const { result: listed } = await rpc("tools/list", {}, options);
+  const tool = (name) => listed.tools.find((candidate) => candidate.name === name);
+  for (const name of ["update_autopilot_settings", "setup_autopilot"]) {
+    const { inputSchema, description } = tool(name);
+    assert.equal(inputSchema.properties.schedules_paused.type, "boolean", name);
+    assert.doesNotMatch(JSON.stringify(inputSchema.properties.schedules_paused), /schedulesPaused/);
+    assert.match(description, /Off is enabled false.*including manual runs and runs already in progress/i, name);
+    assert.match(description, /Manual runs only is enabled true with schedules_paused true/i, name);
+    assert.match(description, /Scheduled and manual is enabled true with schedules_paused false/i, name);
+    assert.doesNotMatch(inputSchema.properties.enabled.description, /pauses Autopilot entirely|start paused/i, name);
+  }
+  const updateEnabled = tool("update_autopilot_settings").inputSchema.properties.enabled.description;
+  assert.match(updateEnabled, /no runs at all, manual or scheduled/i);
+  assert.match(updateEnabled, /leave enabled true and set schedules_paused true/i);
+  assert.match(tool("setup_autopilot").inputSchema.properties.schedules_paused.description, /Defaults to false/);
+  assert.match(tool("run_autopilot").description, /Works in Manual runs only.*no bypass when Autopilot is Off/is);
+  const { API_RESPONSE_SCHEMAS } = await import("../build/schemas/api-responses.js");
+  for (const id of ["getAutopilotStatus", "getAutopilotSettings", "setupAutopilot"]) {
+    assert.match(JSON.stringify(API_RESPONSE_SCHEMAS[id]), /"schedulesPaused":\{"type":"boolean","default":false/, id);
+  }
+
+  await callTool("update_autopilot_settings", { enabled: true, schedules_paused: true }, options);
+  assert.deepEqual(requests.at(-1).body, { enabled: true, schedulesPaused: true });
+  await callTool("update_autopilot_settings", { schedules_paused: false }, options);
+  assert.deepEqual(requests.at(-1).body, { schedulesPaused: false });
+  await callTool("setup_autopilot", { project_id: "project-1", schedules_paused: true }, options);
+  assert.deepEqual(requests.at(-1).body, { schedulesPaused: true });
+  await callTool("setup_autopilot", { project_id: "project-1" }, options);
+  assert.deepEqual(requests.at(-1).body, {});
+
+  const { result } = await callTool("get_autopilot_status", {}, options);
+  assert.equal(result.structuredContent.settings.schedulesPaused, false);
+  assert.equal(result.structuredContent.settings.enabled, true);
 });

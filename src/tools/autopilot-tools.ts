@@ -37,6 +37,9 @@ function withoutPitches(items: unknown) {
     : items;
 }
 
+const MODES =
+  "Autopilot has three modes. Off is enabled false: it stops everything, including manual runs and runs already in progress. Manual runs only is enabled true with schedules_paused true: runs start only when asked and nothing starts on the schedule. Scheduled and manual is enabled true with schedules_paused false.";
+
 const RUN = `Requires autopilot.write: a workspace owner or admin through OAuth or an account API key with a selected workspace, or an organization API key an owner or admin granted autopilot.write. ${AUTOPILOT_PROJECT}`;
 
 export function registerAutopilotTools(server: ToolRegistry, client: NotraClient, outreachEnabled: boolean) {
@@ -60,7 +63,7 @@ export function registerAutopilotTools(server: ToolRegistry, client: NotraClient
   server.tool(
     {
       name: "run_autopilot",
-      description: `Start a full Autopilot run now, or run only the selected built-in automation. This can spend AI credits and open or merge GitHub pull requests according to the workspace's approval settings. Get explicit user confirmation first. ${RUN} If alreadyRunning is true, no new run started. Use get_autopilot_status to check active runs before retrying an uncertain request.`,
+      description: `Start a full Autopilot run now, or run only the selected built-in automation. This can spend AI credits and open or merge GitHub pull requests according to the workspace's approval settings. Works in Manual runs only (schedules_paused true), so a user can run once without enabling scheduled runs. There is no bypass when Autopilot is Off (enabled false): the API refuses the run, so switch the mode with update_autopilot_settings first, after the user agrees. Get explicit user confirmation first. ${RUN} If alreadyRunning is true, no new run started. Use get_autopilot_status to check active runs before retrying an uncertain request.`,
       annotations: {
         title: "Run Autopilot",
         readOnlyHint: false,
@@ -113,7 +116,7 @@ export function registerAutopilotTools(server: ToolRegistry, client: NotraClient
   server.tool(
     {
       name: "setup_autopilot",
-      description: `Complete first-time Autopilot setup for a project. This does not start a run or spend credits and will not overwrite existing settings. Returns created=false with the saved settings if already configured. Scheduled runs are enabled by default and may spend credits later. Get explicit user confirmation first. Pass project_id from list_projects (requires projects.read) or ask the user for it. ${WRITE_ACCESS}`,
+      description: `Complete first-time Autopilot setup for a project. This does not start a run or spend credits and will not overwrite existing settings. Returns created=false with the saved settings if already configured. Scheduled runs are enabled by default (Scheduled and manual) and may spend credits later. ${MODES} Pass enabled false to start Off, or schedules_paused true to start in Manual runs only. Get explicit user confirmation first. Pass project_id from list_projects (requires projects.read) or ask the user for it. ${WRITE_ACCESS}`,
       annotations: {
         title: "Set Up Autopilot",
         readOnlyHint: false,
@@ -130,7 +133,7 @@ export function registerAutopilotTools(server: ToolRegistry, client: NotraClient
   server.tool(
     {
       name: "update_autopilot_settings",
-      description: `Change only the given settings: automations, approvals, publishing destination, daily brief, Slack delivery and mentions, workspace timezone, draft emails, reviewers, stale drafts or release filters. Find choices with get_autopilot_settings. If settings are null, call setup_autopilot first. Automatic approval can publish without review, a direct message sends a welcome, and restarting setup pauses Autopilot. Get explicit user confirmation first. ${WRITE}`,
+      description: `Change only the given settings: the mode (enabled and schedules_paused), automations, approvals, publishing destination, daily brief, Slack delivery and mentions, workspace timezone, draft emails, reviewers, stale drafts or release filters. Find choices with get_autopilot_settings. If settings are null, call setup_autopilot first. ${MODES} Send enabled and schedules_paused together to switch modes in one change. Automatic approval can publish without review, a direct message sends a welcome, and restarting setup pauses Autopilot. Get explicit user confirmation first. ${WRITE}`,
       annotations: {
         title: "Update Autopilot Settings",
         readOnlyHint: false,
