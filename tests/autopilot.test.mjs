@@ -5,6 +5,19 @@ import { after, before, test } from "node:test";
 import { exportJWK, generateKeyPair, SignJWT } from "jose";
 
 const status = {
+  publishing: {
+    contentLocation: {
+      destination: "blog",
+      extension: null,
+      folders: [{ directory: "content/posts", md: 3, mdx: 0 }],
+    },
+    frontendLoader: {
+      status: "mismatch",
+      loaders: [{ file: "src/worker.ts", directory: "content/posts", extensions: ["md"] }],
+    },
+    issue: "Autopilot writes to blog/ but your posts are in content/posts. Point Autopilot there?",
+    fix: { contentPath: "content/posts" },
+  },
   canManage: true,
   settings: {
     enabled: true,

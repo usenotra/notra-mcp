@@ -5097,6 +5097,62 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
   getAutopilotStatus: {
     type: "object",
     properties: {
+      publishing: {
+        type: ["object", "null"],
+        properties: {
+          contentLocation: {
+            type: ["object", "null"],
+            properties: {
+              destination: { type: "string" },
+              extension: {
+                type: ["string", "null"],
+                enum: ["md", "mdx", null],
+                description: "Recent Autopilot output or the writer's sample. Null when unknown.",
+              },
+              folders: {
+                type: "array",
+                items: {
+                  type: "object",
+                  properties: { directory: { type: "string" }, md: { type: "number" }, mdx: { type: "number" } },
+                  required: ["directory", "md", "mdx"],
+                },
+              },
+            },
+            required: ["destination", "extension", "folders"],
+          },
+          frontendLoader: {
+            type: "object",
+            properties: {
+              status: {
+                type: "string",
+                enum: ["matches", "mismatch", "unknown"],
+                description: "Unknown means the static check couldn't tell what the frontend loads.",
+              },
+              loaders: {
+                type: "array",
+                items: {
+                  type: "object",
+                  properties: {
+                    file: { type: "string" },
+                    directory: { type: "string" },
+                    extensions: { type: "array", items: { type: "string" } },
+                  },
+                  required: ["file", "directory", "extensions"],
+                },
+              },
+            },
+            required: ["status", "loaders"],
+          },
+          issue: { type: ["string", "null"] },
+          fix: {
+            type: ["object", "null"],
+            properties: { contentPath: { type: "string" }, siteId: { type: "null" } },
+            required: ["contentPath"],
+            description: "Suggested update_autopilot_settings arguments. Ask before applying.",
+          },
+        },
+        required: ["contentLocation", "frontendLoader", "issue", "fix"],
+      },
       canManage: { type: "boolean" },
       outreachAvailable: { type: "boolean", description: "Whether the workspace has rollout access to Outreach" },
       settings: {

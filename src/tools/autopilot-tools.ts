@@ -43,11 +43,11 @@ export function registerAutopilotTools(server: ToolRegistry, client: NotraClient
   server.tool(
     {
       name: "get_autopilot_status",
-      description: `Read a snapshot of Autopilot in the current workspace: its settings (automations, approvals, brief time, reviewers, release filters), active runs, recent open findings, the names and IDs of saved custom workflows, standing rules, and whether the authenticated member can manage Autopilot. This only reads stored data and never starts, changes or runs anything. Use it first to find run, workflow and rule IDs and to read current settings before changing them. ${READ}`,
+      description: `Read a snapshot of Autopilot in the current workspace: its settings (automations, approvals, brief time, reviewers, release filters), active runs, recent open findings, the names and IDs of saved custom workflows, standing rules, and whether the authenticated member can manage Autopilot. The publishing check reads the connected repository for the effective post folder, Markdown and MDX counts, and static frontend loaders. Unknown means the loader could not be determined. Ask before applying a suggested fix with update_autopilot_settings. Use it first to find run, workflow and rule IDs and to read current settings before changing them. ${READ}`,
       annotations: {
         title: "Get Autopilot Status",
         readOnlyHint: true,
-        openWorldHint: false,
+        openWorldHint: true,
         destructiveHint: false,
         idempotentHint: true,
       },
