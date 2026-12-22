@@ -247,3 +247,24 @@ test("the setup-analytics prompt, skill and resource share one guide that never 
   assert.match(text, /list_brand_identities/);
   assert.doesNotMatch(text, /--env-file/);
 });
+
+test("project tools round-trip project_type and allow type-only updates", async (t) => {
+  const publication = { ...project, projectType: "publication" };
+  const business = { ...project, projectType: "business" };
+  const fetch = mockApi(t, {
+    "POST /v1/projects": { project: publication, organization },
+    "GET /v1/projects/proj_1": { project: publication, organization },
+    "GET /v1/projects": { projects: [publication], organization },
+    "PATCH /v1/projects/proj_1": { project: business, organization },
+  });
+  const created = await call("create_project", { name: "Acme", project_type: "publication" });
+  assert.deepEqual(created.structuredContent.project, publication);
+  assert.deepEqual(JSON.parse(fetch.mock.calls[0].arguments[1].body), { name: "Acme", projectType: "publication" });
+  assert.deepEqual((await call("get_project", { project_id: project.id })).structuredContent.project, publication);
+  assert.deepEqual((await call("list_projects", {})).structuredContent.projects, [publication]);
+  const updated = await call("update_project", { project_id: project.id, project_type: "business" });
+  assert.deepEqual(updated.structuredContent.project, business);
+  assert.deepEqual(JSON.parse(fetch.mock.calls[3].arguments[1].body), { projectType: "business" });
+  assert.equal((await call("update_project", { project_id: project.id, project_type: "other" })).isError, true);
+  assert.equal(fetch.mock.callCount(), 4);
+});

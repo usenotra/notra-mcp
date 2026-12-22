@@ -88,7 +88,7 @@ export function registerProjectTools(server: ToolRegistry, client: NotraClient) 
     {
       name: "update_project",
       description:
-        "Rename a GEO project or link it to a different brand identity. Send at least one of name or brandSettingsId; omitted fields keep their value. Changes apply immediately and can be reverted by calling this again with the previous values. A new brandSettingsId replaces the current link.",
+        "Change a project’s name, projectType or brandSettingsId. Send at least one field; omitted fields keep their value. Changes apply immediately and can be reverted by calling this again with the previous values. A new brandSettingsId replaces the current link.",
       annotations: {
         title: "Update Project",
         readOnlyHint: false,
