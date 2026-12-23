@@ -13,7 +13,7 @@ export const GENERATABLE_CONTENT_TYPE_VALUES = ["changelog", "blog_post", "linke
 
 export const CREATABLE_CONTENT_TYPE_VALUES = ["blog_post", "changelog", "linkedin_post", "twitter_post"] as const;
 
-export const POST_EXCERPT_LENGTH = 140;
+export const POST_EXCERPT_LENGTH = 280;
 
 /** The API's limits for a post's title, slug and markdown, the same on create and update. */
 export const POST_TITLE_MAX_LENGTH = 120;

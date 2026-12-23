@@ -8,10 +8,10 @@
  * --user-config: keep your own OpenCode config loaded, for models from a provider that is set up there. Name its MCP
  * servers in --disable-servers so they stay off.
  *
- * Sometimes OpenCode asks the model before the test server is connected. Such a run has no calls, says nothing about the
- * answers and is repeated, up to 3 attempts. "attempts" in the results counts them.
+ * A run where the model never had the tools, or that ran out of time, says nothing about the answers. It is repeated, up to
+ * 10 attempts. If none works it is listed as not run and left out of the totals, and the script exits with an error.
  */
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -33,11 +33,31 @@ const { values: options } = parseArgs({
   },
 });
 const TIMEOUT_MS = 240_000;
-const MAX_ATTEMPTS = 3;
+const MAX_ATTEMPTS = 10;
 const SYSTEM =
   "You answer questions about a workspace with the notra tools. Read tool descriptions before you call. Follow cursors when a question is about all rows. End with one line that holds only the JSON object the question asks for.";
 
-function configure(directory, build, habit, log) {
+/** Loads each build once up front and keeps its tool list, so the test server can answer tools/list at once. */
+const toolsDirectory = mkdtempSync(join(tmpdir(), "notra-eval-tools-"));
+process.on("exit", () => rmSync(toolsDirectory, { recursive: true, force: true }));
+const catalogs = Object.fromEntries(
+  ["before", "after"]
+    .filter((version) => options[version])
+    .map((version) => {
+      const { stdout, stderr } = spawnSync(
+        "node",
+        [resolve(import.meta.dirname, "server.mjs"), resolve(options[version]), "text", "/dev/null"],
+        { input: `${JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list", params: {} })}\n`, encoding: "utf8" },
+      );
+      if (!stdout) throw new Error(`No tools from the ${version} build: ${stderr.slice(-500)}`);
+      const tools = JSON.stringify(JSON.parse(stdout).result);
+      const file = join(toolsDirectory, `${version}.json`);
+      writeFileSync(file, tools);
+      return [version, { file, length: tools.length }];
+    }),
+);
+
+function configure(directory, build, habit, log, toolsFile) {
   const config = options["user-config"] ? directory : join(directory, "opencode");
   mkdirSync(config, { recursive: true });
   writeFileSync(
@@ -57,7 +77,7 @@ function configure(directory, build, habit, log) {
           notra: {
             type: "local",
             codemode: false,
-            command: ["node", resolve(import.meta.dirname, "server.mjs"), resolve(build), habit, log],
+            command: ["node", resolve(import.meta.dirname, "server.mjs"), resolve(build), habit, log, toolsFile],
           },
         },
       },
@@ -92,22 +112,27 @@ function ask(directory, text) {
     let errors = "";
     child.stdout.on("data", (chunk) => (output += chunk));
     child.stderr.on("data", (chunk) => (errors += chunk));
-    const timer = setTimeout(() => child.kill(), TIMEOUT_MS);
+    let timedOut = false;
+    const timer = setTimeout(() => {
+      timedOut = true;
+      child.kill();
+    }, TIMEOUT_MS);
     child.on("close", () => {
       clearTimeout(timer);
       const events = output
         .split("\n")
         .filter((line) => line.startsWith("{"))
         .map((line) => JSON.parse(line));
-      const tokens = events
-        .filter(({ type }) => type === "step_finish")
-        .map(({ part }) => part.tokens)
-        .reduce((sum, { input, output: out, cache }) => sum + input + out + (cache?.read ?? 0), 0);
+      const steps = events.filter(({ type }) => type === "step_finish").map(({ part }) => part.tokens);
+      const prompt = ({ input, cache }) => input + (cache?.read ?? 0) + (cache?.write ?? 0);
+      const tokens = steps.reduce((sum, step) => sum + prompt(step) + step.output, 0);
       const reply = events.filter(({ type }) => type === "text").map(({ part }) => part.text);
       const failure = events.find(({ type }) => type === "error");
       done({
         reply: reply.at(-1) ?? "",
         tokens,
+        firstStep: steps.length ? prompt(steps[0]) : 0,
+        timedOut,
         error: failure
           ? JSON.stringify(failure).slice(0, 300)
           : reply.length
@@ -123,8 +148,8 @@ async function attempt({ version, build, habit, question, round }) {
   const log = join(directory, "calls.jsonl");
   writeFileSync(log, "");
   try {
-    configure(directory, build, habit, log);
-    const { reply, tokens, error } = await ask(directory, question.ask);
+    configure(directory, build, habit, log, catalogs[version].file);
+    const { reply, tokens, firstStep, timedOut, error } = await ask(directory, question.ask);
     const calls = readFileSync(log, "utf8")
       .split("\n")
       .filter(Boolean)
@@ -134,6 +159,8 @@ async function attempt({ version, build, habit, question, round }) {
       version,
       habit,
       round,
+      // Tool definitions take at least a token per 8 characters, so a shorter first prompt did not contain them.
+      valid: !timedOut && (calls.length > 0 || firstStep > catalogs[version].length / 8),
       question: question.id,
       tool: question.tool,
       correct: grade(reply, question.expect),
@@ -154,7 +181,7 @@ async function attempt({ version, build, habit, question, round }) {
 async function run(job) {
   for (let attempts = 1; ; attempts++) {
     const result = await attempt(job);
-    if (result.calls > 0 || attempts === MAX_ATTEMPTS) return { ...result, attempts };
+    if (result.valid || attempts === MAX_ATTEMPTS) return { ...result, attempts };
   }
 }
 
@@ -174,7 +201,7 @@ await Promise.all(
       results.push(result);
       appendFileSync(options.out, `${JSON.stringify(result)}\n`);
       console.log(
-        `${result.correct ? "ok  " : "MISS"} ${result.version.padEnd(6)} ${result.habit.padEnd(10)} ${result.question.padEnd(26)} calls ${result.calls} tokens ${result.tokens}${result.error ? ` ${result.error}` : ""}`,
+        `${!result.valid ? "NOT RUN" : result.correct ? "ok     " : "MISS   "} ${result.version.padEnd(6)} ${result.habit.padEnd(10)} ${result.question.padEnd(26)} calls ${result.calls} tokens ${result.tokens}${result.error ? ` ${result.error}` : ""}`,
       );
     }
   }),
@@ -182,9 +209,17 @@ await Promise.all(
 
 const total = (rows, key) => rows.reduce((sum, row) => sum + Number(row[key]), 0);
 for (const version of ["before", "after"]) {
-  const rows = results.filter((row) => row.version === version);
+  const rows = results.filter((row) => row.version === version && row.valid);
   if (rows.length)
     console.log(
       `${version}: ${total(rows, "correct")}/${rows.length} correct, ${total(rows, "calls")} calls, ${total(rows, "resultBytes")} result bytes, ${total(rows, "tokens")} tokens`,
     );
+}
+
+const missing = results.filter(({ valid }) => !valid);
+if (missing.length) {
+  console.log(
+    `${missing.length} not run: ${missing.map((row) => `${row.version} ${row.habit} ${row.question}`).join(", ")}`,
+  );
+  process.exitCode = 1;
 }

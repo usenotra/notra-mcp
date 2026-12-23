@@ -1,8 +1,6 @@
 import type { GeoCitationsByCheckResponse, GeoCitationsExportResponse } from "../types/geo-export.js";
 import type { GeoShelfListResponse } from "../types/geo-shelf.js";
-import type { GeoPromptResultDetailResponse, GeoPromptResultSummariesResponse } from "../types/geo-visibility.js";
-import { GEO_ANSWER_EXCERPT_LENGTH } from "../constants/geo.js";
-import { shorten } from "./shorten.js";
+import type { GeoPromptResultDetailResponse } from "../types/geo-visibility.js";
 
 /** ChatGPT, Perplexity and Copilot report up to 20 pages they read without citing; the brand's own are the finding. */
 export function withOwnRetrievedSources(response: GeoPromptResultDetailResponse) {
@@ -16,19 +14,9 @@ export function withOwnRetrievedSources(response: GeoPromptResultDetailResponse)
       retrievedSources: own,
       retrievedSourcesTotal: retrievedSources.length,
       ...(omitted > 0 && {
-        retrievedSourcesNote: `${omitted} pages of other sites left out. include_retrieved_sources: true lists them.`,
+        retrievedSourcesNote: `Left out: ${omitted} of ${retrievedSources.length} pages, all on other sites. Pass include_retrieved_sources: true to list them.`,
       }),
     },
-  };
-}
-
-export function withShortExcerpts(response: GeoPromptResultSummariesResponse): GeoPromptResultSummariesResponse {
-  return {
-    ...response,
-    results: response.results.map((row) => ({
-      ...row,
-      answerExcerpt: shorten(row.answerExcerpt, GEO_ANSWER_EXCERPT_LENGTH),
-    })),
   };
 }
 

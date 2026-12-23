@@ -39,7 +39,7 @@ test("a check lists the brand's own uncited pages, counts the rest and returns a
     check.retrievedSources.filter(({ owned }) => owned),
   );
   assert.equal(short.retrievedSourcesTotal, 20);
-  assert.match(short.retrievedSourcesNote, /^19 pages .*include_retrieved_sources: true/);
+  assert.match(short.retrievedSourcesNote, /19 of 20 pages.*include_retrieved_sources: true/);
   assert.deepEqual(short.sources, check.sources);
   assert.equal(short.answer, check.answer);
   const full = await call("get_geo_prompt_result_detail", {
@@ -100,21 +100,6 @@ test("both export shapes carry every cited URL once across pages", async () => {
   };
   assert.deepEqual(await collect({}), world.citations);
   assert.deepEqual(await collect({ detail: "compact" }), world.citations);
-});
-
-test("prompt result summaries page every row under the cap", async () => {
-  const seen = [];
-  let cursor;
-  do {
-    const page = await call("list_geo_prompt_result_summaries", { project_id, limit: 100, ...(cursor && { cursor }) });
-    assert.ok(page.results.every(({ answerExcerpt }) => answerExcerpt.length <= 140 && answerExcerpt.endsWith("…")));
-    seen.push(...page.results.map(({ checkId }) => checkId));
-    cursor = page.nextCursor;
-  } while (cursor);
-  assert.deepEqual(
-    seen,
-    world.checks.map(({ checkId }) => checkId),
-  );
 });
 
 test("cited source scores default to one page per domain and return more on request", async () => {

@@ -1,11 +1,14 @@
 /**
  * Stdio MCP server for the eval: one build of this server over the made-up workspace, answering the way one kind of
- * client reads results. usage: node server.mjs <build directory> <habit> <call log>
+ * client reads results. usage: node server.mjs <build directory> <habit> <call log> [tools file]
+ *
+ * With a tools file, tools/list is answered from it and the build loads on the first call, so a slow start cannot make a
+ * client ask the model before it has the tools.
  *
  * text: gets the JSON as text and reads only that. claude-code: recognized, so it gets a one-line text and reads
  * structuredContent, like Codex. cursor: gets the text copy too but reads only structuredContent. both: reads both.
  */
-import { appendFileSync } from "node:fs";
+import { appendFileSync, readFileSync } from "node:fs";
 import { createInterface } from "node:readline";
 import { pathToFileURL } from "node:url";
 import { fakeFetch } from "./fixtures.mjs";
@@ -24,14 +27,21 @@ const TOOLS = new Set([
   "list_cited_source_scores",
 ]);
 
-const [build, habit, log] = process.argv.slice(2);
+const [build, habit, log, toolsFile] = process.argv.slice(2);
 process.env.NOTRA_API_BASE = "https://api.notra.invalid";
 globalThis.fetch = fakeFetch;
-const { createServer } = await import(pathToFileURL(`${build}/server.js`).href);
-const server = createServer({ withoutSkills: true });
+let server;
+async function getServer() {
+  server ??= import(pathToFileURL(`${build}/server.js`).href).then(({ createServer }) =>
+    createServer({ withoutSkills: true }),
+  );
+  return server;
+}
 
 async function rpc(method, params) {
-  const response = await server.fetch(
+  const response = await (
+    await getServer()
+  ).fetch(
     new Request(`http://localhost/mcp?text=${habit === "claude-code" ? "summary" : "full"}`, {
       method: "POST",
       headers: {
@@ -66,6 +76,7 @@ async function answer({ method, params }) {
     };
   }
   if (method === "tools/list") {
+    if (toolsFile) return { result: JSON.parse(readFileSync(toolsFile, "utf8")) };
     const { result } = await rpc(method, {});
     const tools = result.tools.filter(({ name }) => TOOLS.has(name));
     return {

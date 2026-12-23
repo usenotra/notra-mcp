@@ -9,6 +9,12 @@ const chatgpt = checks.filter(({ engine }) => engine === "openai/chatgpt");
 const priced = checks[21];
 const ownRetrieved = chatgpt.find(({ retrievedSources }) => retrievedSources.some(({ owned }) => owned));
 const plain = chatgpt.find(({ retrievedSources }) => !retrievedSources.some(({ owned }) => owned));
+const single = chatgpt
+  .flatMap((check) => check.retrievedSources.map((source) => ({ check, source })))
+  .find(
+    ({ check, source }) =>
+      !source.owned && check.retrievedSources.filter(({ domain }) => domain === source.domain).length === 1,
+  );
 const picked = checks.filter(({ engine, mentioned }) => engine === "google/gemini" && mentioned);
 const rival = shelf
   .slice(0, 20)
@@ -41,6 +47,18 @@ export const questions = [
       total: plain.retrievedSources.length,
       on_domain: plain.retrievedSources.filter(({ domain }) => domain === plain.retrievedSources[0].domain).length,
     },
+  },
+  {
+    id: "detail-other-page",
+    tool: "get_geo_prompt_result_detail",
+    ask: `${project} For check_id ${single.check.checkId}: the engine read one page on ${single.source.domain} without citing it. Which URL? Answer {"url": string}.`,
+    expect: { url: single.source.url },
+  },
+  {
+    id: "detail-all-retrieved",
+    tool: "get_geo_prompt_result_detail",
+    ask: `${project} For check_id ${ownRetrieved.checkId}: list the URL of every page the engine read but did not cite. Answer {"urls": string[]}.`,
+    expect: { urls: ownRetrieved.retrievedSources.map(({ url }) => url) },
   },
   {
     id: "detail-cited",

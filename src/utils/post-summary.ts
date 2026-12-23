@@ -1,10 +1,10 @@
 import { POST_EXCERPT_LENGTH } from "../constants/post.js";
-import { shorten } from "./shorten.js";
 import type { Post, PostListResponse, PostSummary, PostSummaryListResponse } from "../types/api.js";
 
 function excerptOf(markdown: string | null): string | null {
   const text = markdown?.replace(/\s+/g, " ").trim();
-  return text ? shorten(text, POST_EXCERPT_LENGTH) : null;
+  if (!text) return null;
+  return text.length > POST_EXCERPT_LENGTH ? `${text.slice(0, POST_EXCERPT_LENGTH - 1).trimEnd()}…` : text;
 }
 
 function toPostSummary(post: Post): PostSummary {
