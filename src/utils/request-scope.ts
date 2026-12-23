@@ -8,6 +8,10 @@ export function isDebugRequested() {
   return requestScope.getStore()?.debugRequested === true;
 }
 
+export function isShortTextRequested() {
+  return requestScope.getStore()?.shortText === true;
+}
+
 export function getRequestToolsets() {
   return requestScope.getStore()?.toolsets;
 }

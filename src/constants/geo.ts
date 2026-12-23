@@ -69,3 +69,8 @@ export const GEO_CITED_PLATFORMS = [
   "github",
   "medium",
 ] as const;
+
+/** The API sends 300 characters; a list row only needs enough to recognize the answer. */
+export const GEO_ANSWER_EXCERPT_LENGTH = 140;
+/** Scored URLs per domain in list_cited_source_scores. urlCount says how many there are. */
+export const GEO_CITED_SOURCE_DEFAULT_URLS = 1;

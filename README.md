@@ -280,6 +280,14 @@ Hosted usage statistics record calls to an old name under that name, so we can s
 
 `structuredContent` contains the data. Recognized Claude Code, Codex and ChatGPT HTTP clients get a short text summary. Cursor, unknown clients and stdio keep the JSON text fallback because some clients only read text. Use `?text=summary` or `?text=full` to override this on HTTP, for example `/mcp?toolsets=core&text=summary`. Errors always include text.
 
+Answers leave out what most questions don't need, and say how to get it:
+
+- `get_geo_prompt_result_detail` lists every cited source. Of the pages an engine read without citing, it lists only the brand's own and counts all of them in `retrievedSourcesTotal`. Pass `include_retrieved_sources: true` for the full list.
+- `list_geo_shelf_sources` and `export_geo_citations` accept `detail: "compact"`, about a third the size. Compact shelf sources name the competitors that are not on a page in `absentCompetitors`. A compact export groups cited URLs by answer in `checks`.
+- `list_cited_source_scores` returns the most cited page per domain. `urlCount` says how many there are; raise `url_limit` for more.
+- `list_posts` and `list_geo_prompt_result_summaries` cut excerpts at 140 characters, ending in `…`. `get_post` with `field: "markdown"` returns the text without the HTML copy.
+- These lists end a page early when its rows get large, so always follow the cursor or offset instead of counting rows.
+
 Tool results are capped at 96 KiB, including text and metadata. If a read is too large, use the narrowing hint in the error. A successful write with an oversized result returns a small `completed: true, truncated: true` receipt. Read the saved record rather than retrying the write.
 
 - `get_post` and `get_skill` return large records as JSON chunks. For just the source, use `field: "markdown"` on posts or `field: "content"` on skills. Pass the record's `nextCursor` as `cursor` with the same field until it is null, then concatenate the `chunk` strings in order. For `field: "json"`, parse the joined string. Restart if `updatedAt` changes between pages.

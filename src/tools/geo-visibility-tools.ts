@@ -6,6 +6,7 @@ import {
   listGeoFanoutsSchema,
   getGeoPromptFanoutsSchema,
   getGeoPromptResultDetailSchema,
+  geoPromptResultDetailOutputSchema,
   getGeoCompetitorShareSchema,
   geoCompetitorShareOutputSchema,
   getGeoLanguageShareSchema,
@@ -18,9 +19,11 @@ import { shareJsonSchema } from "../utils/json-schema-cache.js";
 import type { NotraClient } from "../notra-client.js";
 
 import { summarizeCompetitorShare } from "../utils/geo-competitor-share.js";
+import { withOwnRetrievedSources, withShortExcerpts } from "../utils/geo-compact.js";
 import { handleError, handleViewResult } from "../utils/mcp.js";
 import { GEO_SHARE_OF_VOICE_CHECKS_TIMEOUT_MS } from "../constants/geo.js";
 import { shareOfVoiceViewMeta } from "../utils/geo-share-of-voice-view.js";
+import { takeBytes } from "../utils/pagination.js";
 import { chartView } from "../utils/views.js";
 import { withDailySeriesDefault } from "../utils/geo-window.js";
 import { visibilityOverview } from "../utils/visibility-overview.js";
@@ -151,14 +154,21 @@ export function registerGeoVisibilityTools(server: ToolRegistry, client: NotraCl
       inputSchema: shareJsonSchema(listGeoPromptResultSummariesSchema),
       outputSchema: shareJsonSchema(apiOutputSchema("listGeoPromptResultSummaries")),
     },
-    ({ projectId, ...params }) => handleError(() => client.listGeoPromptResultSummaries(projectId, params)),
+    ({ projectId, ...params }) =>
+      handleError(async () => {
+        const response = withShortExcerpts(await client.listGeoPromptResultSummaries(projectId, params));
+        const results = takeBytes(response.results);
+        return results.length < response.results.length
+          ? { ...response, results, nextCursor: String(Number(params.cursor ?? 0) + results.length) }
+          : response;
+      }),
   );
 
   server.tool(
     {
       name: "get_geo_prompt_result_detail",
       description:
-        "Get the full record of one GEO check: answer, sources, the judge's verdict (recommended brands, lossReason, downside) and, for consumer apps, the ads and products shown (surfaces).",
+        "Get the full record of one GEO check: answer, sources, the judge's verdict (recommended brands, lossReason, downside) and, for consumer apps, the ads and products shown (surfaces). sources has every cited page. Of the pages read but not cited, retrievedSources always lists the brand's own and retrievedSourcesTotal counts them all; only pass includeRetrievedSources to see the others.",
       annotations: {
         title: "Get GEO Prompt Result Detail",
         readOnlyHint: true,
@@ -167,9 +177,13 @@ export function registerGeoVisibilityTools(server: ToolRegistry, client: NotraCl
         idempotentHint: true,
       },
       inputSchema: shareJsonSchema(getGeoPromptResultDetailSchema),
-      outputSchema: shareJsonSchema(apiOutputSchema("getGeoPromptResultDetail")),
+      outputSchema: shareJsonSchema(geoPromptResultDetailOutputSchema),
     },
-    ({ projectId, checkId }) => handleError(() => client.getGeoPromptResultDetail(projectId, checkId)),
+    ({ projectId, checkId, includeRetrievedSources }) =>
+      handleError(async () => {
+        const response = await client.getGeoPromptResultDetail(projectId, checkId);
+        return includeRetrievedSources ? response : withOwnRetrievedSources(response);
+      }),
   );
 
   server.tool(
