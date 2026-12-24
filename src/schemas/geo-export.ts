@@ -1,6 +1,6 @@
 import * as z from "zod";
 import { GEO_EXPORT_DEFAULT_LIMIT, GEO_EXPORT_MAX_LIMIT } from "../constants/geo-export.js";
-import { apiObjectOutputSchema } from "../utils/output-schema.js";
+import { anyOfOutputSchema, apiObjectOutputSchema } from "../utils/output-schema.js";
 import { geoResourceIdSchema, geoShortTextSchema, projectIdSchema } from "./geo-fields.js";
 
 const dayOrInstant = z.union([z.iso.date(), z.iso.datetime({ offset: true })]);
@@ -56,7 +56,15 @@ export const exportGeoChecksSchema = z.object({
     ),
 });
 
-export const exportGeoCitationsSchema = z.object(geoExportShape);
+export const exportGeoCitationsSchema = z.object({
+  ...geoExportShape,
+  detail: z
+    .enum(["full", "compact"])
+    .default("full")
+    .describe(
+      "compact: the same data grouped by answer in checks, about a third the size, with citationCount for the page. full: one flat row per URL.",
+    ),
+});
 
 const checks = apiObjectOutputSchema("listGeoChecks");
 const checkRows = checks.shape.checks;
@@ -67,4 +75,18 @@ export const exportGeoChecksOutputSchema = checks.extend({
   checks: z.array(checkRows.element.extend({ answer: z.string().optional() })),
 });
 
-export const exportGeoCitationsOutputSchema = apiObjectOutputSchema("listGeoCitations");
+const citations = apiObjectOutputSchema("listGeoCitations");
+const citationRows = citations.shape.citations;
+if (!(citationRows instanceof z.ZodArray && citationRows.element instanceof z.ZodObject)) {
+  throw new Error("Expected a list of exported citations");
+}
+const citedUrl = { rank: true, url: true, domain: true, title: true, owned: true } as const;
+export const exportGeoCitationsOutputSchema = anyOfOutputSchema(
+  citations,
+  citations.omit({ citations: true }).extend({
+    citationCount: z.int().nonnegative().describe("Cited URLs on this page, across all checks"),
+    checks: z.array(
+      citationRows.element.omit(citedUrl).extend({ citations: z.array(citationRows.element.pick(citedUrl)) }),
+    ),
+  }),
+);

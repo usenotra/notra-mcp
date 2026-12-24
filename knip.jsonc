@@ -6,11 +6,15 @@
     // mcp-use loads this entry and discovers each view from its directory.
     "src/views-entry.ts",
     "views/*/view.tsx",
+    // Run by hand: compares agents' answers across two builds.
+    "evals/results/{run,server}.mjs",
   ],
   "paths": {
     // Node tests and coverage import the compiled files. Check their source before the build exists.
     "../build/*.js": ["src/*"],
   },
+  // The eval runs models through the OpenCode CLI installed on the machine.
+  "ignoreBinaries": ["opencode"],
   "ignoreIssues": {
     // pnpm sync:ui copies these registry files with variants this app does not use.
     "views/components/card/components/card-labels.tsx": ["exports"],

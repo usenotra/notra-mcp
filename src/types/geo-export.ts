@@ -2,7 +2,7 @@ import type * as z from "zod";
 import type { exportGeoCitationsSchema } from "../schemas/geo-export.js";
 import type { Organization } from "./api.js";
 
-export type GeoExportParams = Omit<z.infer<typeof exportGeoCitationsSchema>, "projectId">;
+export type GeoExportParams = Omit<z.infer<typeof exportGeoCitationsSchema>, "projectId" | "detail">;
 
 type GeoLossReason = "wrong_facts" | "no_recommendation" | "named_not_picked" | "cited_not_picked" | "not_mentioned";
 type GeoPromptKind = "prompt" | "sequence" | "persona";
@@ -57,6 +57,15 @@ interface GeoCitationExportRow extends GeoExportRowBase {
 
 export interface GeoChecksExportResponse {
   checks: GeoCheckExportRow[];
+  nextCursor: string | null;
+  organization: Organization;
+}
+
+type GeoCitedUrl = Pick<GeoCitationExportRow, "rank" | "url" | "domain" | "title" | "owned">;
+
+export interface GeoCitationsByCheckResponse {
+  citationCount: number;
+  checks: Array<GeoExportRowBase & { citations: GeoCitedUrl[] }>;
   nextCursor: string | null;
   organization: Organization;
 }

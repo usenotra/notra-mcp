@@ -93,6 +93,24 @@ export const getGeoPromptResultDetailSchema = z.object({
   checkId: geoResourceIdSchema.describe(
     "Check ID: a checkId from list_geo_prompt_result_summaries or a checks[].id from get_geo_prompt_history",
   ),
+  includeRetrievedSources: z
+    .boolean()
+    .default(false)
+    .describe("List every page the engine read but did not cite, not only the brand's own."),
+});
+
+const resultDetail = apiObjectOutputSchema("getGeoPromptResultDetail");
+const detailRecord = resultDetail.shape.result;
+if (!(detailRecord instanceof z.ZodObject)) throw new Error("Expected one prompt result");
+export const geoPromptResultDetailOutputSchema = resultDetail.extend({
+  result: detailRecord.extend({
+    retrievedSourcesTotal: z
+      .int()
+      .nonnegative()
+      .optional()
+      .describe("Pages the engine read but did not cite, listed in retrievedSources or not"),
+    retrievedSourcesNote: z.string().optional().describe("Set when pages were left out: how many and how to get them"),
+  }),
 });
 
 export const getGeoCompetitorShareSchema = z.object({
