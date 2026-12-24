@@ -88,7 +88,7 @@ export function registerProjectTools(server: ToolRegistry, client: NotraClient) 
     {
       name: "update_project",
       description:
-        "Change a project’s name, projectType or brandSettingsId. Send at least one field; omitted fields keep their value. Changes apply immediately and can be reverted by calling this again with the previous values. A new brandSettingsId replaces the current link.",
+        "Change a project’s name, projectType or brandSettingsId. Send at least one field; omitted fields keep their value. Changes apply immediately. A new name or brandSettingsId can be reverted by calling this again with the previous value, and a new brandSettingsId replaces the current link. Changing the project type expires some Autopilot ideas and deletes cached content gaps; changing it back does not restore the ideas.",
       annotations: {
         title: "Update Project",
         readOnlyHint: false,
