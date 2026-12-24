@@ -48,6 +48,7 @@ test("a check lists the brand's own uncited pages, counts the rest and returns a
     include_retrieved_sources: true,
   });
   assert.deepEqual(full.result.retrievedSources, check.retrievedSources);
+  assert.equal(full.result.retrievedSourcesTotal, 20);
   assert.equal(full.result.retrievedSourcesNote, undefined);
 });
 

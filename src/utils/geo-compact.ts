@@ -3,15 +3,15 @@ import type { GeoShelfListResponse } from "../types/geo-shelf.js";
 import type { GeoPromptResultDetailResponse } from "../types/geo-visibility.js";
 
 /** ChatGPT, Perplexity and Copilot report up to 20 pages they read without citing; the brand's own are the finding. */
-export function withOwnRetrievedSources(response: GeoPromptResultDetailResponse) {
+export function withRetrievedSources(response: GeoPromptResultDetailResponse, includeAll: boolean) {
   const { retrievedSources, ...result } = response.result;
-  const own = retrievedSources.filter(({ owned }) => owned);
-  const omitted = retrievedSources.length - own.length;
+  const listed = includeAll ? retrievedSources : retrievedSources.filter(({ owned }) => owned);
+  const omitted = retrievedSources.length - listed.length;
   return {
     ...response,
     result: {
       ...result,
-      retrievedSources: own,
+      retrievedSources: listed,
       retrievedSourcesTotal: retrievedSources.length,
       ...(omitted > 0 && {
         retrievedSourcesNote: `Left out: ${omitted} of ${retrievedSources.length} pages, all on other sites. Pass include_retrieved_sources: true to list them.`,

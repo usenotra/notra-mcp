@@ -108,7 +108,7 @@ export const geoPromptResultDetailOutputSchema = resultDetail.extend({
       .int()
       .nonnegative()
       .optional()
-      .describe("Pages the engine read but did not cite. Set when retrievedSources lists only the brand's own."),
+      .describe("Pages the engine read but did not cite, listed in retrievedSources or not"),
     retrievedSourcesNote: z.string().optional().describe("Set when pages were left out: how many and how to get them"),
   }),
 });

@@ -19,7 +19,7 @@ import { shareJsonSchema } from "../utils/json-schema-cache.js";
 import type { NotraClient } from "../notra-client.js";
 
 import { summarizeCompetitorShare } from "../utils/geo-competitor-share.js";
-import { withOwnRetrievedSources } from "../utils/geo-compact.js";
+import { withRetrievedSources } from "../utils/geo-compact.js";
 import { handleError, handleViewResult } from "../utils/mcp.js";
 import { GEO_SHARE_OF_VOICE_CHECKS_TIMEOUT_MS } from "../constants/geo.js";
 import { shareOfVoiceViewMeta } from "../utils/geo-share-of-voice-view.js";
@@ -172,10 +172,9 @@ export function registerGeoVisibilityTools(server: ToolRegistry, client: NotraCl
       outputSchema: shareJsonSchema(geoPromptResultDetailOutputSchema),
     },
     ({ projectId, checkId, includeRetrievedSources }) =>
-      handleError(async () => {
-        const response = await client.getGeoPromptResultDetail(projectId, checkId);
-        return includeRetrievedSources ? response : withOwnRetrievedSources(response);
-      }),
+      handleError(async () =>
+        withRetrievedSources(await client.getGeoPromptResultDetail(projectId, checkId), includeRetrievedSources),
+      ),
   );
 
   server.tool(
