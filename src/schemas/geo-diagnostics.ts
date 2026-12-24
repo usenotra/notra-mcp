@@ -1,7 +1,12 @@
 import * as z from "zod";
 import { listPageInput, pageInput, pagedOutput } from "./pagination.js";
 import { visibilityEnginesSchema } from "./geo-visibility.js";
-import { GEO_CITED_PLATFORMS, GEO_CITED_SOURCE_DEFAULT_URLS, GEO_SENTIMENT_LABELS } from "../constants/geo.js";
+import {
+  GEO_CITED_PLATFORMS,
+  GEO_CITED_SOURCE_DEFAULT_URLS,
+  GEO_CLAIM_AGENT_MAX_LENGTH,
+  GEO_SENTIMENT_LABELS,
+} from "../constants/geo.js";
 import { apiObjectOutputSchema, apiResponsePropertySchema } from "../utils/output-schema.js";
 import { trafficClassificationSchema } from "./geo-traffic.js";
 import { geoResourceIdSchema, geoWindowShape, projectIdSchema } from "./geo-fields.js";
@@ -15,6 +20,32 @@ export const getGeoSnapshotSchema = z.object({
 export const getGeoChangesSchema = z.object({ projectId: projectIdSchema });
 
 export const listGeoWhatsNextSchema = z.object({ projectId: projectIdSchema, ...listPageInput });
+
+export const geoWhatsNextItemSchema = z.object({
+  projectId: projectIdSchema,
+  key: z.string().trim().min(1).max(200).describe("The item's key, exactly as list_geo_whats_next returns it"),
+});
+
+export const markGeoWhatsNextDoneSchema = geoWhatsNextItemSchema.extend({
+  url: z
+    .url({ protocol: /^https?$/ })
+    .max(2048)
+    .optional()
+    .describe("The page you changed, on the project's own domain. Stored for content gaps only."),
+  recheck: z
+    .boolean()
+    .optional()
+    .describe(
+      "Required for content gaps. true: Notra checks the page after a day, then daily for up to 7 days, and rescans the gap's prompts, which uses AI answers from the plan; needs url. false: nothing is checked. For a readiness check, true starts a free readiness scan.",
+    ),
+  agent: z
+    .string()
+    .trim()
+    .min(1)
+    .max(GEO_CLAIM_AGENT_MAX_LENGTH)
+    .optional()
+    .describe('Your name, for example "Claude Code". Saved for Autopilot to-dos only.'),
+});
 
 export const getGeoPromptHistorySchema = z.object({
   projectId: projectIdSchema,

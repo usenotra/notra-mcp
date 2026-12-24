@@ -249,7 +249,11 @@ import type {
   ListGeoShelfInput,
   UpdateGeoShelfEntryInput,
 } from "./types/geo-shelf.js";
-import type { GeoWhatsNextResponse } from "./types/geo-whats-next.js";
+import type {
+  GeoWhatsNextItemResponse,
+  GeoWhatsNextResponse,
+  MarkGeoWhatsNextDoneRequest,
+} from "./types/geo-whats-next.js";
 import type {
   CreateProjectRequest,
   ProjectDeleteResponse,
@@ -1829,6 +1833,36 @@ export class NotraClient {
 
   async listGeoWhatsNext(projectId: string): Promise<GeoWhatsNextResponse> {
     return this.request<GeoWhatsNextResponse>("GET", this.geoPath(projectId, "/whats-next"));
+  }
+
+  async getGeoWhatsNextItem(projectId: string, key: string): Promise<GeoWhatsNextItemResponse> {
+    return this.request<GeoWhatsNextItemResponse>("GET", this.geoPath(projectId, "/whats-next/item"), {
+      params: { key },
+    });
+  }
+
+  async markGeoWhatsNextDone(projectId: string, body: MarkGeoWhatsNextDoneRequest): Promise<GeoWhatsNextItemResponse> {
+    return this.request<GeoWhatsNextItemResponse, MarkGeoWhatsNextDoneRequest>(
+      "POST",
+      this.geoPath(projectId, "/whats-next/done"),
+      { body },
+    );
+  }
+
+  async dismissGeoWhatsNextItem(projectId: string, key: string): Promise<GeoWhatsNextItemResponse> {
+    return this.request<GeoWhatsNextItemResponse, { key: string }>(
+      "POST",
+      this.geoPath(projectId, "/whats-next/dismiss"),
+      { body: { key } },
+    );
+  }
+
+  async reopenGeoWhatsNextItem(projectId: string, key: string): Promise<GeoWhatsNextItemResponse> {
+    return this.request<GeoWhatsNextItemResponse, { key: string }>(
+      "POST",
+      this.geoPath(projectId, "/whats-next/reopen"),
+      { body: { key } },
+    );
   }
 
   async listGeoContentGaps(projectId: string, options?: RequestTimeoutOptions): Promise<GeoContentGapsResponse> {

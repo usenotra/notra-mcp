@@ -107,6 +107,25 @@ test("list_events passes the cursor and types to GET /v1/events", async () => {
   assert.equal(requested.searchParams.get("limit"), "10");
 });
 
+test("list_events returns events of a type this version doesn't know", async (t) => {
+  const known = page.events;
+  t.after(() => {
+    page.events = known;
+  });
+  page.events = [{ ...known[0], type: "geo.something.new" }];
+  const { result } = await rpc("tools/call", { name: "list_events", arguments: {} });
+  assert.equal(result.isError, undefined, JSON.stringify(result));
+  assert.equal(result.structuredContent.events[0].type, "geo.something.new");
+});
+
+test("list_events filters by the GEO change events", async () => {
+  requests.length = 0;
+  const types = ["geo.prompt.won", "geo.citation.lost", "geo.readiness.finished", "geo.fix.verified"];
+  const { result } = await rpc("tools/call", { name: "list_events", arguments: { types } });
+  assert.equal(result.isError, undefined, JSON.stringify(result));
+  assert.equal(new URL(requests[0], "http://upstream").searchParams.get("types"), types.join(","));
+});
+
 test("list_events rejects unknown event types before calling the API", async () => {
   requests.length = 0;
   const { result, error } = await rpc("tools/call", { name: "list_events", arguments: { types: ["user.deleted"] } });

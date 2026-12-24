@@ -10,6 +10,7 @@ function geoInstructions(enabled: ReadonlySet<Toolset>) {
     enabled.has("content") || enabled.has("core")
       ? "For approved gaps, call `claim_geo_content` (skip on 409), then write and save the brief's draft markdown with `update_post`. If you can't save, call `release_geo_content_claim`."
       : "To save drafts, enable the content toolset before `claim_geo_content`.",
+    "Report finished items with `mark_geo_whats_next_done`; recheck true on a gap uses AI answers, so ask first.",
     "Use `get_geo_snapshot` for diagnosis. Confirm scans, sequence or persona runs, persona generation and briefs with the user first (billed credits).",
     "See `notra://geo/glossary` and `notra://geo/reporting-guide`.",
   ]

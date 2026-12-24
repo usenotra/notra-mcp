@@ -60,6 +60,7 @@ export type ApiOperationId =
   | "dismissAutopilotFinding"
   | "dismissGeoNameCollision"
   | "dismissGeoPromptSuggestion"
+  | "dismissGeoWhatsNextItem"
   | "editOutreachPitch"
   | "generateGeoPersonas"
   | "getAutopilotBrief"
@@ -115,6 +116,7 @@ export type ApiOperationId =
   | "getGeoWebAnalytics"
   | "getGeoWebAnalyticsBreakdowns"
   | "getGeoWebAnalyticsUtm"
+  | "getGeoWhatsNextItem"
   | "getGitHubActivity"
   | "getNotificationSettings"
   | "getOutreachMailbox"
@@ -207,6 +209,7 @@ export type ApiOperationId =
   | "listWebhookDeliveries"
   | "listWebhookEndpoints"
   | "logOutreachPitch"
+  | "markGeoWhatsNextDone"
   | "markOutreachPitchListed"
   | "markOutreachPitchSent"
   | "mergeAutopilotFinding"
@@ -220,6 +223,7 @@ export type ApiOperationId =
   | "refreshGeoKeywords"
   | "releaseAutopilotFinding"
   | "releaseGeoContentClaim"
+  | "reopenGeoWhatsNextItem"
   | "replaceGeoHandoffClaim"
   | "replyToPostComment"
   | "reportAutopilotFindingShipped"
@@ -3365,34 +3369,7 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
           id: { type: "string", description: "The endpoint's ID, used as endpointId in endpoint routes." },
           organizationId: { type: "string", description: "ID of the organization that owns the endpoint." },
           url: { type: "string", description: "HTTPS URL that receives signed POST requests." },
-          events: {
-            type: "array",
-            items: {
-              type: "string",
-              enum: [
-                "post.generation.completed",
-                "post.generation.failed",
-                "post.generation.skipped",
-                "brand_identity.generation.completed",
-                "brand_identity.generation.failed",
-                "post.published",
-                "post.created",
-                "post.updated",
-                "post.deleted",
-                "post.unpublished",
-                "geo.scan.completed",
-                "geo.scan.failed",
-                "geo.alert.triggered",
-                "autopilot.run.finished",
-                "autopilot.finding.proposed",
-                "autopilot.finding.ready",
-                "autopilot.brief.ready",
-                "feedback.received",
-                "site.content.published",
-              ],
-            },
-            description: "Event types delivered to this endpoint.",
-          },
+          events: { type: "array", items: { type: "string" }, description: "Event types delivered to this endpoint." },
           enabled: { type: "boolean", description: "Disabled endpoints receive no deliveries." },
           createdAt: { type: "string", description: "When the endpoint was created, as an ISO 8601 timestamp." },
         },
@@ -4523,6 +4500,156 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
     },
     required: ["id", "dismissed", "organization"],
     description: "Confirmation of the dismissed suggestion and the workspace it belongs to.",
+  },
+  dismissGeoWhatsNextItem: {
+    type: "object",
+    properties: {
+      key: { type: "string" },
+      source: { type: "string", enum: ["todo", "draft", "readiness", "gap"] },
+      state: {
+        type: "string",
+        enum: ["open", "done", "dismissed", "gone"],
+        description: "`gone`: the item is no longer there, for example because the problem went away.",
+      },
+      doneAt: { type: ["string", "null"] },
+      doneBy: {
+        type: ["string", "null"],
+        description:
+          "Agent or member who marked it done, when known. Items other than Autopilot to-dos only keep the member the credential belongs to.",
+      },
+      url: {
+        type: ["string", "null"],
+        description:
+          "The changed page, when one is stored: for content gaps, and for Autopilot drafts reported as shipped.",
+      },
+      recheck: {
+        type: ["object", "null"],
+        properties: {
+          status: {
+            type: "string",
+            enum: ["pending", "verified", "unverified"],
+            description:
+              "`pending`: no result yet. `verified`: confirmed. `unverified`: the last check didn't confirm it; more may follow until `finished` is true.",
+          },
+          finished: { type: "boolean", description: "Whether no more checks are planned." },
+          checking: { type: "boolean", description: "Whether a check is running right now." },
+          nextCheckAt: { type: ["string", "null"] },
+          lastCheckedAt: { type: ["string", "null"] },
+          checks: { type: "integer", description: "Checks done so far." },
+          confirmedBy: {
+            type: ["string", "null"],
+            enum: ["answers", "page", "readiness_scan", "autopilot", null],
+            description:
+              "What confirmed it. `answers`: AI answers mention you and the page passed. `page`: only the page was checked, because there was no prompt to rescan or the rescan couldn't run. Null until verified.",
+          },
+          reasons: {
+            type: "array",
+            items: {
+              type: "string",
+              enum: [
+                "page_unreachable",
+                "page_unreadable",
+                "page_noindex",
+                "page_off_topic",
+                "not_mentioned",
+                "rescan_unavailable",
+                "nothing_to_check",
+              ],
+            },
+            description: "What the last check found missing.",
+          },
+          page: {
+            type: ["object", "null"],
+            properties: {
+              url: { type: "string" },
+              httpStatus: { type: ["number", "null"] },
+              readable: { type: "boolean", description: "Whether the HTML holds enough text for AI crawlers." },
+              noindex: { type: "boolean" },
+              coverage: { type: "number", description: "Share of the topic's terms found on the page, 0 to 1." },
+              missingTerms: { type: "array", items: { type: "string" } },
+            },
+            required: ["url", "httpStatus", "readable", "noindex", "coverage", "missingTerms"],
+          },
+          prompts: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: {
+                promptId: { type: "string" },
+                prompt: { type: "string" },
+                engines: {
+                  type: "array",
+                  items: {
+                    type: "object",
+                    properties: { engine: { type: "string" }, mentioned: { type: "boolean" } },
+                    required: ["engine", "mentioned"],
+                  },
+                },
+              },
+              required: ["promptId", "prompt", "engines"],
+            },
+          },
+        },
+        required: [
+          "status",
+          "finished",
+          "checking",
+          "nextCheckAt",
+          "lastCheckedAt",
+          "checks",
+          "confirmedBy",
+          "reasons",
+          "page",
+          "prompts",
+        ],
+        description: "Notra's check of the change. Null when there is none.",
+      },
+      notes: {
+        type: "array",
+        items: { type: "string" },
+        description: "What the call did not do, such as an address that wasn't stored. Usually empty.",
+      },
+      organization: {
+        type: "object",
+        properties: {
+          id: {
+            type: "string",
+            description: "Workspace ID. Account API keys can send it, or the slug, as X-Notra-Organization-Id.",
+          },
+          slug: { type: "string", description: "URL-safe workspace handle, unique across Notra." },
+          name: { type: "string", description: "Workspace display name." },
+          logo: { type: ["string", "null"], description: "Workspace logo image URL. Null when none is set." },
+          category: {
+            type: ["string", "null"],
+            enum: [
+              "developer_tools",
+              "saas",
+              "ecommerce",
+              "accommodation",
+              "airline",
+              "travel",
+              "food_and_beverage",
+              "fintech",
+              "healthcare",
+              "education",
+              "real_estate",
+              "media",
+              "gaming",
+              "professional_services",
+              "nonprofit",
+              "agency",
+              "other",
+              null,
+            ],
+            description:
+              "Industry category of the workspace. Notra picks it from the workspace website and members can change it in settings. Null until one is set.",
+          },
+        },
+        required: ["id", "slug", "name", "logo", "category"],
+        description: "Workspace the request ran in.",
+      },
+    },
+    required: ["key", "source", "state", "doneAt", "doneBy", "url", "recheck", "notes", "organization"],
   },
   editOutreachPitch: {
     type: "object",
@@ -12819,6 +12946,156 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
     required: ["dimension", "rows", "organization"],
     description: "Sessions and visitors per value of one UTM parameter.",
   },
+  getGeoWhatsNextItem: {
+    type: "object",
+    properties: {
+      key: { type: "string" },
+      source: { type: "string", enum: ["todo", "draft", "readiness", "gap"] },
+      state: {
+        type: "string",
+        enum: ["open", "done", "dismissed", "gone"],
+        description: "`gone`: the item is no longer there, for example because the problem went away.",
+      },
+      doneAt: { type: ["string", "null"] },
+      doneBy: {
+        type: ["string", "null"],
+        description:
+          "Agent or member who marked it done, when known. Items other than Autopilot to-dos only keep the member the credential belongs to.",
+      },
+      url: {
+        type: ["string", "null"],
+        description:
+          "The changed page, when one is stored: for content gaps, and for Autopilot drafts reported as shipped.",
+      },
+      recheck: {
+        type: ["object", "null"],
+        properties: {
+          status: {
+            type: "string",
+            enum: ["pending", "verified", "unverified"],
+            description:
+              "`pending`: no result yet. `verified`: confirmed. `unverified`: the last check didn't confirm it; more may follow until `finished` is true.",
+          },
+          finished: { type: "boolean", description: "Whether no more checks are planned." },
+          checking: { type: "boolean", description: "Whether a check is running right now." },
+          nextCheckAt: { type: ["string", "null"] },
+          lastCheckedAt: { type: ["string", "null"] },
+          checks: { type: "integer", description: "Checks done so far." },
+          confirmedBy: {
+            type: ["string", "null"],
+            enum: ["answers", "page", "readiness_scan", "autopilot", null],
+            description:
+              "What confirmed it. `answers`: AI answers mention you and the page passed. `page`: only the page was checked, because there was no prompt to rescan or the rescan couldn't run. Null until verified.",
+          },
+          reasons: {
+            type: "array",
+            items: {
+              type: "string",
+              enum: [
+                "page_unreachable",
+                "page_unreadable",
+                "page_noindex",
+                "page_off_topic",
+                "not_mentioned",
+                "rescan_unavailable",
+                "nothing_to_check",
+              ],
+            },
+            description: "What the last check found missing.",
+          },
+          page: {
+            type: ["object", "null"],
+            properties: {
+              url: { type: "string" },
+              httpStatus: { type: ["number", "null"] },
+              readable: { type: "boolean", description: "Whether the HTML holds enough text for AI crawlers." },
+              noindex: { type: "boolean" },
+              coverage: { type: "number", description: "Share of the topic's terms found on the page, 0 to 1." },
+              missingTerms: { type: "array", items: { type: "string" } },
+            },
+            required: ["url", "httpStatus", "readable", "noindex", "coverage", "missingTerms"],
+          },
+          prompts: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: {
+                promptId: { type: "string" },
+                prompt: { type: "string" },
+                engines: {
+                  type: "array",
+                  items: {
+                    type: "object",
+                    properties: { engine: { type: "string" }, mentioned: { type: "boolean" } },
+                    required: ["engine", "mentioned"],
+                  },
+                },
+              },
+              required: ["promptId", "prompt", "engines"],
+            },
+          },
+        },
+        required: [
+          "status",
+          "finished",
+          "checking",
+          "nextCheckAt",
+          "lastCheckedAt",
+          "checks",
+          "confirmedBy",
+          "reasons",
+          "page",
+          "prompts",
+        ],
+        description: "Notra's check of the change. Null when there is none.",
+      },
+      notes: {
+        type: "array",
+        items: { type: "string" },
+        description: "What the call did not do, such as an address that wasn't stored. Usually empty.",
+      },
+      organization: {
+        type: "object",
+        properties: {
+          id: {
+            type: "string",
+            description: "Workspace ID. Account API keys can send it, or the slug, as X-Notra-Organization-Id.",
+          },
+          slug: { type: "string", description: "URL-safe workspace handle, unique across Notra." },
+          name: { type: "string", description: "Workspace display name." },
+          logo: { type: ["string", "null"], description: "Workspace logo image URL. Null when none is set." },
+          category: {
+            type: ["string", "null"],
+            enum: [
+              "developer_tools",
+              "saas",
+              "ecommerce",
+              "accommodation",
+              "airline",
+              "travel",
+              "food_and_beverage",
+              "fintech",
+              "healthcare",
+              "education",
+              "real_estate",
+              "media",
+              "gaming",
+              "professional_services",
+              "nonprofit",
+              "agency",
+              "other",
+              null,
+            ],
+            description:
+              "Industry category of the workspace. Notra picks it from the workspace website and members can change it in settings. Null until one is set.",
+          },
+        },
+        required: ["id", "slug", "name", "logo", "category"],
+        description: "Workspace the request ran in.",
+      },
+    },
+    required: ["key", "source", "state", "doneAt", "doneBy", "url", "recheck", "notes", "organization"],
+  },
   getGitHubActivity: {
     type: "object",
     properties: {
@@ -14993,31 +15270,7 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
           },
           endpointId: { type: "string", description: "ID of the endpoint the delivery is sent to." },
           url: { type: "string", description: "URL the delivery is sent to." },
-          eventType: {
-            type: "string",
-            enum: [
-              "post.generation.completed",
-              "post.generation.failed",
-              "post.generation.skipped",
-              "brand_identity.generation.completed",
-              "brand_identity.generation.failed",
-              "post.published",
-              "post.created",
-              "post.updated",
-              "post.deleted",
-              "post.unpublished",
-              "geo.scan.completed",
-              "geo.scan.failed",
-              "geo.alert.triggered",
-              "autopilot.run.finished",
-              "autopilot.finding.proposed",
-              "autopilot.finding.ready",
-              "autopilot.brief.ready",
-              "feedback.received",
-              "site.content.published",
-            ],
-            description: "Type of event the delivery carries.",
-          },
+          eventType: { type: "string", description: "Type of event the delivery carries." },
           status: {
             type: "string",
             enum: ["pending", "sending", "retrying", "succeeded", "failed", "cancelled"],
@@ -17470,31 +17723,7 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
               type: "string",
               description: "The event's ID. Webhook deliveries of this event send it in the x-notra-event-id header.",
             },
-            type: {
-              type: "string",
-              enum: [
-                "post.generation.completed",
-                "post.generation.failed",
-                "post.generation.skipped",
-                "brand_identity.generation.completed",
-                "brand_identity.generation.failed",
-                "post.published",
-                "post.created",
-                "post.updated",
-                "post.deleted",
-                "post.unpublished",
-                "geo.scan.completed",
-                "geo.scan.failed",
-                "geo.alert.triggered",
-                "autopilot.run.finished",
-                "autopilot.finding.proposed",
-                "autopilot.finding.ready",
-                "autopilot.brief.ready",
-                "feedback.received",
-                "site.content.published",
-              ],
-              description: "The event type.",
-            },
+            type: { type: "string", description: "The event type." },
             apiVersion: { type: "string", description: "Payload version, the same one webhooks send." },
             createdAt: { type: "string", description: "When the event happened, as an ISO 8601 timestamp." },
             organizationId: { type: "string", description: "ID of the workspace the event belongs to." },
@@ -24199,31 +24428,7 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
             },
             endpointId: { type: "string", description: "ID of the endpoint the delivery is sent to." },
             url: { type: "string", description: "URL the delivery is sent to." },
-            eventType: {
-              type: "string",
-              enum: [
-                "post.generation.completed",
-                "post.generation.failed",
-                "post.generation.skipped",
-                "brand_identity.generation.completed",
-                "brand_identity.generation.failed",
-                "post.published",
-                "post.created",
-                "post.updated",
-                "post.deleted",
-                "post.unpublished",
-                "geo.scan.completed",
-                "geo.scan.failed",
-                "geo.alert.triggered",
-                "autopilot.run.finished",
-                "autopilot.finding.proposed",
-                "autopilot.finding.ready",
-                "autopilot.brief.ready",
-                "feedback.received",
-                "site.content.published",
-              ],
-              description: "Type of event the delivery carries.",
-            },
+            eventType: { type: "string", description: "Type of event the delivery carries." },
             status: {
               type: "string",
               enum: ["pending", "sending", "retrying", "succeeded", "failed", "cancelled"],
@@ -24284,30 +24489,7 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
             url: { type: "string", description: "HTTPS URL that receives signed POST requests." },
             events: {
               type: "array",
-              items: {
-                type: "string",
-                enum: [
-                  "post.generation.completed",
-                  "post.generation.failed",
-                  "post.generation.skipped",
-                  "brand_identity.generation.completed",
-                  "brand_identity.generation.failed",
-                  "post.published",
-                  "post.created",
-                  "post.updated",
-                  "post.deleted",
-                  "post.unpublished",
-                  "geo.scan.completed",
-                  "geo.scan.failed",
-                  "geo.alert.triggered",
-                  "autopilot.run.finished",
-                  "autopilot.finding.proposed",
-                  "autopilot.finding.ready",
-                  "autopilot.brief.ready",
-                  "feedback.received",
-                  "site.content.published",
-                ],
-              },
+              items: { type: "string" },
               description: "Event types delivered to this endpoint.",
             },
             enabled: { type: "boolean", description: "Disabled endpoints receive no deliveries." },
@@ -24466,6 +24648,156 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
       },
     },
     required: ["pitch"],
+  },
+  markGeoWhatsNextDone: {
+    type: "object",
+    properties: {
+      key: { type: "string" },
+      source: { type: "string", enum: ["todo", "draft", "readiness", "gap"] },
+      state: {
+        type: "string",
+        enum: ["open", "done", "dismissed", "gone"],
+        description: "`gone`: the item is no longer there, for example because the problem went away.",
+      },
+      doneAt: { type: ["string", "null"] },
+      doneBy: {
+        type: ["string", "null"],
+        description:
+          "Agent or member who marked it done, when known. Items other than Autopilot to-dos only keep the member the credential belongs to.",
+      },
+      url: {
+        type: ["string", "null"],
+        description:
+          "The changed page, when one is stored: for content gaps, and for Autopilot drafts reported as shipped.",
+      },
+      recheck: {
+        type: ["object", "null"],
+        properties: {
+          status: {
+            type: "string",
+            enum: ["pending", "verified", "unverified"],
+            description:
+              "`pending`: no result yet. `verified`: confirmed. `unverified`: the last check didn't confirm it; more may follow until `finished` is true.",
+          },
+          finished: { type: "boolean", description: "Whether no more checks are planned." },
+          checking: { type: "boolean", description: "Whether a check is running right now." },
+          nextCheckAt: { type: ["string", "null"] },
+          lastCheckedAt: { type: ["string", "null"] },
+          checks: { type: "integer", description: "Checks done so far." },
+          confirmedBy: {
+            type: ["string", "null"],
+            enum: ["answers", "page", "readiness_scan", "autopilot", null],
+            description:
+              "What confirmed it. `answers`: AI answers mention you and the page passed. `page`: only the page was checked, because there was no prompt to rescan or the rescan couldn't run. Null until verified.",
+          },
+          reasons: {
+            type: "array",
+            items: {
+              type: "string",
+              enum: [
+                "page_unreachable",
+                "page_unreadable",
+                "page_noindex",
+                "page_off_topic",
+                "not_mentioned",
+                "rescan_unavailable",
+                "nothing_to_check",
+              ],
+            },
+            description: "What the last check found missing.",
+          },
+          page: {
+            type: ["object", "null"],
+            properties: {
+              url: { type: "string" },
+              httpStatus: { type: ["number", "null"] },
+              readable: { type: "boolean", description: "Whether the HTML holds enough text for AI crawlers." },
+              noindex: { type: "boolean" },
+              coverage: { type: "number", description: "Share of the topic's terms found on the page, 0 to 1." },
+              missingTerms: { type: "array", items: { type: "string" } },
+            },
+            required: ["url", "httpStatus", "readable", "noindex", "coverage", "missingTerms"],
+          },
+          prompts: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: {
+                promptId: { type: "string" },
+                prompt: { type: "string" },
+                engines: {
+                  type: "array",
+                  items: {
+                    type: "object",
+                    properties: { engine: { type: "string" }, mentioned: { type: "boolean" } },
+                    required: ["engine", "mentioned"],
+                  },
+                },
+              },
+              required: ["promptId", "prompt", "engines"],
+            },
+          },
+        },
+        required: [
+          "status",
+          "finished",
+          "checking",
+          "nextCheckAt",
+          "lastCheckedAt",
+          "checks",
+          "confirmedBy",
+          "reasons",
+          "page",
+          "prompts",
+        ],
+        description: "Notra's check of the change. Null when there is none.",
+      },
+      notes: {
+        type: "array",
+        items: { type: "string" },
+        description: "What the call did not do, such as an address that wasn't stored. Usually empty.",
+      },
+      organization: {
+        type: "object",
+        properties: {
+          id: {
+            type: "string",
+            description: "Workspace ID. Account API keys can send it, or the slug, as X-Notra-Organization-Id.",
+          },
+          slug: { type: "string", description: "URL-safe workspace handle, unique across Notra." },
+          name: { type: "string", description: "Workspace display name." },
+          logo: { type: ["string", "null"], description: "Workspace logo image URL. Null when none is set." },
+          category: {
+            type: ["string", "null"],
+            enum: [
+              "developer_tools",
+              "saas",
+              "ecommerce",
+              "accommodation",
+              "airline",
+              "travel",
+              "food_and_beverage",
+              "fintech",
+              "healthcare",
+              "education",
+              "real_estate",
+              "media",
+              "gaming",
+              "professional_services",
+              "nonprofit",
+              "agency",
+              "other",
+              null,
+            ],
+            description:
+              "Industry category of the workspace. Notra picks it from the workspace website and members can change it in settings. Null until one is set.",
+          },
+        },
+        required: ["id", "slug", "name", "logo", "category"],
+        description: "Workspace the request ran in.",
+      },
+    },
+    required: ["key", "source", "state", "doneAt", "doneBy", "url", "recheck", "notes", "organization"],
   },
   markOutreachPitchListed: {
     type: "object",
@@ -25835,6 +26167,156 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
       },
     },
     required: ["sourceKind", "sourceId", "released", "organization"],
+  },
+  reopenGeoWhatsNextItem: {
+    type: "object",
+    properties: {
+      key: { type: "string" },
+      source: { type: "string", enum: ["todo", "draft", "readiness", "gap"] },
+      state: {
+        type: "string",
+        enum: ["open", "done", "dismissed", "gone"],
+        description: "`gone`: the item is no longer there, for example because the problem went away.",
+      },
+      doneAt: { type: ["string", "null"] },
+      doneBy: {
+        type: ["string", "null"],
+        description:
+          "Agent or member who marked it done, when known. Items other than Autopilot to-dos only keep the member the credential belongs to.",
+      },
+      url: {
+        type: ["string", "null"],
+        description:
+          "The changed page, when one is stored: for content gaps, and for Autopilot drafts reported as shipped.",
+      },
+      recheck: {
+        type: ["object", "null"],
+        properties: {
+          status: {
+            type: "string",
+            enum: ["pending", "verified", "unverified"],
+            description:
+              "`pending`: no result yet. `verified`: confirmed. `unverified`: the last check didn't confirm it; more may follow until `finished` is true.",
+          },
+          finished: { type: "boolean", description: "Whether no more checks are planned." },
+          checking: { type: "boolean", description: "Whether a check is running right now." },
+          nextCheckAt: { type: ["string", "null"] },
+          lastCheckedAt: { type: ["string", "null"] },
+          checks: { type: "integer", description: "Checks done so far." },
+          confirmedBy: {
+            type: ["string", "null"],
+            enum: ["answers", "page", "readiness_scan", "autopilot", null],
+            description:
+              "What confirmed it. `answers`: AI answers mention you and the page passed. `page`: only the page was checked, because there was no prompt to rescan or the rescan couldn't run. Null until verified.",
+          },
+          reasons: {
+            type: "array",
+            items: {
+              type: "string",
+              enum: [
+                "page_unreachable",
+                "page_unreadable",
+                "page_noindex",
+                "page_off_topic",
+                "not_mentioned",
+                "rescan_unavailable",
+                "nothing_to_check",
+              ],
+            },
+            description: "What the last check found missing.",
+          },
+          page: {
+            type: ["object", "null"],
+            properties: {
+              url: { type: "string" },
+              httpStatus: { type: ["number", "null"] },
+              readable: { type: "boolean", description: "Whether the HTML holds enough text for AI crawlers." },
+              noindex: { type: "boolean" },
+              coverage: { type: "number", description: "Share of the topic's terms found on the page, 0 to 1." },
+              missingTerms: { type: "array", items: { type: "string" } },
+            },
+            required: ["url", "httpStatus", "readable", "noindex", "coverage", "missingTerms"],
+          },
+          prompts: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: {
+                promptId: { type: "string" },
+                prompt: { type: "string" },
+                engines: {
+                  type: "array",
+                  items: {
+                    type: "object",
+                    properties: { engine: { type: "string" }, mentioned: { type: "boolean" } },
+                    required: ["engine", "mentioned"],
+                  },
+                },
+              },
+              required: ["promptId", "prompt", "engines"],
+            },
+          },
+        },
+        required: [
+          "status",
+          "finished",
+          "checking",
+          "nextCheckAt",
+          "lastCheckedAt",
+          "checks",
+          "confirmedBy",
+          "reasons",
+          "page",
+          "prompts",
+        ],
+        description: "Notra's check of the change. Null when there is none.",
+      },
+      notes: {
+        type: "array",
+        items: { type: "string" },
+        description: "What the call did not do, such as an address that wasn't stored. Usually empty.",
+      },
+      organization: {
+        type: "object",
+        properties: {
+          id: {
+            type: "string",
+            description: "Workspace ID. Account API keys can send it, or the slug, as X-Notra-Organization-Id.",
+          },
+          slug: { type: "string", description: "URL-safe workspace handle, unique across Notra." },
+          name: { type: "string", description: "Workspace display name." },
+          logo: { type: ["string", "null"], description: "Workspace logo image URL. Null when none is set." },
+          category: {
+            type: ["string", "null"],
+            enum: [
+              "developer_tools",
+              "saas",
+              "ecommerce",
+              "accommodation",
+              "airline",
+              "travel",
+              "food_and_beverage",
+              "fintech",
+              "healthcare",
+              "education",
+              "real_estate",
+              "media",
+              "gaming",
+              "professional_services",
+              "nonprofit",
+              "agency",
+              "other",
+              null,
+            ],
+            description:
+              "Industry category of the workspace. Notra picks it from the workspace website and members can change it in settings. Null until one is set.",
+          },
+        },
+        required: ["id", "slug", "name", "logo", "category"],
+        description: "Workspace the request ran in.",
+      },
+    },
+    required: ["key", "source", "state", "doneAt", "doneBy", "url", "recheck", "notes", "organization"],
   },
   replaceGeoHandoffClaim: {
     type: "object",

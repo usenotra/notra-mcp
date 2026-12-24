@@ -43,6 +43,25 @@ interface GeoWhatsNextItem {
   } | null;
 }
 
+export interface MarkGeoWhatsNextDoneRequest {
+  key: string;
+  url?: string;
+  recheck?: boolean;
+  agent?: string;
+}
+
+export interface GeoWhatsNextItemResponse {
+  key: string;
+  source: GeoWhatsNextItem["source"];
+  state: "open" | "done" | "dismissed" | "gone";
+  doneAt: string | null;
+  doneBy: string | null;
+  url: string | null;
+  recheck: Record<string, unknown> | null;
+  notes: string[];
+  organization: Organization;
+}
+
 export interface GeoWhatsNextResponse {
   items: GeoWhatsNextItem[];
   organization: Organization;

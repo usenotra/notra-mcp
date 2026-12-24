@@ -636,6 +636,10 @@ GEO features are scoped to a project. Most GEO tools take a `project_id`; call `
 | `get_geo_scan`                     | Get a scan and its status                                                                                            |
 | `get_geo_snapshot`                 | Compact cross-signal diagnosis and recommended next actions                                                          |
 | `list_geo_whats_next`              | Everything waiting on a person, ranked by what to do first                                                           |
+| `get_geo_whats_next_item`          | One item's state and what Notra's recheck found                                                                      |
+| `mark_geo_whats_next_done`         | Report a finished item; `recheck: true` on a content gap uses AI answers                                             |
+| `dismiss_geo_whats_next_item`      | Take an item off the list for the workspace                                                                          |
+| `reopen_geo_whats_next_item`       | Put a done or dismissed item back                                                                                    |
 | `list_geo_shelf`                   | Shelf Space pages with their next step, why and action; `view: "next"` for the few worth the most work now           |
 | `get_geo_shelf_entry`              | One page: citing prompts, contacts on the page, outreach                                                             |
 | `update_geo_shelf_entry`           | Open, assign, schedule or close a Shelf Space ticket                                                                 |

@@ -77,7 +77,13 @@ const MANUAL_COVERAGE = {
 };
 
 /** Client routes the production API has not shipped yet. Remove entries once they appear in the spec. */
-const PENDING_API_ROUTES = {};
+const WHATS_NEXT_ITEM_PENDING = "ships with usenotra/notra feat/agent-todo-loop";
+const PENDING_API_ROUTES = {
+  "GET /v1/projects/{projectId}/geo/whats-next/item": WHATS_NEXT_ITEM_PENDING,
+  "POST /v1/projects/{projectId}/geo/whats-next/dismiss": WHATS_NEXT_ITEM_PENDING,
+  "POST /v1/projects/{projectId}/geo/whats-next/done": WHATS_NEXT_ITEM_PENDING,
+  "POST /v1/projects/{projectId}/geo/whats-next/reopen": WHATS_NEXT_ITEM_PENDING,
+};
 
 function normalizeSpecPath(specPath) {
   return specPath.replace(/\{[^}]+\}/g, PLACEHOLDER);
