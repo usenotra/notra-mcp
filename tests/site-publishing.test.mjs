@@ -8,6 +8,7 @@ const timestamps = { createdAt: "2026-12-12T09:00:00.000Z", updatedAt: "2026-12-
 const schedule = {
   id: "schedule-1",
   organizationId: organization.id,
+  projectId: null,
   name: "Weekly changelog",
   sourceType: "cron",
   sourceConfig: { cron: { frequency: "weekly", hour: 9, minute: 0, dayOfWeek: 1 } },
@@ -22,6 +23,7 @@ const schedule = {
 const eventTrigger = {
   id: "trigger-1",
   organizationId: organization.id,
+  projectId: null,
   name: "Release changelog",
   sourceType: "github_webhook",
   sourceConfig: { eventTypes: ["release"] },

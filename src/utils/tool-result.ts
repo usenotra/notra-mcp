@@ -30,7 +30,8 @@ export function formatToolResult(
   if (fits(output)) return output;
   const data = result.structuredContent as Record<string, unknown> | undefined;
   if (!shortText && !isWrite && !result.isError && data && typeof data === "object") {
-    const structuredOnly = { ...result, content: [{ type: "text" as const, text: summary(name, data) }] };
+    const text = `${summary(name, data)} The result is too large to repeat as text: if you cannot see structuredContent, narrow the call, for example with a smaller limit.`;
+    const structuredOnly = { ...result, content: [{ type: "text" as const, text }] };
     if (fits(structuredOnly)) return structuredOnly;
   }
 

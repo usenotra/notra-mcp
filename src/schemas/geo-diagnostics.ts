@@ -1,7 +1,7 @@
 import * as z from "zod";
-import { listPageInput, pageInput } from "./pagination.js";
+import { listPageInput, pageInput, pagedOutput } from "./pagination.js";
 import { visibilityEnginesSchema } from "./geo-visibility.js";
-import { GEO_CITED_PLATFORMS, GEO_SENTIMENT_LABELS } from "../constants/geo.js";
+import { GEO_CITED_PLATFORMS, GEO_CITED_SOURCE_DEFAULT_URLS, GEO_SENTIMENT_LABELS } from "../constants/geo.js";
 import { apiObjectOutputSchema, apiResponsePropertySchema } from "../utils/output-schema.js";
 import { trafficClassificationSchema } from "./geo-traffic.js";
 import { geoResourceIdSchema, geoWindowShape, projectIdSchema } from "./geo-fields.js";
@@ -74,6 +74,28 @@ export const listGeoShelfSourcesSchema = z.object({
     .default(0)
     .describe("Sources to skip. Pass nextOffset from the previous page; omit for the first page."),
   limit: z.number().int().min(1).max(100).default(10).describe("Sources per page. Defaults to 10."),
+  detail: z
+    .enum(["full", "compact"])
+    .default("full")
+    .describe(
+      "compact: about a third the size, with competitors that are not on a page only named in absentCompetitors. full: a placements row for each of them.",
+    ),
+});
+
+const shelfSources = apiObjectOutputSchema("listGeoShelfSources");
+const shelfRows = shelfSources.shape.sources;
+if (!(shelfRows instanceof z.ZodArray && shelfRows.element instanceof z.ZodObject)) {
+  throw new Error("Expected a list of shelf sources");
+}
+export const listGeoShelfSourcesOutputSchema = shelfSources.extend({
+  sources: z.array(
+    shelfRows.element.extend({
+      absentCompetitors: z
+        .array(z.string())
+        .optional()
+        .describe("With detail compact: tracked competitors the page does not list."),
+    }),
+  ),
 });
 
 const shelfEntryIdSchema = z
@@ -230,8 +252,14 @@ export const listCitedSourceScoresSchema = z.object({
     .int()
     .min(1)
     .max(50)
-    .optional()
-    .describe("Scored URLs per domain in topUrls, most cited first, up to 50. Defaults to 3."),
+    .default(GEO_CITED_SOURCE_DEFAULT_URLS)
+    .describe(
+      "Scored URLs per domain in topUrls, most cited first, up to 50. Defaults to 1; urlCount says how many the domain has.",
+    ),
+});
+
+export const citedSourceScoresOutputSchema = pagedOutput("listCitedSourceScores").extend({
+  topUrlsNote: z.string().optional().describe("Set when a domain has more scored URLs than topUrls shows"),
 });
 
 export const listCitedPlatformsSchema = z.object({

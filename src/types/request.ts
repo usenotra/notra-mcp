@@ -17,6 +17,8 @@ export interface RequestOptions<
 }
 
 export type RequestScope = {
+  /** The client reads structuredContent, so its results carry no JSON text copy. */
+  shortText?: boolean;
   debugRequested?: boolean;
   toolsets?: ReadonlySet<Toolset>;
   isToolVisible?: (name: string) => boolean;
