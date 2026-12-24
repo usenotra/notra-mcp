@@ -131,6 +131,7 @@ before(
           elicitations: [],
           errorRequests: [],
           intents: [],
+          methods: [],
           models: [],
           tools: [],
           uiRenders: [],
