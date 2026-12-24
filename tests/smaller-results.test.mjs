@@ -115,8 +115,7 @@ test("cited source scores default to one page per domain and return more on requ
   assert.equal(more.topUrls.length, 12);
 });
 
-test("one field of a long post joins back together from larger chunks", async (t) => {
-  const markdown = "Shops count stock. ".repeat(2500);
+async function readMarkdown(t, markdown) {
   const post = { ...world.posts[1], markdown };
   t.mock.method(globalThis, "fetch", async () =>
     Response.json({
@@ -134,6 +133,18 @@ test("one field of a long post joins back together from larger chunks", async (t
     cursor = page.nextCursor;
     calls++;
   } while (cursor);
+  return { text, calls };
+}
+
+test("one field of a long post joins back together from larger chunks", async (t) => {
+  const markdown = "Shops count stock. ".repeat(2500);
+  const { text, calls } = await readMarkdown(t, markdown);
   assert.equal(text, markdown);
   assert.equal(calls, 3);
+});
+
+test("chunks that grow when encoded still reach clients that only read text", async (t) => {
+  for (const markdown of ["库存管理".repeat(12_000), '"\\\n'.repeat(16_000), "🛒".repeat(48_000)]) {
+    assert.equal((await readMarkdown(t, markdown)).text, markdown);
+  }
 });
