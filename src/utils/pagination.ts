@@ -23,14 +23,9 @@ export function takeBytes<T>(
 }
 
 /** Pages a full API list, ending a page early so its items stay under RESULT_PAGE_BYTES. */
-export function pageByBytes<T>(
-  items: readonly T[],
-  limit: number,
-  cursor: string | undefined,
-  maxBytes: number | undefined = RESULT_PAGE_BYTES,
-) {
+export function pageByBytes<T>(items: readonly T[], limit: number, cursor: string | undefined) {
   const start = Number(cursor ?? 0);
-  const slice = takeBytes(items.slice(start, start + limit), maxBytes);
+  const slice = takeBytes(items.slice(start, start + limit), RESULT_PAGE_BYTES);
   const end = start + slice.length;
   return { items: slice, totalCount: items.length, nextCursor: end < items.length ? String(end) : null };
 }
