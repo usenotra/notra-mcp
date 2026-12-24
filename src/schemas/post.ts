@@ -73,7 +73,9 @@ export const getPostSchema = z.object({
   field: z
     .enum(["markdown", "content", "raw_html", "json"])
     .optional()
-    .describe("Read only this field in chunks. For large posts the default is the complete post as JSON chunks."),
+    .describe(
+      "Read only this field. Pass markdown to read or edit the text: half the size, because the whole post repeats it as HTML. Large posts and fields come in chunks.",
+    ),
   cursor: recordCursor,
   postId: z.string().min(1).describe("ID of the post to fetch, as returned by list_posts or create_post."),
 });

@@ -1,15 +1,31 @@
-import { RESULT_PAGE_BYTES } from "../constants/results.js";
+import {
+  FIELD_CHUNK_LENGTH,
+  MAX_ITEM_BYTES,
+  MAX_ITEM_BYTES_WITH_TEXT,
+  RECORD_CHUNK_LENGTH,
+  RESULT_PAGE_BYTES,
+} from "../constants/results.js";
+import { isShortTextRequested } from "./request-scope.js";
+
+/** The leading items that fit in maxBytes, by default in one result for this client. Always at least one. */
+export function takeBytes<T>(
+  items: readonly T[],
+  maxBytes = isShortTextRequested() ? MAX_ITEM_BYTES : MAX_ITEM_BYTES_WITH_TEXT,
+): T[] {
+  const taken: T[] = [];
+  let bytes = 0;
+  for (const item of items) {
+    bytes += Buffer.byteLength(JSON.stringify(item)) + 1;
+    if (taken.length > 0 && bytes > maxBytes) break;
+    taken.push(item);
+  }
+  return taken;
+}
 
 /** Pages a full API list, ending a page early so its items stay under RESULT_PAGE_BYTES. */
 export function pageByBytes<T>(items: readonly T[], limit: number, cursor: string | undefined) {
   const start = Number(cursor ?? 0);
-  const slice: T[] = [];
-  let bytes = 0;
-  for (const item of items.slice(start, start + limit)) {
-    bytes += Buffer.byteLength(JSON.stringify(item)) + 1;
-    if (slice.length > 0 && bytes > RESULT_PAGE_BYTES) break;
-    slice.push(item);
-  }
+  const slice = takeBytes(items.slice(start, start + limit), RESULT_PAGE_BYTES);
   const end = start + slice.length;
   return { items: slice, totalCount: items.length, nextCursor: end < items.length ? String(end) : null };
 }
@@ -48,6 +64,12 @@ export function page(limit: number, cursor: string | undefined, ...lists: readon
   };
 }
 
+/** Bytes a chunk adds to a result: the text copy is JSON inside JSON, so quotes and line breaks are escaped twice. */
+function chunkBytes(chunk: string) {
+  const json = JSON.stringify(chunk);
+  return Buffer.byteLength(json) + (isShortTextRequested() ? 0 : Buffer.byteLength(JSON.stringify(json)));
+}
+
 export function readRecord<
   T extends { id: string; updatedAt: string; content: string; markdown?: string; rawHtml?: string | null },
 >(record: T, field: "content" | "markdown" | "raw_html" | "json" | undefined, cursor: string | undefined) {
@@ -55,7 +77,10 @@ export function readRecord<
   if (!field && !cursor && Buffer.byteLength(json) < 24000) return record;
   const value = !field || field === "json" ? json : record[field === "raw_html" ? "rawHtml" : field];
   const characters = Array.from(value ?? "");
-  const { slice, metadata } = page(6000, cursor, characters);
+  const start = Number(cursor ?? 0);
+  let length = !field || field === "json" ? RECORD_CHUNK_LENGTH : FIELD_CHUNK_LENGTH;
+  while (chunkBytes(characters.slice(start, start + length).join("")) > MAX_ITEM_BYTES) length = Math.ceil(length / 2);
+  const { slice, metadata } = page(length, cursor, characters);
   return {
     id: record.id,
     updatedAt: record.updatedAt,

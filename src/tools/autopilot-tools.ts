@@ -39,13 +39,19 @@ function withoutPitches(items: unknown) {
     : items;
 }
 
+const MODES =
+  "Autopilot has three modes. Off is enabled false: no run starts, by hand or on the schedule, runs already in progress stop before their next paid step or write, and scheduled publishes are cancelled. Manual runs only is enabled true with schedules_paused true: runs start only when asked and nothing starts on the schedule, but pull requests already set to publish on their own still publish (set that approval to ask to hold them). Scheduled and manual is enabled true with schedules_paused false.";
+
+const READ_MODE =
+  "In settings, enabled false means Off, and enabled true with schedulesPaused true means Manual runs only: nothing starts on the schedule.";
+
 const RUN = `Requires autopilot.write: a workspace owner or admin through OAuth or an account API key with a selected workspace, or an organization API key an owner or admin granted autopilot.write. ${AUTOPILOT_PROJECT}`;
 
 export function registerAutopilotTools(server: ToolRegistry, client: NotraClient, outreachEnabled: boolean) {
   server.tool(
     {
       name: "get_autopilot_status",
-      description: `Read a snapshot of Autopilot in the current workspace: its settings (automations, approvals, brief time, reviewers, release filters), active runs, recent open findings, the names and IDs of saved custom workflows, standing rules, and whether the authenticated member can manage Autopilot. This only reads stored data and never starts, changes or runs anything. Use it first to find run, workflow and rule IDs and to read current settings before changing them. ${READ}`,
+      description: `Read a snapshot of Autopilot in the current workspace: its settings (automations, approvals, brief time, reviewers, release filters), active runs, recent open findings, the names and IDs of saved custom workflows, standing rules, and whether the authenticated member can manage Autopilot. This only reads stored data and never starts, changes or runs anything. Use it first to find run, workflow and rule IDs and to read current settings before changing them. ${READ_MODE} ${READ}`,
       annotations: {
         title: "Get Autopilot Status",
         readOnlyHint: true,
@@ -62,7 +68,7 @@ export function registerAutopilotTools(server: ToolRegistry, client: NotraClient
   server.tool(
     {
       name: "run_autopilot",
-      description: `Start a full Autopilot run now, or run only the selected built-in automation. This can spend AI credits and open or merge GitHub pull requests according to the workspace's approval settings. Get explicit user confirmation first. ${RUN} If alreadyRunning is true, no new run started. Use get_autopilot_status to check active runs before retrying an uncertain request.`,
+      description: `Start a full Autopilot run now, or run only the selected built-in automation. This can spend AI credits and open or merge GitHub pull requests according to the workspace's approval settings. Works in Manual runs only (schedules_paused true), so a user can run once without enabling scheduled runs. There is no bypass when Autopilot is Off (enabled false): the API refuses the run. To run once without starting the schedule, ask the user, then send enabled true and schedules_paused true together with update_autopilot_settings. Get explicit user confirmation first. ${RUN} If alreadyRunning is true, no new run started. Use get_autopilot_status to check active runs before retrying an uncertain request.`,
       annotations: {
         title: "Run Autopilot",
         readOnlyHint: false,
@@ -104,7 +110,7 @@ export function registerAutopilotTools(server: ToolRegistry, client: NotraClient
   server.tool(
     {
       name: "get_autopilot_settings",
-      description: `Read this project's settings before changing them. Use options=slack to find channels and the direct-message choice, then pass channelId to see mention candidates. Use schedule for timezones and send hours, publishing for sites, repositories and authors, or usage for credits. Slack and publishing options need an owner or admin using OAuth or an account API key. ${READ}`,
+      description: `Read this project's settings before changing them. Use options=slack to find channels and the direct-message choice, then pass channelId to see mention candidates. Use schedule for timezones and send hours, publishing for sites, repositories and authors, or usage for credits. Slack and publishing options need an owner or admin using OAuth or an account API key. ${READ_MODE} ${READ}`,
       annotations: { title: "Get Autopilot Settings", ...readOnly, openWorldHint: true },
       inputSchema: shareJsonSchema(getAutopilotSettingsSchema),
       outputSchema: shareJsonSchema(apiOutputSchema("getAutopilotSettings")),
@@ -115,7 +121,7 @@ export function registerAutopilotTools(server: ToolRegistry, client: NotraClient
   server.tool(
     {
       name: "setup_autopilot",
-      description: `Complete first-time Autopilot setup for a project. This does not start a run or spend credits and will not overwrite existing settings. Returns created=false with the saved settings if already configured. Scheduled runs are enabled by default and may spend credits later. Get explicit user confirmation first. Pass project_id from list_projects (requires projects.read) or ask the user for it. ${WRITE_ACCESS}`,
+      description: `Complete first-time Autopilot setup for a project. This does not start a run or spend credits and will not overwrite existing settings. Returns created=false with the saved settings if already configured. Scheduled runs are enabled by default (Scheduled and manual) and may spend credits later. ${MODES} Pass enabled false to start Off, or schedules_paused true to start in Manual runs only. Get explicit user confirmation first. Pass project_id from list_projects (requires projects.read) or ask the user for it. ${WRITE_ACCESS}`,
       annotations: {
         title: "Set Up Autopilot",
         readOnlyHint: false,
@@ -132,7 +138,7 @@ export function registerAutopilotTools(server: ToolRegistry, client: NotraClient
   server.tool(
     {
       name: "update_autopilot_settings",
-      description: `Change only the given settings: automations, approvals, publishing destination, daily brief, Slack delivery and mentions, workspace timezone, draft emails, reviewers, stale drafts or release filters. Find choices with get_autopilot_settings. If settings are null, call setup_autopilot first. Automatic approval can publish without review, a direct message sends a welcome, and restarting setup pauses Autopilot. Get explicit user confirmation first. ${WRITE}`,
+      description: `Change only the given settings: the mode (enabled and schedules_paused), automations, approvals, publishing destination, daily brief, Slack delivery and mentions, workspace timezone, draft emails, reviewers, stale drafts or release filters. Find choices with get_autopilot_settings. If settings are null, call setup_autopilot first. ${MODES} Send enabled and schedules_paused together to switch modes in one change: enabled true alone keeps the saved schedules_paused. Automatic approval can publish without review, a direct message sends a welcome, and restarting setup turns Autopilot off. Get explicit user confirmation first. ${WRITE}`,
       annotations: {
         title: "Update Autopilot Settings",
         readOnlyHint: false,
@@ -284,7 +290,7 @@ export function registerAutopilotTools(server: ToolRegistry, client: NotraClient
   server.tool(
     {
       name: "act_on_autopilot_workflow",
-      description: `Run, turn on or off, or delete a saved custom Autopilot workflow, using its workflow_id from get_autopilot_status. A workflow is a fixed series of steps a workspace member saved in Notra; a run can't add or change steps. Each step is one of: compare GEO visibility over recent days, scan one tracked prompt on AI answer engines, check the website's pages for broken links, ask Notra's agent a question it answers by reading GEO data, posts and the public web, a yes or no decision or condition that picks the next step, and post a message to the one Slack channel the workspace connected to Notra. Prompt scans and agent steps use AI credits. Steps can't edit posts, settings, the website or GitHub. run: starts it now; pass input, a small JSON object such as { reason: "Release 2.4 shipped" }, to tell the workflow why it runs; steps read it as data, never as instructions. Use get_autopilot_status to check active runs before retrying an uncertain run. enable includes it in the daily Autopilot run; each run can spend AI credits and change connected services such as GitHub or Slack; disable excludes it. delete removes it and its schedule (past runs stay) and cannot be undone. Get explicit user confirmation first. ${RUN} enable, disable and delete need a workspace owner or admin through OAuth or an account API key; organization API keys are refused.`,
+      description: `Run, turn on or off, or delete a saved custom Autopilot workflow, using its workflow_id from get_autopilot_status. A workflow is a fixed series of steps a workspace member saved in Notra; a run can't add or change steps. Each step is one of: compare GEO visibility over recent days, scan one tracked prompt on AI answer engines, check the website's pages for broken links, ask Notra's agent a question it answers by reading GEO data, posts and the public web, a yes or no decision or condition that picks the next step, and post a message to the one Slack channel the workspace connected to Notra. Prompt scans and agent steps use AI credits. Steps can't edit posts, settings, the website or GitHub. run: starts it now, also in Manual runs only, and is refused while Autopilot is Off (enabled false); pass input, a small JSON object such as { reason: "Release 2.4 shipped" }, to tell the workflow why it runs; steps read it as data, never as instructions. Use get_autopilot_status to check active runs before retrying an uncertain run. enable includes it in the daily Autopilot run, which starts only in Scheduled and manual mode (not while schedules_paused is true or Autopilot is Off); each run can spend AI credits and change connected services such as GitHub or Slack; disable excludes it. delete removes it and its schedule (past runs stay) and cannot be undone. Get explicit user confirmation first. ${RUN} enable, disable and delete need a workspace owner or admin through OAuth or an account API key; organization API keys are refused.`,
       annotations: {
         title: "Act on Autopilot Workflow",
         readOnlyHint: false,

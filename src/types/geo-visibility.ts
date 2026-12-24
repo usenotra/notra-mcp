@@ -184,6 +184,7 @@ export interface GeoPromptResultSummariesResponse {
 
 export interface GeoPromptResultDetailResponse {
   result: GeoVisibilityPromptResultsResponse["results"][number] & {
+    retrievedSources: Array<{ title: string; url: string; domain: string; owned: boolean }>;
     finishReason: string | null;
     promptTokens: number | null;
     outputTokens: number | null;

@@ -69,3 +69,6 @@ export const GEO_CITED_PLATFORMS = [
   "github",
   "medium",
 ] as const;
+
+/** Scored URLs per domain in list_cited_source_scores. urlCount says how many there are. */
+export const GEO_CITED_SOURCE_DEFAULT_URLS = 1;

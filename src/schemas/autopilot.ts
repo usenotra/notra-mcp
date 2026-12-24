@@ -117,7 +117,18 @@ const siteIdSchema = z.string().trim().min(1).max(64);
 
 export const updateAutopilotSettingsSchema = autopilotProjectSchema
   .extend({
-    enabled: z.boolean().optional().describe("false pauses Autopilot entirely, true turns it back on."),
+    enabled: z
+      .boolean()
+      .optional()
+      .describe(
+        "false turns Autopilot off: no runs at all, manual or scheduled, and runs in progress stop before their next paid step or write. true turns it back on and keeps the saved schedules_paused choice. To stop only scheduled runs and keep manual ones, leave enabled true and set schedules_paused true.",
+      ),
+    schedulesPaused: z
+      .boolean()
+      .optional()
+      .describe(
+        "true is Manual runs only: with enabled true, runs start only when asked (dashboard, API, agents, mentions) and the daily schedule starts nothing, including scheduled custom workflows and the daily brief. Runs already going keep going. false is Scheduled and manual. Send it with enabled in one call to switch modes at once.",
+      ),
     siteId: siteIdSchema
       .nullable()
       .optional()
@@ -140,7 +151,7 @@ export const updateAutopilotSettingsSchema = autopilotProjectSchema
       .literal(true)
       .optional()
       .describe(
-        "Only if canResetOnboarding: pause Autopilot and restart setup. Send alone with projectId after explicit confirmation.",
+        "Only if canResetOnboarding: turn Autopilot off and restart setup. Send alone with projectId after explicit confirmation.",
       ),
     dailyBrief: z
       .boolean()
@@ -252,13 +263,16 @@ export const updateAutopilotSettingsWithoutOutreachSchema = updateAutopilotSetti
 });
 
 export function setupAutopilotSchema(outreachEnabled: boolean) {
-  const { projectId, enabled, approvals } = updateAutopilotSettingsSchema.shape;
+  const { projectId, enabled, schedulesPaused, approvals } = updateAutopilotSettingsSchema.shape;
   return z.strictObject({
     projectId: projectId.unwrap().describe("Project to set up, from list_projects."),
     siteId: siteIdSchema
       .optional()
       .describe("A workspace Site with a repository and blog folder. It can be unpublished."),
-    enabled: enabled.describe("Defaults to true. Set false to start paused."),
+    enabled: enabled.describe("Defaults to true. Set false to start with Autopilot off."),
+    schedulesPaused: schedulesPaused.describe(
+      "Defaults to false (Scheduled and manual). Set true to start in Manual runs only, where nothing runs on the schedule.",
+    ),
     jobs: autopilotJobsSchema(outreachEnabled),
     approvals: approvals.describe("Approval modes for new settings. Omitted kinds default to ask."),
   });

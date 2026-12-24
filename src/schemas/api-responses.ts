@@ -1035,11 +1035,12 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
             type: "string",
             enum: ["scheduled", "needs_approval", "sending", "sent", "failed", "unconfirmed", "not_sent"],
             description:
-              "scheduled goes out at scheduledFor. needs_approval is a digest waiting for the send endpoint. unconfirmed means the provider never said whether it went out; Notra doesn't send it again. sent, failed, unconfirmed and not_sent are final.",
+              "scheduled goes out at scheduledFor. needs_approval is a digest waiting for the send endpoint, or, when reason is set, an email that waits for approval in the provider's own account and can't be sent or canceled here. unconfirmed means the provider never said whether it went out; Notra doesn't send it again. sent, failed, unconfirmed and not_sent are final.",
           },
           reason: {
             type: ["string", "null"],
-            description: "Why the email failed, wasn't sent or is unconfirmed. Null otherwise.",
+            description:
+              "Why the email failed, wasn't sent, is unconfirmed or waits for approval in the provider's account. Null otherwise.",
           },
           posts: {
             type: "array",
@@ -1480,6 +1481,10 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
             description: "The event trigger's ID, used as triggerId in /v1/event-triggers/{triggerId}.",
           },
           organizationId: { type: "string", description: "ID of the organization that owns the trigger." },
+          projectId: {
+            type: ["string", "null"],
+            description: "ID of the project this automation writes for, or null when it writes for every project.",
+          },
           name: {
             type: "string",
             description:
@@ -1549,7 +1554,7 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
                 type: "string",
                 minLength: 1,
                 description:
-                  "Brand identity ID to write in. Falls back to the organization's default brand identity when unset or not found.",
+                  "Brand identity ID to write in. Falls back to the project's brand identity when unset or not found, or to the organization's default one without a project.",
               },
               notify: {
                 type: "object",
@@ -1608,6 +1613,7 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
         required: [
           "id",
           "organizationId",
+          "projectId",
           "name",
           "sourceType",
           "sourceConfig",
@@ -2520,8 +2526,10 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
           title: { type: "string", description: "Post title." },
           slug: {
             type: ["string", "null"],
-            description: "URL slug. Only blog posts and changelogs have one; null when none is set.",
+            description:
+              "URL slug. Only blog posts and changelogs have one; null when none is set. Unique inside a project, and among the posts without one, so posts of two projects can share a slug.",
           },
+          projectId: { type: ["string", "null"], description: "Project the post belongs to, or null for none." },
           content: {
             type: "string",
             description:
@@ -2703,6 +2711,7 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
           "id",
           "title",
           "slug",
+          "projectId",
           "content",
           "htmlUrl",
           "markdown",
@@ -2913,6 +2922,11 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
         type: "object",
         properties: {
           id: { type: "string", description: "Use as projectId in the endpoints under /v1/projects/{projectId}." },
+          projectType: {
+            type: "string",
+            enum: ["business", "publication"],
+            description: "Tracked brands are editorial subjects for publications. New projects default to business.",
+          },
           name: { type: "string", description: "Project display name." },
           brandSettingsId: {
             type: "string",
@@ -2920,7 +2934,7 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
           },
           createdAt: { type: "string", description: "When the project was created, as an ISO 8601 timestamp." },
         },
-        required: ["id", "name", "brandSettingsId", "createdAt"],
+        required: ["id", "projectType", "name", "brandSettingsId", "createdAt"],
         description: "A GEO project tracking one brand identity.",
       },
       organization: {
@@ -2974,6 +2988,10 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
         properties: {
           id: { type: "string", description: "The schedule's ID, used as scheduleId in /v1/schedules/{scheduleId}." },
           organizationId: { type: "string", description: "ID of the organization that owns the schedule." },
+          projectId: {
+            type: ["string", "null"],
+            description: "ID of the project this automation writes for, or null when it writes for every project.",
+          },
           name: { type: "string", description: "Display name shown in the dashboard." },
           sourceType: { type: "string", enum: ["cron"], description: "Always cron for schedules." },
           sourceConfig: {
@@ -3078,7 +3096,8 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
               brandVoiceId: {
                 type: "string",
                 minLength: 1,
-                description: "Brand identity ID to write in. Defaults to the organization's default brand identity.",
+                description:
+                  "Brand identity ID to write in. Defaults to the project's brand identity, or the organization's default one without a project.",
               },
               instructions: {
                 type: "string",
@@ -3149,6 +3168,7 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
         required: [
           "id",
           "organizationId",
+          "projectId",
           "name",
           "sourceType",
           "sourceConfig",
@@ -4751,6 +4771,7 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
                     "links",
                     "landing",
                     "outreach",
+                    "directory",
                   ],
                 },
                 title: { type: "string" },
@@ -4810,6 +4831,7 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
               "links",
               "landing",
               "outreach",
+              "directory",
             ],
             description: "The automation that produced it",
           },
@@ -4934,6 +4956,14 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
                     type: "string",
                     description: "Where the file goes. Only a file name when Notra doesn't know the folder",
                   },
+                  instructions: {
+                    type: "string",
+                    description: "How to place the file so it fits the blog it goes into",
+                  },
+                  exampleUrl: {
+                    type: ["string", "null"],
+                    description: "A post that is live on the site, to find its file by",
+                  },
                   extension: { type: "string", enum: ["md", "mdx"] },
                   frontmatter: {
                     type: "string",
@@ -4946,6 +4976,8 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
                 required: [
                   "type",
                   "path",
+                  "instructions",
+                  "exampleUrl",
                   "extension",
                   "frontmatter",
                   "content",
@@ -5156,7 +5188,12 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
       settings: {
         type: ["object", "null"],
         properties: {
-          enabled: { type: "boolean" },
+          enabled: { type: "boolean", description: "false: Autopilot is off, nothing runs" },
+          schedulesPaused: {
+            type: "boolean",
+            default: false,
+            description: "true with enabled: the daily schedule is paused and starts nothing",
+          },
           dailyBrief: { type: "boolean" },
           briefHour: { type: "integer" },
           timezone: { type: "string" },
@@ -5176,6 +5213,12 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
               posts: { type: "string", enum: ["ask", "auto"], description: "New posts" },
               updates: { type: "string", enum: ["ask", "auto"], description: "Updates to existing pages" },
               fixes: { type: "string", enum: ["ask", "auto"], description: "Technical fixes" },
+              directory: {
+                type: "string",
+                enum: ["ask", "auto"],
+                description:
+                  "Directory prices: auto unless someone picked ask in the dashboard. Only for projects with a directory",
+              },
             },
             required: ["posts", "updates", "fixes"],
           },
@@ -5330,7 +5373,12 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
       settings: {
         type: ["object", "null"],
         properties: {
-          enabled: { type: "boolean" },
+          enabled: { type: "boolean", description: "false: Autopilot is off, nothing runs" },
+          schedulesPaused: {
+            type: "boolean",
+            default: false,
+            description: "true with enabled: the daily schedule is paused and starts nothing",
+          },
           dailyBrief: { type: "boolean" },
           briefHour: { type: "integer" },
           timezone: { type: "string" },
@@ -5350,6 +5398,12 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
               posts: { type: "string", enum: ["ask", "auto"], description: "New posts" },
               updates: { type: "string", enum: ["ask", "auto"], description: "Updates to existing pages" },
               fixes: { type: "string", enum: ["ask", "auto"], description: "Technical fixes" },
+              directory: {
+                type: "string",
+                enum: ["ask", "auto"],
+                description:
+                  "Directory prices: auto unless someone picked ask in the dashboard. Only for projects with a directory",
+              },
             },
             required: ["posts", "updates", "fixes"],
           },
@@ -5865,6 +5919,10 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
             description: "The event trigger's ID, used as triggerId in /v1/event-triggers/{triggerId}.",
           },
           organizationId: { type: "string", description: "ID of the organization that owns the trigger." },
+          projectId: {
+            type: ["string", "null"],
+            description: "ID of the project this automation writes for, or null when it writes for every project.",
+          },
           name: {
             type: "string",
             description:
@@ -5934,7 +5992,7 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
                 type: "string",
                 minLength: 1,
                 description:
-                  "Brand identity ID to write in. Falls back to the organization's default brand identity when unset or not found.",
+                  "Brand identity ID to write in. Falls back to the project's brand identity when unset or not found, or to the organization's default one without a project.",
               },
               notify: {
                 type: "object",
@@ -5993,6 +6051,7 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
         required: [
           "id",
           "organizationId",
+          "projectId",
           "name",
           "sourceType",
           "sourceConfig",
@@ -7046,7 +7105,7 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
                   type: "string",
                   enum: ["ok", "not_enough_data"],
                   description:
-                    "`not_enough_data` when the targeted prompt had fewer than `impactMinAnswers` answers on either side, or the other prompts had none; then only the answer counts are set.",
+                    "`not_enough_data` when the targeted prompt had fewer than `impactMinAnswers` answers on either side, or no other prompt ran on both sides; then only the answer counts are set.",
                 },
                 windowDays: { type: "integer", description: "Days compared on each side of the publish time." },
                 answersBefore: { type: "integer", description: "Answers to the targeted prompt before publishing." },
@@ -7062,16 +7121,18 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
                 },
                 otherBefore: {
                   type: ["number", "null"],
-                  description: "Visibility rate of every other prompt before publishing, from 0 to 1.",
+                  description:
+                    "Visibility rate of the other prompts before publishing, from 0 to 1. Counts only prompts that ran on the same engine and language on both sides.",
                 },
                 otherAfter: {
                   type: ["number", "null"],
-                  description: "Visibility rate of every other prompt after publishing, from 0 to 1.",
+                  description:
+                    "Visibility rate of the other prompts after publishing, from 0 to 1. Counts only prompts that ran on the same engine and language on both sides.",
                 },
                 liftPts: {
                   type: ["number", "null"],
                   description:
-                    "Change on the targeted prompt minus the change on all other prompts, in percentage points. Positive means the targeted prompt rose more than the rest.",
+                    "Change on the targeted prompt minus the change on the other prompts that ran on both sides, in percentage points. Positive means the targeted prompt rose more than the rest.",
                 },
               },
               required: [
@@ -7804,6 +7865,22 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
             errors: { type: "integer", description: "Requests whose status was tool_error or rpc_error." },
             users: { type: "integer", description: "Distinct end-user IDs that called the tool." },
             avgResponseBytes: { type: "integer", description: "Average response size in bytes." },
+            p50ResponseBytes: {
+              type: ["integer", "null"],
+              description: "Median response size in bytes. Null when no size was recorded.",
+            },
+            p95ResponseBytes: {
+              type: ["integer", "null"],
+              description: "95th percentile response size in bytes. Null when no size was recorded.",
+            },
+            maxResponseBytes: {
+              type: ["integer", "null"],
+              description: "Largest response in bytes. Null when no size was recorded.",
+            },
+            totalResponseBytes: {
+              type: ["integer", "null"],
+              description: "Bytes of every response with a recorded size, added up. Null when no size was recorded.",
+            },
             p50Ms: { type: "integer", description: "Median call duration in milliseconds." },
             p95Ms: { type: "integer", description: "95th percentile call duration in milliseconds." },
             uiResource: {
@@ -7818,12 +7895,52 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
             "errors",
             "users",
             "avgResponseBytes",
+            "p50ResponseBytes",
+            "p95ResponseBytes",
+            "maxResponseBytes",
+            "totalResponseBytes",
             "p50Ms",
             "p95Ms",
             "uiResource",
           ],
         },
-        description: "Up to 50 tools, most called first.",
+        description: "Up to 500 tools, most called first.",
+      },
+      methods: {
+        type: "array",
+        items: {
+          type: "object",
+          properties: {
+            method: { type: "string", description: "JSON-RPC method, such as tools/list or initialize." },
+            requests: { type: "integer", description: "Requests of this method." },
+            p50ResponseBytes: {
+              type: ["integer", "null"],
+              description: "Median response size in bytes. Null when no size was recorded.",
+            },
+            p95ResponseBytes: {
+              type: ["integer", "null"],
+              description: "95th percentile response size in bytes. Null when no size was recorded.",
+            },
+            maxResponseBytes: {
+              type: ["integer", "null"],
+              description: "Largest response in bytes. Null when no size was recorded.",
+            },
+            totalResponseBytes: {
+              type: ["integer", "null"],
+              description: "Bytes of every response with a recorded size, added up. Null when no size was recorded.",
+            },
+          },
+          required: [
+            "method",
+            "requests",
+            "p50ResponseBytes",
+            "p95ResponseBytes",
+            "maxResponseBytes",
+            "totalResponseBytes",
+          ],
+        },
+        description:
+          "Requests and response sizes per method your server answered, most requested first. Empty when they could not be read.",
       },
       clients: {
         type: "array",
@@ -8012,6 +8129,7 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
       "totals",
       "daily",
       "tools",
+      "methods",
       "clients",
       "errorRequests",
       "models",
@@ -12156,7 +12274,8 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
           },
           required: ["day", "engine", "checks", "mentions", "citations", "visibility", "recommended"],
         },
-        description: "One point per day and engine that had checks, oldest first. Days without checks are omitted.",
+        description:
+          "One point per day and engine that had checks, oldest first. Days without checks are omitted. Each day covers the prompts that ran that day, so adding, pausing or moving prompts changes the rates between days.",
       },
       organization: {
         type: "object",
@@ -12857,7 +12976,7 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
       autopilotDrafts: {
         type: "boolean",
         description:
-          "Email every workspace member Autopilot's morning brief when drafts or to-dos are waiting, and the draft emails Autopilot settings ask for. When the brief goes to Slack it is not emailed. On when the workspace never saved its notification settings.",
+          "Email every workspace member Autopilot's daily brief when drafts or to-dos are waiting, and the draft emails Autopilot settings ask for. When the brief goes to Slack it is not emailed. The dashboard shows this switch under Autopilot, Settings, Daily brief. On when the workspace never saved its notification settings.",
       },
       autopilotUsage: {
         type: "boolean",
@@ -13094,8 +13213,10 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
           title: { type: "string", description: "Post title." },
           slug: {
             type: ["string", "null"],
-            description: "URL slug. Only blog posts and changelogs have one; null when none is set.",
+            description:
+              "URL slug. Only blog posts and changelogs have one; null when none is set. Unique inside a project, and among the posts without one, so posts of two projects can share a slug.",
           },
+          projectId: { type: ["string", "null"], description: "Project the post belongs to, or null for none." },
           content: {
             type: "string",
             description:
@@ -13277,6 +13398,7 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
           "id",
           "title",
           "slug",
+          "projectId",
           "content",
           "htmlUrl",
           "markdown",
@@ -13709,6 +13831,7 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
                               enum: ["notra"],
                               description: "Marks the post as published in Notra.",
                             },
+                            siteId: { type: "string", description: "Managed Notra Site the post publishes to." },
                           },
                           required: ["destination"],
                         },
@@ -13752,7 +13875,7 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
                         },
                       ],
                       description:
-                        "Settings for the destination, which are the GitHub integration and merge choice or the social account, and none for notra.",
+                        "Settings for the destination: the GitHub integration and merge choice, the social account, or the optional siteId of a managed blog scheduled in the Notra editor.",
                     },
                     status: {
                       type: "string",
@@ -13884,6 +14007,11 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
         type: "object",
         properties: {
           id: { type: "string", description: "Use as projectId in the endpoints under /v1/projects/{projectId}." },
+          projectType: {
+            type: "string",
+            enum: ["business", "publication"],
+            description: "Tracked brands are editorial subjects for publications. New projects default to business.",
+          },
           name: { type: "string", description: "Project display name." },
           brandSettingsId: {
             type: "string",
@@ -13891,7 +14019,7 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
           },
           createdAt: { type: "string", description: "When the project was created, as an ISO 8601 timestamp." },
         },
-        required: ["id", "name", "brandSettingsId", "createdAt"],
+        required: ["id", "projectType", "name", "brandSettingsId", "createdAt"],
         description: "A GEO project tracking one brand identity.",
       },
       organization: {
@@ -14461,7 +14589,7 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
           subscriberCount: {
             type: ["integer", "null"],
             description:
-              "Confirmed subscribers, read from the provider. Null for Resend, which has no count, and when the provider didn't answer.",
+              "Confirmed subscribers without the ones who unsubscribed, read from the provider. Null for Resend, which has no count, and when the provider didn't answer or has too many unsubscribes to count.",
           },
           dashboardUrl: {
             type: "string",
@@ -14539,11 +14667,12 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
             type: "string",
             enum: ["scheduled", "needs_approval", "sending", "sent", "failed", "unconfirmed", "not_sent"],
             description:
-              "scheduled goes out at scheduledFor. needs_approval is a digest waiting for the send endpoint. unconfirmed means the provider never said whether it went out; Notra doesn't send it again. sent, failed, unconfirmed and not_sent are final.",
+              "scheduled goes out at scheduledFor. needs_approval is a digest waiting for the send endpoint, or, when reason is set, an email that waits for approval in the provider's own account and can't be sent or canceled here. unconfirmed means the provider never said whether it went out; Notra doesn't send it again. sent, failed, unconfirmed and not_sent are final.",
           },
           reason: {
             type: ["string", "null"],
-            description: "Why the email failed, wasn't sent or is unconfirmed. Null otherwise.",
+            description:
+              "Why the email failed, wasn't sent, is unconfirmed or waits for approval in the provider's account. Null otherwise.",
           },
           posts: {
             type: "array",
@@ -16299,6 +16428,7 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
                 "links",
                 "landing",
                 "outreach",
+                "directory",
               ],
             },
             title: { type: "string" },
@@ -16395,6 +16525,7 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
                 "links",
                 "landing",
                 "outreach",
+                "directory",
               ],
               description: "The automation that produced it",
             },
@@ -17407,6 +17538,10 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
               description: "The event trigger's ID, used as triggerId in /v1/event-triggers/{triggerId}.",
             },
             organizationId: { type: "string", description: "ID of the organization that owns the trigger." },
+            projectId: {
+              type: ["string", "null"],
+              description: "ID of the project this automation writes for, or null when it writes for every project.",
+            },
             name: {
               type: "string",
               description:
@@ -17476,7 +17611,7 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
                   type: "string",
                   minLength: 1,
                   description:
-                    "Brand identity ID to write in. Falls back to the organization's default brand identity when unset or not found.",
+                    "Brand identity ID to write in. Falls back to the project's brand identity when unset or not found, or to the organization's default one without a project.",
                 },
                 notify: {
                   type: "object",
@@ -17535,6 +17670,7 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
           required: [
             "id",
             "organizationId",
+            "projectId",
             "name",
             "sourceType",
             "sourceConfig",
@@ -18617,6 +18753,11 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
   listGeoContentGaps: {
     type: "object",
     properties: {
+      projectType: {
+        type: "string",
+        enum: ["business", "publication"],
+        description: "Present for editorial coverage gaps.",
+      },
       promptGaps: {
         type: "array",
         items: {
@@ -18647,6 +18788,12 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
               items: { type: "string" },
               description:
                 "Tracked competitors named in answers that left out the brand, or whose website an engine searched directly for them.",
+            },
+            subjects: {
+              type: "array",
+              items: { type: "string" },
+              description:
+                "For publications, tracked subjects named in these answers, with aliases grouped under their canonical name. Their presence does not increase the opportunity score.",
             },
             discoveredCompetitors: {
               type: "array",
@@ -18745,7 +18892,7 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
                   type: "string",
                   enum: ["create", "update", "merge", "ignore"],
                   description:
-                    "What to do with this query cluster: create a new page, update the page Google already ranks or the strongest existing page, merge overlapping pages, or ignore thin demand.",
+                    "What to do with this query cluster: create a new page, update the page Google already ranks or the page or draft that covers it, or ignore thin demand. merge only appears in snapshots built before pages were matched one to one.",
                 },
                 reason: { type: "string", description: "Plain-language explanation of the recommended action." },
                 targets: {
@@ -18770,7 +18917,12 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
                       title: { type: "string", description: "Title of the page or post." },
                       score: {
                         type: "number",
-                        description: "How much of the gap's terms this page already covers, from 0 to 1.",
+                        description: "How well this page matches the gap, from 0 to 1. From 0.5 on it covers the gap.",
+                      },
+                      draft: {
+                        type: "boolean",
+                        description:
+                          "True for a Notra post that is not live yet: finish that draft instead of writing a second post.",
                       },
                       googlePosition: {
                         type: "number",
@@ -18918,7 +19070,7 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
                   type: "string",
                   enum: ["create", "update", "merge", "ignore"],
                   description:
-                    "What to do with this query cluster: create a new page, update the page Google already ranks or the strongest existing page, merge overlapping pages, or ignore thin demand.",
+                    "What to do with this query cluster: create a new page, update the page Google already ranks or the page or draft that covers it, or ignore thin demand. merge only appears in snapshots built before pages were matched one to one.",
                 },
                 reason: { type: "string", description: "Plain-language explanation of the recommended action." },
                 targets: {
@@ -18943,7 +19095,12 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
                       title: { type: "string", description: "Title of the page or post." },
                       score: {
                         type: "number",
-                        description: "How much of the gap's terms this page already covers, from 0 to 1.",
+                        description: "How well this page matches the gap, from 0 to 1. From 0.5 on it covers the gap.",
+                      },
+                      draft: {
+                        type: "boolean",
+                        description:
+                          "True for a Notra post that is not live yet: finish that draft instead of writing a second post.",
                       },
                       googlePosition: {
                         type: "number",
@@ -19009,6 +19166,12 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
               type: "array",
               items: { type: "string" },
               description: "Tracked competitors named in the answers that missed the brand.",
+            },
+            subjects: {
+              type: "array",
+              items: { type: "string" },
+              description:
+                "For publications, tracked subjects named in these answers, with aliases grouped under their canonical name. Their presence does not increase the opportunity score.",
             },
             discoveredCompetitors: {
               type: "array",
@@ -22590,7 +22753,7 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
               type: "string",
               enum: ["all", "restricted"],
               description:
-                "all sees every project. restricted is a client who only sees the projects in projectGrants.",
+                "all sees every project. restricted is a client or a member limited to certain projects, who only sees the projects in projectGrants.",
             },
             projectGrants: {
               type: "array",
@@ -22931,8 +23094,10 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
             title: { type: "string", description: "Post title." },
             slug: {
               type: ["string", "null"],
-              description: "URL slug. Only blog posts and changelogs have one; null when none is set.",
+              description:
+                "URL slug. Only blog posts and changelogs have one; null when none is set. Unique inside a project, and among the posts without one, so posts of two projects can share a slug.",
             },
+            projectId: { type: ["string", "null"], description: "Project the post belongs to, or null for none." },
             content: {
               type: "string",
               description:
@@ -23123,6 +23288,7 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
             "id",
             "title",
             "slug",
+            "projectId",
             "content",
             "htmlUrl",
             "markdown",
@@ -23166,6 +23332,11 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
           type: "object",
           properties: {
             id: { type: "string", description: "Use as projectId in the endpoints under /v1/projects/{projectId}." },
+            projectType: {
+              type: "string",
+              enum: ["business", "publication"],
+              description: "Tracked brands are editorial subjects for publications. New projects default to business.",
+            },
             name: { type: "string", description: "Project display name." },
             brandSettingsId: {
               type: "string",
@@ -23173,7 +23344,7 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
             },
             createdAt: { type: "string", description: "When the project was created, as an ISO 8601 timestamp." },
           },
-          required: ["id", "name", "brandSettingsId", "createdAt"],
+          required: ["id", "projectType", "name", "brandSettingsId", "createdAt"],
           description: "A GEO project tracking one brand identity.",
         },
         description: "Projects, oldest first.",
@@ -23311,6 +23482,10 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
           properties: {
             id: { type: "string", description: "The schedule's ID, used as scheduleId in /v1/schedules/{scheduleId}." },
             organizationId: { type: "string", description: "ID of the organization that owns the schedule." },
+            projectId: {
+              type: ["string", "null"],
+              description: "ID of the project this automation writes for, or null when it writes for every project.",
+            },
             name: { type: "string", description: "Display name shown in the dashboard." },
             sourceType: { type: "string", enum: ["cron"], description: "Always cron for schedules." },
             sourceConfig: {
@@ -23415,7 +23590,8 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
                 brandVoiceId: {
                   type: "string",
                   minLength: 1,
-                  description: "Brand identity ID to write in. Defaults to the organization's default brand identity.",
+                  description:
+                    "Brand identity ID to write in. Defaults to the project's brand identity, or the organization's default one without a project.",
                 },
                 instructions: {
                   type: "string",
@@ -23486,6 +23662,7 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
           required: [
             "id",
             "organizationId",
+            "projectId",
             "name",
             "sourceType",
             "sourceConfig",
@@ -23875,11 +24052,12 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
               type: "string",
               enum: ["scheduled", "needs_approval", "sending", "sent", "failed", "unconfirmed", "not_sent"],
               description:
-                "scheduled goes out at scheduledFor. needs_approval is a digest waiting for the send endpoint. unconfirmed means the provider never said whether it went out; Notra doesn't send it again. sent, failed, unconfirmed and not_sent are final.",
+                "scheduled goes out at scheduledFor. needs_approval is a digest waiting for the send endpoint, or, when reason is set, an email that waits for approval in the provider's own account and can't be sent or canceled here. unconfirmed means the provider never said whether it went out; Notra doesn't send it again. sent, failed, unconfirmed and not_sent are final.",
             },
             reason: {
               type: ["string", "null"],
-              description: "Why the email failed, wasn't sent or is unconfirmed. Null otherwise.",
+              description:
+                "Why the email failed, wasn't sent, is unconfirmed or waits for approval in the provider's account. Null otherwise.",
             },
             posts: {
               type: "array",
@@ -26587,6 +26765,7 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
                               enum: ["notra"],
                               description: "Marks the post as published in Notra.",
                             },
+                            siteId: { type: "string", description: "Managed Notra Site the post publishes to." },
                           },
                           required: ["destination"],
                         },
@@ -26630,7 +26809,7 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
                         },
                       ],
                       description:
-                        "Settings for the destination, which are the GitHub integration and merge choice or the social account, and none for notra.",
+                        "Settings for the destination: the GitHub integration and merge choice, the social account, or the optional siteId of a managed blog scheduled in the Notra editor.",
                     },
                     status: {
                       type: "string",
@@ -27061,11 +27240,12 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
             type: "string",
             enum: ["scheduled", "needs_approval", "sending", "sent", "failed", "unconfirmed", "not_sent"],
             description:
-              "scheduled goes out at scheduledFor. needs_approval is a digest waiting for the send endpoint. unconfirmed means the provider never said whether it went out; Notra doesn't send it again. sent, failed, unconfirmed and not_sent are final.",
+              "scheduled goes out at scheduledFor. needs_approval is a digest waiting for the send endpoint, or, when reason is set, an email that waits for approval in the provider's own account and can't be sent or canceled here. unconfirmed means the provider never said whether it went out; Notra doesn't send it again. sent, failed, unconfirmed and not_sent are final.",
           },
           reason: {
             type: ["string", "null"],
-            description: "Why the email failed, wasn't sent or is unconfirmed. Null otherwise.",
+            description:
+              "Why the email failed, wasn't sent, is unconfirmed or waits for approval in the provider's account. Null otherwise.",
           },
           posts: {
             type: "array",
@@ -27268,7 +27448,12 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
       settings: {
         type: "object",
         properties: {
-          enabled: { type: "boolean" },
+          enabled: { type: "boolean", description: "false: Autopilot is off, nothing runs" },
+          schedulesPaused: {
+            type: "boolean",
+            default: false,
+            description: "true with enabled: the daily schedule is paused and starts nothing",
+          },
           dailyBrief: { type: "boolean" },
           briefHour: { type: "integer" },
           timezone: { type: "string" },
@@ -27288,6 +27473,12 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
               posts: { type: "string", enum: ["ask", "auto"], description: "New posts" },
               updates: { type: "string", enum: ["ask", "auto"], description: "Updates to existing pages" },
               fixes: { type: "string", enum: ["ask", "auto"], description: "Technical fixes" },
+              directory: {
+                type: "string",
+                enum: ["ask", "auto"],
+                description:
+                  "Directory prices: auto unless someone picked ask in the dashboard. Only for projects with a directory",
+              },
             },
             required: ["posts", "updates", "fixes"],
           },
@@ -28584,6 +28775,10 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
             description: "The event trigger's ID, used as triggerId in /v1/event-triggers/{triggerId}.",
           },
           organizationId: { type: "string", description: "ID of the organization that owns the trigger." },
+          projectId: {
+            type: ["string", "null"],
+            description: "ID of the project this automation writes for, or null when it writes for every project.",
+          },
           name: {
             type: "string",
             description:
@@ -28653,7 +28848,7 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
                 type: "string",
                 minLength: 1,
                 description:
-                  "Brand identity ID to write in. Falls back to the organization's default brand identity when unset or not found.",
+                  "Brand identity ID to write in. Falls back to the project's brand identity when unset or not found, or to the organization's default one without a project.",
               },
               notify: {
                 type: "object",
@@ -28712,6 +28907,7 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
         required: [
           "id",
           "organizationId",
+          "projectId",
           "name",
           "sourceType",
           "sourceConfig",
@@ -30217,7 +30413,7 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
       autopilotDrafts: {
         type: "boolean",
         description:
-          "Email every workspace member Autopilot's morning brief when drafts or to-dos are waiting, and the draft emails Autopilot settings ask for. When the brief goes to Slack it is not emailed. On when the workspace never saved its notification settings.",
+          "Email every workspace member Autopilot's daily brief when drafts or to-dos are waiting, and the draft emails Autopilot settings ask for. When the brief goes to Slack it is not emailed. The dashboard shows this switch under Autopilot, Settings, Daily brief. On when the workspace never saved its notification settings.",
       },
       autopilotUsage: {
         type: "boolean",
@@ -30429,8 +30625,10 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
           title: { type: "string", description: "Post title." },
           slug: {
             type: ["string", "null"],
-            description: "URL slug. Only blog posts and changelogs have one; null when none is set.",
+            description:
+              "URL slug. Only blog posts and changelogs have one; null when none is set. Unique inside a project, and among the posts without one, so posts of two projects can share a slug.",
           },
+          projectId: { type: ["string", "null"], description: "Project the post belongs to, or null for none." },
           content: {
             type: "string",
             description:
@@ -30612,6 +30810,7 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
           "id",
           "title",
           "slug",
+          "projectId",
           "content",
           "htmlUrl",
           "markdown",
@@ -30707,6 +30906,11 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
         type: "object",
         properties: {
           id: { type: "string", description: "Use as projectId in the endpoints under /v1/projects/{projectId}." },
+          projectType: {
+            type: "string",
+            enum: ["business", "publication"],
+            description: "Tracked brands are editorial subjects for publications. New projects default to business.",
+          },
           name: { type: "string", description: "Project display name." },
           brandSettingsId: {
             type: "string",
@@ -30714,7 +30918,7 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
           },
           createdAt: { type: "string", description: "When the project was created, as an ISO 8601 timestamp." },
         },
-        required: ["id", "name", "brandSettingsId", "createdAt"],
+        required: ["id", "projectType", "name", "brandSettingsId", "createdAt"],
         description: "A GEO project tracking one brand identity.",
       },
       organization: {
@@ -30768,6 +30972,10 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
         properties: {
           id: { type: "string", description: "The schedule's ID, used as scheduleId in /v1/schedules/{scheduleId}." },
           organizationId: { type: "string", description: "ID of the organization that owns the schedule." },
+          projectId: {
+            type: ["string", "null"],
+            description: "ID of the project this automation writes for, or null when it writes for every project.",
+          },
           name: { type: "string", description: "Display name shown in the dashboard." },
           sourceType: { type: "string", enum: ["cron"], description: "Always cron for schedules." },
           sourceConfig: {
@@ -30872,7 +31080,8 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
               brandVoiceId: {
                 type: "string",
                 minLength: 1,
-                description: "Brand identity ID to write in. Defaults to the organization's default brand identity.",
+                description:
+                  "Brand identity ID to write in. Defaults to the project's brand identity, or the organization's default one without a project.",
               },
               instructions: {
                 type: "string",
@@ -30943,6 +31152,7 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
         required: [
           "id",
           "organizationId",
+          "projectId",
           "name",
           "sourceType",
           "sourceConfig",
@@ -31145,7 +31355,7 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
           subscriberCount: {
             type: ["integer", "null"],
             description:
-              "Confirmed subscribers, read from the provider. Null for Resend, which has no count, and when the provider didn't answer.",
+              "Confirmed subscribers without the ones who unsubscribed, read from the provider. Null for Resend, which has no count, and when the provider didn't answer or has too many unsubscribes to count.",
           },
           dashboardUrl: {
             type: "string",
