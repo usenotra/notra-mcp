@@ -7105,7 +7105,7 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
                   type: "string",
                   enum: ["ok", "not_enough_data"],
                   description:
-                    "`not_enough_data` when the targeted prompt had fewer than `impactMinAnswers` answers on either side, or the other prompts had none; then only the answer counts are set.",
+                    "`not_enough_data` when the targeted prompt had fewer than `impactMinAnswers` answers on either side, or no other prompt ran on both sides; then only the answer counts are set.",
                 },
                 windowDays: { type: "integer", description: "Days compared on each side of the publish time." },
                 answersBefore: { type: "integer", description: "Answers to the targeted prompt before publishing." },
@@ -7121,16 +7121,18 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
                 },
                 otherBefore: {
                   type: ["number", "null"],
-                  description: "Visibility rate of every other prompt before publishing, from 0 to 1.",
+                  description:
+                    "Visibility rate of the other prompts before publishing, from 0 to 1. Counts only prompts that ran on the same engine and language on both sides.",
                 },
                 otherAfter: {
                   type: ["number", "null"],
-                  description: "Visibility rate of every other prompt after publishing, from 0 to 1.",
+                  description:
+                    "Visibility rate of the other prompts after publishing, from 0 to 1. Counts only prompts that ran on the same engine and language on both sides.",
                 },
                 liftPts: {
                   type: ["number", "null"],
                   description:
-                    "Change on the targeted prompt minus the change on all other prompts, in percentage points. Positive means the targeted prompt rose more than the rest.",
+                    "Change on the targeted prompt minus the change on the other prompts that ran on both sides, in percentage points. Positive means the targeted prompt rose more than the rest.",
                 },
               },
               required: [
@@ -7863,6 +7865,22 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
             errors: { type: "integer", description: "Requests whose status was tool_error or rpc_error." },
             users: { type: "integer", description: "Distinct end-user IDs that called the tool." },
             avgResponseBytes: { type: "integer", description: "Average response size in bytes." },
+            p50ResponseBytes: {
+              type: ["integer", "null"],
+              description: "Median response size in bytes. Null when no size was recorded.",
+            },
+            p95ResponseBytes: {
+              type: ["integer", "null"],
+              description: "95th percentile response size in bytes. Null when no size was recorded.",
+            },
+            maxResponseBytes: {
+              type: ["integer", "null"],
+              description: "Largest response in bytes. Null when no size was recorded.",
+            },
+            totalResponseBytes: {
+              type: ["integer", "null"],
+              description: "Bytes of every response with a recorded size, added up. Null when no size was recorded.",
+            },
             p50Ms: { type: "integer", description: "Median call duration in milliseconds." },
             p95Ms: { type: "integer", description: "95th percentile call duration in milliseconds." },
             uiResource: {
@@ -7877,12 +7895,52 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
             "errors",
             "users",
             "avgResponseBytes",
+            "p50ResponseBytes",
+            "p95ResponseBytes",
+            "maxResponseBytes",
+            "totalResponseBytes",
             "p50Ms",
             "p95Ms",
             "uiResource",
           ],
         },
-        description: "Up to 50 tools, most called first.",
+        description: "Up to 500 tools, most called first.",
+      },
+      methods: {
+        type: "array",
+        items: {
+          type: "object",
+          properties: {
+            method: { type: "string", description: "JSON-RPC method, such as tools/list or initialize." },
+            requests: { type: "integer", description: "Requests of this method." },
+            p50ResponseBytes: {
+              type: ["integer", "null"],
+              description: "Median response size in bytes. Null when no size was recorded.",
+            },
+            p95ResponseBytes: {
+              type: ["integer", "null"],
+              description: "95th percentile response size in bytes. Null when no size was recorded.",
+            },
+            maxResponseBytes: {
+              type: ["integer", "null"],
+              description: "Largest response in bytes. Null when no size was recorded.",
+            },
+            totalResponseBytes: {
+              type: ["integer", "null"],
+              description: "Bytes of every response with a recorded size, added up. Null when no size was recorded.",
+            },
+          },
+          required: [
+            "method",
+            "requests",
+            "p50ResponseBytes",
+            "p95ResponseBytes",
+            "maxResponseBytes",
+            "totalResponseBytes",
+          ],
+        },
+        description:
+          "Requests and response sizes per method your server answered, most requested first. Empty when they could not be read.",
       },
       clients: {
         type: "array",
@@ -8071,6 +8129,7 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
       "totals",
       "daily",
       "tools",
+      "methods",
       "clients",
       "errorRequests",
       "models",
@@ -12215,7 +12274,8 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
           },
           required: ["day", "engine", "checks", "mentions", "citations", "visibility", "recommended"],
         },
-        description: "One point per day and engine that had checks, oldest first. Days without checks are omitted.",
+        description:
+          "One point per day and engine that had checks, oldest first. Days without checks are omitted. Each day covers the prompts that ran that day, so adding, pausing or moving prompts changes the rates between days.",
       },
       organization: {
         type: "object",
