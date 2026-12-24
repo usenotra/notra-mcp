@@ -134,14 +134,6 @@ async function main() {
     }
     schemas.set(operationId, schema);
   }
-  // Pending field on existing operations. Remove when the API spec includes projectType.
-  for (const id of ["createProject", "getProject", "updateProject", "listProjects"]) {
-    const fields = schemas.get(id)?.properties;
-    const project = fields?.project ?? fields?.projects?.items;
-    if (project && !project.properties.projectType) {
-      project.properties.projectType = { type: "string", enum: ["business", "publication"] };
-    }
-  }
   schemas = new Map([...schemas].sort(([left], [right]) => left.localeCompare(right)));
   const rendered = await formatWithPrettier(render(schemas));
 
