@@ -159,14 +159,13 @@ export async function loadGeoSnapshot(
       usesCredits: true,
       ...pointer("No answer-engine checks exist in the selected window.", "create_geo_scan"),
     });
-  } else {
-    recommendedNextActions.push({
-      priority: "medium",
-      action: "review_ranked_tasks",
-      usesCredits: false,
-      ...pointer("Check the project's current priorities before choosing a fix.", "list_geo_whats_next"),
-    });
   }
+  recommendedNextActions.push({
+    priority: "medium",
+    action: "review_ranked_tasks",
+    usesCredits: false,
+    ...pointer("Check the project's current priorities before choosing a fix.", "list_geo_whats_next"),
+  });
 
   const diagnosticHints = [];
   if (changes && (changes.lost > 0 || changes.citationsRemoved > 0)) {
@@ -176,6 +175,13 @@ export async function loadGeoSnapshot(
         "get_geo_changes",
       ),
     );
+  }
+  if (sentiment && sentiment.negativeShare !== null && sentiment.negativeShare >= 0.25) {
+    const hint = pointer(
+      `${Math.round(sentiment.negativeShare * 100)}% of classified mentions are negative.`,
+      "list_geo_sentiment_evidence",
+    );
+    diagnosticHints.push({ ...hint, arguments: hint.arguments && { ...hint.arguments, ...window } });
   }
   if (traffic?.configured === false) {
     diagnosticHints.push(

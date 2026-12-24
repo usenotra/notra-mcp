@@ -493,6 +493,48 @@ test("snapshot keeps scan losses and traffic setup separate from the ranked queu
   assert.deepEqual((await snapshot()).diagnosticHints, []);
 });
 
+test("snapshot keeps negative sentiment and the ranked queue when there are no scans yet", async (t) => {
+  t.mock.method(globalThis, "fetch", async (url) => {
+    const { pathname } = new URL(url);
+    if (pathname.endsWith("/visibility/overview")) {
+      return Response.json({ organization, configured: true, engines: [] });
+    }
+    if (pathname.endsWith("/sentiment")) {
+      const summary = {
+        totalChecks: 10,
+        mentions: 10,
+        positive: 6,
+        neutral: 0,
+        negative: 4,
+        lastCheckedAt: null,
+        score: null,
+        classifiedMentions: 10,
+        unknownMentions: 0,
+        notMentioned: 0,
+        positiveShare: 0.6,
+        neutralShare: 0,
+        classificationCoverage: 1,
+        negativeShare: 0.4,
+      };
+      return Response.json({ organization, summary });
+    }
+    return Response.json({ error: "Unavailable" }, { status: 503 });
+  });
+  const result = await call("get_geo_snapshot", { project_id: "p", days: 7 });
+  const { recommendedNextActions, diagnosticHints } = result.structuredContent;
+  assert.deepEqual(
+    recommendedNextActions.map(({ tool }) => tool),
+    ["create_geo_scan", "list_geo_whats_next"],
+  );
+  assert.deepEqual(diagnosticHints, [
+    {
+      reason: "40% of classified mentions are negative.",
+      tool: "list_geo_sentiment_evidence",
+      arguments: { project_id: "p", days: 7 },
+    },
+  ]);
+});
+
 test("core snapshots hand off unavailable next actions without suggesting hidden calls", async (t) => {
   t.mock.method(globalThis, "fetch", async (url) =>
     url.includes("/visibility/overview")
