@@ -325,6 +325,14 @@ export const reportAutopilotFindingShippedSchema = autopilotFindingSchema.extend
     .describe(
       "The live page on the project's own domain, without a redirect. Required for a post; a site fix defaults to the scanned site.",
     ),
+  path: z
+    .string()
+    .min(1)
+    .max(200)
+    .optional()
+    .describe(
+      "The post's file in your repository, for example content/blog/my-post.mdx. If no blog folder is set, Notra uses its folder for the next posts.",
+    ),
   agent: agentNameSchema.optional().describe('Name of your agent, for example "Claude Code".'),
 });
 

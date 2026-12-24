@@ -769,9 +769,14 @@ test("forwards settings, findings, rules, workflows, runs, the brief and outreac
     ["release_autopilot_finding", { findingId: "finding-1" }, "POST /v1/autopilot/findings/finding-1/release"],
     [
       "report_autopilot_finding_shipped",
-      { findingId: "finding-1", url: "https://example.com/blog/post", agent: "Test agent" },
+      {
+        findingId: "finding-1",
+        url: "https://example.com/blog/post",
+        path: "content/blog/post.mdx",
+        agent: "Test agent",
+      },
       "POST /v1/autopilot/findings/finding-1/shipped",
-      { url: "https://example.com/blog/post", agent: "Test agent" },
+      { url: "https://example.com/blog/post", path: "content/blog/post.mdx", agent: "Test agent" },
     ],
     [
       "act_on_autopilot_finding",
