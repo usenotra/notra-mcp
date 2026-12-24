@@ -6,6 +6,7 @@ import {
   listGeoFanoutsSchema,
   getGeoPromptFanoutsSchema,
   getGeoPromptResultDetailSchema,
+  geoPromptResultDetailOutputSchema,
   getGeoCompetitorShareSchema,
   geoCompetitorShareOutputSchema,
   getGeoLanguageShareSchema,
@@ -18,6 +19,7 @@ import { shareJsonSchema } from "../utils/json-schema-cache.js";
 import type { NotraClient } from "../notra-client.js";
 
 import { summarizeCompetitorShare } from "../utils/geo-competitor-share.js";
+import { withRetrievedSources } from "../utils/geo-compact.js";
 import { handleError, handleViewResult } from "../utils/mcp.js";
 import { GEO_SHARE_OF_VOICE_CHECKS_TIMEOUT_MS } from "../constants/geo.js";
 import { shareOfVoiceViewMeta } from "../utils/geo-share-of-voice-view.js";
@@ -158,7 +160,7 @@ export function registerGeoVisibilityTools(server: ToolRegistry, client: NotraCl
     {
       name: "get_geo_prompt_result_detail",
       description:
-        "Get the full record of one GEO check: answer, sources, the judge's verdict (recommended brands, lossReason, downside) and, for consumer apps, the ads and products shown (surfaces).",
+        "Get the full record of one GEO check: answer, sources, the judge's verdict (recommended brands, lossReason, downside) and, for consumer apps, the ads and products shown (surfaces). sources has every cited page. Of the pages read but not cited, retrievedSources always lists the brand's own and retrievedSourcesTotal counts them all; only pass includeRetrievedSources to see the others.",
       annotations: {
         title: "Get GEO Prompt Result Detail",
         readOnlyHint: true,
@@ -167,9 +169,12 @@ export function registerGeoVisibilityTools(server: ToolRegistry, client: NotraCl
         idempotentHint: true,
       },
       inputSchema: shareJsonSchema(getGeoPromptResultDetailSchema),
-      outputSchema: shareJsonSchema(apiOutputSchema("getGeoPromptResultDetail")),
+      outputSchema: shareJsonSchema(geoPromptResultDetailOutputSchema),
     },
-    ({ projectId, checkId }) => handleError(() => client.getGeoPromptResultDetail(projectId, checkId)),
+    ({ projectId, checkId, includeRetrievedSources }) =>
+      handleError(async () =>
+        withRetrievedSources(await client.getGeoPromptResultDetail(projectId, checkId), includeRetrievedSources),
+      ),
   );
 
   server.tool(

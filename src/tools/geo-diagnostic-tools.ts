@@ -1,5 +1,5 @@
 import type { ToolRegistry } from "../types/server.js";
-import { page, pageList } from "../utils/pagination.js";
+import { pageList, takeBytes } from "../utils/pagination.js";
 import { pagedOutput } from "../schemas/pagination.js";
 import { shareJsonSchema } from "../utils/json-schema-cache.js";
 
@@ -14,14 +14,17 @@ import {
   geoSnapshotOutputSchema,
   listCitedPlatformsSchema,
   listCitedSourceScoresSchema,
+  citedSourceScoresOutputSchema,
   listGeoSentimentEvidenceSchema,
   createGeoShelfEntrySchema,
   getGeoShelfEntrySchema,
   listGeoShelfSchema,
   listGeoShelfSourcesSchema,
+  listGeoShelfSourcesOutputSchema,
   listGeoWhatsNextSchema,
   updateGeoShelfEntrySchema,
 } from "../schemas/geo-diagnostics.js";
+import { compactShelfSources } from "../utils/geo-compact.js";
 import { loadGeoSnapshot } from "../utils/geo-snapshot.js";
 import { handleError } from "../utils/mcp.js";
 import { chartView } from "../utils/views.js";
@@ -181,7 +184,7 @@ export function registerGeoDiagnosticTools(server: ToolRegistry, client: NotraCl
     {
       name: "list_geo_shelf_sources",
       description:
-        "List cited and manually tracked GEO shelf sources: pages AI answers cite, and who is listed on them. Newest updates first; nextOffset is null on the last page. Pass nextOffset as offset for the next page.",
+        "List cited and manually tracked GEO shelf sources: pages AI answers cite, and who is listed on them. Newest updates first. To see who is on a page and who is not, detail compact is enough and lets one call hold more pages. nextOffset is null on the last page. Pass nextOffset as offset for the next page.",
       annotations: {
         title: "List Shelf Space Sources",
         readOnlyHint: true,
@@ -190,9 +193,17 @@ export function registerGeoDiagnosticTools(server: ToolRegistry, client: NotraCl
         idempotentHint: true,
       },
       inputSchema: shareJsonSchema(listGeoShelfSourcesSchema),
-      outputSchema: shareJsonSchema(apiOutputSchema("listGeoShelfSources")),
+      outputSchema: shareJsonSchema(listGeoShelfSourcesOutputSchema),
     },
-    ({ projectId, ...params }) => handleError(() => client.listGeoShelfSources(projectId, params)),
+    ({ projectId, detail, ...params }) =>
+      handleError(async () => {
+        const response = await client.listGeoShelfSources(projectId, params);
+        const result = detail === "compact" ? compactShelfSources(response) : response;
+        const sources = takeBytes<(typeof result.sources)[number]>(result.sources);
+        return sources.length < result.sources.length
+          ? { ...result, sources, nextOffset: params.offset + sources.length }
+          : result;
+      }),
   );
 
   const shelfSpace =
@@ -284,7 +295,7 @@ export function registerGeoDiagnosticTools(server: ToolRegistry, client: NotraCl
     {
       name: "list_cited_source_scores",
       description:
-        'Rank up to 200 domains AI answers cite for a project. totalCount counts only these ranked results; narrow the filters to find other domains. Without days or from, covers the last 30 days. Each domain gets a consistency score (0-100), a sourceClass (owned, competitor, ugc, reference, regulator, marketplace, news or blog_review), brandState (present, absent, blocked or unknown), the tracked competitorsPresent, previousCitations and trend against the window before, an opportunity (outreach_target, community, owned or ignore) with a suggested angle, an opportunityScore (0-100) that ranks what to work on first, and its topUrls scored the same way. outreach_target means a third-party page lists a tracked competitor but not the brand, or a page cited often enough blocks automated reads. For pitchable pages pass class ["blog_review", "news"], opportunity outreach_target and sort opportunity_score. How the scores are computed: notra://geo/glossary.',
+        'Rank up to 200 domains AI answers cite for a project. totalCount counts only these ranked results; narrow the filters to find other domains. Without days or from, covers the last 30 days. Each domain gets a consistency score (0-100), a sourceClass (owned, competitor, ugc, reference, regulator, marketplace, news or blog_review), brandState (present, absent, blocked or unknown), the tracked competitorsPresent, previousCitations and trend against the window before, an opportunity (outreach_target, community, owned or ignore) with a suggested angle, an opportunityScore (0-100) that ranks what to work on first, and its most cited page in topUrls, scored the same way (urlLimit for more of its urlCount pages). outreach_target means a third-party page lists a tracked competitor but not the brand, or a page cited often enough blocks automated reads. For pitchable pages pass class ["blog_review", "news"], opportunity outreach_target and sort opportunity_score. How the scores are computed: notra://geo/glossary.',
       annotations: {
         title: "List Cited Source Scores",
         readOnlyHint: true,
@@ -293,13 +304,25 @@ export function registerGeoDiagnosticTools(server: ToolRegistry, client: NotraCl
         idempotentHint: true,
       },
       inputSchema: shareJsonSchema(listCitedSourceScoresSchema),
-      outputSchema: shareJsonSchema(pagedOutput("listCitedSourceScores")),
+      outputSchema: shareJsonSchema(citedSourceScoresOutputSchema),
     },
     ({ projectId, limit, cursor, ...params }) =>
       handleError(async () => {
         const result = await client.listCitedSourceScores(projectId, { ...params, limit: 200 });
-        const { slice, metadata } = page(limit, cursor, result.sources);
-        return { ...result, sources: slice(result.sources), ...metadata };
+        const start = Number(cursor ?? 0);
+        const sources = takeBytes(result.sources.slice(start, start + limit));
+        const end = start + sources.length;
+        const totalCount = result.sources.length;
+        const partial = sources.some(({ topUrls, urlCount }) => topUrls.length < urlCount);
+        return {
+          ...result,
+          sources,
+          ...(partial && {
+            topUrlsNote: "topUrls is cut at url_limit; urlCount has the total. Raise url_limit for more.",
+          }),
+          totalCount,
+          nextCursor: end < totalCount ? String(end) : null,
+        };
       }),
   );
 

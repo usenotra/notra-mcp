@@ -365,24 +365,21 @@ export function createServer(options: CreateServerOptions = {}): NotraMcpServer 
           : "";
       return { isError: true, content: [{ type: "text", text: `Tool ${ctx.params.name} not found${hint}` }] };
     }
+    const text = ctx.req?.query("text");
+    const knownClient = /\b(?:claude-code|claude-cli|codex(?:_cli_rs)?|chatgpt)\b/i.test(
+      ctx.req?.header("user-agent") ?? "",
+    );
+    const shortText = text === "summary" || (!text && knownClient);
     const result = await runInRequestScope(
       {
+        shortText,
         auth: requestAuth(ctx.auth, ctx.req?.raw.headers),
         signal: ctx.req?.raw.signal,
         isToolVisible: (name) => toolOwners.has(name) && isVisible(name, enabled),
       },
       next,
     );
-    const text = ctx.req?.query("text");
-    const knownClient = /\b(?:claude-code|claude-cli|codex(?:_cli_rs)?|chatgpt)\b/i.test(
-      ctx.req?.header("user-agent") ?? "",
-    );
-    return formatToolResult(
-      result,
-      ctx.params.name,
-      text === "summary" || (!text && knownClient),
-      writeTools.has(ctx.params.name),
-    );
+    return formatToolResult(result, ctx.params.name, shortText, writeTools.has(ctx.params.name));
   });
 
   return server;
