@@ -8,6 +8,7 @@ const post = {
   id: "post-1",
   title: "Launch notes",
   slug: "launch-notes",
+  projectId: null,
   contentType: "blog_post",
   status: "draft",
   publishedAt: null,
