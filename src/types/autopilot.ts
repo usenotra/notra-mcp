@@ -1,11 +1,13 @@
 import * as z from "zod";
 import type {
   actOnAutopilotItemSchema,
+  claimAutopilotFindingSchema,
   editOutreachPitchSchema,
   getAutopilotSettingsSchema,
   listAutopilotFindingsSchema,
   listOutreachPitchesSchema,
   logOutreachContactSchema,
+  reportAutopilotFindingShippedSchema,
   runAutopilotSchema,
   runAutopilotWorkflowSchema,
   setupAutopilotSchema,
@@ -22,6 +24,11 @@ export type SetupAutopilotRequest = Omit<z.infer<ReturnType<typeof setupAutopilo
 export type UpdateAutopilotSettingsRequest = Omit<z.infer<typeof updateAutopilotSettingsSchema>, "projectId">;
 export type GetAutopilotSettingsParams = z.infer<typeof getAutopilotSettingsSchema>;
 export type ListAutopilotFindingsParams = z.infer<typeof listAutopilotFindingsSchema>;
+export type ClaimAutopilotFindingRequest = Omit<z.infer<typeof claimAutopilotFindingSchema>, "findingId" | "projectId">;
+export type ReportAutopilotFindingShippedRequest = Omit<
+  z.infer<typeof reportAutopilotFindingShippedSchema>,
+  "findingId" | "projectId"
+>;
 type AutopilotItemInput = z.infer<ReturnType<typeof actOnAutopilotItemSchema>>;
 export type ApproveAutopilotItemRequest = Omit<AutopilotItemInput, "itemId" | "projectId" | "decision" | "reason">;
 export type DeclineAutopilotItemRequest = Pick<AutopilotItemInput, "action" | "reason">;

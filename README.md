@@ -359,39 +359,42 @@ An item with a `destinationNotice` has no blog or GitHub destination connected. 
 
 Outreach pitch and mailbox tools are off by default. Set `NOTRA_MCP_ENABLE_OUTREACH=true` in the stdio process or HTTP server environment before starting it to expose them and allow changes to `jobs.outreach` through `setup_autopilot` and `update_autopilot_settings`. The flag changes the MCP interface only; it doesn't change existing Notra workspace settings or stop scheduled outreach.
 
-| Tool                            | Description                                                                                       |
-| ------------------------------- | ------------------------------------------------------------------------------------------------- |
-| `get_autopilot_status`          | Inspect settings, active runs, open findings, custom workflows and standing rules                 |
-| `get_autopilot_settings`        | Read current settings and discover Slack, publishing, schedule or usage options                   |
-| `setup_autopilot`               | Set up a project without starting a run or overwriting existing settings                          |
-| `update_autopilot_settings`     | Change automations, approvals, the daily brief, reviewers, release filters and other settings     |
-| `run_autopilot`                 | Start a full run or one built-in automation                                                       |
-| `stop_autopilot_run`            | Stop an active run without undoing completed work                                                 |
-| `list_autopilot_runs`           | List recent runs and what each came to                                                            |
-| `get_autopilot_run`             | Read a run and its step-by-step log                                                               |
-| `get_autopilot_brief`           | Read today's or a given day's brief, with what approving each item does                           |
-| `list_autopilot_approvals`      | List pull requests, drafts, ideas and pitches waiting for a yes or no                             |
-| `act_on_autopilot_item`         | Approve one waiting item as the brief's button does (merge, write, publish or send) or decline it |
-| `list_autopilot_findings`       | List ideas, drafts and pull requests by status or automation                                      |
-| `get_autopilot_finding`         | Read why a finding was picked, its pull request and publish time                                  |
-| `act_on_autopilot_finding`      | Write, dismiss, merge, hold or request changes on a finding                                       |
-| `update_autopilot_rules`        | Add or delete a standing rule                                                                     |
-| `act_on_autopilot_workflow`     | Run a saved custom workflow (with an optional 8 KB `input`), turn it on or off, or delete it      |
-| `list_outreach_pitches`         | List outreach pitches by status, stage or due follow-up                                           |
-| `get_outreach_pitch`            | Read a pitch, its reply thread and deal                                                           |
-| `log_outreach_contact`          | Log someone you contacted yourself, with stage, follow-up and notes                               |
-| `edit_outreach_pitch`           | Edit a draft's recipient, subject or body                                                         |
-| `send_outreach_pitch`           | Send a pitch now, at a time or at its suggested morning                                           |
-| `cancel_outreach_pitch`         | Cancel a scheduled pitch                                                                          |
-| `mark_outreach_pitch_sent`      | Mark a pitch sent outside Notra                                                                   |
-| `mark_outreach_pitch_listed`    | Mark a pitch listed                                                                               |
-| `set_outreach_pitch_later`      | Put a draft off until the next brief, or undo that                                                |
-| `update_outreach_pitch_details` | Correct a pitch's stage, follow-up date, deal or notes                                            |
-| `delete_outreach_pitch`         | Delete a pitch                                                                                    |
-| `get_outreach_mailbox`          | Read the sending mailbox and its connect link                                                     |
-| `disconnect_outreach_mailbox`   | Disconnect the sending mailbox                                                                    |
+| Tool                               | Description                                                                                       |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------- |
+| `get_autopilot_status`             | Inspect settings, active runs, open findings, custom workflows and standing rules                 |
+| `get_autopilot_settings`           | Read current settings and discover Slack, publishing, schedule or usage options                   |
+| `setup_autopilot`                  | Set up a project without starting a run or overwriting existing settings                          |
+| `update_autopilot_settings`        | Change automations, approvals, the daily brief, reviewers, release filters and other settings     |
+| `run_autopilot`                    | Start a full run or one built-in automation                                                       |
+| `stop_autopilot_run`               | Stop an active run without undoing completed work                                                 |
+| `list_autopilot_runs`              | List recent runs and what each came to                                                            |
+| `get_autopilot_run`                | Read a run and its step-by-step log                                                               |
+| `get_autopilot_brief`              | Read today's or a given day's brief, with what approving each item does                           |
+| `list_autopilot_approvals`         | List pull requests, drafts, ideas and pitches waiting for a yes or no                             |
+| `act_on_autopilot_item`            | Approve one waiting item as the brief's button does (merge, write, publish or send) or decline it |
+| `list_autopilot_findings`          | List ideas, drafts and pull requests by status or automation                                      |
+| `get_autopilot_finding`            | Read why a finding was picked, its pull request and publish time                                  |
+| `act_on_autopilot_finding`         | Write, dismiss, merge, hold or request changes on a finding                                       |
+| `claim_autopilot_finding`          | Claim a finding before your own agent makes its change                                            |
+| `release_autopilot_finding`        | Give up that claim                                                                                |
+| `report_autopilot_finding_shipped` | Report the change as live so Notra checks and measures it                                         |
+| `update_autopilot_rules`           | Add or delete a standing rule                                                                     |
+| `act_on_autopilot_workflow`        | Run a saved custom workflow (with an optional 8 KB `input`), turn it on or off, or delete it      |
+| `list_outreach_pitches`            | List outreach pitches by status, stage or due follow-up                                           |
+| `get_outreach_pitch`               | Read a pitch, its reply thread and deal                                                           |
+| `log_outreach_contact`             | Log someone you contacted yourself, with stage, follow-up and notes                               |
+| `edit_outreach_pitch`              | Edit a draft's recipient, subject or body                                                         |
+| `send_outreach_pitch`              | Send a pitch now, at a time or at its suggested morning                                           |
+| `cancel_outreach_pitch`            | Cancel a scheduled pitch                                                                          |
+| `mark_outreach_pitch_sent`         | Mark a pitch sent outside Notra                                                                   |
+| `mark_outreach_pitch_listed`       | Mark a pitch listed                                                                               |
+| `set_outreach_pitch_later`         | Put a draft off until the next brief, or undo that                                                |
+| `update_outreach_pitch_details`    | Correct a pitch's stage, follow-up date, deal or notes                                            |
+| `delete_outreach_pitch`            | Delete a pitch                                                                                    |
+| `get_outreach_mailbox`             | Read the sending mailbox and its connect link                                                     |
+| `disconnect_outreach_mailbox`      | Disconnect the sending mailbox                                                                    |
 
-Use OAuth, an account API key with a selected workspace, or an organization API key. Reading requires `autopilot.read`. Starting or stopping a run or workflow requires `autopilot.write`, from a workspace owner or admin or an organization API key an owner or admin granted it. Every other change requires `autopilot.write` and a current workspace owner or admin through OAuth or an account API key. Outreach tools refuse organization API keys: reading pitches and the mailbox needs `autopilot.read`, and changing them needs `autopilot.write` and a workspace owner or admin. Confirm before running, merging, dismissing, requesting changes, setting an approval to `auto`, deleting or sending a pitch: these can use AI credits, change GitHub or the live site, or email people outside the company. Connecting a repository, Slack channel, site or mailbox needs the person's own sign-in and stays in the dashboard.
+Use OAuth, an account API key with a selected workspace, or an organization API key. Reading requires `autopilot.read`. Starting or stopping a run or workflow, and claiming, releasing or reporting a finding, requires `autopilot.write`, from a workspace owner or admin or an organization API key an owner or admin granted it. Every other change requires `autopilot.write` and a current workspace owner or admin through OAuth or an account API key. Outreach tools refuse organization API keys: reading pitches and the mailbox needs `autopilot.read`, and changing them needs `autopilot.write` and a workspace owner or admin. Confirm before running, merging, dismissing, requesting changes, setting an approval to `auto`, deleting or sending a pitch: these can use AI credits, change GitHub or the live site, or email people outside the company. Connecting a repository, Slack channel, site or mailbox needs the person's own sign-in and stays in the dashboard.
 
 ### Posts
 
@@ -547,7 +550,7 @@ GEO features are scoped to a project. Most GEO tools take a `project_id`; call `
 | `list_projects`  | List the organization's GEO projects                                                                                  |
 | `get_project`    | Get a single project by ID                                                                                            |
 | `create_project` | Create a project seeded from its brand's website, or an analytics-only project for a website URL (no GEO plan needed) |
-| `update_project` | Rename a project or relink its brand identity                                                                         |
+| `update_project` | Rename a project, relink its brand identity or change its type, which expires some Autopilot ideas                    |
 | `delete_project` | Delete a project and all of its GEO data (cascading)                                                                  |
 
 ### GEO settings

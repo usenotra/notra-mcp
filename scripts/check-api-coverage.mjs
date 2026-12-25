@@ -27,7 +27,6 @@ const CLIENT_INTERNALS = new Set(["constructor", "request", "requestText", "with
 
 /** Remove these with the branch that adds the tools; the check fails until you do. */
 const NEWSLETTER_NOT_OPEN = "newsletter is not open to customers yet, tools wait on feat/site-newsletter";
-const OWN_AGENT_PENDING = "tools wait on feat/autopilot-own-agent";
 
 /** Spec routes deliberately not exposed as MCP tools. */
 const EXCLUDED_SPEC_ROUTES = {
@@ -62,9 +61,6 @@ const EXCLUDED_SPEC_ROUTES = {
   "GET /v1/sites/{siteId}/newsletter/emails/{emailId}": NEWSLETTER_NOT_OPEN,
   "POST /v1/sites/{siteId}/newsletter/emails/{emailId}/cancel": NEWSLETTER_NOT_OPEN,
   "POST /v1/sites/{siteId}/newsletter/emails/{emailId}/send": NEWSLETTER_NOT_OPEN,
-  "POST /v1/autopilot/findings/{findingId}/claim": OWN_AGENT_PENDING,
-  "POST /v1/autopilot/findings/{findingId}/release": OWN_AGENT_PENDING,
-  "POST /v1/autopilot/findings/{findingId}/shipped": OWN_AGENT_PENDING,
 };
 
 /** Routes covered by code that does not go through NotraClient. */
