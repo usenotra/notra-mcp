@@ -65,7 +65,9 @@ import type {
   DeclineAutopilotItemRequest,
   AutopilotStatusResponse,
   EditOutreachPitchRequest,
+  ClaimAutopilotFindingRequest,
   ListAutopilotFindingsParams,
+  ReportAutopilotFindingShippedRequest,
   ListOutreachPitchesParams,
   LogOutreachContactRequest,
   RunAutopilotRequest,
@@ -572,6 +574,36 @@ export class NotraClient {
     return this.request<AutopilotApiObject, { instruction: string }>(
       "POST",
       `${autopilotFindingPath(findingId)}/request-changes`,
+      { params: { projectId }, body },
+    );
+  }
+
+  async claimAutopilotFinding(
+    findingId: string,
+    body: ClaimAutopilotFindingRequest,
+    projectId?: string,
+  ): Promise<AutopilotApiObject> {
+    return this.request<AutopilotApiObject, ClaimAutopilotFindingRequest>(
+      "POST",
+      `${autopilotFindingPath(findingId)}/claim`,
+      { params: { projectId }, body },
+    );
+  }
+
+  async releaseAutopilotFinding(findingId: string, projectId?: string): Promise<AutopilotApiObject> {
+    return this.request<AutopilotApiObject>("POST", `${autopilotFindingPath(findingId)}/release`, {
+      params: { projectId },
+    });
+  }
+
+  async reportAutopilotFindingShipped(
+    findingId: string,
+    body: ReportAutopilotFindingShippedRequest,
+    projectId?: string,
+  ): Promise<AutopilotApiObject> {
+    return this.request<AutopilotApiObject, ReportAutopilotFindingShippedRequest>(
+      "POST",
+      `${autopilotFindingPath(findingId)}/shipped`,
       { params: { projectId }, body },
     );
   }
