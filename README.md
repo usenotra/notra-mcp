@@ -550,7 +550,7 @@ GEO features are scoped to a project. Most GEO tools take a `project_id`; call `
 | `list_projects`  | List the organization's GEO projects                                                                                  |
 | `get_project`    | Get a single project by ID                                                                                            |
 | `create_project` | Create a project seeded from its brand's website, or an analytics-only project for a website URL (no GEO plan needed) |
-| `update_project` | Rename a project or relink its brand identity                                                                         |
+| `update_project` | Rename a project, relink its brand identity or change its type, which expires some Autopilot ideas                    |
 | `delete_project` | Delete a project and all of its GEO data (cascading)                                                                  |
 
 ### GEO settings
