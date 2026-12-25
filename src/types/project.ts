@@ -3,6 +3,7 @@ import type { Organization } from "./api.js";
 interface GeoProject {
   id: string;
   isPitch?: boolean;
+  projectType?: "business" | "publication";
   name: string;
   brandSettingsId: string;
   createdAt: string;
@@ -24,6 +25,7 @@ export interface ProjectDeleteResponse {
 }
 
 export interface CreateProjectRequest {
+  projectType?: GeoProject["projectType"];
   name: string;
   brandSettingsId?: string;
   startScan?: boolean;
@@ -32,6 +34,7 @@ export interface CreateProjectRequest {
 }
 
 export interface UpdateProjectRequest {
+  projectType?: GeoProject["projectType"];
   name?: string;
   brandSettingsId?: string;
 }

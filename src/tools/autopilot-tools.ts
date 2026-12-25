@@ -5,6 +5,7 @@ import {
   actOnAutopilotItemSchema,
   actOnAutopilotWorkflowSchema,
   autopilotFindingSchema,
+  claimAutopilotFindingSchema,
   getAutopilotBriefSchema,
   getAutopilotRunSchema,
   getAutopilotSettingsSchema,
@@ -12,6 +13,7 @@ import {
   listAutopilotApprovalsSchema,
   listAutopilotFindingsSchema,
   listAutopilotRunsSchema,
+  reportAutopilotFindingShippedSchema,
   runAutopilotSchema,
   setupAutopilotSchema,
   stopAutopilotRunSchema,
@@ -155,7 +157,7 @@ export function registerAutopilotTools(server: ToolRegistry, client: NotraClient
   server.tool(
     {
       name: "list_autopilot_findings",
-      description: `List what Autopilot found and made, newest first. Filter by status (suggested, open, proposed, merged, dismissed, expired or failed) or automation. Read state for the dashboard outcome, including in_review, published, verified or not_moving. ${READ}`,
+      description: `List what Autopilot found and made, newest first. Filter by status (suggested, open, proposed, merged, dismissed, expired or failed) or automation, or pass ready true for what your own agent can take now. Read state for the dashboard outcome, including in_review, published, verified or not_moving. ${READ}`,
       annotations: { title: "List Autopilot Findings", ...readOnly },
       inputSchema: shareJsonSchema(listAutopilotFindingsSchema),
       outputSchema: shareJsonSchema(apiOutputSchema("listAutopilotFindings")),
@@ -166,7 +168,7 @@ export function registerAutopilotTools(server: ToolRegistry, client: NotraClient
   server.tool(
     {
       name: "get_autopilot_finding",
-      description: `Read one finding: why Autopilot picked it, its pull request and head commit, and whether and when it will publish on its own. ${READ}`,
+      description: `Read one finding: why Autopilot picked it, its pull request and head commit, and whether and when it will publish on its own. Without a pull request, change holds the file or fix to put in place yourself. ${READ}`,
       annotations: { title: "Get Autopilot Finding", ...readOnly },
       inputSchema: shareJsonSchema(autopilotFindingSchema),
       outputSchema: shareJsonSchema(apiOutputSchema("getAutopilotFinding")),
@@ -209,6 +211,58 @@ export function registerAutopilotTools(server: ToolRegistry, client: NotraClient
             return client.requestAutopilotChanges(findingId, { instruction: instruction! }, projectId);
         }
       }),
+  );
+
+  server.tool(
+    {
+      name: "claim_autopilot_finding",
+      description: `Claim a finding before your own agent puts its change into the user's repository, so no other agent takes it. Find one with list_autopilot_findings and ready true, then read the change with get_autopilot_finding. Returns 409 when it can't be claimed, for example while another agent holds it. Calling it again with the same credentials renews the claim. When the change is live, call report_autopilot_finding_shipped; if you can't finish, call release_autopilot_finding. ${RUN}`,
+      annotations: {
+        title: "Claim Autopilot Finding",
+        readOnlyHint: false,
+        openWorldHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+      },
+      inputSchema: shareJsonSchema(claimAutopilotFindingSchema),
+      outputSchema: shareJsonSchema(apiOutputSchema("claimAutopilotFinding")),
+    },
+    ({ projectId, findingId, ...body }) => handleError(() => client.claimAutopilotFinding(findingId, body, projectId)),
+  );
+
+  server.tool(
+    {
+      name: "release_autopilot_finding",
+      description: `Give up your claim on a finding so another agent can take it before the claim lapses. released is false when you held no claim. ${RUN}`,
+      annotations: {
+        title: "Release Autopilot Finding",
+        readOnlyHint: false,
+        openWorldHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+      },
+      inputSchema: shareJsonSchema(autopilotFindingSchema),
+      outputSchema: shareJsonSchema(apiOutputSchema("releaseAutopilotFinding")),
+    },
+    ({ projectId, findingId }) => handleError(() => client.releaseAutopilotFinding(findingId, projectId)),
+  );
+
+  server.tool(
+    {
+      name: "report_autopilot_finding_shipped",
+      description: `Report that a finding's change is live. Call it once the change is deployed, not when it is merged. Notra then loads the post's page, or rescans the site for a site fix, and measures the result; a post's draft is marked published in Notra. live is false until Notra finds the change, so read get_autopilot_finding later. Reporting again is safe, for example with a corrected url. ${RUN}`,
+      annotations: {
+        title: "Report Autopilot Finding Shipped",
+        readOnlyHint: false,
+        openWorldHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+      },
+      inputSchema: shareJsonSchema(reportAutopilotFindingShippedSchema),
+      outputSchema: shareJsonSchema(apiOutputSchema("reportAutopilotFindingShipped")),
+    },
+    ({ projectId, findingId, ...body }) =>
+      handleError(() => client.reportAutopilotFindingShipped(findingId, body, projectId)),
   );
 
   server.tool(
