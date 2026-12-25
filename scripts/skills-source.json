@@ -1,11 +1,11 @@
 {
-  "notraCommit": "72948893e70e1e387745ec80f302189fbf75faea",
+  "notraCommit": "3f04c9befa73b7c88c30b40ecf71befd61833db6",
   "skills": {
     "blog-post": "sha256:0f4fe45c465eb4f914fd64d29d643fb7b9fa2b3ae058a35631323ee34c99667d",
-    "changelog": "sha256:367f4bb41c80fa1df007d8bccd3d190f7d2cd28359b1ca9214c36d74fed68f84",
+    "changelog": "sha256:f8f2331b7d1e54d4f1b722f8722ecab3b25255ca41b4e1d7b31850011af1a357",
     "humanizer": "sha256:fb49eff65afd7dc606d16b91f3739a8323fae3855d498c2e807af8904f1737f3",
-    "linkedin": "sha256:963c33b2dd4f77250d74ce7da88a7867431a6b105303df66e2ec0924d024a0d7",
-    "twitter": "sha256:21bb0cfee2e2e7965a84b67507f6c7342201d8cfd92cbc456be853f2bd7790d5",
+    "linkedin": "sha256:0eddd7b7b38acdc166da808a0fdf42691a81c2286ac93e1ebf7c2aab945c0790",
+    "twitter": "sha256:dfc6b4ac919d32f9cc2ad26ca08a8729d9d9210781134869cbc050c7da739843",
     "unslop": "sha256:66de8f39adeb0851d8985acec4ba996f9b2ce50dfb2254d9f8ea0c509afb2b6a"
   }
 }

@@ -288,6 +288,12 @@ export const listCitedPlatformsSchema = z.object({
 
 const readinessReportStatusSchema = apiResponsePropertySchema("getGeoAgentReadiness", "report", "status");
 
+const geoDiagnosticPointerSchema = z.object({
+  reason: z.string(),
+  tool: z.string().nullable().describe("Tool to call, or null when it needs the Notra dashboard"),
+  arguments: z.record(z.string(), z.unknown()).nullable().describe("Arguments to pass to tool"),
+});
+
 export const geoSnapshotOutputSchema = z.object({
   generatedAt: z.string().describe("ISO 8601 timestamp of when the snapshot was assembled"),
   window: z.object(geoWindowShape),
@@ -344,15 +350,13 @@ export const geoSnapshotOutputSchema = z.object({
     })
     .nullable(),
   recommendedNextActions: z.array(
-    z.object({
+    geoDiagnosticPointerSchema.extend({
       priority: z.enum(["high", "medium", "low"]),
       action: z.string(),
-      reason: z.string(),
-      tool: z.string().nullable().describe("Tool to call for this action, or null when it needs the Notra dashboard"),
-      arguments: z.record(z.string(), z.unknown()).nullable().describe("Arguments to pass to tool"),
       usesCredits: z.boolean().describe("Calling tool books AI credits; confirm with the user first"),
     }),
   ),
+  diagnosticHints: z.array(geoDiagnosticPointerSchema).describe("Unranked diagnostic pointers outside the task list"),
   warnings: z.array(z.object({ section: z.string(), message: z.string() })),
   organization: apiResponsePropertySchema("getGeoVisibilityOverview", "organization"),
 });

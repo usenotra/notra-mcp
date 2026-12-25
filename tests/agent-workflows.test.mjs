@@ -54,6 +54,31 @@ test("initialize describes only tools in this connection, even on concurrent req
   assert.equal((await rpc("initialize", init, "?toolsets=typo")).error.code, -32602);
 });
 
+test("GEO instructions follow the ranked queue and only name tools this connection lists", async (t) => {
+  t.mock.method(globalThis, "fetch", async () => Response.json({}));
+  const init = { protocolVersion: "2025-06-18", clientInfo: { name: "test", version: "1" }, capabilities: {} };
+  for (const query of ["", "?toolsets=geo", "?toolsets=core", "?toolsets=core,geo", "?toolsets=content,geo,admin"]) {
+    const { instructions } = (await rpc("initialize", init, query)).result;
+    const tools = new Set((await rpc("tools/list", {}, query)).result.tools.map((tool) => tool.name));
+    for (const [, name] of instructions.matchAll(/`([a-z]+(?:_[a-z0-9]+)+)`/g)) {
+      if (name !== "author_ids" && name !== "idempotency_key") assert.ok(tools.has(name), `${query}: ${name}`);
+    }
+    if (!tools.has("list_geo_whats_next")) {
+      assert.match(instructions, /get_geo_snapshot/);
+      continue;
+    }
+    const loop = instructions.split("\n").find((line) => line.startsWith("GEO:"));
+    assert.match(loop, /list_geo_whats_next.*codingPrompt.*claim_geo_content/);
+    assert.match(loop, /get_geo_snapshot.*diagnos/);
+    assert.match(loop, /[Cc]onfirm.*credits/);
+    if (tools.has("list_events")) assert.match(loop, /list_events.*nextCursor.*cursor.*list_geo_whats_next/);
+    if (tools.has("update_post")) {
+      assert.match(loop, /claim_geo_content.*draft.*update_post/);
+      assert.match(loop, /create_post.*release_geo_content_claim/);
+    }
+  }
+});
+
 test("admin tools are opt-in and an admin tool call without it names the toolset", async (t) => {
   t.mock.method(globalThis, "fetch", async () => Response.json({}));
   const names = async (search) => new Set((await rpc("tools/list", {}, search)).result.tools.map((tool) => tool.name));

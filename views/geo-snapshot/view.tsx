@@ -15,6 +15,8 @@ type NextAction = {
   usesCredits: boolean;
 };
 
+type Hint = Pick<NextAction, "reason" | "tool" | "arguments">;
+
 type Output = {
   visibility: {
     configured: boolean;
@@ -32,6 +34,7 @@ type Output = {
   agentReadiness: { status: string; score: number | null; scoreLabel: string | null } | null;
   traffic: { configured: boolean; totals: { crawler: number; aiReferral: number } } | null;
   recommendedNextActions: NextAction[];
+  diagnosticHints: Hint[];
   warnings: { section: string; message: string }[];
 };
 
@@ -193,6 +196,24 @@ export default function GeoSnapshot() {
                       {action.tool ? (
                         <FollowUp
                           prompt={`From my GEO diagnosis: ${sentenceCase(action.action).toLowerCase()}. ${action.reason} Use ${action.tool}${action.arguments ? ` with ${JSON.stringify(action.arguments)}` : ""}.${action.usesCredits ? " Confirm the credit cost with me first." : ""}`}
+                        >
+                          Do it
+                        </FollowUp>
+                      ) : null}
+                    </li>
+                  ))}
+                </ul>
+              </Card>
+            ) : null}
+            {output.diagnosticHints.length ? (
+              <Card title="Also check">
+                <ul className="divide-border divide-y">
+                  {output.diagnosticHints.map((hint) => (
+                    <li key={hint.reason} className="flex min-w-0 items-start gap-3 py-2.5 first:pt-0 last:pb-0">
+                      <p className="min-w-0 flex-1 text-sm">{hint.reason}</p>
+                      {hint.tool ? (
+                        <FollowUp
+                          prompt={`From my GEO diagnosis: ${hint.reason} Use ${hint.tool}${hint.arguments ? ` with ${JSON.stringify(hint.arguments)}` : ""}.`}
                         >
                           Do it
                         </FollowUp>

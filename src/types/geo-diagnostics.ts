@@ -180,17 +180,21 @@ export interface GeoSnapshotResponse {
     topSources: GeoTrafficOverviewResponse["sources"];
   } | null;
   recommendedNextActions: GeoNextAction[];
+  diagnosticHints: GeoDiagnosticPointer[];
   warnings: Array<{ section: string; message: string }>;
   organization: Organization;
 }
 
-export interface GeoNextAction {
-  priority: "high" | "medium" | "low";
-  action: string;
+interface GeoDiagnosticPointer {
   reason: string;
   /** The MCP tool that performs this action, or null when it needs the dashboard. */
   tool: string | null;
   arguments: Record<string, unknown> | null;
+}
+
+export interface GeoNextAction extends GeoDiagnosticPointer {
+  priority: "high" | "medium" | "low";
+  action: string;
   /** True when calling the tool books AI credits; confirm with the user first. */
   usesCredits: boolean;
 }

@@ -137,86 +137,56 @@ export async function loadGeoSnapshot(
       : positioned.reduce((sum, engine) => sum + (engine.avgPosition ?? 0) * engine.mentions, 0) / positionWeight;
   const mentionRate = checks === 0 ? 0 : mentions / checks;
   const visibilityRate = checks === 0 ? 0 : visibility / checks;
-  const recommendedNextActions: GeoNextAction[] = [];
-  const next = (
-    priority: GeoNextAction["priority"],
-    action: string,
-    reason: string,
-    tool: string | null,
-    args: Record<string, unknown> | null,
-    usesCredits = false,
-  ) => {
-    const hidden = tool && !isToolVisible(tool);
-    recommendedNextActions.push({
-      priority,
-      action,
-      usesCredits,
-      reason: hidden ? `${reason} Use the dashboard or enable the geo toolset.` : reason,
-      tool: hidden ? null : tool,
-      arguments: hidden ? null : args,
-    });
-  };
-  const projectArgs = { project_id: projectId };
-  const windowArgs = { ...projectArgs, ...window };
+  const pointer = (reason: string, tool: string) =>
+    isToolVisible(tool)
+      ? { reason, tool, arguments: { project_id: projectId } }
+      : { reason: `${reason} Use the dashboard or enable the geo toolset.`, tool: null, arguments: null };
 
+  const recommendedNextActions: GeoNextAction[] = [];
   if (!overview.configured) {
-    next("high", "configure_visibility", "The visibility analytics backend is not configured.", null, null);
+    recommendedNextActions.push({
+      priority: "high",
+      action: "configure_visibility",
+      usesCredits: false,
+      reason: "The visibility analytics backend is not configured.",
+      tool: null,
+      arguments: null,
+    });
   } else if (checks === 0) {
-    next(
-      "high",
-      "run_geo_scan",
-      "No answer-engine checks exist in the selected window.",
-      "create_geo_scan",
-      projectArgs,
-      true,
-    );
-  } else if (mentionRate < 0.5) {
-    next(
-      "medium",
-      "review_content_gaps",
-      `The aggregate mention rate is ${Math.round(mentionRate * 100)}%.`,
-      "list_geo_content_gaps",
-      projectArgs,
-    );
+    recommendedNextActions.push({
+      priority: "high",
+      action: "run_geo_scan",
+      usesCredits: true,
+      ...pointer("No answer-engine checks exist in the selected window.", "create_geo_scan"),
+    });
   }
+  recommendedNextActions.push({
+    priority: "medium",
+    action: "review_ranked_tasks",
+    usesCredits: false,
+    ...pointer("Check the project's current priorities before choosing a fix.", "list_geo_whats_next"),
+  });
+
+  const diagnosticHints = [];
   if (changes && (changes.lost > 0 || changes.citationsRemoved > 0)) {
-    next(
-      "high",
-      "investigate_visibility_losses",
-      `${changes.lost} mentions and ${changes.citationsRemoved} citations were lost since the previous scan.`,
-      "get_geo_changes",
-      projectArgs,
-    );
-  }
-  if (contentGaps && contentGaps.promptGapCount + contentGaps.searchGapCount > 0) {
-    next(
-      "high",
-      "prioritize_content_gaps",
-      `${contentGaps.promptGapCount} prompt gaps and ${contentGaps.searchGapCount} search gaps are open.`,
-      "list_geo_content_gaps",
-      projectArgs,
+    diagnosticHints.push(
+      pointer(
+        `Since the previous scan, mentions lost: ${changes.lost}, citations removed: ${changes.citationsRemoved}.`,
+        "get_geo_changes",
+      ),
     );
   }
   if (sentiment && sentiment.negativeShare !== null && sentiment.negativeShare >= 0.25) {
-    next(
-      "medium",
-      "review_negative_sentiment",
+    const hint = pointer(
       `${Math.round(sentiment.negativeShare * 100)}% of classified mentions are negative.`,
       "list_geo_sentiment_evidence",
-      windowArgs,
     );
+    diagnosticHints.push({ ...hint, arguments: hint.arguments && { ...hint.arguments, ...window } });
   }
-  if (agentReadiness && agentReadiness.score !== null && agentReadiness.score < 80) {
-    next(
-      "medium",
-      "fix_agent_readiness",
-      `The latest agent readiness score is ${agentReadiness.score}.`,
-      "get_geo_agent_readiness",
-      projectArgs,
+  if (traffic?.configured === false) {
+    diagnosticHints.push(
+      pointer("The AI traffic backend is not configured. Review tracking setup.", "get_geo_ingest_setup"),
     );
-  }
-  if (traffic && !traffic.configured) {
-    next("low", "configure_ai_traffic", "AI traffic measurement is not configured.", "get_geo_ingest_setup", {});
   }
 
   return {
@@ -241,6 +211,7 @@ export async function loadGeoSnapshot(
     agentReadiness,
     traffic,
     recommendedNextActions,
+    diagnosticHints,
     warnings,
     organization: overview.organization,
   };

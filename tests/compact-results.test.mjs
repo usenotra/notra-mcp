@@ -411,6 +411,130 @@ test("large successful writes return a receipt instead of inviting a duplicate r
   assert.match(written.content[0].text, /verify the change instead of retrying/);
 });
 
+const snapshotEngine = {
+  engine: "openai",
+  checks: 10,
+  mentions: 1,
+  mentionRate: 0.1,
+  citations: 0,
+  visibility: 1,
+  visibilityRate: 0.1,
+  recommended: 0,
+  recommendationRate: 0,
+  avgPosition: 2,
+  lastCheckedAt: "2026-01-01T00:00:00Z",
+};
+
+test("a low mention rate sends agents to the ranked queue instead of prioritizing gaps locally", async (t) => {
+  t.mock.method(globalThis, "fetch", async (url) =>
+    url.includes("/visibility/overview")
+      ? Response.json({ organization, configured: true, engines: [snapshotEngine] })
+      : Response.json({ error: "Unavailable" }, { status: 503 }),
+  );
+  const result = await call("get_geo_snapshot", { project_id: "p" });
+  const actions = result.structuredContent.recommendedNextActions;
+  assert.deepEqual(
+    actions.map((action) => action.tool),
+    ["list_geo_whats_next"],
+  );
+  assert.deepEqual(actions[0].arguments, { project_id: "p" });
+  assert.equal(actions[0].usesCredits, false);
+  assert.deepEqual(result.structuredContent.diagnosticHints, []);
+});
+
+test("snapshot keeps scan losses and traffic setup separate from the ranked queue", async (t) => {
+  const summary = {
+    gained: 0,
+    lost: 0,
+    positionImproved: 0,
+    positionDropped: 0,
+    citationsAdded: 0,
+    citationsRemoved: 2,
+  };
+  const traffic = {
+    configured: false,
+    totals: { crawler: 0, cited: 0, aiReferral: 0, conversions: null },
+    sources: [],
+    points: [],
+  };
+  t.mock.method(globalThis, "fetch", async (url) => {
+    const { pathname } = new URL(url);
+    if (pathname.endsWith("/visibility/overview")) {
+      return Response.json({ organization, configured: true, engines: [snapshotEngine] });
+    }
+    if (pathname.endsWith("/changes")) return Response.json({ organization, summary });
+    if (pathname.endsWith("/traffic/overview")) return Response.json({ organization, ...traffic });
+    return Response.json({ error: "Unavailable" }, { status: 503 });
+  });
+  const snapshot = async (query = "") => (await call("get_geo_snapshot", { project_id: "p" }, query)).structuredContent;
+  const { recommendedNextActions, diagnosticHints } = await snapshot();
+  assert.deepEqual(
+    recommendedNextActions.map(({ tool }) => tool),
+    ["list_geo_whats_next"],
+  );
+  assert.deepEqual(
+    diagnosticHints.map(({ tool }) => tool),
+    ["get_geo_changes", "get_geo_ingest_setup"],
+  );
+  for (const hint of diagnosticHints) {
+    assert.equal("priority" in hint, false);
+    assert.deepEqual(hint.arguments, { project_id: "p" });
+  }
+  const core = await snapshot("?toolsets=core");
+  assert.doesNotMatch(JSON.stringify(core), /get_geo_changes|get_geo_ingest_setup|list_geo_whats_next/);
+  traffic.configured = true;
+  summary.citationsRemoved = 0;
+  summary.lost = 1;
+  assert.deepEqual(
+    (await snapshot()).diagnosticHints.map(({ tool }) => tool),
+    ["get_geo_changes"],
+  );
+  summary.lost = 0;
+  assert.deepEqual((await snapshot()).diagnosticHints, []);
+});
+
+test("snapshot keeps negative sentiment and the ranked queue when there are no scans yet", async (t) => {
+  t.mock.method(globalThis, "fetch", async (url) => {
+    const { pathname } = new URL(url);
+    if (pathname.endsWith("/visibility/overview")) {
+      return Response.json({ organization, configured: true, engines: [] });
+    }
+    if (pathname.endsWith("/sentiment")) {
+      const summary = {
+        totalChecks: 10,
+        mentions: 10,
+        positive: 6,
+        neutral: 0,
+        negative: 4,
+        lastCheckedAt: null,
+        score: null,
+        classifiedMentions: 10,
+        unknownMentions: 0,
+        notMentioned: 0,
+        positiveShare: 0.6,
+        neutralShare: 0,
+        classificationCoverage: 1,
+        negativeShare: 0.4,
+      };
+      return Response.json({ organization, summary });
+    }
+    return Response.json({ error: "Unavailable" }, { status: 503 });
+  });
+  const result = await call("get_geo_snapshot", { project_id: "p", days: 7 });
+  const { recommendedNextActions, diagnosticHints } = result.structuredContent;
+  assert.deepEqual(
+    recommendedNextActions.map(({ tool }) => tool),
+    ["create_geo_scan", "list_geo_whats_next"],
+  );
+  assert.deepEqual(diagnosticHints, [
+    {
+      reason: "40% of classified mentions are negative.",
+      tool: "list_geo_sentiment_evidence",
+      arguments: { project_id: "p", days: 7 },
+    },
+  ]);
+});
+
 test("core snapshots hand off unavailable next actions without suggesting hidden calls", async (t) => {
   t.mock.method(globalThis, "fetch", async (url) =>
     url.includes("/visibility/overview")
