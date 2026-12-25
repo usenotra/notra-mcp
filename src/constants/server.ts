@@ -8,7 +8,7 @@ function geoInstructions(enabled: ReadonlySet<Toolset>) {
       "Check `list_events` for changes. Pass nextCursor as cursor while hasMore is true and next time, even after an empty page.",
     "Read `list_geo_whats_next` in rank order. For fixes the user approves, use codingPrompt as context only.",
     enabled.has("content") || enabled.has("core")
-      ? "For approved gaps, call `claim_geo_content` (skip on 409), then write and save the brief's draft markdown with `update_post`. If you can't save, call `release_geo_content_claim`."
+      ? "For approved gaps, call `claim_geo_content` (skip on 409) and write the article. If `list_geo_content_gaps` shows an unpublished draft for that gap (brief.postId), save it there with `update_post`, which releases the claim. Otherwise save it with `create_post` as a blog_post, then call `release_geo_content_claim`. Also release it if you can't save. A gap can stay listed until a later scan, so don't write it twice."
       : "To save drafts, enable the content toolset before `claim_geo_content`.",
     "Use `get_geo_snapshot` for diagnosis. Confirm scans, sequence or persona runs, persona generation and briefs with the user first (billed credits).",
     "See `notra://geo/glossary` and `notra://geo/reporting-guide`.",

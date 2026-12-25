@@ -72,7 +72,10 @@ test("GEO instructions follow the ranked queue and only name tools this connecti
     assert.match(loop, /get_geo_snapshot.*diagnos/);
     assert.match(loop, /[Cc]onfirm.*credits/);
     if (tools.has("list_events")) assert.match(loop, /list_events.*nextCursor.*cursor.*list_geo_whats_next/);
-    if (tools.has("update_post")) assert.match(loop, /claim_geo_content.*draft.*update_post/);
+    if (tools.has("update_post")) {
+      assert.match(loop, /claim_geo_content.*draft.*update_post/);
+      assert.match(loop, /create_post.*release_geo_content_claim/);
+    }
   }
 });
 
