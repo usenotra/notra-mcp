@@ -11,8 +11,14 @@ export const getProjectSchema = z.object({
   projectId: projectIdSchema,
 });
 
+const projectType = z
+  .enum(["business", "publication"])
+  .optional()
+  .describe("For publications, tracked brands are editorial subjects. New projects default to business.");
+
 export const createProjectSchema = z
   .object({
+    projectType,
     name: geoShortTextSchema.describe("Display name for the project, usually the brand or website it tracks"),
     brandSettingsId: geoResourceIdSchema
       .optional()
@@ -55,6 +61,7 @@ export const createProjectSchema = z
 export const updateProjectSchema = z
   .object({
     projectId: projectIdSchema,
+    projectType,
     name: geoShortTextSchema.optional().describe("New display name for the project. Omit to keep the current name."),
     brandSettingsId: geoResourceIdSchema
       .optional()
@@ -62,9 +69,13 @@ export const updateProjectSchema = z
         "Brand identity to link to the project, replacing the current link. Get IDs from list_brand_identities. Omit to keep the current link.",
       ),
   })
-  .refine(({ name, brandSettingsId }) => name !== undefined || brandSettingsId !== undefined, {
-    message: "Provide at least one field to update",
-  });
+  .refine(
+    ({ name, brandSettingsId, projectType }) =>
+      projectType !== undefined || name !== undefined || brandSettingsId !== undefined,
+    {
+      message: "Provide at least one field to update",
+    },
+  );
 
 export const deleteProjectSchema = z.object({
   projectId: projectIdSchema,
