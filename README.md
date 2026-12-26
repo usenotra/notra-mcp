@@ -228,6 +228,7 @@ Without a filter you get the everyday catalog. `coding` is a selection of those 
 | `geo`       | Projects and every GEO tool                                                                               |
 | `autopilot` | Project lookup, Autopilot settings, findings, rules, workflows, runs, the daily brief and opt-in outreach |
 | `settings`  | Workspace notification preferences, alerts, and the member and invitation lists                           |
+| `setup`     | Opt-in: webhook creation and Autopilot workflow definitions, with the reads needed for setup               |
 | `admin`     | Opt-in: rarely used setup and delete tools, listed below                                                  |
 
 Workspace discovery, `list_settings`, `get_credits` and `submit_feedback` are independent of toolset filters.
@@ -374,6 +375,8 @@ Outreach pitch and mailbox tools are off by default. Set `NOTRA_MCP_ENABLE_OUTRE
 | `report_autopilot_finding_shipped` | Report the change as live so Notra checks and measures it                                         |
 | `update_autopilot_rules`           | Add or delete a standing rule                                                                     |
 | `act_on_autopilot_workflow`        | Run a saved custom workflow (with an optional 8 KB `input`), turn it on or off, or delete it      |
+| `get_autopilot_workflow`           | Read a saved definition, schedule and approval state (`setup`)                                    |
+| `save_autopilot_workflow`          | Create or replace a custom workflow and pause it for dashboard review (`setup`)                   |
 | `list_outreach_pitches`            | List outreach pitches by status, stage or due follow-up                                           |
 | `get_outreach_pitch`               | Read a pitch, its reply thread and deal                                                           |
 | `log_outreach_contact`             | Log someone you contacted yourself, with stage, follow-up and notes                               |
@@ -388,7 +391,7 @@ Outreach pitch and mailbox tools are off by default. Set `NOTRA_MCP_ENABLE_OUTRE
 | `get_outreach_mailbox`             | Read the sending mailbox and its connect link                                                     |
 | `disconnect_outreach_mailbox`      | Disconnect the sending mailbox                                                                    |
 
-Use OAuth, an account API key with a selected workspace, or an organization API key. Reading requires `autopilot.read`. Starting or stopping a run or workflow, and claiming, releasing or reporting a finding, requires `autopilot.write`, from a workspace owner or admin or an organization API key an owner or admin granted it. Every other change requires `autopilot.write` and a current workspace owner or admin through OAuth or an account API key. Outreach tools refuse organization API keys: reading pitches and the mailbox needs `autopilot.read`, and changing them needs `autopilot.write` and a workspace owner or admin. Confirm before running, merging, dismissing, requesting changes, setting an approval to `auto`, deleting or sending a pitch: these can use AI credits, change GitHub or the live site, or email people outside the company. Connecting a repository, Slack channel, site or mailbox needs the person's own sign-in and stays in the dashboard.
+Use OAuth, an account API key with a selected workspace, or an organization API key. Reading requires `autopilot.read`. Workflow definitions also require a current owner or admin through OAuth or an account key. Starting or stopping a run or workflow, and claiming, releasing or reporting a finding, requires `autopilot.write`, from a workspace owner or admin or an organization API key an owner or admin granted it. Every other change requires `autopilot.write` and a current workspace owner or admin through OAuth or an account API key. Outreach tools refuse organization API keys: reading pitches and the mailbox needs `autopilot.read`, and changing them needs `autopilot.write` and a workspace owner or admin. Confirm before running, merging, dismissing, requesting changes, setting an approval to `auto`, deleting or sending a pitch: these can use AI credits, change GitHub or the live site, or email people outside the company. Connecting a repository, Slack channel, site or mailbox needs the person's own sign-in and stays in the dashboard.
 
 ### Posts
 
@@ -494,11 +497,34 @@ Author changes are saved to the site's `blog.json` as unpublished Design changes
 | `update_event_trigger` | Replace an event trigger's configuration                           |
 | `delete_event_trigger` | Delete an event trigger                                            |
 
+### Workflow setup
+
+Connect with `?toolsets=setup` using an owner's or admin's OAuth session or account key. Use `get_autopilot_status` and `get_autopilot_workflow` (`autopilot.read`) before editing. Pass the whole edited `definition` and `workflow_id` to `save_autopilot_workflow` (`autopilot.write`). Omit `workflow_id` to create. For example, after confirmation:
+
+```json
+{
+  "confirm": true,
+  "definition": {
+    "name": "Check links",
+    "nodes": [
+      { "id": "start", "title": "Start", "type": "core.trigger" },
+      { "id": "links", "title": "Check links", "type": "autopilot.check-links" }
+    ],
+    "edges": [{ "source": "start", "target": "links" }]
+  }
+}
+```
+
+Saving switches off the workflow, even on edits. An owner or admin must review and enable the new definition in the dashboard before it can run on a schedule or through the API. The `setup` toolset itself never includes a run or enable tool.
+
 ### Webhooks
+
+`?toolsets=setup` adds `create_webhook_endpoint`. Confirm the workspace, exact HTTPS URL and events before passing `confirm: true`; delivery starts immediately. The API still checks `webhooks.write`, manager access, the public address and quotas. The signing secret is returned once, **only** in the calling client's `result._meta["com.usenotra/signingSecret"]`. Store it securely without logging the result or sending it to the model. Use the dashboard instead if the client discards metadata.
 
 | Tool                      | Description                                                |
 | ------------------------- | ---------------------------------------------------------- |
 | `list_webhook_endpoints`  | List HTTPS endpoints subscribed to Notra events            |
+| `create_webhook_endpoint` | Subscribe a public HTTPS endpoint (`setup`)                |
 | `delete_webhook_endpoint` | Remove a webhook subscription and cancel unsent deliveries |
 | `list_webhook_deliveries` | List webhook deliveries, optionally filtered by status     |
 | `get_webhook_delivery`    | Get a delivery's payload and attempt history               |
@@ -774,7 +800,7 @@ The server card at `/.well-known/mcp/server-card.json` also carries the server i
 
 ## Review and data boundaries
 
-All supported operations are listed upfront by `tools/list`. General-purpose agent execution and approval tools are not exposed because they can run dynamically discovered third-party operations. Chat history and agent sessions are available through the dashboard and API. Use the Notra dashboard for agent conversations, private-repository authentication, webhook signing secrets, and traffic tracking credentials.
+All supported operations are listed upfront by `tools/list`. General-purpose agent execution and approval tools are not exposed because they can run dynamically discovered third-party operations. Chat history and agent sessions are available through the dashboard and API. Use the Notra dashboard for agent conversations, private-repository authentication, workflow approval and traffic tracking credentials.
 
 Tool inputs are for task-specific business content. Do not send health records, biometric data, government identifiers, payment card information, credentials, or unrelated conversation history. Authenticate through OAuth or local configuration, never through tool arguments. Feedback accepts only the user-approved message, optional title, and feedback kind.
 

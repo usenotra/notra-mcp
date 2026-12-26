@@ -21,6 +21,14 @@ export interface WebhookEndpointListResponse {
   endpoints: WebhookEndpoint[];
 }
 
+export type CreateWebhookEndpointRequest = Pick<WebhookEndpoint, "url" | "events">;
+
+export interface CreateWebhookEndpointResponse {
+  endpoint: WebhookEndpoint;
+  secret: string;
+  notice?: string;
+}
+
 export interface WebhookIdResponse {
   id: string;
 }
