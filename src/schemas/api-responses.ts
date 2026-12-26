@@ -5368,6 +5368,9 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
   getAutopilotStatus: {
     type: "object",
     properties: {
+      projectId: { type: "string" },
+      canApproveDrafts: { type: "boolean" },
+      canManageRules: { type: "boolean" },
       canManage: { type: "boolean" },
       outreachAvailable: { type: "boolean", description: "Whether the workspace has rollout access to Outreach" },
       settings: {
@@ -5510,7 +5513,7 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
         type: "array",
         items: {
           type: "object",
-          properties: { id: { type: "string" }, text: { type: "string" } },
+          properties: { id: { type: "string" }, text: { type: "string" }, canDelete: { type: "boolean" } },
           required: ["id", "text"],
         },
       },
@@ -16414,6 +16417,10 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
           type: "object",
           properties: {
             id: { type: "string", description: "Pass it to approve or decline" },
+            canApprove: {
+              type: "boolean",
+              description: "For organization keys, whether this key can approve this draft in this project",
+            },
             kind: {
               type: "string",
               enum: [

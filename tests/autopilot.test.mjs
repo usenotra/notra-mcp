@@ -281,6 +281,24 @@ before(async () => {
       body: body ? JSON.parse(body) : undefined,
     });
     const path = new URL(req.url, "http://localhost");
+    if (path.searchParams.get("projectId") === "delegated" && path.pathname === "/v1/autopilot/approvals") {
+      const [draft] = manageRoutes["GET /v1/autopilot/approvals?limit=10"].items;
+      return res
+        .writeHead(200, { "Content-Type": "application/json" })
+        .end(JSON.stringify({ items: [{ ...draft, canApprove: true }] }));
+    }
+    if (path.searchParams.get("projectId") === "delegated" && path.pathname === "/v1/autopilot/status") {
+      return res.writeHead(200, { "Content-Type": "application/json" }).end(
+        JSON.stringify({
+          ...status,
+          projectId: "delegated",
+          canManage: false,
+          canApproveDrafts: true,
+          canManageRules: false,
+          rules: [{ ...status.rules[0], canDelete: false }],
+        }),
+      );
+    }
     if (path.searchParams.get("projectId") === "unknown") {
       return res
         .writeHead(400, { "Content-Type": "application/json" })
@@ -508,6 +526,25 @@ test("Autopilot-only connections can find a project and select it on every tool"
     assert.deepEqual(snapshot.result.structuredContent, status);
     assert.equal(requests.at(-1).route, "GET /v1/autopilot/status?projectId=project-1");
   }
+});
+
+test("an agent can discover delegated grants before acting on a draft or rule", async () => {
+  const { result } = await callTool("get_autopilot_status", { project_id: "delegated" });
+  assert.equal(result.structuredContent.canManage, false);
+  assert.equal(result.structuredContent.canApproveDrafts, true);
+  assert.equal(result.structuredContent.canManageRules, false);
+  assert.equal(result.structuredContent.rules[0].canDelete, false);
+  const {
+    result: { tools },
+  } = await rpc("tools/list", undefined, { toolsets: "autopilot" });
+  const tool = (name) => tools.find((entry) => entry.name === name);
+  assert.match(tool("update_autopilot_rules").description, /canManageRules.*canDelete/);
+  assert.match(tool("act_on_autopilot_item").description, /canApproveDrafts.*canApprove true.*head_sha/);
+  const approvals = await callTool("list_autopilot_approvals", { project_id: "delegated" });
+  assert.equal(approvals.result.structuredContent.items[0].canApprove, true);
+  const { properties } = tool("get_autopilot_status").outputSchema;
+  assert.equal(properties.canManageRules.type, "boolean");
+  assert.equal(properties.canApproveDrafts.type, "boolean");
 });
 
 test("an unknown project returns the API error without retrying unscoped", async () => {

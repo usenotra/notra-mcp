@@ -44,6 +44,9 @@ export type UpdateOutreachPitchDetailsRequest = Omit<
 export type AutopilotApiObject = Record<string, unknown>;
 
 export interface AutopilotStatusResponse {
+  projectId?: string;
+  canApproveDrafts?: boolean;
+  canManageRules?: boolean;
   canManage: boolean;
   settings: {
     enabled: boolean;
@@ -81,7 +84,7 @@ export interface AutopilotStatusResponse {
     status: "suggested" | "open" | "proposed";
     pullRequestUrl: string | null;
   }[];
-  rules: { id: string; text: string }[];
+  rules: { id: string; text: string; canDelete?: boolean }[];
 }
 
 export interface StartAutopilotRunResponse {
