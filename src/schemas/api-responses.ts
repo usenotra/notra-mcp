@@ -60,6 +60,7 @@ export type ApiOperationId =
   | "dismissAutopilotFinding"
   | "dismissGeoNameCollision"
   | "dismissGeoPromptSuggestion"
+  | "dismissGeoWhatsNextItem"
   | "editOutreachPitch"
   | "generateGeoPersonas"
   | "getAutopilotBrief"
@@ -115,6 +116,7 @@ export type ApiOperationId =
   | "getGeoWebAnalytics"
   | "getGeoWebAnalyticsBreakdowns"
   | "getGeoWebAnalyticsUtm"
+  | "getGeoWhatsNextItem"
   | "getGitHubActivity"
   | "getNotificationSettings"
   | "getOutreachMailbox"
@@ -207,6 +209,7 @@ export type ApiOperationId =
   | "listWebhookDeliveries"
   | "listWebhookEndpoints"
   | "logOutreachPitch"
+  | "markGeoWhatsNextDone"
   | "markOutreachPitchListed"
   | "markOutreachPitchSent"
   | "mergeAutopilotFinding"
@@ -220,6 +223,7 @@ export type ApiOperationId =
   | "refreshGeoKeywords"
   | "releaseAutopilotFinding"
   | "releaseGeoContentClaim"
+  | "reopenGeoWhatsNextItem"
   | "replaceGeoHandoffClaim"
   | "replyToPostComment"
   | "reportAutopilotFindingShipped"
@@ -2932,9 +2936,10 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
             type: "string",
             description: "ID of the brand identity linked to the project, as listed by GET /v1/brand-identities.",
           },
+          websiteUrl: { type: "string", description: "Website of the linked brand identity." },
           createdAt: { type: "string", description: "When the project was created, as an ISO 8601 timestamp." },
         },
-        required: ["id", "projectType", "name", "brandSettingsId", "createdAt"],
+        required: ["id", "projectType", "name", "brandSettingsId", "websiteUrl", "createdAt"],
         description: "A GEO project tracking one brand identity.",
       },
       organization: {
@@ -3383,6 +3388,13 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
                 "geo.scan.completed",
                 "geo.scan.failed",
                 "geo.alert.triggered",
+                "geo.prompt.won",
+                "geo.prompt.lost",
+                "geo.citation.gained",
+                "geo.citation.lost",
+                "geo.readiness.finished",
+                "geo.fix.verified",
+                "geo.fix.unverified",
                 "autopilot.run.finished",
                 "autopilot.finding.proposed",
                 "autopilot.finding.ready",
@@ -3403,6 +3415,11 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
         type: "string",
         description:
           "Signing secret, starting with whsec_. Returned only here; use it to verify the x-notra-signature header on each request.",
+      },
+      notice: {
+        type: "string",
+        description:
+          "Set when an event you picked can't fire yet for some projects, and what to do about it: geo.prompt.won and geo.prompt.lost need an enabled mention alert.",
       },
     },
     required: ["endpoint", "secret"],
@@ -4523,6 +4540,156 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
     },
     required: ["id", "dismissed", "organization"],
     description: "Confirmation of the dismissed suggestion and the workspace it belongs to.",
+  },
+  dismissGeoWhatsNextItem: {
+    type: "object",
+    properties: {
+      key: { type: "string" },
+      source: { type: "string", enum: ["todo", "draft", "readiness", "gap"] },
+      state: {
+        type: "string",
+        enum: ["open", "done", "dismissed", "gone"],
+        description: "`gone`: the item is no longer there, for example because the problem went away.",
+      },
+      doneAt: { type: ["string", "null"] },
+      doneBy: {
+        type: ["string", "null"],
+        description:
+          "Agent or member who marked it done, when known. Items other than Autopilot to-dos only keep the member the credential belongs to.",
+      },
+      url: {
+        type: ["string", "null"],
+        description:
+          "The changed page, when one is stored: for content gaps, and for Autopilot drafts reported as shipped.",
+      },
+      recheck: {
+        type: ["object", "null"],
+        properties: {
+          status: {
+            type: "string",
+            enum: ["pending", "verified", "unverified"],
+            description:
+              "`pending`: no result yet. `verified`: confirmed. `unverified`: the last check didn't confirm it; more may follow until `finished` is true.",
+          },
+          finished: { type: "boolean", description: "Whether no more checks are planned." },
+          checking: { type: "boolean", description: "Whether a check is running right now." },
+          nextCheckAt: { type: ["string", "null"] },
+          lastCheckedAt: { type: ["string", "null"] },
+          checks: { type: "integer", description: "Checks done so far." },
+          confirmedBy: {
+            type: ["string", "null"],
+            enum: ["answers", "page", "readiness_scan", "autopilot", null],
+            description:
+              "What confirmed it. `answers`: AI answers mention you and the page passed. `page`: only the page was checked, because there was no prompt to rescan or the rescan couldn't run. Null until verified.",
+          },
+          reasons: {
+            type: "array",
+            items: {
+              type: "string",
+              enum: [
+                "page_unreachable",
+                "page_unreadable",
+                "page_noindex",
+                "page_off_topic",
+                "not_mentioned",
+                "rescan_unavailable",
+                "nothing_to_check",
+              ],
+            },
+            description: "What the last check found missing.",
+          },
+          page: {
+            type: ["object", "null"],
+            properties: {
+              url: { type: "string" },
+              httpStatus: { type: ["number", "null"] },
+              readable: { type: "boolean", description: "Whether the HTML holds enough text for AI crawlers." },
+              noindex: { type: "boolean" },
+              coverage: { type: "number", description: "Share of the topic's terms found on the page, 0 to 1." },
+              missingTerms: { type: "array", items: { type: "string" } },
+            },
+            required: ["url", "httpStatus", "readable", "noindex", "coverage", "missingTerms"],
+          },
+          prompts: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: {
+                promptId: { type: "string" },
+                prompt: { type: "string" },
+                engines: {
+                  type: "array",
+                  items: {
+                    type: "object",
+                    properties: { engine: { type: "string" }, mentioned: { type: "boolean" } },
+                    required: ["engine", "mentioned"],
+                  },
+                },
+              },
+              required: ["promptId", "prompt", "engines"],
+            },
+          },
+        },
+        required: [
+          "status",
+          "finished",
+          "checking",
+          "nextCheckAt",
+          "lastCheckedAt",
+          "checks",
+          "confirmedBy",
+          "reasons",
+          "page",
+          "prompts",
+        ],
+        description: "Notra's check of the change. Null when there is none.",
+      },
+      notes: {
+        type: "array",
+        items: { type: "string" },
+        description: "What the call did not do, such as an address that wasn't stored. Usually empty.",
+      },
+      organization: {
+        type: "object",
+        properties: {
+          id: {
+            type: "string",
+            description: "Workspace ID. Account API keys can send it, or the slug, as X-Notra-Organization-Id.",
+          },
+          slug: { type: "string", description: "URL-safe workspace handle, unique across Notra." },
+          name: { type: "string", description: "Workspace display name." },
+          logo: { type: ["string", "null"], description: "Workspace logo image URL. Null when none is set." },
+          category: {
+            type: ["string", "null"],
+            enum: [
+              "developer_tools",
+              "saas",
+              "ecommerce",
+              "accommodation",
+              "airline",
+              "travel",
+              "food_and_beverage",
+              "fintech",
+              "healthcare",
+              "education",
+              "real_estate",
+              "media",
+              "gaming",
+              "professional_services",
+              "nonprofit",
+              "agency",
+              "other",
+              null,
+            ],
+            description:
+              "Industry category of the workspace. Notra picks it from the workspace website and members can change it in settings. Null until one is set.",
+          },
+        },
+        required: ["id", "slug", "name", "logo", "category"],
+        description: "Workspace the request ran in.",
+      },
+    },
+    required: ["key", "source", "state", "doneAt", "doneBy", "url", "recheck", "notes", "organization"],
   },
   editOutreachPitch: {
     type: "object",
@@ -7818,6 +7985,24 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
             type: "integer",
             description: "95th percentile request duration in milliseconds in the previous window.",
           },
+          toolErrors: {
+            type: "integer",
+            description: "tools/call requests that failed. Divide by toolCalls for the error rate the dashboard shows.",
+          },
+          previousToolErrors: { type: "integer", description: "Failed tools/call requests in the previous window." },
+          toolSessions: { type: "integer", description: "Distinct sessions that called at least one tool." },
+          previousToolSessions: {
+            type: "integer",
+            description: "Distinct sessions that called at least one tool in the previous window.",
+          },
+          toolP95Ms: {
+            type: "integer",
+            description: "95th percentile tools/call duration in milliseconds. 0 without tool calls.",
+          },
+          previousToolP95Ms: {
+            type: "integer",
+            description: "95th percentile tools/call duration in milliseconds in the previous window.",
+          },
         },
         required: [
           "requests",
@@ -7832,8 +8017,15 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
           "previousUsers",
           "p95Ms",
           "previousP95Ms",
+          "toolErrors",
+          "previousToolErrors",
+          "toolSessions",
+          "previousToolSessions",
+          "toolP95Ms",
+          "previousToolP95Ms",
         ],
-        description: "Each previous* value covers the window of the same length right before this one.",
+        description:
+          "Each previous* value covers the window of the same length right before this one. While this window ends today, they stop at the same time of day.",
       },
       daily: {
         type: "array",
@@ -7846,8 +8038,24 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
             promptsGet: { type: "integer", description: "prompts/get requests that day." },
             other: { type: "integer", description: "Requests of every other method." },
             errors: { type: "integer", description: "Requests whose status was tool_error or rpc_error." },
+            toolErrors: { type: "integer", description: "tools/call requests that failed." },
+            toolSessions: { type: "integer", description: "Distinct sessions that called at least one tool that day." },
+            toolP95Ms: {
+              type: "integer",
+              description: "95th percentile tools/call duration in milliseconds that day.",
+            },
           },
-          required: ["day", "toolsCall", "resourcesRead", "promptsGet", "other", "errors"],
+          required: [
+            "day",
+            "toolsCall",
+            "resourcesRead",
+            "promptsGet",
+            "other",
+            "errors",
+            "toolErrors",
+            "toolSessions",
+            "toolP95Ms",
+          ],
         },
         description: "Requests per day, split by method.",
       },
@@ -7860,6 +8068,11 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
             description: {
               type: "string",
               description: "Description from the latest tools/list. Empty when not listed.",
+            },
+            listed: {
+              type: ["boolean", "null"],
+              description:
+                "Whether the newest version of your server lists the tool. False means agents call a name it doesn't advertise. Null when no complete tools/list was seen.",
             },
             calls: { type: "integer", description: "tools/call requests for this tool." },
             errors: { type: "integer", description: "Requests whose status was tool_error or rpc_error." },
@@ -7891,6 +8104,7 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
           required: [
             "name",
             "description",
+            "listed",
             "calls",
             "errors",
             "users",
@@ -7951,9 +8165,11 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
             sessions: { type: "integer", description: "Distinct sessions from this client." },
             requests: { type: "integer", description: "Requests from this client." },
             errors: { type: "integer", description: "Requests whose status was tool_error or rpc_error." },
+            toolCalls: { type: "integer", description: "tools/call requests." },
+            toolErrors: { type: "integer", description: "tools/call requests that failed." },
             lastSeenAt: { type: "string", description: "ISO timestamp of the client's newest request." },
           },
-          required: ["name", "sessions", "requests", "errors", "lastSeenAt"],
+          required: ["name", "sessions", "requests", "errors", "toolCalls", "toolErrors", "lastSeenAt"],
         },
         description: "Up to 50 MCP clients, most sessions first.",
       },
@@ -8081,7 +8297,7 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
         },
         required: ["listedAt", "unusedTools"],
         description:
-          "Tools from the latest tools/list that were never called in the window. Null before a listing is seen.",
+          "Tools the newest version of your server listed that were never called in the window. Null before a listing is seen.",
       },
       organization: {
         type: "object",
@@ -11506,7 +11722,8 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
             visits: { type: "integer", description: "Requests in the window, including imported history." },
             previousVisits: {
               type: "integer",
-              description: "Requests in the previous window of the same length, right before this one.",
+              description:
+                "Requests in the previous window of the same length, right before this one and, when this one ends today, up to the same time of day (imported days always count in full).",
             },
             markdownVisits: {
               type: "integer",
@@ -11515,12 +11732,14 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
             },
             previousMarkdownVisits: {
               type: "integer",
-              description: "Markdown requests in the previous window of the same length, right before this one.",
+              description:
+                "Markdown requests in the previous window of the same length, right before this one and, when this one ends today, up to the same time of day (imported days always count in full).",
             },
             paths: { type: "integer", description: "Distinct page paths requested in the window." },
             previousPaths: {
               type: "integer",
-              description: "Distinct paths in the previous window of the same length, right before this one.",
+              description:
+                "Distinct paths in the previous window of the same length, right before this one and, when this one ends today, up to the same time of day (imported days always count in full).",
             },
             lastSeenAt: {
               type: "string",
@@ -12404,7 +12623,8 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
           "aiVisitors",
           "previousAiVisitors",
         ],
-        description: "Totals for the whole window.",
+        description:
+          "Totals for the whole window. While the window ends today, every `previous*` value in this response stops at the same time of day. Imported days always count in full.",
       },
       points: {
         type: "array",
@@ -12818,6 +13038,156 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
     },
     required: ["dimension", "rows", "organization"],
     description: "Sessions and visitors per value of one UTM parameter.",
+  },
+  getGeoWhatsNextItem: {
+    type: "object",
+    properties: {
+      key: { type: "string" },
+      source: { type: "string", enum: ["todo", "draft", "readiness", "gap"] },
+      state: {
+        type: "string",
+        enum: ["open", "done", "dismissed", "gone"],
+        description: "`gone`: the item is no longer there, for example because the problem went away.",
+      },
+      doneAt: { type: ["string", "null"] },
+      doneBy: {
+        type: ["string", "null"],
+        description:
+          "Agent or member who marked it done, when known. Items other than Autopilot to-dos only keep the member the credential belongs to.",
+      },
+      url: {
+        type: ["string", "null"],
+        description:
+          "The changed page, when one is stored: for content gaps, and for Autopilot drafts reported as shipped.",
+      },
+      recheck: {
+        type: ["object", "null"],
+        properties: {
+          status: {
+            type: "string",
+            enum: ["pending", "verified", "unverified"],
+            description:
+              "`pending`: no result yet. `verified`: confirmed. `unverified`: the last check didn't confirm it; more may follow until `finished` is true.",
+          },
+          finished: { type: "boolean", description: "Whether no more checks are planned." },
+          checking: { type: "boolean", description: "Whether a check is running right now." },
+          nextCheckAt: { type: ["string", "null"] },
+          lastCheckedAt: { type: ["string", "null"] },
+          checks: { type: "integer", description: "Checks done so far." },
+          confirmedBy: {
+            type: ["string", "null"],
+            enum: ["answers", "page", "readiness_scan", "autopilot", null],
+            description:
+              "What confirmed it. `answers`: AI answers mention you and the page passed. `page`: only the page was checked, because there was no prompt to rescan or the rescan couldn't run. Null until verified.",
+          },
+          reasons: {
+            type: "array",
+            items: {
+              type: "string",
+              enum: [
+                "page_unreachable",
+                "page_unreadable",
+                "page_noindex",
+                "page_off_topic",
+                "not_mentioned",
+                "rescan_unavailable",
+                "nothing_to_check",
+              ],
+            },
+            description: "What the last check found missing.",
+          },
+          page: {
+            type: ["object", "null"],
+            properties: {
+              url: { type: "string" },
+              httpStatus: { type: ["number", "null"] },
+              readable: { type: "boolean", description: "Whether the HTML holds enough text for AI crawlers." },
+              noindex: { type: "boolean" },
+              coverage: { type: "number", description: "Share of the topic's terms found on the page, 0 to 1." },
+              missingTerms: { type: "array", items: { type: "string" } },
+            },
+            required: ["url", "httpStatus", "readable", "noindex", "coverage", "missingTerms"],
+          },
+          prompts: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: {
+                promptId: { type: "string" },
+                prompt: { type: "string" },
+                engines: {
+                  type: "array",
+                  items: {
+                    type: "object",
+                    properties: { engine: { type: "string" }, mentioned: { type: "boolean" } },
+                    required: ["engine", "mentioned"],
+                  },
+                },
+              },
+              required: ["promptId", "prompt", "engines"],
+            },
+          },
+        },
+        required: [
+          "status",
+          "finished",
+          "checking",
+          "nextCheckAt",
+          "lastCheckedAt",
+          "checks",
+          "confirmedBy",
+          "reasons",
+          "page",
+          "prompts",
+        ],
+        description: "Notra's check of the change. Null when there is none.",
+      },
+      notes: {
+        type: "array",
+        items: { type: "string" },
+        description: "What the call did not do, such as an address that wasn't stored. Usually empty.",
+      },
+      organization: {
+        type: "object",
+        properties: {
+          id: {
+            type: "string",
+            description: "Workspace ID. Account API keys can send it, or the slug, as X-Notra-Organization-Id.",
+          },
+          slug: { type: "string", description: "URL-safe workspace handle, unique across Notra." },
+          name: { type: "string", description: "Workspace display name." },
+          logo: { type: ["string", "null"], description: "Workspace logo image URL. Null when none is set." },
+          category: {
+            type: ["string", "null"],
+            enum: [
+              "developer_tools",
+              "saas",
+              "ecommerce",
+              "accommodation",
+              "airline",
+              "travel",
+              "food_and_beverage",
+              "fintech",
+              "healthcare",
+              "education",
+              "real_estate",
+              "media",
+              "gaming",
+              "professional_services",
+              "nonprofit",
+              "agency",
+              "other",
+              null,
+            ],
+            description:
+              "Industry category of the workspace. Notra picks it from the workspace website and members can change it in settings. Null until one is set.",
+          },
+        },
+        required: ["id", "slug", "name", "logo", "category"],
+        description: "Workspace the request ran in.",
+      },
+    },
+    required: ["key", "source", "state", "doneAt", "doneBy", "url", "recheck", "notes", "organization"],
   },
   getGitHubActivity: {
     type: "object",
@@ -13570,7 +13940,8 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
                 visits: { type: "integer", description: "Requests in the window, including imported history." },
                 previousVisits: {
                   type: "integer",
-                  description: "Requests in the previous window of the same length, right before this one.",
+                  description:
+                    "Requests in the previous window of the same length, right before this one and, when this one ends today, up to the same time of day (imported days always count in full).",
                 },
                 markdownVisits: {
                   type: "integer",
@@ -13579,12 +13950,14 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
                 },
                 previousMarkdownVisits: {
                   type: "integer",
-                  description: "Markdown requests in the previous window of the same length, right before this one.",
+                  description:
+                    "Markdown requests in the previous window of the same length, right before this one and, when this one ends today, up to the same time of day (imported days always count in full).",
                 },
                 paths: { type: "integer", description: "Distinct page paths requested in the window." },
                 previousPaths: {
                   type: "integer",
-                  description: "Distinct paths in the previous window of the same length, right before this one.",
+                  description:
+                    "Distinct paths in the previous window of the same length, right before this one and, when this one ends today, up to the same time of day (imported days always count in full).",
                 },
                 lastSeenAt: {
                   type: "string",
@@ -14017,9 +14390,10 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
             type: "string",
             description: "ID of the brand identity linked to the project, as listed by GET /v1/brand-identities.",
           },
+          websiteUrl: { type: "string", description: "Website of the linked brand identity." },
           createdAt: { type: "string", description: "When the project was created, as an ISO 8601 timestamp." },
         },
-        required: ["id", "projectType", "name", "brandSettingsId", "createdAt"],
+        required: ["id", "projectType", "name", "brandSettingsId", "websiteUrl", "createdAt"],
         description: "A GEO project tracking one brand identity.",
       },
       organization: {
@@ -15009,6 +15383,13 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
               "geo.scan.completed",
               "geo.scan.failed",
               "geo.alert.triggered",
+              "geo.prompt.won",
+              "geo.prompt.lost",
+              "geo.citation.gained",
+              "geo.citation.lost",
+              "geo.readiness.finished",
+              "geo.fix.verified",
+              "geo.fix.unverified",
               "autopilot.run.finished",
               "autopilot.finding.proposed",
               "autopilot.finding.ready",
@@ -17486,6 +17867,13 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
                 "geo.scan.completed",
                 "geo.scan.failed",
                 "geo.alert.triggered",
+                "geo.prompt.won",
+                "geo.prompt.lost",
+                "geo.citation.gained",
+                "geo.citation.lost",
+                "geo.readiness.finished",
+                "geo.fix.verified",
+                "geo.fix.unverified",
                 "autopilot.run.finished",
                 "autopilot.finding.proposed",
                 "autopilot.finding.ready",
@@ -22226,7 +22614,8 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
             },
             previousVisits: {
               type: "integer",
-              description: "Requests in the previous window of the same length, right before this one.",
+              description:
+                "Requests in the previous window of the same length, right before this one and, when this one ends today, up to the same time of day (imported days always count in full).",
             },
             lastSeenAt: {
               type: "string",
@@ -23342,9 +23731,10 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
               type: "string",
               description: "ID of the brand identity linked to the project, as listed by GET /v1/brand-identities.",
             },
+            websiteUrl: { type: "string", description: "Website of the linked brand identity." },
             createdAt: { type: "string", description: "When the project was created, as an ISO 8601 timestamp." },
           },
-          required: ["id", "projectType", "name", "brandSettingsId", "createdAt"],
+          required: ["id", "projectType", "name", "brandSettingsId", "websiteUrl", "createdAt"],
           description: "A GEO project tracking one brand identity.",
         },
         description: "Projects, oldest first.",
@@ -24215,6 +24605,13 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
                 "geo.scan.completed",
                 "geo.scan.failed",
                 "geo.alert.triggered",
+                "geo.prompt.won",
+                "geo.prompt.lost",
+                "geo.citation.gained",
+                "geo.citation.lost",
+                "geo.readiness.finished",
+                "geo.fix.verified",
+                "geo.fix.unverified",
                 "autopilot.run.finished",
                 "autopilot.finding.proposed",
                 "autopilot.finding.ready",
@@ -24300,6 +24697,13 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
                   "geo.scan.completed",
                   "geo.scan.failed",
                   "geo.alert.triggered",
+                  "geo.prompt.won",
+                  "geo.prompt.lost",
+                  "geo.citation.gained",
+                  "geo.citation.lost",
+                  "geo.readiness.finished",
+                  "geo.fix.verified",
+                  "geo.fix.unverified",
                   "autopilot.run.finished",
                   "autopilot.finding.proposed",
                   "autopilot.finding.ready",
@@ -24466,6 +24870,156 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
       },
     },
     required: ["pitch"],
+  },
+  markGeoWhatsNextDone: {
+    type: "object",
+    properties: {
+      key: { type: "string" },
+      source: { type: "string", enum: ["todo", "draft", "readiness", "gap"] },
+      state: {
+        type: "string",
+        enum: ["open", "done", "dismissed", "gone"],
+        description: "`gone`: the item is no longer there, for example because the problem went away.",
+      },
+      doneAt: { type: ["string", "null"] },
+      doneBy: {
+        type: ["string", "null"],
+        description:
+          "Agent or member who marked it done, when known. Items other than Autopilot to-dos only keep the member the credential belongs to.",
+      },
+      url: {
+        type: ["string", "null"],
+        description:
+          "The changed page, when one is stored: for content gaps, and for Autopilot drafts reported as shipped.",
+      },
+      recheck: {
+        type: ["object", "null"],
+        properties: {
+          status: {
+            type: "string",
+            enum: ["pending", "verified", "unverified"],
+            description:
+              "`pending`: no result yet. `verified`: confirmed. `unverified`: the last check didn't confirm it; more may follow until `finished` is true.",
+          },
+          finished: { type: "boolean", description: "Whether no more checks are planned." },
+          checking: { type: "boolean", description: "Whether a check is running right now." },
+          nextCheckAt: { type: ["string", "null"] },
+          lastCheckedAt: { type: ["string", "null"] },
+          checks: { type: "integer", description: "Checks done so far." },
+          confirmedBy: {
+            type: ["string", "null"],
+            enum: ["answers", "page", "readiness_scan", "autopilot", null],
+            description:
+              "What confirmed it. `answers`: AI answers mention you and the page passed. `page`: only the page was checked, because there was no prompt to rescan or the rescan couldn't run. Null until verified.",
+          },
+          reasons: {
+            type: "array",
+            items: {
+              type: "string",
+              enum: [
+                "page_unreachable",
+                "page_unreadable",
+                "page_noindex",
+                "page_off_topic",
+                "not_mentioned",
+                "rescan_unavailable",
+                "nothing_to_check",
+              ],
+            },
+            description: "What the last check found missing.",
+          },
+          page: {
+            type: ["object", "null"],
+            properties: {
+              url: { type: "string" },
+              httpStatus: { type: ["number", "null"] },
+              readable: { type: "boolean", description: "Whether the HTML holds enough text for AI crawlers." },
+              noindex: { type: "boolean" },
+              coverage: { type: "number", description: "Share of the topic's terms found on the page, 0 to 1." },
+              missingTerms: { type: "array", items: { type: "string" } },
+            },
+            required: ["url", "httpStatus", "readable", "noindex", "coverage", "missingTerms"],
+          },
+          prompts: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: {
+                promptId: { type: "string" },
+                prompt: { type: "string" },
+                engines: {
+                  type: "array",
+                  items: {
+                    type: "object",
+                    properties: { engine: { type: "string" }, mentioned: { type: "boolean" } },
+                    required: ["engine", "mentioned"],
+                  },
+                },
+              },
+              required: ["promptId", "prompt", "engines"],
+            },
+          },
+        },
+        required: [
+          "status",
+          "finished",
+          "checking",
+          "nextCheckAt",
+          "lastCheckedAt",
+          "checks",
+          "confirmedBy",
+          "reasons",
+          "page",
+          "prompts",
+        ],
+        description: "Notra's check of the change. Null when there is none.",
+      },
+      notes: {
+        type: "array",
+        items: { type: "string" },
+        description: "What the call did not do, such as an address that wasn't stored. Usually empty.",
+      },
+      organization: {
+        type: "object",
+        properties: {
+          id: {
+            type: "string",
+            description: "Workspace ID. Account API keys can send it, or the slug, as X-Notra-Organization-Id.",
+          },
+          slug: { type: "string", description: "URL-safe workspace handle, unique across Notra." },
+          name: { type: "string", description: "Workspace display name." },
+          logo: { type: ["string", "null"], description: "Workspace logo image URL. Null when none is set." },
+          category: {
+            type: ["string", "null"],
+            enum: [
+              "developer_tools",
+              "saas",
+              "ecommerce",
+              "accommodation",
+              "airline",
+              "travel",
+              "food_and_beverage",
+              "fintech",
+              "healthcare",
+              "education",
+              "real_estate",
+              "media",
+              "gaming",
+              "professional_services",
+              "nonprofit",
+              "agency",
+              "other",
+              null,
+            ],
+            description:
+              "Industry category of the workspace. Notra picks it from the workspace website and members can change it in settings. Null until one is set.",
+          },
+        },
+        required: ["id", "slug", "name", "logo", "category"],
+        description: "Workspace the request ran in.",
+      },
+    },
+    required: ["key", "source", "state", "doneAt", "doneBy", "url", "recheck", "notes", "organization"],
   },
   markOutreachPitchListed: {
     type: "object",
@@ -25835,6 +26389,156 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
       },
     },
     required: ["sourceKind", "sourceId", "released", "organization"],
+  },
+  reopenGeoWhatsNextItem: {
+    type: "object",
+    properties: {
+      key: { type: "string" },
+      source: { type: "string", enum: ["todo", "draft", "readiness", "gap"] },
+      state: {
+        type: "string",
+        enum: ["open", "done", "dismissed", "gone"],
+        description: "`gone`: the item is no longer there, for example because the problem went away.",
+      },
+      doneAt: { type: ["string", "null"] },
+      doneBy: {
+        type: ["string", "null"],
+        description:
+          "Agent or member who marked it done, when known. Items other than Autopilot to-dos only keep the member the credential belongs to.",
+      },
+      url: {
+        type: ["string", "null"],
+        description:
+          "The changed page, when one is stored: for content gaps, and for Autopilot drafts reported as shipped.",
+      },
+      recheck: {
+        type: ["object", "null"],
+        properties: {
+          status: {
+            type: "string",
+            enum: ["pending", "verified", "unverified"],
+            description:
+              "`pending`: no result yet. `verified`: confirmed. `unverified`: the last check didn't confirm it; more may follow until `finished` is true.",
+          },
+          finished: { type: "boolean", description: "Whether no more checks are planned." },
+          checking: { type: "boolean", description: "Whether a check is running right now." },
+          nextCheckAt: { type: ["string", "null"] },
+          lastCheckedAt: { type: ["string", "null"] },
+          checks: { type: "integer", description: "Checks done so far." },
+          confirmedBy: {
+            type: ["string", "null"],
+            enum: ["answers", "page", "readiness_scan", "autopilot", null],
+            description:
+              "What confirmed it. `answers`: AI answers mention you and the page passed. `page`: only the page was checked, because there was no prompt to rescan or the rescan couldn't run. Null until verified.",
+          },
+          reasons: {
+            type: "array",
+            items: {
+              type: "string",
+              enum: [
+                "page_unreachable",
+                "page_unreadable",
+                "page_noindex",
+                "page_off_topic",
+                "not_mentioned",
+                "rescan_unavailable",
+                "nothing_to_check",
+              ],
+            },
+            description: "What the last check found missing.",
+          },
+          page: {
+            type: ["object", "null"],
+            properties: {
+              url: { type: "string" },
+              httpStatus: { type: ["number", "null"] },
+              readable: { type: "boolean", description: "Whether the HTML holds enough text for AI crawlers." },
+              noindex: { type: "boolean" },
+              coverage: { type: "number", description: "Share of the topic's terms found on the page, 0 to 1." },
+              missingTerms: { type: "array", items: { type: "string" } },
+            },
+            required: ["url", "httpStatus", "readable", "noindex", "coverage", "missingTerms"],
+          },
+          prompts: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: {
+                promptId: { type: "string" },
+                prompt: { type: "string" },
+                engines: {
+                  type: "array",
+                  items: {
+                    type: "object",
+                    properties: { engine: { type: "string" }, mentioned: { type: "boolean" } },
+                    required: ["engine", "mentioned"],
+                  },
+                },
+              },
+              required: ["promptId", "prompt", "engines"],
+            },
+          },
+        },
+        required: [
+          "status",
+          "finished",
+          "checking",
+          "nextCheckAt",
+          "lastCheckedAt",
+          "checks",
+          "confirmedBy",
+          "reasons",
+          "page",
+          "prompts",
+        ],
+        description: "Notra's check of the change. Null when there is none.",
+      },
+      notes: {
+        type: "array",
+        items: { type: "string" },
+        description: "What the call did not do, such as an address that wasn't stored. Usually empty.",
+      },
+      organization: {
+        type: "object",
+        properties: {
+          id: {
+            type: "string",
+            description: "Workspace ID. Account API keys can send it, or the slug, as X-Notra-Organization-Id.",
+          },
+          slug: { type: "string", description: "URL-safe workspace handle, unique across Notra." },
+          name: { type: "string", description: "Workspace display name." },
+          logo: { type: ["string", "null"], description: "Workspace logo image URL. Null when none is set." },
+          category: {
+            type: ["string", "null"],
+            enum: [
+              "developer_tools",
+              "saas",
+              "ecommerce",
+              "accommodation",
+              "airline",
+              "travel",
+              "food_and_beverage",
+              "fintech",
+              "healthcare",
+              "education",
+              "real_estate",
+              "media",
+              "gaming",
+              "professional_services",
+              "nonprofit",
+              "agency",
+              "other",
+              null,
+            ],
+            description:
+              "Industry category of the workspace. Notra picks it from the workspace website and members can change it in settings. Null until one is set.",
+          },
+        },
+        required: ["id", "slug", "name", "logo", "category"],
+        description: "Workspace the request ran in.",
+      },
+    },
+    required: ["key", "source", "state", "doneAt", "doneBy", "url", "recheck", "notes", "organization"],
   },
   replaceGeoHandoffClaim: {
     type: "object",
@@ -28025,6 +28729,11 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
       },
       cursor: { type: "null", description: "Always null: these event types don't replay." },
       truncated: { type: "boolean", description: "Always false." },
+      notice: {
+        type: "string",
+        description:
+          "Set when the subscription can't fire yet for some projects, and what to do about it: geo.prompt.won and geo.prompt.lost need an enabled mention alert.",
+      },
       deliveryStatus: {
         type: "object",
         properties: {
@@ -30916,9 +31625,10 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
             type: "string",
             description: "ID of the brand identity linked to the project, as listed by GET /v1/brand-identities.",
           },
+          websiteUrl: { type: "string", description: "Website of the linked brand identity." },
           createdAt: { type: "string", description: "When the project was created, as an ISO 8601 timestamp." },
         },
-        required: ["id", "projectType", "name", "brandSettingsId", "createdAt"],
+        required: ["id", "projectType", "name", "brandSettingsId", "websiteUrl", "createdAt"],
         description: "A GEO project tracking one brand identity.",
       },
       organization: {
