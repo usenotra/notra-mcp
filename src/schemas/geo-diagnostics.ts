@@ -1,7 +1,12 @@
 import * as z from "zod";
 import { listPageInput, pageInput, pagedOutput } from "./pagination.js";
 import { visibilityEnginesSchema } from "./geo-visibility.js";
-import { GEO_CITED_PLATFORMS, GEO_CITED_SOURCE_DEFAULT_URLS, GEO_SENTIMENT_LABELS } from "../constants/geo.js";
+import {
+  GEO_CITED_PLATFORMS,
+  GEO_CITED_SOURCE_DEFAULT_URLS,
+  GEO_CLAIM_AGENT_MAX_LENGTH,
+  GEO_SENTIMENT_LABELS,
+} from "../constants/geo.js";
 import { apiObjectOutputSchema, apiResponsePropertySchema } from "../utils/output-schema.js";
 import { trafficClassificationSchema } from "./geo-traffic.js";
 import { geoResourceIdSchema, geoWindowShape, projectIdSchema } from "./geo-fields.js";
@@ -15,6 +20,48 @@ export const getGeoSnapshotSchema = z.object({
 export const getGeoChangesSchema = z.object({ projectId: projectIdSchema });
 
 export const listGeoWhatsNextSchema = z.object({ projectId: projectIdSchema, ...listPageInput });
+
+const whatsNextKeySchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(200)
+  .describe("The item's key, exactly as list_geo_whats_next returns it, for example gap:prompt:<id>");
+
+export const getGeoWhatsNextItemSchema = z.object({ projectId: projectIdSchema, key: whatsNextKeySchema });
+
+export const updateGeoWhatsNextItemSchema = z
+  .object({
+    projectId: projectIdSchema,
+    key: whatsNextKeySchema,
+    action: z
+      .enum(["done", "dismiss", "reopen"])
+      .describe(
+        "done: the change is live. dismiss: nobody should do it; hides it for the whole workspace. reopen: undo either one.",
+      ),
+    url: z
+      .url({ protocol: /^https?$/ })
+      .optional()
+      .describe("For done: the page you changed, on the project's own domain. Stored for content gaps only."),
+    recheck: z
+      .boolean()
+      .optional()
+      .describe(
+        "For done: whether Notra checks the change. Required for content gaps, where true needs url and can use the plan's AI answers, so ask the user first; false only marks it done. For a readiness check, true starts a free scan. Autopilot to-dos are rechecked either way.",
+      ),
+    agent: z
+      .string()
+      .trim()
+      .min(1)
+      .max(GEO_CLAIM_AGENT_MAX_LENGTH)
+      .optional()
+      .describe('For done: name of your agent, for example "Claude Code". Saved for Autopilot to-dos only.'),
+  })
+  .refine(
+    ({ action, url, recheck, agent }) =>
+      action === "done" || (url === undefined && recheck === undefined && agent === undefined),
+    { message: "url, recheck and agent only go with action done" },
+  );
 
 export const getGeoPromptHistorySchema = z.object({
   projectId: projectIdSchema,

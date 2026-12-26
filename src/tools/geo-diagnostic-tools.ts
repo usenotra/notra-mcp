@@ -10,6 +10,7 @@ import {
   getGeoSentimentAnalysisSchema,
   getGeoSentimentSchema,
   getGeoSnapshotSchema,
+  getGeoWhatsNextItemSchema,
   geoSentimentEvidenceOutputSchema,
   geoSnapshotOutputSchema,
   listCitedPlatformsSchema,
@@ -23,6 +24,7 @@ import {
   listGeoShelfSourcesOutputSchema,
   listGeoWhatsNextSchema,
   updateGeoShelfEntrySchema,
+  updateGeoWhatsNextItemSchema,
 } from "../schemas/geo-diagnostics.js";
 import { compactShelfSources } from "../utils/geo-compact.js";
 import { loadGeoSnapshot } from "../utils/geo-snapshot.js";
@@ -59,7 +61,7 @@ export function registerGeoDiagnosticTools(server: ToolRegistry, client: NotraCl
     {
       name: "list_geo_whats_next",
       description:
-        "List everything in a GEO project waiting on a person, ranked by what it returns for the time it takes, so the first items are the ones to do first: blockers, settings that clear a queue, Autopilot site fixes and drafts to review, failing readiness checks, other to-dos, content gaps and checks that only matter to API agents. Each item has why (the reason with evidence), suggestedAction (the first step), url to act on it and codingPrompt for fixes in the site's code; featured marks the few items the dashboard's What's next card shows. Leaves out items dismissed in the dashboard. Pages with limit and cursor: pass nextCursor until it is null; totalCount counts every row.",
+        "List everything in a GEO project waiting on a person, ranked by what it returns for the time it takes, so the first items are the ones to do first: blockers, settings that clear a queue, Autopilot site fixes and drafts to review, failing readiness checks, other to-dos, content gaps and checks that only matter to API agents. Each item has why (the reason with evidence), suggestedAction (the first step), url to act on it and codingPrompt for fixes in the site's code; featured marks the few items the dashboard's What's next card shows. Leaves out items marked done or dismissed; do either with update_geo_whats_next_item. Pages with limit and cursor: pass nextCursor until it is null; totalCount counts every row.",
       annotations: {
         title: "List GEO What's Next",
         readOnlyHint: true,
@@ -73,6 +75,47 @@ export function registerGeoDiagnosticTools(server: ToolRegistry, client: NotraCl
     },
     ({ projectId, limit, cursor }) =>
       handleError(async () => pageList(await client.listGeoWhatsNext(projectId), "items", limit, cursor)),
+  );
+
+  server.tool(
+    {
+      name: "get_geo_whats_next_item",
+      description:
+        "Read one item from list_geo_whats_next, also after it left the list: whether it is open, done, dismissed or gone, who marked it done, and what Notra found when it checked the change. recheck.status is pending, verified or unverified, recheck.reasons says what was still missing, and recheck.finished is true once no more checks are planned.",
+      annotations: {
+        title: "Get GEO What's Next Item",
+        readOnlyHint: true,
+        openWorldHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+      },
+      inputSchema: shareJsonSchema(getGeoWhatsNextItemSchema),
+      outputSchema: shareJsonSchema(apiOutputSchema("getGeoWhatsNextItem")),
+    },
+    ({ projectId, key }) => handleError(() => client.getGeoWhatsNextItem(projectId, key)),
+  );
+
+  server.tool(
+    {
+      name: "update_geo_whats_next_item",
+      description:
+        "Mark an item from list_geo_whats_next done, dismiss it, or reopen it, for the whole workspace. Mark it done only once the change is live, and confirm with the user before dismissing. A content gap comes back if Notra's checks don't confirm it. Marking a gap done also releases your claim on it. Returns 409 for a gap another agent has claimed, for an item Notra already confirmed, and for Autopilot drafts (key finding:<id>), which the Autopilot tools handle. Read the check's result later with get_geo_whats_next_item.",
+      annotations: {
+        title: "Update GEO What's Next Item",
+        readOnlyHint: false,
+        openWorldHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+      },
+      inputSchema: shareJsonSchema(updateGeoWhatsNextItemSchema),
+      outputSchema: shareJsonSchema(apiOutputSchema("markGeoWhatsNextDone")),
+    },
+    ({ projectId, action, ...body }) =>
+      handleError(() => {
+        if (action === "done") return client.markGeoWhatsNextDone(projectId, body);
+        if (action === "dismiss") return client.dismissGeoWhatsNextItem(projectId, { key: body.key });
+        return client.reopenGeoWhatsNextItem(projectId, { key: body.key });
+      }),
   );
 
   server.tool(
