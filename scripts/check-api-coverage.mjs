@@ -31,7 +31,8 @@ const NEWSLETTER_NOT_OPEN = "newsletter is not open to customers yet, tools wait
 /** Spec routes deliberately not exposed as MCP tools. */
 const EXCLUDED_SPEC_ROUTES = {
   "GET /v1/posts/{postId}/versions": "revision history can expose former editors and withdrawn drafts",
-  "GET /v1/posts/{postId}/versions/{versionId}": "historical Markdown can include material removed from the current post",
+  "GET /v1/posts/{postId}/versions/{versionId}":
+    "historical Markdown can include material removed from the current post",
   "POST /v1/posts/{postId}/versions/{versionId}/restore": "restoring a revision overwrites current work",
   "GET /v1/post-collections": "use list_posts for discovery; collection management stays in the dashboard or API",
   "GET /v1/post-collections/{collectionId}": "use get_post for individual posts rather than loading a whole collection",
