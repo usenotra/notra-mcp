@@ -26,6 +26,7 @@ How Notra counts every GEO number the tools return. Rates are fractions from 0 t
 - **Visibility** = checks that mentioned the brand or cited its site. **Visibility rate** = visibility / checks, so it is always at least the mention rate. Visibility tools rank engines and languages by it.
 - **Recommendation** (\`recommended\`, \`recommendationRate\`): the judge lists the brands an answer tells the reader to pick; a check counts when the brand is among them. Answers judged before this was recorded count when they mention the brand positively and, in a ranked list, within the top 3. **Recommendation rate** = recommended / checks, always at most the mention rate.
 - **Loss reason** (\`lossReason\`, per answer): why the answer did not recommend the brand, first match wins: \`wrong_facts\` (named it but got what it does wrong), \`no_recommendation\` (recommended no brand), \`named_not_picked\` (named it, recommended a rival: write a comparison page), \`cited_not_picked\` (cited its site, recommended a rival), \`not_mentioned\` (recommended rivals without naming or citing it). Null when the answer recommended the brand, and for older answers (then \`recommended\` is null too). **downside**: the main drawback the answer states about the brand.
+- **Prompt outcome** (\`list_geo_prompts\` with \`outcome\`): an answer is won when it recommends the brand and lost when its \`lossReason\` is anything but \`no_recommendation\`, which counts for neither side. The newest 8 answers per engine from the last 30 days count. \`winning\` or \`losing\` needs at least 4 won or lost answers from 2 scans whose 95% interval lies entirely above or below 50%, per engine and overall; anything else is \`unclear\`, with the reason in \`unclearReason\`. Each entry in \`loss.why\` carries the \`lossReason\`; for \`not_mentioned\`, \`cause\` says what is behind it. \`not_known\` means nothing stored explains the loss, so don't guess one.
 - **Position** / **avgPosition**: the brand's 1-based rank when an answer lists brands. Prose mentions and answers without the brand have no position, so avgPosition averages only ranked mentions (rounded to 1 decimal, null when there are none). Read it next to the mention rate, never alone; lower is better.
 - **What counts**: the overview, timeseries and sentiment count every answer in the window: all tracked languages, sequences and personas. \`get_geo_language_share\` counts tracked prompts only, and in a scan that ran several languages a prompt counts only where the same engine also answered it in another language. Per-prompt views (prompt-result summaries, gaps) show each prompt once, in the prompt language.
 
@@ -109,9 +110,9 @@ Which tools answer common GEO questions. Start every project with \`list_project
 
 ## Why does a prompt win or lose?
 
-1. \`list_geo_prompt_result_summaries\` filtered by \`engine\`, \`mentioned: false\` or \`query\`. Read \`lossReason\` and \`recommended\` on each row before opening answers.
-2. \`get_geo_prompt_result_detail\` with a row's \`checkId\` as \`check_id\` for the full answer, its searches and sources.
-3. \`get_geo_prompt_history\` for the same prompt across scans.
+1. \`list_geo_prompts\` with \`outcome: "losing"\`: the prompts we lose, the most worth fixing first, each with who wins instead, why, the answers that prove it and the next step. \`outcomeCounts\` says how many we win, lose or can't call yet. Don't report an \`unclear\` prompt as lost.
+2. \`get_geo_prompt_result_detail\` with an ID from \`evidence.checkIds\` as \`check_id\` for the full answer, its searches and sources.
+3. \`get_geo_prompt_history\` for the same prompt across scans, or \`list_geo_prompt_result_summaries\` for the latest answer per engine.
 
 ## What do engines search for behind their answers?
 
@@ -122,7 +123,7 @@ Which tools answer common GEO questions. Start every project with \`list_project
 
 - Share of voice: \`get_geo_competitor_share\` (set \`include_trends\` for daily lines).
 - One competitor: \`get_geo_competitor_detail\` with a brand name from the share result.
-- Prompts competitors win and we don't: \`list_geo_content_gaps\`.
+- Prompts competitors win and we don't: \`list_geo_prompts\` with \`outcome: "losing"\`.
 
 ## How do AI answers talk about us?
 

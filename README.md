@@ -570,7 +570,7 @@ GEO features are scoped to a project. Most GEO tools take a `project_id`; call `
 
 | Tool                            | Description                                                      |
 | ------------------------------- | ---------------------------------------------------------------- |
-| `list_geo_prompts`              | Page tracked prompts (custom and auto); compact for IDs only     |
+| `list_geo_prompts`              | Page tracked prompts, or see which you win or lose, and why      |
 | `create_geo_prompt`             | Track a new prompt                                               |
 | `update_geo_prompt`             | Enable or disable a tracked prompt                               |
 | `delete_geo_prompt`             | Stop tracking a prompt                                           |

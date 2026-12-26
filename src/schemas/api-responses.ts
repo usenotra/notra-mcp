@@ -20329,6 +20329,7 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
       prompts: {
         type: "array",
         items: {
+          description: "A prompt tracked in the project's scans.",
           type: "object",
           properties: {
             id: {
@@ -20376,6 +20377,176 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
               description:
                 "Why the prompt is unscored: `brand` when it names or was marked as your brand, `competitor` when it names a tracked competitor. `null` when scored. Reclassified whenever the brand settings or competitors change.",
             },
+            outcome: {
+              type: "object",
+              properties: {
+                state: {
+                  type: "string",
+                  enum: ["losing", "unclear", "winning"],
+                  description:
+                    "Judged on the newest 8 answers per engine from the last 30 days. An answer is won when it recommends you and lost when its `lossReason` is anything but `no_recommendation`, which counts for neither side. Answers from before loss reasons were stored are lost when they name any brand but don't recommend you. `winning` or `losing` only when the 95% interval of the win rate lies entirely above or below 50%; otherwise `unclear`.",
+                },
+                unclearReason: {
+                  type: ["string", "null"],
+                  enum: ["too_few_answers", "no_brand_picked", "too_close", null],
+                  description:
+                    "Why the state is `unclear`, else null. `too_few_answers`: fewer than 4 answers or 2 scans. `no_brand_picked`: most answers recommend no brand, so there is little to win. `too_close`: the answers go both ways.",
+                },
+                wins: { type: "integer", description: "Answers won." },
+                losses: { type: "integer", description: "Answers lost." },
+                answers: {
+                  type: "integer",
+                  description: "Answers counted. More than wins plus losses when some recommend no brand.",
+                },
+                engines: {
+                  type: "array",
+                  items: {
+                    type: "object",
+                    properties: {
+                      engine: { type: "string" },
+                      state: {
+                        type: "string",
+                        enum: ["losing", "unclear", "winning"],
+                        description:
+                          "Judged on the newest 8 answers per engine from the last 30 days. An answer is won when it recommends you and lost when its `lossReason` is anything but `no_recommendation`, which counts for neither side. Answers from before loss reasons were stored are lost when they name any brand but don't recommend you. `winning` or `losing` only when the 95% interval of the win rate lies entirely above or below 50%; otherwise `unclear`.",
+                      },
+                      unclearReason: {
+                        type: ["string", "null"],
+                        enum: ["too_few_answers", "no_brand_picked", "too_close", null],
+                        description:
+                          "Why the state is `unclear`, else null. `too_few_answers`: fewer than 4 answers or 2 scans. `no_brand_picked`: most answers recommend no brand, so there is little to win. `too_close`: the answers go both ways.",
+                      },
+                      wins: { type: "integer", description: "Answers won." },
+                      losses: { type: "integer", description: "Answers lost." },
+                      answers: {
+                        type: "integer",
+                        description: "Answers counted. More than wins plus losses when some recommend no brand.",
+                      },
+                    },
+                    required: ["engine", "state", "unclearReason", "wins", "losses", "answers"],
+                  },
+                  description: "The same verdict per tracked engine.",
+                },
+                lastScan: {
+                  type: "object",
+                  properties: {
+                    won: { type: "array", items: { type: "string" } },
+                    lost: { type: "array", items: { type: "string" } },
+                  },
+                  required: ["won", "lost"],
+                  description:
+                    "Engines whose newest answer flipped from the one before. A single flip is often chance.",
+                },
+                loss: {
+                  type: ["object", "null"],
+                  properties: {
+                    answersRead: {
+                      type: "integer",
+                      description:
+                        "Lost answers these reasons were read from, the newest 3 per engine. The counts below are out of these.",
+                    },
+                    winners: {
+                      type: "array",
+                      items: {
+                        type: "object",
+                        properties: { name: { type: "string" }, answers: { type: "integer" } },
+                        required: ["name", "answers"],
+                      },
+                      description:
+                        "Brands the answers recommend instead of you, or only name when no recommendation is stored. Most frequent first.",
+                    },
+                    citedPages: {
+                      type: "array",
+                      items: {
+                        type: "object",
+                        properties: { url: { type: "string" }, answers: { type: "integer" } },
+                        required: ["url", "answers"],
+                      },
+                      description: "Pages the answers cite most.",
+                    },
+                    why: {
+                      type: "array",
+                      items: {
+                        type: "object",
+                        properties: {
+                          lossReason: {
+                            type: ["string", "null"],
+                            enum: [
+                              "wrong_facts",
+                              "no_recommendation",
+                              "named_not_picked",
+                              "cited_not_picked",
+                              "not_mentioned",
+                              null,
+                            ],
+                            description:
+                              "Why the answer did not recommend your brand. `wrong_facts`: names you but gets what you do wrong. `no_recommendation`: recommends no brand at all. `named_not_picked`: names you but recommends a rival. `cited_not_picked`: cites your site but recommends a rival. `not_mentioned`: recommends rivals without naming or citing you. Null when the answer recommended you, and for answers judged before loss reasons were recorded (then `recommended` is null too).",
+                          },
+                          cause: {
+                            type: ["string", "null"],
+                            enum: ["crawler_blocked", "read_not_cited", "page_not_used", "no_page", "not_known", null],
+                            description:
+                              "What is behind it when the answers never mention you, else null. `crawler_blocked`: the engine's crawler can't read your page. `read_not_cited`: read your page without citing it. `page_not_used`: your closest page to the question wasn't used; it is matched by words, so check that it fits. `no_page`: no known page of yours covers it. `not_known`: nothing stored explains it.",
+                          },
+                          detail: { type: "string" },
+                          engines: { type: "array", items: { type: "string" }, description: "Engines it applies to." },
+                          answers: { type: "integer" },
+                          evidence: {
+                            type: "object",
+                            properties: {
+                              checkIds: {
+                                type: "array",
+                                items: { type: "string" },
+                                description:
+                                  "Answers showing it, for `GET /v1/projects/{projectId}/geo/visibility/prompt-results/{checkId}`.",
+                              },
+                              url: { type: ["string", "null"], description: "Your page it is about, if any." },
+                              readinessCheckId: {
+                                type: ["string", "null"],
+                                description: "Failed agent readiness check that shows it, if any.",
+                              },
+                            },
+                            required: ["checkIds", "url", "readinessCheckId"],
+                          },
+                        },
+                        required: ["lossReason", "cause", "detail", "engines", "answers", "evidence"],
+                      },
+                      description: "Reasons found in stored scan data, the one behind most lost answers first.",
+                    },
+                    next: {
+                      type: "object",
+                      properties: {
+                        action: {
+                          type: "string",
+                          enum: [
+                            "fix_crawler_access",
+                            "correct_facts",
+                            "update_page",
+                            "write_comparison",
+                            "create_page",
+                            "read_answer",
+                          ],
+                        },
+                        detail: { type: "string" },
+                        url: { type: ["string", "null"], description: "Your page to change, if any." },
+                        whatsNextKey: {
+                          type: ["string", "null"],
+                          description:
+                            "Key of the matching content gap for the `/geo/whats-next` item endpoints, to report the fix. Null when the prompt is no content gap.",
+                        },
+                      },
+                      required: ["action", "detail", "url", "whatsNextKey"],
+                      description: "What to do about the first reason.",
+                    },
+                  },
+                  required: ["answersRead", "winners", "citedPages", "why", "next"],
+                  description:
+                    "Why it is lost and what to do. Null unless the prompt loses overall or on at least one engine.",
+                },
+              },
+              required: ["state", "unclearReason", "wins", "losses", "answers", "engines", "lastScan", "loss"],
+              description: "Whether you win or lose the prompt and why. Only with the `outcome` query parameter.",
+            },
           },
           required: [
             "id",
@@ -20389,10 +20560,19 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
             "scored",
             "unscoredReason",
           ],
-          description: "A prompt tracked in the project's scans.",
         },
         description:
-          "Custom prompts, newest first, followed by auto prompts. Auto prompts the user removed are left out.",
+          "Custom prompts, newest first, followed by auto prompts. Auto prompts the user removed are left out. With `outcome`, losing prompts first.",
+      },
+      outcomeCounts: {
+        type: "object",
+        properties: { losing: { type: "integer" }, unclear: { type: "integer" }, winning: { type: "integer" } },
+        required: ["losing", "unclear", "winning"],
+        description: "Prompts per state across all pages. Only with the `outcome` query parameter.",
+      },
+      nextCursor: {
+        type: ["string", "null"],
+        description: "Pass as `cursor` for the next page, null on the last. Only with the `outcome` query parameter.",
       },
       organization: {
         type: "object",

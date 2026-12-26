@@ -34,7 +34,7 @@ const geoHealthCheck = definePrompt({
       "2. Call `get_geo_snapshot` to get the diagnosis and the next actions it recommends.",
       "3. Call `get_geo_visibility_overview` to get the numbers for each engine, and call `get_geo_changes` to see what moved since the last scan.",
       "4. Call `get_geo_competitor_share` and `get_geo_sentiment` with the same window you used for every other call, so the numbers can be compared.",
-      "5. Call `list_geo_content_gaps` to find the prompts where competitors are named and we are not.",
+      '5. Call `list_geo_prompts` with `outcome: "losing"` to find the prompts we clearly lose, who wins them instead, why, and what to fix first.',
       "",
       "Start the report with a summary of two lines, then add a table with the mention rate, visibility rate, avgPosition and number of checks for each engine, followed by our share of voice against the top competitors and the sentiment score, and finish with the three actions worth doing first.",
       "Scans, persona runs, sequence runs and content briefs use billed AI credits, so suggest them in the report and wait until I say yes before you start any of them.",
@@ -121,7 +121,7 @@ const closeContentGap = definePrompt({
       topic
         ? `2. Call \`list_geo_content_gaps\`, find the gap closest to "${topic}" and show me which competitors win it and how often.`
         : "2. Call `list_geo_content_gaps`, show me the five biggest gaps along with the competitors that win them, and let me pick one.",
-      "3. For the gap we chose, call `list_geo_prompt_result_summaries` and then `get_geo_prompt_result_detail` on an answer that leaves us out, so we can see which sources the engines cite.",
+      "3. For the gap we chose, call `list_geo_prompts` with `outcome: \"losing\"` to see why we lose it and which pages the engines cite, then `get_geo_prompt_result_detail` on one of its `evidence.checkIds`. If the prompt isn't in that list, it isn't clearly lost yet: call `list_geo_prompt_result_summaries` and open an answer that leaves us out.",
       "4. Ask me before you call `plan_geo_content_brief`, because it uses billed AI credits. Call it with `source_kind: \"gap\"`, the gap's `id` as `source_id` and the gap's prompt as `topic`, then keep calling `get_geo_content_brief` until the brief is ready and show it to me. If its status turns to failed, stop and tell me the reason in its `error`.",
       "5. When I have approved the brief, ask me again before you call `approve_geo_content_brief`, because the writer uses billed AI credits. Keep calling `get_geo_content_brief` until it has a `postId` or its status turns to failed. If the writer failed, stop and tell me the reason in its `error`. Otherwise call `get_post` and show me the draft, which stays linked to the brief so Notra does not write the article a second time.",
       "",

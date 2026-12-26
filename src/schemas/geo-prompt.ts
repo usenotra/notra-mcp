@@ -1,5 +1,10 @@
 import * as z from "zod";
-import { GEO_BULK_PROMPT_ACTION_VALUES, GEO_BULK_PROMPT_MAX_IDS } from "../constants/geo.js";
+import {
+  GEO_BULK_PROMPT_ACTION_VALUES,
+  GEO_BULK_PROMPT_MAX_IDS,
+  GEO_PROMPT_OUTCOME_FILTER_VALUES,
+  GEO_PROMPT_OUTCOME_PAGE_SIZE,
+} from "../constants/geo.js";
 import { geoPromptTextSchema, geoResourceIdSchema, projectIdSchema } from "./geo-fields.js";
 import { listPageInput, pageOutput } from "./pagination.js";
 import { apiObjectOutputSchema, apiResponsePropertySchema } from "../utils/output-schema.js";
@@ -11,16 +16,29 @@ export const listGeoPromptsSchema = z.object({
     .enum(["full", "compact"])
     .default("full")
     .describe("compact returns only id, prompt, enabled and source per prompt, for finding IDs to enable or disable."),
+  outcome: z
+    .enum(GEO_PROMPT_OUTCOME_FILTER_VALUES)
+    .optional()
+    .describe(
+      `Adds whether the brand wins or loses each prompt, why, and what to do next, the most worth fixing first. losing, unclear or winning returns only those prompts; all returns every one. Leaves out paused and unscored prompts, ignores detail and returns at most ${GEO_PROMPT_OUTCOME_PAGE_SIZE} compact rows per page.`,
+    ),
 });
+
+const listGeoPromptsResponse = apiObjectOutputSchema("listGeoPrompts");
+const promptRows = listGeoPromptsResponse.shape.prompts;
+if (!(promptRows instanceof z.ZodArray && promptRows.element instanceof z.ZodObject)) {
+  throw new Error("Expected a list of prompts");
+}
 
 const compactGeoPromptSchema = z.object({
   id: z.string(),
   prompt: z.string(),
   enabled: z.boolean(),
   source: z.enum(["custom", "auto"]),
+  outcome: promptRows.element.shape.outcome,
 });
 
-export const listGeoPromptsOutputSchema = apiObjectOutputSchema("listGeoPrompts").extend({
+export const listGeoPromptsOutputSchema = listGeoPromptsResponse.extend({
   ...pageOutput,
   prompts: z.union([apiResponsePropertySchema("listGeoPrompts", "prompts"), z.array(compactGeoPromptSchema)]),
 });

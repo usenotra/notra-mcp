@@ -609,6 +609,47 @@ test("list_geo_prompts pages hundreds of prompts under the cap and offers compac
   assert.equal(compact.nextCursor, null);
 });
 
+test("list_geo_prompts with an outcome passes the filter on and keeps the API's order and page", async (t) => {
+  const requests = [];
+  const row = (id, state) => ({
+    id,
+    prompt: `Prompt ${id}`,
+    enabled: true,
+    source: "custom",
+    tags: [],
+    createdAt: null,
+    wording: "buyer",
+    branded: false,
+    scored: true,
+    unscoredReason: null,
+    outcome: sample(outcomeSchema, state),
+  });
+  const outcomeSchema = API_RESPONSE_SCHEMAS.listGeoPrompts.properties.prompts.items.properties.outcome;
+  const prompts = [row("b", "losing"), row("a", "losing")];
+  t.mock.method(globalThis, "fetch", async (url) => {
+    requests.push(Object.fromEntries(new URL(url).searchParams));
+    return Response.json({
+      organization,
+      configured: true,
+      prompts,
+      outcomeCounts: { losing: 12, unclear: 5, winning: 3 },
+      nextCursor: "2",
+    });
+  });
+  const result = await call("list_geo_prompts", { project_id: "p", outcome: "losing", limit: 200, cursor: "0" });
+  assert.notEqual(result.isError, true, result.content[0].text);
+  assert.deepEqual(requests, [{ outcome: "losing", limit: "10", cursor: "0" }]);
+  const { structuredContent } = result;
+  assert.deepEqual(
+    structuredContent.prompts,
+    prompts.map(({ id, prompt, enabled, source, outcome }) => ({ id, prompt, enabled, source, outcome })),
+  );
+  assert.equal(structuredContent.totalCount, 12);
+  assert.equal(structuredContent.nextCursor, "2");
+  const all = await call("list_geo_prompts", { project_id: "p", outcome: "all" });
+  assert.equal(all.structuredContent.totalCount, 20);
+});
+
 function sample(schema, filler) {
   if (schema.const !== undefined) return schema.const;
   if (schema.enum) return schema.enum.find((value) => value !== null);

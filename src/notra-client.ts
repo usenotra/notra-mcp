@@ -170,6 +170,7 @@ import type {
 import type {
   DismissGeoPromptSuggestionResponse,
   GeoPromptDeleteResponse,
+  GeoPromptListParams,
   GeoPromptListResponse,
   GeoPromptResponse,
   GeoPromptSuggestionListResponse,
@@ -1310,8 +1311,8 @@ export class NotraClient {
     });
   }
 
-  async listGeoPrompts(projectId: string): Promise<GeoPromptListResponse> {
-    return this.request<GeoPromptListResponse>("GET", this.geoPath(projectId, "/prompts"));
+  async listGeoPrompts(projectId: string, params: GeoPromptListParams = {}): Promise<GeoPromptListResponse> {
+    return this.request<GeoPromptListResponse>("GET", this.geoPath(projectId, "/prompts"), { params });
   }
 
   async createGeoPrompt(projectId: string, prompt: string): Promise<GeoPromptResponse> {
