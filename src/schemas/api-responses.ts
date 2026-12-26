@@ -5118,6 +5118,21 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
           },
           headline: { type: ["string", "null"], description: "What a single-item run was about" },
           outcome: { type: ["string", "null"], description: "What it came to" },
+          reason: { type: ["string", "null"], description: "Why the run did not act, when recorded" },
+          heldTopic: {
+            type: "object",
+            properties: {
+              topic: { type: "string" },
+              confidence: {
+                type: ["number", "null"],
+                minimum: 0,
+                maximum: 1,
+                description: "Confidence the action was worth taking, from 0 to 1; null if not rated or not recorded",
+              },
+            },
+            required: ["topic", "confidence"],
+            description: "A topic the planner held back, even if other automations acted",
+          },
           findings: {
             type: ["integer", "null"],
             description: "Findings the run created; null when it recorded no summary",
@@ -5369,6 +5384,46 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
     type: "object",
     properties: {
       canManage: { type: "boolean" },
+      directoryCheck: {
+        type: "object",
+        properties: {
+          path: { type: "string" },
+          lastCheck: {
+            type: ["object", "null"],
+            properties: {
+              at: { type: "string", format: "date-time" },
+              vendorsChecked: {
+                type: "integer",
+                description: "Vendors with a readable pricing page, including partial checks",
+              },
+              skipped: {
+                type: ["array", "null"],
+                items: {
+                  type: "object",
+                  properties: {
+                    reason: { type: "string" },
+                    count: { type: "integer" },
+                    vendors: { type: "array", items: { type: "string" }, description: "Up to ten vendor names" },
+                  },
+                  required: ["reason", "count", "vendors"],
+                },
+                description:
+                  "Skipped vendors or incomplete checks, grouped by reason; null for older checks without a breakdown",
+              },
+            },
+            required: ["at", "vendorsChecked", "skipped"],
+            description: "Most recent price check, or null if none recorded",
+          },
+          lastSkipped: {
+            type: "object",
+            properties: { at: { type: "string", format: "date-time" }, reason: { type: "string" } },
+            required: ["at", "reason"],
+            description: "Why a later run skipped the whole check",
+          },
+        },
+        required: ["path", "lastCheck"],
+        description: "Price checks for a directory detected in this project's repository",
+      },
       outreachAvailable: { type: "boolean", description: "Whether the workspace has rollout access to Outreach" },
       settings: {
         type: ["object", "null"],
@@ -16589,6 +16644,21 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
             },
             headline: { type: ["string", "null"], description: "What a single-item run was about" },
             outcome: { type: ["string", "null"], description: "What it came to" },
+            reason: { type: ["string", "null"], description: "Why the run did not act, when recorded" },
+            heldTopic: {
+              type: "object",
+              properties: {
+                topic: { type: "string" },
+                confidence: {
+                  type: ["number", "null"],
+                  minimum: 0,
+                  maximum: 1,
+                  description: "Confidence the action was worth taking, from 0 to 1; null if not rated or not recorded",
+                },
+              },
+              required: ["topic", "confidence"],
+              description: "A topic the planner held back, even if other automations acted",
+            },
             findings: {
               type: ["integer", "null"],
               description: "Findings the run created; null when it recorded no summary",

@@ -26,6 +26,14 @@ const status = {
   workflows: [{ id: "workflow-1", name: "Check docs", enabled: true, schedule: null, lastRunAt: null }],
   rules: [{ id: "rule-1", text: "Prefer canonical URLs." }],
 };
+const directoryCheck = {
+  path: "data/vendors.json",
+  lastCheck: {
+    at: "2026-11-20T09:00:00.000Z",
+    vendorsChecked: 5,
+    skipped: [{ reason: "The pricing link is on another domain", count: 1, vendors: ["Acme"] }],
+  },
+};
 const finding = {
   id: "finding-1",
   kind: "links",
@@ -67,6 +75,14 @@ const run = {
   error: null,
   startedAt: "2026-11-20T09:00:00.000Z",
   finishedAt: "2026-11-20T09:05:00.000Z",
+};
+const heldRun = {
+  ...run,
+  outcome: "No new findings",
+  reason: 'Not acting on "Exports": not sure enough',
+  findings: 0,
+  proposed: 0,
+  heldTopic: { topic: "Exports", confidence: 0.52 },
 };
 const pitch = {
   id: "pitch-1",
@@ -286,6 +302,7 @@ before(async () => {
         .writeHead(400, { "Content-Type": "application/json" })
         .end(JSON.stringify({ error: "That project is not part of this workspace" }));
     }
+    const hasDirectory = path.searchParams.get("projectId") === "listings";
     path.searchParams.delete("projectId");
     const route = `${req.method} ${path.pathname}${path.search}`;
     const routes = {
@@ -306,7 +323,8 @@ before(async () => {
           ],
         },
       ],
-      "GET /v1/autopilot/status": [200, status],
+      "GET /v1/autopilot/status": [200, hasDirectory ? { ...status, directoryCheck } : status],
+      "GET /v1/autopilot/runs?limit=1": [200, { runs: [heldRun] }],
       "POST /v1/autopilot/runs": [202, { runId: "run-1", alreadyRunning: false }],
       "POST /v1/autopilot/runs/run-1/stop": [200, { stopped: "autopilot" }],
       "POST /v1/autopilot/workflows/workflow-1/run": [202, { runId: "workflow-run-1" }],
@@ -384,6 +402,17 @@ async function rpc(method, params, { toolsets, authorization = bearer, endpointU
 function callTool(name, args = {}, options) {
   return rpc("tools/call", { name, arguments: args }, options);
 }
+
+test("run reasons and optional check summaries survive the MCP output schemas", async (t) => {
+  const start = requests.length;
+  t.after(() => requests.splice(start));
+  const list = await callTool("list_autopilot_runs", { limit: 1 });
+  assert.deepEqual(list.result.structuredContent.runs, [heldRun]);
+  const listings = await callTool("get_autopilot_status", { project_id: "listings" });
+  assert.deepEqual(listings.result.structuredContent.directoryCheck, directoryCheck);
+  const blog = await callTool("get_autopilot_status", { project_id: "blog" });
+  assert.equal("directoryCheck" in blog.result.structuredContent, false);
+});
 
 async function assertScopedCall(tool, args, route, body, expected) {
   const { result } = await callTool(tool, { ...args, project_id: " project-1 " }, { toolsets: "autopilot" });
