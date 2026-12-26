@@ -39,6 +39,7 @@ const page = `<!doctype html>
       <section id="fallback">
         <h1>Notra MCP server</h1>
         <p>Server URL <code>${MCP_HOSTED_URL}</code></p>
+        <p>VS Code and clients with limited tool slots <code>${MCP_HOSTED_URL}?toolsets=coding</code></p>
         <pre>claude mcp add --transport http notra ${MCP_HOSTED_URL}
 codex mcp add notra --url ${MCP_HOSTED_URL}</pre>
         <a href="/mcp">View all clients and setup guides</a>
