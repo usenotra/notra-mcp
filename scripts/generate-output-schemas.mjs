@@ -44,6 +44,20 @@ function dereference(spec, node, stack = []) {
   return mergeObjectAllOf(result);
 }
 
+/**
+ * Event types stay plain strings: Notra adds new ones, and a fixed list would
+ * fail a tool's whole result as soon as one it doesn't know appears.
+ */
+function openEventTypes(schema) {
+  return JSON.parse(
+    JSON.stringify(schema, (_key, value) => {
+      if (!Array.isArray(value?.enum) || !value.enum.includes("geo.scan.completed")) return value;
+      const { enum: _types, ...rest } = value;
+      return rest;
+    }),
+  );
+}
+
 function isMergeableObject(schema) {
   if (schema === null || typeof schema !== "object" || schema.type !== "object") return false;
   return Object.keys(schema).every((key) => ["type", "properties", "required", "description"].includes(key));
@@ -91,7 +105,7 @@ function collectResponseSchemas(spec) {
       const operationId = operation.operationId;
       if (!operationId) throw new Error(`${method.toUpperCase()} ${specPath} has no operationId`);
       if (schemas.has(operationId)) throw new Error(`Duplicate operationId: ${operationId}`);
-      schemas.set(operationId, dereference(spec, schema));
+      schemas.set(operationId, openEventTypes(dereference(spec, schema)));
     }
   }
   return new Map([...schemas].sort(([left], [right]) => left.localeCompare(right)));

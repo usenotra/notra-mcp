@@ -9,7 +9,8 @@ export interface ListEventsParams {
 
 interface NotraEvent {
   id: string;
-  type: (typeof WEBHOOK_EVENT_VALUES)[number];
+  /** Any string: the workspace can hold types this version doesn't know yet. */
+  type: string;
   apiVersion: string;
   createdAt: string;
   organizationId: string;
