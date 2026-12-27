@@ -23,6 +23,7 @@ import { authenticateBearerToken, parseBearerToken } from "./auth.js";
 import { InvalidWorkspaceSelectionError, selectRequestOrganization } from "./organization.js";
 import { getOAuthConfig } from "./oauth-config.js";
 import { getOrganizationScope, getRequestAuth, runInRequestScope } from "./request-scope.js";
+import { compressToolList } from "./tool-list-compression.js";
 
 type JsonRpcRequest = { jsonrpc?: unknown; id?: unknown; method?: unknown; params?: unknown };
 type EventsMethod = (typeof MCP_EVENTS_METHODS)[number];
@@ -276,6 +277,11 @@ export function mcpEvents() {
   const client = new NotraClient(getRequestAuth);
   return async (c: Context, next: Next) => {
     const message = await peekRequest(c);
+    if (message?.method === "tools/list") {
+      await next();
+      await compressToolList(c);
+      return;
+    }
     if (message?.method === "initialize" || message?.method === "server/discover") {
       await next();
       c.res = await advertiseCapability(c.res);

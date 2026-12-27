@@ -247,6 +247,47 @@ test("local HTTP checks Host independently of Origin and allows local browser cl
   await card.body.cancel();
 });
 
+test("HTTP negotiates gzip for tool lists only and preserves the exact protocol response", async (t) => {
+  const url = await http(t);
+  async function send(suffix, encoding, headers = {}, method = "tools/list") {
+    const req = request(url + suffix, {
+      method: "POST",
+      headers: {
+        Authorization: "Bearer synthetic",
+        "Content-Type": "application/json",
+        Accept: "application/json, text/event-stream",
+        "MCP-Protocol-Version": legacy[1],
+        ...(encoding && { "Accept-Encoding": encoding }),
+        ...headers,
+      },
+    });
+    req.end(JSON.stringify({ jsonrpc: "2.0", id: "a-1", method, params: {} }));
+    const [res] = await once(req, "response");
+    const chunks = [];
+    for await (const chunk of res) chunks.push(chunk);
+    return { body: Buffer.concat(chunks), headers: res.headers, status: res.statusCode };
+  }
+  const { gunzipSync } = await import("node:zlib");
+  for (const suffix of ["", "/demo?toolsets=geo&schemas=full"]) {
+    const plain = await send(suffix);
+    assert.equal(plain.status, 200);
+    assert.match(plain.headers.vary, /Accept-Encoding/i);
+    assert.equal(plain.headers["content-encoding"], undefined);
+    assert.match(plain.body.toString(), /"tools":\[/);
+    const encoded = await send(suffix, "br, GZip;q=0.9");
+    assert.equal(encoded.headers["content-encoding"], "gzip");
+    assert.equal(encoded.headers["content-type"], plain.headers["content-type"]);
+    assert.ok(encoded.body.length < plain.body.length);
+    assert.deepEqual(gunzipSync(encoded.body), plain.body);
+  }
+  for (const encoding of ["identity", "gzip;q=0, *", "gzip;q=bad", "gzip;q=0.5, identity"]) {
+    assert.equal((await send("", encoding)).headers["content-encoding"], undefined);
+  }
+  assert.equal((await send("", "gzip", { "Cache-Control": "no-transform" })).headers["content-encoding"], undefined);
+  assert.equal((await send("", "gzip", {}, "prompts/list")).headers["content-encoding"], undefined);
+  assert.equal((await send("", "gzip", { Authorization: "" })).status, 401);
+});
+
 test("hosted HTTP accepts connector origins and clients without Origin before dispatch", async (t) => {
   process.env.NOTRA_API_BASE = `http://127.0.0.1:${api.address().port}`;
   process.env.NOTRA_MCP_RESOURCE = "https://custom.example/mcp";
