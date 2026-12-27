@@ -63,10 +63,12 @@ const points = [
   ["unknown", 15],
 ].map(([visitorType, visits]) => ({ day, visitorType, visits, source: visitorType }));
 const totals = Object.fromEntries(
-  ["requests", "toolCalls", "errors", "sessions", "users", "p95Ms"].flatMap((key) => [
-    [key, 0],
-    [`previous${key[0].toUpperCase()}${key.slice(1)}`, 0],
-  ]),
+  ["requests", "toolCalls", "errors", "sessions", "users", "p95Ms", "toolErrors", "toolSessions", "toolP95Ms"].flatMap(
+    (key) => [
+      [key, 0],
+      [`previous${key[0].toUpperCase()}${key.slice(1)}`, 0],
+    ],
+  ),
 );
 
 before(
