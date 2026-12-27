@@ -12,6 +12,7 @@ const project = {
   name: "Acme",
   brandSettingsId: "brand_1",
   projectType: "business",
+  websiteUrl: "https://example.com",
   createdAt: "2026-12-01T00:00:00.000Z",
 };
 const MODERN = "2026-07-28";
