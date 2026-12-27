@@ -8,9 +8,14 @@ const deliveryIdSchema = z.string().min(1).describe("ID of the webhook delivery,
 export const listWebhookEndpointsSchema = z.object({});
 
 export const createWebhookEndpointSchema = z.strictObject({
-  url: z.url({ protocol: /^https$/ }).max(2048).describe("User-approved public HTTPS hostname on port 443, without credentials or fragment."),
+  url: z
+    .url({ protocol: /^https$/ })
+    .max(2048)
+    .describe("User-approved public HTTPS hostname on port 443, without credentials or fragment."),
   events: z.array(z.enum(WEBHOOK_EVENT_VALUES)).min(1).max(WEBHOOK_EVENT_VALUES.length),
-  confirm: z.literal(true).describe("Only after the user explicitly confirms this workspace, exact URL and event list."),
+  confirm: z
+    .literal(true)
+    .describe("Only after the user explicitly confirms this workspace, exact URL and event list."),
 });
 
 export const createWebhookEndpointOutput = z.object({

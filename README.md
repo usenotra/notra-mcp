@@ -228,7 +228,7 @@ Without a filter you get the everyday catalog. `coding` is a selection of those 
 | `geo`       | Projects and every GEO tool                                                                               |
 | `autopilot` | Project lookup, Autopilot settings, findings, rules, workflows, runs, the daily brief and opt-in outreach |
 | `settings`  | Workspace notification preferences, alerts, and the member and invitation lists                           |
-| `setup`     | Opt-in: webhook creation and Autopilot workflow definitions, with the reads needed for setup               |
+| `setup`     | Opt-in: webhook creation and Autopilot workflow definitions, with the reads needed for setup              |
 | `admin`     | Opt-in: rarely used setup and delete tools, listed below                                                  |
 
 Workspace discovery, `list_settings`, `get_credits` and `submit_feedback` are independent of toolset filters.

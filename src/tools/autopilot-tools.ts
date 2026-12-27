@@ -312,7 +312,10 @@ export function registerAutopilotTools(server: ToolRegistry, client: NotraClient
         idempotentHint: false,
       },
       inputSchema: shareJsonSchema(saveAutopilotWorkflowSchema),
-      outputSchema: anyOfOutputSchema(apiOutputSchema("createAutopilotWorkflow"), apiOutputSchema("updateAutopilotWorkflow")),
+      outputSchema: anyOfOutputSchema(
+        apiOutputSchema("createAutopilotWorkflow"),
+        apiOutputSchema("updateAutopilotWorkflow"),
+      ),
     },
     ({ workflowId, projectId, definition }) =>
       handleError(() =>

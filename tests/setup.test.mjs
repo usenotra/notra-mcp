@@ -9,16 +9,18 @@ const { createServer } = await import("../build/server.js");
 const server = createServer({ trackUsage: true });
 let id = 0;
 async function rpc(method, params, search = "?toolsets=setup") {
-  const response = await server.fetch(new Request(`http://localhost/mcp${search}`, {
-    method: "POST",
-    headers: {
-      Authorization: "Bearer synthetic",
-      "Content-Type": "application/json",
-      Accept: "application/json, text/event-stream",
-      "MCP-Protocol-Version": "2025-06-18",
-    },
-    body: JSON.stringify({ jsonrpc: "2.0", id: ++id, method, params }),
-  }));
+  const response = await server.fetch(
+    new Request(`http://localhost/mcp${search}`, {
+      method: "POST",
+      headers: {
+        Authorization: "Bearer synthetic",
+        "Content-Type": "application/json",
+        Accept: "application/json, text/event-stream",
+        "MCP-Protocol-Version": "2025-06-18",
+      },
+      body: JSON.stringify({ jsonrpc: "2.0", id: ++id, method, params }),
+    }),
+  );
   const text = await response.text();
   const data = text.split("\n").find((line) => line.startsWith("data:"));
   return JSON.parse(data ? data.slice(5) : text);
@@ -35,7 +37,11 @@ function mockApi(t, reply) {
       return Response.json({});
     }
     if (url.pathname === "/v1/me/workspaces") return Response.json({});
-    const request = { method: init.method, path: `${url.pathname}${url.search}`, body: init.body && JSON.parse(init.body) };
+    const request = {
+      method: init.method,
+      path: `${url.pathname}${url.search}`,
+      body: init.body && JSON.parse(init.body),
+    };
     calls.push(request);
     return reply(request);
   });
@@ -45,7 +51,21 @@ function mockApi(t, reply) {
 
 const subscription = { url: "https://hooks.example.com/events", events: ["geo.alert.triggered"] };
 const endpoint = {
-  ...subscription, id: "webhook", enabled: true, organizationId: "org", createdAt: "2026-12-26T12:00:00.000Z",
+  ...subscription,
+  id: "webhook",
+  enabled: true,
+  organizationId: "org",
+  createdAt: "2026-12-26T12:00:00.000Z",
+};
+
+const definition = {
+  name: "Weekly visibility",
+  schedule: { frequency: "weekly", dayOfWeek: 1 },
+  nodes: [
+    { id: "start", type: "core.trigger", title: "Start" },
+    { id: "compare", type: "autopilot.compare-visibility", title: "Compare", config: { days: 7 } },
+  ],
+  edges: [{ source: "start", target: "compare" }],
 };
 
 test("setup writes require an explicit opt-in and exact user confirmation", async (t) => {
@@ -57,16 +77,25 @@ test("setup writes require an explicit opt-in and exact user confirmation", asyn
   assert.equal(create.annotations.readOnlyHint, false);
   assert.equal(create.annotations.idempotentHint, false);
   assert.ok(tools.length <= 64);
-  for (const search of ["", "?toolsets=admin,autopilot,content,geo,settings,core"]) {
+  for (const search of ["", "?toolsets=admin,autopilot,content,geo,settings,core,coding"]) {
     const listed = (await rpc("tools/list", {}, search)).result.tools.map(({ name }) => name);
-    for (const name of ["create_webhook_endpoint", "get_autopilot_workflow", "save_autopilot_workflow"]) {
+    for (const [name, args] of [
+      ["create_webhook_endpoint", { ...subscription, confirm: true }],
+      ["get_autopilot_workflow", { workflow_id: "wf" }],
+      ["save_autopilot_workflow", { definition, confirm: true }],
+    ]) {
       assert.ok(!listed.includes(name));
-      const { result } = await call(name, {}, search);
+      const { result } = await call(name, args, search);
       assert.equal(result.isError, true);
       assert.match(result.content[0].text, /setup/);
     }
   }
-  for (const args of [subscription, { ...subscription, confirm: false }, { ...subscription, confirm: true, url: "http://example.com" }, { ...subscription, confirm: true, events: [] }]) {
+  for (const args of [
+    subscription,
+    { ...subscription, confirm: false },
+    { ...subscription, confirm: true, url: "http://example.com" },
+    { ...subscription, confirm: true, events: [] },
+  ]) {
     const { error, result } = await call("create_webhook_endpoint", args);
     assert.ok(error || result.isError);
   }
@@ -76,10 +105,13 @@ test("setup writes require an explicit opt-in and exact user confirmation", asyn
 test("the signing secret reaches only the caller's creation metadata once, never text, listings, logs or analytics", async (t) => {
   const secret = `whsec_${crypto.randomUUID()}`;
   const { calls, telemetry } = mockApi(t, ({ method }) =>
-    method === "POST" ? Response.json({ endpoint, secret, notice: "Alert required" }, { status: 201 }) : Response.json({ endpoints: [endpoint] }),
+    method === "POST"
+      ? Response.json({ endpoint, secret, notice: "Alert required" }, { status: 201 })
+      : Response.json({ endpoints: [endpoint] }),
   );
   const logs = [];
-  for (const name of ["debug", "error", "log", "info", "warn"]) t.mock.method(console, name, (...args) => logs.push(args));
+  for (const name of ["debug", "error", "log", "info", "warn"])
+    t.mock.method(console, name, (...args) => logs.push(args));
   const { result } = await call("create_webhook_endpoint", { ...subscription, confirm: true });
   assert.equal(result._meta?.["com.usenotra/signingSecret"] === secret, true);
   assert.equal(JSON.stringify(result).split(secret).length, 2);
@@ -104,21 +136,17 @@ test("API address, permission and quota refusals do not create a receipt or retr
 });
 
 test("create, read and replace an off workflow without sending any run or activation request", async (t) => {
-  const definition = {
-    name: "Weekly visibility",
-    schedule: { frequency: "weekly", dayOfWeek: 1 },
-    nodes: [
-      { id: "start", type: "core.trigger", title: "Start" },
-      { id: "compare", type: "autopilot.compare-visibility", title: "Compare", config: { days: 7 } },
-    ],
-    edges: [{ source: "start", target: "compare" }],
-  };
   const saved = { workflowId: "wf", enabled: false, requiresDashboardApproval: true };
   const { calls } = mockApi(t, ({ method }) =>
     Response.json(method === "GET" ? { ...saved, definition } : { ...saved, created: method === "POST" }),
   );
   const write = { project_id: "project", definition, confirm: true };
-  for (const args of [{ ...write, enabled: true }, { ...write, definition: { ...definition, enabled: true } }, { ...write, confirm: false }, { ...write, definition: { ...definition, schedule: { frequency: "weekly" } } }]) {
+  for (const args of [
+    { ...write, enabled: true },
+    { ...write, definition: { ...definition, enabled: true } },
+    { ...write, confirm: false },
+    { ...write, definition: { ...definition, schedule: { frequency: "weekly" } } },
+  ]) {
     const { result, error } = await call("save_autopilot_workflow", args);
     assert.ok(error || result.isError);
   }

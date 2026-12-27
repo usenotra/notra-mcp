@@ -648,14 +648,24 @@ export class NotraClient {
 
   async createAutopilotWorkflow(body: AutopilotApiObject, projectId?: string): Promise<AutopilotApiObject> {
     return this.request<AutopilotApiObject, AutopilotApiObject>("POST", "/v1/autopilot/workflows", {
-      body, params: { projectId },
+      body,
+      params: { projectId },
     });
   }
 
-  async updateAutopilotWorkflow(workflowId: string, body: AutopilotApiObject, projectId?: string): Promise<AutopilotApiObject> {
-    return this.request<AutopilotApiObject, AutopilotApiObject>("PUT", `/v1/autopilot/workflows/${encodeURIComponent(workflowId)}`, {
-      body, params: { projectId },
-    });
+  async updateAutopilotWorkflow(
+    workflowId: string,
+    body: AutopilotApiObject,
+    projectId?: string,
+  ): Promise<AutopilotApiObject> {
+    return this.request<AutopilotApiObject, AutopilotApiObject>(
+      "PUT",
+      `/v1/autopilot/workflows/${encodeURIComponent(workflowId)}`,
+      {
+        body,
+        params: { projectId },
+      },
+    );
   }
 
   async deleteAutopilotWorkflow(workflowId: string, projectId?: string): Promise<AutopilotApiObject> {
