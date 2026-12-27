@@ -3,6 +3,7 @@ export type OAuthAuthContext = {
   token: string;
   userId: string;
   organizationId: string;
+  organizationSource: "local" | "workos";
   scopes: string[];
 };
 

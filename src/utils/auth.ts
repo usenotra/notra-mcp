@@ -212,6 +212,7 @@ export async function authenticateBearerToken(token: string, config: OAuthConfig
       token,
       userId: payload.sub,
       organizationId,
+      organizationSource: payload[OAUTH_WORKSPACE_CLAIM] === undefined ? "workos" : "local",
       scopes: extractScopes(payload),
     };
   } catch (error) {
