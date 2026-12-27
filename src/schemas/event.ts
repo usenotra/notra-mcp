@@ -17,7 +17,7 @@ export const listEventsSchema = z.object({
     .max(WEBHOOK_EVENT_VALUES.length)
     .optional()
     .describe(
-      "Only these event types, for example autopilot.run.finished (an Autopilot run ended) and geo.alert.triggered (a GEO alert fired). Omit for every type.",
+      "Only these event types, for example autopilot.run.finished (an Autopilot run ended) and geo.alert.triggered (a GEO alert fired). geo.prompt.won and geo.prompt.lost only occur for projects with an enabled mention_gained or mention_lost alert. Omit for every type.",
     ),
   since: z.iso
     .datetime({ offset: true })
