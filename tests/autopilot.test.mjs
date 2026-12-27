@@ -299,6 +299,7 @@ before(async () => {
               name: "Docs",
               brandSettingsId: "brand",
               projectType: "business",
+              websiteUrl: "https://example.com",
               isPitch: false,
               pitchEndsAt: null,
               createdAt: "2026-01-01T00:00:00Z",
