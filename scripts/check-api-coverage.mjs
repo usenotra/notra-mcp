@@ -30,6 +30,23 @@ const NEWSLETTER_NOT_OPEN = "newsletter is not open to customers yet, tools wait
 
 /** Spec routes deliberately not exposed as MCP tools. */
 const EXCLUDED_SPEC_ROUTES = {
+  "GET /v1/posts/{postId}/versions": "revision history can expose former editors and withdrawn drafts",
+  "GET /v1/posts/{postId}/versions/{versionId}":
+    "historical Markdown can include material removed from the current post",
+  "POST /v1/posts/{postId}/versions/{versionId}/restore": "restoring a revision overwrites current work",
+  "GET /v1/post-collections": "use list_posts for discovery; collection management stays in the dashboard or API",
+  "GET /v1/post-collections/{collectionId}": "use get_post for individual posts rather than loading a whole collection",
+  "PATCH /v1/post-collections/{collectionId}": "renaming shared collections is a workspace organization decision",
+  "POST /v1/post-collections/delete": "bulk deletion permanently removes the posts as well as the collections",
+  "PATCH /v1/settings/workspace": "changing shared workspace identity requires human review",
+  "POST /v1/settings/workspace/logo": "replacing workspace branding can also fetch an external image",
+  "POST /v1/invitations": "inviting someone emails them and grants workspace access",
+  "POST /v1/invitations/{invitationId}/resend": "sending another invitation email needs a person's approval",
+  "DELETE /v1/invitations/{invitationId}": "revoking an invitation invalidates a workspace access link",
+  "PATCH /v1/members/{memberId}": "role changes and project grants control access to workspace data",
+  "DELETE /v1/members/{memberId}": "removing a member also revokes their organization keys",
+  "GET /v1/api-keys": "credential inventory includes scopes, creators and expiry; keep it out of model context",
+  "PATCH /v1/api-keys/{keyId}": "credential labels identify keys for administrators and audits",
   "GET /v1/chats": "chat history belongs in the dashboard or API, not the content MCP surface",
   "GET /v1/chats/{chatId}": "chat history belongs in the dashboard or API",
   "GET /v1/chats/by-external": "external-channel chat lookup remains available through the API",
