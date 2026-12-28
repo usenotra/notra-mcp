@@ -27,6 +27,7 @@ const CLIENT_INTERNALS = new Set(["constructor", "request", "requestText", "with
 
 /** Remove these with the branch that adds the tools; the check fails until you do. */
 const NEWSLETTER_NOT_OPEN = "newsletter is not open to customers yet, tools wait on feat/site-newsletter";
+const WORKFLOW_TOOLS_PENDING = "workflow setup tools wait on feat/mcp-setup-writes";
 
 /** Spec routes deliberately not exposed as MCP tools. */
 const EXCLUDED_SPEC_ROUTES = {
@@ -72,6 +73,9 @@ const EXCLUDED_SPEC_ROUTES = {
     "agent hand-off runs before MCP is connected and needs an agent registration token, not an MCP session",
   "GET /v1/geo/handoffs/{handoffId}": "agent hand-off polling needs the same agent registration token",
   "POST /v1/geo/handoffs/{handoffId}/claim": "agent hand-off claim links need the same agent registration token",
+  "POST /v1/autopilot/workflows": WORKFLOW_TOOLS_PENDING,
+  "GET /v1/autopilot/workflows/{workflowId}": WORKFLOW_TOOLS_PENDING,
+  "PUT /v1/autopilot/workflows/{workflowId}": WORKFLOW_TOOLS_PENDING,
   "GET /v1/sites/{siteId}/newsletter": NEWSLETTER_NOT_OPEN,
   "PATCH /v1/sites/{siteId}/newsletter": NEWSLETTER_NOT_OPEN,
   "GET /v1/sites/{siteId}/newsletter/emails": NEWSLETTER_NOT_OPEN,

@@ -16,6 +16,7 @@ export type ApiOperationId =
   | "claimGeoContent"
   | "createAgentSession"
   | "createAlert"
+  | "createAutopilotWorkflow"
   | "createBrandColor"
   | "createBrandIdentity"
   | "createEventTrigger"
@@ -72,6 +73,7 @@ export type ApiOperationId =
   | "getAutopilotRun"
   | "getAutopilotSettings"
   | "getAutopilotStatus"
+  | "getAutopilotWorkflow"
   | "getBrandIdentity"
   | "getBrandIdentityGeneration"
   | "getChat"
@@ -277,6 +279,7 @@ export type ApiOperationId =
   | "unsubscribeEvents"
   | "updateAlert"
   | "updateAutopilotSettings"
+  | "updateAutopilotWorkflow"
   | "updateBrandColor"
   | "updateBrandIdentity"
   | "updateEventTrigger"
@@ -1319,6 +1322,23 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
       },
     },
     required: ["alert", "organization"],
+  },
+  createAutopilotWorkflow: {
+    type: "object",
+    properties: {
+      workflowId: {
+        type: "string",
+        minLength: 1,
+        maxLength: 128,
+        pattern: "^[A-Za-z0-9_-]+$",
+        description: "A custom workflow's id from Autopilot status",
+      },
+      created: { type: "boolean" },
+      enabled: { type: "boolean", enum: [false] },
+      requiresDashboardApproval: { type: "boolean", enum: [true] },
+      warning: { type: "string" },
+    },
+    required: ["workflowId", "created", "enabled", "requiresDashboardApproval"],
   },
   createBrandColor: {
     type: "object",
@@ -5586,14 +5606,19 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
           },
           stalePullRequestDays: {
             type: ["integer", "null"],
-            description: "Days before an untouched draft closes; null never",
+            description:
+              "Days before an untouched draft closes; null never. 14 unless another value was saved while this was a setting",
           },
           maxOpenPullRequests: { type: "integer" },
-          draftEmails: { type: "string", enum: ["without_slack", "always"] },
+          draftEmails: {
+            type: "string",
+            enum: ["without_slack", "always"],
+            description: "Always without_slack: the daily brief lists new drafts",
+          },
           slackBriefStyle: {
             type: "string",
             enum: ["daily", "single"],
-            description: "daily: a new Slack message each day. single: one message edited each day",
+            description: "Always daily: a new Slack message each day",
           },
           slackBriefMentions: {
             type: "array",
@@ -5811,14 +5836,19 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
           },
           stalePullRequestDays: {
             type: ["integer", "null"],
-            description: "Days before an untouched draft closes; null never",
+            description:
+              "Days before an untouched draft closes; null never. 14 unless another value was saved while this was a setting",
           },
           maxOpenPullRequests: { type: "integer" },
-          draftEmails: { type: "string", enum: ["without_slack", "always"] },
+          draftEmails: {
+            type: "string",
+            enum: ["without_slack", "always"],
+            description: "Always without_slack: the daily brief lists new drafts",
+          },
           slackBriefStyle: {
             type: "string",
             enum: ["daily", "single"],
-            description: "daily: a new Slack message each day. single: one message edited each day",
+            description: "Always daily: a new Slack message each day",
           },
           slackBriefMentions: {
             type: "array",
@@ -5918,6 +5948,84 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
       },
     },
     required: ["canManage", "settings", "activeRuns", "workflows", "openFindings", "rules"],
+  },
+  getAutopilotWorkflow: {
+    type: "object",
+    properties: {
+      workflowId: {
+        type: "string",
+        minLength: 1,
+        maxLength: 128,
+        pattern: "^[A-Za-z0-9_-]+$",
+        description: "A custom workflow's id from Autopilot status",
+      },
+      definition: {
+        type: "object",
+        properties: {
+          name: { type: "string", minLength: 1, maxLength: 120 },
+          description: {
+            type: "string",
+            maxLength: 500,
+            description: "One sentence on what the workflow keeps the user on track with",
+          },
+          schedule: {
+            type: "object",
+            properties: {
+              frequency: { type: "string", enum: ["daily", "weekly"] },
+              dayOfWeek: {
+                type: "integer",
+                minimum: 0,
+                maximum: 6,
+                description: "For weekly: 0 Sunday, 1 Monday … 6 Saturday",
+              },
+            },
+            required: ["frequency"],
+            description:
+              "When it runs on its own, at the workspace's brief hour in its timezone: daily, or weekly on one weekday. Omit to keep the saved schedule; a new workflow defaults to daily",
+          },
+          nodes: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: {
+                id: { type: "string", minLength: 1, maxLength: 80, pattern: "^[A-Za-z0-9_-]+$" },
+                type: { type: "string", minLength: 1 },
+                title: { type: "string", minLength: 1, maxLength: 160 },
+                description: { type: "string", maxLength: 1000 },
+                config: { type: "object", additionalProperties: {} },
+                onError: { type: "string", enum: ["fail", "continue", "route"] },
+              },
+              required: ["id", "type", "title"],
+            },
+            minItems: 2,
+            maxItems: 30,
+          },
+          edges: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: {
+                source: { type: "string", minLength: 1, maxLength: 80, pattern: "^[A-Za-z0-9_-]+$" },
+                target: { type: "string", minLength: 1, maxLength: 80, pattern: "^[A-Za-z0-9_-]+$" },
+                sourcePort: {
+                  type: "string",
+                  minLength: 1,
+                  maxLength: 80,
+                  pattern: "^[A-Za-z0-9_-]+$",
+                  description: "Branch to follow, such as yes or no",
+                },
+              },
+              required: ["source", "target"],
+            },
+            maxItems: 60,
+          },
+        },
+        required: ["name", "nodes", "edges"],
+      },
+      enabled: { type: "boolean" },
+      requiresDashboardApproval: { type: "boolean" },
+    },
+    required: ["workflowId", "definition", "enabled", "requiresDashboardApproval"],
   },
   getBrandIdentity: {
     type: "object",
@@ -28947,14 +29055,19 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
           },
           stalePullRequestDays: {
             type: ["integer", "null"],
-            description: "Days before an untouched draft closes; null never",
+            description:
+              "Days before an untouched draft closes; null never. 14 unless another value was saved while this was a setting",
           },
           maxOpenPullRequests: { type: "integer" },
-          draftEmails: { type: "string", enum: ["without_slack", "always"] },
+          draftEmails: {
+            type: "string",
+            enum: ["without_slack", "always"],
+            description: "Always without_slack: the daily brief lists new drafts",
+          },
           slackBriefStyle: {
             type: "string",
             enum: ["daily", "single"],
-            description: "daily: a new Slack message each day. single: one message edited each day",
+            description: "Always daily: a new Slack message each day",
           },
           slackBriefMentions: {
             type: "array",
@@ -30054,6 +30167,23 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
       note: { type: "string", description: "Something the caller should tell the person" },
     },
     required: ["success"],
+  },
+  updateAutopilotWorkflow: {
+    type: "object",
+    properties: {
+      workflowId: {
+        type: "string",
+        minLength: 1,
+        maxLength: 128,
+        pattern: "^[A-Za-z0-9_-]+$",
+        description: "A custom workflow's id from Autopilot status",
+      },
+      created: { type: "boolean" },
+      enabled: { type: "boolean", enum: [false] },
+      requiresDashboardApproval: { type: "boolean", enum: [true] },
+      warning: { type: "string" },
+    },
+    required: ["workflowId", "created", "enabled", "requiresDashboardApproval"],
   },
   updateBrandColor: {
     type: "object",
