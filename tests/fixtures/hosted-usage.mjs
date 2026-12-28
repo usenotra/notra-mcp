@@ -19,7 +19,8 @@ globalThis.fetch = async (input, init) => {
   const headers = new Headers(init.headers);
   const token = headers.get("authorization").slice(7);
   const selection = headers.get("x-notra-organization-id");
-  const workspaces = token === "multi-key" ? [first, second] : [first];
+  const legacy = token.startsWith("legacy-");
+  const workspaces = token === "multi-key" || token === "legacy-multi-key" ? [first, second] : [first];
   const current = selection ? workspaces.find((w) => w.slug === selection || w.id === selection) : first;
   if (url.pathname === "/v1/me/workspaces") lookups++;
   if (token === "wrong-key") return Response.json({ error: "Invalid key" }, { status: 401 });
@@ -34,8 +35,12 @@ globalThis.fetch = async (input, init) => {
   const selectionRequired = !selection && workspaces.length > 1;
   return Response.json({
     currentWorkspace: current,
-    selectionRequired,
-    workspaces: workspaces.map((w) => ({ ...w, status: "active", isCurrent: !selectionRequired && w === current })),
+    selectionRequired: legacy ? undefined : selectionRequired,
+    workspaces: workspaces.map((w) => ({
+      ...w,
+      status: "active",
+      isCurrent: (legacy || !selectionRequired) && w === current,
+    })),
     authentication: token.includes(".") ? { type: "oauth", accountId: "local_1", scopes: [] } : { type: "apiKey" },
   });
 };

@@ -4,7 +4,7 @@ import { USAGE_LOOKUP_MAX_PENDING, USAGE_LOOKUP_RETRY_MS, USAGE_LOOKUP_TIMEOUT_M
 import { NotraClient } from "../notra-client.js";
 import type { AuthContext } from "../types/auth.js";
 import type { WorkspaceCacheEntry } from "../types/usage.js";
-import { selectRequestOrganization } from "./organization.js";
+import { isWorkspaceSelectionRequired, selectRequestOrganization } from "./organization.js";
 import { getOrganizationScope } from "./request-scope.js";
 
 const workspaces = new Map<string, WorkspaceCacheEntry>();
@@ -12,7 +12,7 @@ let pending = 0;
 
 async function lookup(auth: AuthContext): Promise<string | undefined> {
   const context = await new NotraClient(auth).getWorkspaceContext(false, false, USAGE_LOOKUP_TIMEOUT_MS);
-  if (context.authentication.type !== auth.kind || context.selectionRequired !== false) return;
+  if (context.authentication.type !== auth.kind || isWorkspaceSelectionRequired(context, auth)) return;
   const { id, slug } = context.currentWorkspace;
   if (auth.kind === "apiKey" && auth.organizationId && auth.organizationId !== id && auth.organizationId !== slug) {
     return;

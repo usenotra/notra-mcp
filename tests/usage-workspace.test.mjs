@@ -114,6 +114,7 @@ test("OAuth keeps its user across workspaces and uses consent, not the header", 
 
 test("one key keeps its workspace and pseudonym across methods and replicas, not its session UUID", async () => {
   const init = await rpc("single-key", "initialize");
+  const beforeDiscovery = await rpc("single-key", "tools/call");
   const list = await rpc("single-key", "tools/list");
   const call = await rpc("single-key", "tools/call");
   assert.match(call.sessionId, /^ws:ws_1:key-[\w-]{22}:[\da-f-]{36}$/);
@@ -121,11 +122,21 @@ test("one key keeps its workspace and pseudonym across methods and replicas, not
   assert.equal(call.status, "ok");
   assert.equal(init.sessionId, list.sessionId);
   assert.equal(list.sessionId, call.sessionId);
-  assert.equal(list.lookups, init.lookups + 1);
+  assert.equal(beforeDiscovery.lookups, init.lookups);
+  assert.equal(list.lookups, init.lookups + 1, "tools/list independently verifies the key for discovery");
   assert.equal(call.lookups, list.lookups);
   const replica = await rpc("single-key", "tools/call", { instance: await start(secret) });
   assert.notEqual(replica.sessionId, call.sessionId);
   assert.equal(replica.sessionId.split(":")[2], call.sessionId.split(":")[2]);
+});
+
+test("older workspace responses identify a single or selected workspace but never a fallback", async () => {
+  const single = await rpc("legacy-single-key", "tools/call");
+  assert.match(single.sessionId, /^ws:ws_1:key-/);
+  const unselected = await rpc("legacy-multi-key", "tools/list");
+  assert.doesNotMatch(unselected.sessionId, /^ws:/);
+  const selected = await rpc("legacy-multi-key", "tools/call", { selection: "second-slug" });
+  assert.match(selected.sessionId, /^ws:ws_2:key-/);
 });
 
 test("only the API's selected workspace counts, never a fallback, an invalid selector or a rejected key", async () => {
