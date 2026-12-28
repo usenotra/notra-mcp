@@ -107,6 +107,8 @@ import type {
   UnsubscribeEventsRequest,
 } from "./types/mcp-events.js";
 import type {
+  CreateWebhookEndpointRequest,
+  CreateWebhookEndpointResponse,
   ListWebhookDeliveriesParams,
   WebhookDeliveryListResponse,
   WebhookDeliveryResponse,
@@ -635,6 +637,34 @@ export class NotraClient {
       "PATCH",
       `/v1/autopilot/workflows/${encodeURIComponent(workflowId)}`,
       { params: { projectId }, body: { enabled } },
+    );
+  }
+
+  async getAutopilotWorkflow(workflowId: string, projectId?: string): Promise<AutopilotApiObject> {
+    return this.request<AutopilotApiObject>("GET", `/v1/autopilot/workflows/${encodeURIComponent(workflowId)}`, {
+      params: { projectId },
+    });
+  }
+
+  async createAutopilotWorkflow(body: AutopilotApiObject, projectId?: string): Promise<AutopilotApiObject> {
+    return this.request<AutopilotApiObject, AutopilotApiObject>("POST", "/v1/autopilot/workflows", {
+      body,
+      params: { projectId },
+    });
+  }
+
+  async updateAutopilotWorkflow(
+    workflowId: string,
+    body: AutopilotApiObject,
+    projectId?: string,
+  ): Promise<AutopilotApiObject> {
+    return this.request<AutopilotApiObject, AutopilotApiObject>(
+      "PUT",
+      `/v1/autopilot/workflows/${encodeURIComponent(workflowId)}`,
+      {
+        body,
+        params: { projectId },
+      },
     );
   }
 
@@ -1189,6 +1219,10 @@ export class NotraClient {
 
   async listWebhookEndpoints(): Promise<WebhookEndpointListResponse> {
     return this.request<WebhookEndpointListResponse>("GET", "/v1/webhooks");
+  }
+
+  async createWebhookEndpoint(body: CreateWebhookEndpointRequest): Promise<CreateWebhookEndpointResponse> {
+    return this.request<CreateWebhookEndpointResponse, CreateWebhookEndpointRequest>("POST", "/v1/webhooks", { body });
   }
 
   async deleteWebhookEndpoint(endpointId: string): Promise<WebhookIdResponse> {

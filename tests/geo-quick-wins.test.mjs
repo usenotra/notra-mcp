@@ -358,6 +358,7 @@ test("the server card carries the instructions and a capability summary", async 
     "autopilot",
     "settings",
     "admin",
+    "setup",
     "resources",
   ]);
   assert.match(SERVER_INSTRUCTIONS, /notra:\/\/geo\/glossary/);

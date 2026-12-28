@@ -160,7 +160,7 @@ export function instrumentMcpUsage(
         client: await bodyClient(ctx.req),
       },
       next,
-      (result) => result,
+      (result) => (ctx.params.name === "create_webhook_endpoint" ? { isError: result.isError } : result),
     ),
   );
   server.use("mcp:resources/read", async (ctx, next) =>

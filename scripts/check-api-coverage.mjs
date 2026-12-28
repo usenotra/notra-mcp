@@ -27,7 +27,6 @@ const CLIENT_INTERNALS = new Set(["constructor", "request", "requestText", "with
 
 /** Remove these with the branch that adds the tools; the check fails until you do. */
 const NEWSLETTER_NOT_OPEN = "newsletter is not open to customers yet, tools wait on feat/site-newsletter";
-const WORKFLOW_TOOLS_PENDING = "workflow setup tools wait on feat/mcp-setup-writes";
 
 /** Spec routes deliberately not exposed as MCP tools. */
 const EXCLUDED_SPEC_ROUTES = {
@@ -54,7 +53,6 @@ const EXCLUDED_SPEC_ROUTES = {
   "GET /v2/agent-chats": "agent sessions remain available through the API",
   "POST /v1/chats": "general-purpose agent execution is not exposed through MCP",
   "POST /v1/chats/{chatId}": "agent continuation and approvals are not exposed through MCP",
-  "POST /v1/webhooks": "signing-secret creation belongs in the dashboard",
   "POST /v1/geo/ingest/token": "credential issuance belongs in the dashboard",
   "POST /v1/geo/ingest/rotate-token": "credential rotation belongs in the dashboard",
   "GET /v1/status": "unauthenticated reachability probe, no value inside an authenticated MCP session",
@@ -73,9 +71,6 @@ const EXCLUDED_SPEC_ROUTES = {
     "agent hand-off runs before MCP is connected and needs an agent registration token, not an MCP session",
   "GET /v1/geo/handoffs/{handoffId}": "agent hand-off polling needs the same agent registration token",
   "POST /v1/geo/handoffs/{handoffId}/claim": "agent hand-off claim links need the same agent registration token",
-  "POST /v1/autopilot/workflows": WORKFLOW_TOOLS_PENDING,
-  "GET /v1/autopilot/workflows/{workflowId}": WORKFLOW_TOOLS_PENDING,
-  "PUT /v1/autopilot/workflows/{workflowId}": WORKFLOW_TOOLS_PENDING,
   "GET /v1/sites/{siteId}/newsletter": NEWSLETTER_NOT_OPEN,
   "PATCH /v1/sites/{siteId}/newsletter": NEWSLETTER_NOT_OPEN,
   "GET /v1/sites/{siteId}/newsletter/emails": NEWSLETTER_NOT_OPEN,
@@ -173,7 +168,7 @@ async function collectSourceFiles(dir) {
 
 /** Tool names the built server registers at runtime. */
 async function listRegisteredTools() {
-  process.env.NOTRA_MCP_TOOLSETS = "content,geo,autopilot,settings,admin";
+  process.env.NOTRA_MCP_TOOLSETS = "content,geo,autopilot,settings,admin,setup";
   process.env.NOTRA_MCP_ENABLE_OUTREACH = "true";
   const originalFetch = globalThis.fetch;
   globalThis.fetch = async (url) => {
