@@ -51,7 +51,7 @@ export function registerAutopilotTools(server: ToolRegistry, client: NotraClient
   server.tool(
     {
       name: "get_autopilot_status",
-      description: `Read a snapshot of Autopilot in the current workspace: its settings (automations, approvals, brief time, reviewers, release filters), active runs, recent open findings, the names and IDs of saved custom workflows, standing rules, and whether the authenticated member can manage Autopilot. This only reads stored data and never starts, changes or runs anything. Use it first to find run, workflow and rule IDs and to read current settings before changing them. ${READ_MODE} ${READ}`,
+      description: `Read a snapshot of Autopilot in the current workspace: its settings (automations, approvals, brief time, reviewers, release filters), active runs, recent automatic checks and what they skipped when available, recent open findings, the names and IDs of saved custom workflows, standing rules, and whether the authenticated member can manage Autopilot. This only reads stored data and never starts, changes or runs anything. Use it first to find run, workflow and rule IDs and to read current settings before changing them. ${READ_MODE} ${READ}`,
       annotations: {
         title: "Get Autopilot Status",
         readOnlyHint: true,
@@ -322,7 +322,7 @@ export function registerAutopilotTools(server: ToolRegistry, client: NotraClient
   server.tool(
     {
       name: "list_autopilot_runs",
-      description: `List recent Autopilot runs, newest first: daily, manual and single-item runs with their status, counts, insights and what each came to. ${READ}`,
+      description: `List recent Autopilot runs, newest first: daily, manual and single-item runs with their status, counts, insights, outcome and why a run did nothing. A held topic includes its confidence from 0 to 1 when recorded. Use get_autopilot_run for the full event log. ${READ}`,
       annotations: { title: "List Autopilot Runs", ...readOnly },
       inputSchema: shareJsonSchema(listAutopilotRunsSchema),
       outputSchema: shareJsonSchema(apiOutputSchema("listAutopilotRuns")),

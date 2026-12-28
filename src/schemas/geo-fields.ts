@@ -7,9 +7,7 @@ export const geoResourceIdSchema = z
   .min(1)
   .regex(/^[A-Za-z0-9_-]{1,100}$/);
 
-export const projectIdSchema = geoResourceIdSchema.describe(
-  "ID of the GEO project to work in. Get it from list_projects.",
-);
+export const projectIdSchema = geoResourceIdSchema.describe("GEO project ID from list_projects.");
 
 const geoDaySchema = z.iso.date("Expected a valid YYYY-MM-DD date");
 
@@ -20,15 +18,9 @@ export const geoWindowShape = {
     .min(1)
     .max(365)
     .optional()
-    .describe(
-      "Rolling reporting window in days. Ignored when from is set. Omit days and from to use the default window stated in the tool description.",
-    ),
-  from: geoDaySchema
-    .optional()
-    .describe("First day of a fixed reporting window. Set it together with to; it replaces the rolling days window."),
-  to: geoDaySchema
-    .optional()
-    .describe("Last day of a fixed reporting window. Set it together with from; it replaces the rolling days window."),
+    .describe("Rolling days. Omit days and from for the tool's default. Ignored with from."),
+  from: geoDaySchema.optional().describe("First day. Set with to instead of days."),
+  to: geoDaySchema.optional().describe("Last day. Set with from instead of days."),
 };
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -40,17 +32,11 @@ export const geoDailySeriesWindowShape = {
     .min(1)
     .max(GEO_DAILY_SERIES_MAX_DAYS)
     .optional()
-    .describe(
-      `Rolling reporting window in days, ending today. Ignored when from is set. Defaults to ${GEO_DAILY_SERIES_DEFAULT_DAYS} when days and from are both left out.`,
-    ),
+    .describe(`Rolling days through today (default ${GEO_DAILY_SERIES_DEFAULT_DAYS}). Ignored with from.`),
   from: geoDaySchema
     .optional()
-    .describe(
-      `First day of a fixed reporting window of up to ${GEO_DAILY_SERIES_MAX_DAYS} days. Set it together with to. For longer history, call again with the next window.`,
-    ),
-  to: geoDaySchema
-    .optional()
-    .describe("Last day of a fixed reporting window. Set it together with from; it replaces the rolling days window."),
+    .describe(`First day. Pair with to for up to ${GEO_DAILY_SERIES_MAX_DAYS} days. Repeat for longer history.`),
+  to: geoWindowShape.to,
 };
 
 export function checkDailySeriesWindow({ from, to }: { from?: string; to?: string }, ctx: z.RefinementCtx): void {

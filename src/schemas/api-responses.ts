@@ -16,6 +16,7 @@ export type ApiOperationId =
   | "claimGeoContent"
   | "createAgentSession"
   | "createAlert"
+  | "createAutopilotWorkflow"
   | "createBrandColor"
   | "createBrandIdentity"
   | "createEventTrigger"
@@ -72,6 +73,7 @@ export type ApiOperationId =
   | "getAutopilotRun"
   | "getAutopilotSettings"
   | "getAutopilotStatus"
+  | "getAutopilotWorkflow"
   | "getBrandIdentity"
   | "getBrandIdentityGeneration"
   | "getChat"
@@ -277,6 +279,7 @@ export type ApiOperationId =
   | "unsubscribeEvents"
   | "updateAlert"
   | "updateAutopilotSettings"
+  | "updateAutopilotWorkflow"
   | "updateBrandColor"
   | "updateBrandIdentity"
   | "updateEventTrigger"
@@ -1319,6 +1322,23 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
       },
     },
     required: ["alert", "organization"],
+  },
+  createAutopilotWorkflow: {
+    type: "object",
+    properties: {
+      workflowId: {
+        type: "string",
+        minLength: 1,
+        maxLength: 128,
+        pattern: "^[A-Za-z0-9_-]+$",
+        description: "A custom workflow's id from Autopilot status",
+      },
+      created: { type: "boolean" },
+      enabled: { type: "boolean", enum: [false] },
+      requiresDashboardApproval: { type: "boolean", enum: [true] },
+      warning: { type: "string" },
+    },
+    required: ["workflowId", "created", "enabled", "requiresDashboardApproval"],
   },
   createBrandColor: {
     type: "object",
@@ -3446,41 +3466,7 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
           id: { type: "string", description: "The endpoint's ID, used as endpointId in endpoint routes." },
           organizationId: { type: "string", description: "ID of the organization that owns the endpoint." },
           url: { type: "string", description: "HTTPS URL that receives signed POST requests." },
-          events: {
-            type: "array",
-            items: {
-              type: "string",
-              enum: [
-                "post.generation.completed",
-                "post.generation.failed",
-                "post.generation.skipped",
-                "brand_identity.generation.completed",
-                "brand_identity.generation.failed",
-                "post.published",
-                "post.created",
-                "post.updated",
-                "post.deleted",
-                "post.unpublished",
-                "geo.scan.completed",
-                "geo.scan.failed",
-                "geo.alert.triggered",
-                "geo.prompt.won",
-                "geo.prompt.lost",
-                "geo.citation.gained",
-                "geo.citation.lost",
-                "geo.readiness.finished",
-                "geo.fix.verified",
-                "geo.fix.unverified",
-                "autopilot.run.finished",
-                "autopilot.finding.proposed",
-                "autopilot.finding.ready",
-                "autopilot.brief.ready",
-                "feedback.received",
-                "site.content.published",
-              ],
-            },
-            description: "Event types delivered to this endpoint.",
-          },
+          events: { type: "array", items: { type: "string" }, description: "Event types delivered to this endpoint." },
           enabled: { type: "boolean", description: "Disabled endpoints receive no deliveries." },
           createdAt: { type: "string", description: "When the endpoint was created, as an ISO 8601 timestamp." },
         },
@@ -5499,6 +5485,21 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
           },
           headline: { type: ["string", "null"], description: "What a single-item run was about" },
           outcome: { type: ["string", "null"], description: "What it came to" },
+          reason: { type: ["string", "null"], description: "Why the run did not act, when recorded" },
+          heldTopic: {
+            type: "object",
+            properties: {
+              topic: { type: "string" },
+              confidence: {
+                type: ["number", "null"],
+                minimum: 0,
+                maximum: 1,
+                description: "Confidence the action was worth taking, from 0 to 1; null if not rated or not recorded",
+              },
+            },
+            required: ["topic", "confidence"],
+            description: "A topic the planner held back, even if other automations acted",
+          },
           findings: {
             type: ["integer", "null"],
             description: "Findings the run created; null when it recorded no summary",
@@ -5605,14 +5606,19 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
           },
           stalePullRequestDays: {
             type: ["integer", "null"],
-            description: "Days before an untouched draft closes; null never",
+            description:
+              "Days before an untouched draft closes; null never. 14 unless another value was saved while this was a setting",
           },
           maxOpenPullRequests: { type: "integer" },
-          draftEmails: { type: "string", enum: ["without_slack", "always"] },
+          draftEmails: {
+            type: "string",
+            enum: ["without_slack", "always"],
+            description: "Always without_slack: the daily brief lists new drafts",
+          },
           slackBriefStyle: {
             type: "string",
             enum: ["daily", "single"],
-            description: "daily: a new Slack message each day. single: one message edited each day",
+            description: "Always daily: a new Slack message each day",
           },
           slackBriefMentions: {
             type: "array",
@@ -5750,6 +5756,46 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
     type: "object",
     properties: {
       canManage: { type: "boolean" },
+      directoryCheck: {
+        type: "object",
+        properties: {
+          path: { type: "string" },
+          lastCheck: {
+            type: ["object", "null"],
+            properties: {
+              at: { type: "string", format: "date-time" },
+              vendorsChecked: {
+                type: "integer",
+                description: "Vendors with a readable pricing page, including partial checks",
+              },
+              skipped: {
+                type: ["array", "null"],
+                items: {
+                  type: "object",
+                  properties: {
+                    reason: { type: "string" },
+                    count: { type: "integer" },
+                    vendors: { type: "array", items: { type: "string" }, description: "Up to ten vendor names" },
+                  },
+                  required: ["reason", "count", "vendors"],
+                },
+                description:
+                  "Skipped vendors or incomplete checks, grouped by reason; null for older checks without a breakdown",
+              },
+            },
+            required: ["at", "vendorsChecked", "skipped"],
+            description: "Most recent price check, or null if none recorded",
+          },
+          lastSkipped: {
+            type: "object",
+            properties: { at: { type: "string", format: "date-time" }, reason: { type: "string" } },
+            required: ["at", "reason"],
+            description: "Why a later run skipped the whole check",
+          },
+        },
+        required: ["path", "lastCheck"],
+        description: "Price checks for a directory detected in this project's repository",
+      },
       outreachAvailable: { type: "boolean", description: "Whether the workspace has rollout access to Outreach" },
       settings: {
         type: ["object", "null"],
@@ -5790,14 +5836,19 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
           },
           stalePullRequestDays: {
             type: ["integer", "null"],
-            description: "Days before an untouched draft closes; null never",
+            description:
+              "Days before an untouched draft closes; null never. 14 unless another value was saved while this was a setting",
           },
           maxOpenPullRequests: { type: "integer" },
-          draftEmails: { type: "string", enum: ["without_slack", "always"] },
+          draftEmails: {
+            type: "string",
+            enum: ["without_slack", "always"],
+            description: "Always without_slack: the daily brief lists new drafts",
+          },
           slackBriefStyle: {
             type: "string",
             enum: ["daily", "single"],
-            description: "daily: a new Slack message each day. single: one message edited each day",
+            description: "Always daily: a new Slack message each day",
           },
           slackBriefMentions: {
             type: "array",
@@ -5897,6 +5948,84 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
       },
     },
     required: ["canManage", "settings", "activeRuns", "workflows", "openFindings", "rules"],
+  },
+  getAutopilotWorkflow: {
+    type: "object",
+    properties: {
+      workflowId: {
+        type: "string",
+        minLength: 1,
+        maxLength: 128,
+        pattern: "^[A-Za-z0-9_-]+$",
+        description: "A custom workflow's id from Autopilot status",
+      },
+      definition: {
+        type: "object",
+        properties: {
+          name: { type: "string", minLength: 1, maxLength: 120 },
+          description: {
+            type: "string",
+            maxLength: 500,
+            description: "One sentence on what the workflow keeps the user on track with",
+          },
+          schedule: {
+            type: "object",
+            properties: {
+              frequency: { type: "string", enum: ["daily", "weekly"] },
+              dayOfWeek: {
+                type: "integer",
+                minimum: 0,
+                maximum: 6,
+                description: "For weekly: 0 Sunday, 1 Monday … 6 Saturday",
+              },
+            },
+            required: ["frequency"],
+            description:
+              "When it runs on its own, at the workspace's brief hour in its timezone: daily, or weekly on one weekday. Omit to keep the saved schedule; a new workflow defaults to daily",
+          },
+          nodes: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: {
+                id: { type: "string", minLength: 1, maxLength: 80, pattern: "^[A-Za-z0-9_-]+$" },
+                type: { type: "string", minLength: 1 },
+                title: { type: "string", minLength: 1, maxLength: 160 },
+                description: { type: "string", maxLength: 1000 },
+                config: { type: "object", additionalProperties: {} },
+                onError: { type: "string", enum: ["fail", "continue", "route"] },
+              },
+              required: ["id", "type", "title"],
+            },
+            minItems: 2,
+            maxItems: 30,
+          },
+          edges: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: {
+                source: { type: "string", minLength: 1, maxLength: 80, pattern: "^[A-Za-z0-9_-]+$" },
+                target: { type: "string", minLength: 1, maxLength: 80, pattern: "^[A-Za-z0-9_-]+$" },
+                sourcePort: {
+                  type: "string",
+                  minLength: 1,
+                  maxLength: 80,
+                  pattern: "^[A-Za-z0-9_-]+$",
+                  description: "Branch to follow, such as yes or no",
+                },
+              },
+              required: ["source", "target"],
+            },
+            maxItems: 60,
+          },
+        },
+        required: ["name", "nodes", "edges"],
+      },
+      enabled: { type: "boolean" },
+      requiresDashboardApproval: { type: "boolean" },
+    },
+    required: ["workflowId", "definition", "enabled", "requiresDashboardApproval"],
   },
   getBrandIdentity: {
     type: "object",
@@ -15738,38 +15867,7 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
           },
           endpointId: { type: "string", description: "ID of the endpoint the delivery is sent to." },
           url: { type: "string", description: "URL the delivery is sent to." },
-          eventType: {
-            type: "string",
-            enum: [
-              "post.generation.completed",
-              "post.generation.failed",
-              "post.generation.skipped",
-              "brand_identity.generation.completed",
-              "brand_identity.generation.failed",
-              "post.published",
-              "post.created",
-              "post.updated",
-              "post.deleted",
-              "post.unpublished",
-              "geo.scan.completed",
-              "geo.scan.failed",
-              "geo.alert.triggered",
-              "geo.prompt.won",
-              "geo.prompt.lost",
-              "geo.citation.gained",
-              "geo.citation.lost",
-              "geo.readiness.finished",
-              "geo.fix.verified",
-              "geo.fix.unverified",
-              "autopilot.run.finished",
-              "autopilot.finding.proposed",
-              "autopilot.finding.ready",
-              "autopilot.brief.ready",
-              "feedback.received",
-              "site.content.published",
-            ],
-            description: "Type of event the delivery carries.",
-          },
+          eventType: { type: "string", description: "Type of event the delivery carries." },
           status: {
             type: "string",
             enum: ["pending", "sending", "retrying", "succeeded", "failed", "cancelled"],
@@ -17412,6 +17510,21 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
             },
             headline: { type: ["string", "null"], description: "What a single-item run was about" },
             outcome: { type: ["string", "null"], description: "What it came to" },
+            reason: { type: ["string", "null"], description: "Why the run did not act, when recorded" },
+            heldTopic: {
+              type: "object",
+              properties: {
+                topic: { type: "string" },
+                confidence: {
+                  type: ["number", "null"],
+                  minimum: 0,
+                  maximum: 1,
+                  description: "Confidence the action was worth taking, from 0 to 1; null if not rated or not recorded",
+                },
+              },
+              required: ["topic", "confidence"],
+              description: "A topic the planner held back, even if other automations acted",
+            },
             findings: {
               type: ["integer", "null"],
               description: "Findings the run created; null when it recorded no summary",
@@ -18293,38 +18406,7 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
               type: "string",
               description: "The event's ID. Webhook deliveries of this event send it in the x-notra-event-id header.",
             },
-            type: {
-              type: "string",
-              enum: [
-                "post.generation.completed",
-                "post.generation.failed",
-                "post.generation.skipped",
-                "brand_identity.generation.completed",
-                "brand_identity.generation.failed",
-                "post.published",
-                "post.created",
-                "post.updated",
-                "post.deleted",
-                "post.unpublished",
-                "geo.scan.completed",
-                "geo.scan.failed",
-                "geo.alert.triggered",
-                "geo.prompt.won",
-                "geo.prompt.lost",
-                "geo.citation.gained",
-                "geo.citation.lost",
-                "geo.readiness.finished",
-                "geo.fix.verified",
-                "geo.fix.unverified",
-                "autopilot.run.finished",
-                "autopilot.finding.proposed",
-                "autopilot.finding.ready",
-                "autopilot.brief.ready",
-                "feedback.received",
-                "site.content.published",
-              ],
-              description: "The event type.",
-            },
+            type: { type: "string", description: "The event type." },
             apiVersion: { type: "string", description: "Payload version, the same one webhooks send." },
             createdAt: { type: "string", description: "When the event happened, as an ISO 8601 timestamp." },
             organizationId: { type: "string", description: "ID of the workspace the event belongs to." },
@@ -25223,38 +25305,7 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
             },
             endpointId: { type: "string", description: "ID of the endpoint the delivery is sent to." },
             url: { type: "string", description: "URL the delivery is sent to." },
-            eventType: {
-              type: "string",
-              enum: [
-                "post.generation.completed",
-                "post.generation.failed",
-                "post.generation.skipped",
-                "brand_identity.generation.completed",
-                "brand_identity.generation.failed",
-                "post.published",
-                "post.created",
-                "post.updated",
-                "post.deleted",
-                "post.unpublished",
-                "geo.scan.completed",
-                "geo.scan.failed",
-                "geo.alert.triggered",
-                "geo.prompt.won",
-                "geo.prompt.lost",
-                "geo.citation.gained",
-                "geo.citation.lost",
-                "geo.readiness.finished",
-                "geo.fix.verified",
-                "geo.fix.unverified",
-                "autopilot.run.finished",
-                "autopilot.finding.proposed",
-                "autopilot.finding.ready",
-                "autopilot.brief.ready",
-                "feedback.received",
-                "site.content.published",
-              ],
-              description: "Type of event the delivery carries.",
-            },
+            eventType: { type: "string", description: "Type of event the delivery carries." },
             status: {
               type: "string",
               enum: ["pending", "sending", "retrying", "succeeded", "failed", "cancelled"],
@@ -25315,37 +25366,7 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
             url: { type: "string", description: "HTTPS URL that receives signed POST requests." },
             events: {
               type: "array",
-              items: {
-                type: "string",
-                enum: [
-                  "post.generation.completed",
-                  "post.generation.failed",
-                  "post.generation.skipped",
-                  "brand_identity.generation.completed",
-                  "brand_identity.generation.failed",
-                  "post.published",
-                  "post.created",
-                  "post.updated",
-                  "post.deleted",
-                  "post.unpublished",
-                  "geo.scan.completed",
-                  "geo.scan.failed",
-                  "geo.alert.triggered",
-                  "geo.prompt.won",
-                  "geo.prompt.lost",
-                  "geo.citation.gained",
-                  "geo.citation.lost",
-                  "geo.readiness.finished",
-                  "geo.fix.verified",
-                  "geo.fix.unverified",
-                  "autopilot.run.finished",
-                  "autopilot.finding.proposed",
-                  "autopilot.finding.ready",
-                  "autopilot.brief.ready",
-                  "feedback.received",
-                  "site.content.published",
-                ],
-              },
+              items: { type: "string" },
               description: "Event types delivered to this endpoint.",
             },
             enabled: { type: "boolean", description: "Disabled endpoints receive no deliveries." },
@@ -29034,14 +29055,19 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
           },
           stalePullRequestDays: {
             type: ["integer", "null"],
-            description: "Days before an untouched draft closes; null never",
+            description:
+              "Days before an untouched draft closes; null never. 14 unless another value was saved while this was a setting",
           },
           maxOpenPullRequests: { type: "integer" },
-          draftEmails: { type: "string", enum: ["without_slack", "always"] },
+          draftEmails: {
+            type: "string",
+            enum: ["without_slack", "always"],
+            description: "Always without_slack: the daily brief lists new drafts",
+          },
           slackBriefStyle: {
             type: "string",
             enum: ["daily", "single"],
-            description: "daily: a new Slack message each day. single: one message edited each day",
+            description: "Always daily: a new Slack message each day",
           },
           slackBriefMentions: {
             type: "array",
@@ -30141,6 +30167,23 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
       note: { type: "string", description: "Something the caller should tell the person" },
     },
     required: ["success"],
+  },
+  updateAutopilotWorkflow: {
+    type: "object",
+    properties: {
+      workflowId: {
+        type: "string",
+        minLength: 1,
+        maxLength: 128,
+        pattern: "^[A-Za-z0-9_-]+$",
+        description: "A custom workflow's id from Autopilot status",
+      },
+      created: { type: "boolean" },
+      enabled: { type: "boolean", enum: [false] },
+      requiresDashboardApproval: { type: "boolean", enum: [true] },
+      warning: { type: "string" },
+    },
+    required: ["workflowId", "created", "enabled", "requiresDashboardApproval"],
   },
   updateBrandColor: {
     type: "object",
