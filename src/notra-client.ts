@@ -1898,8 +1898,8 @@ export class NotraClient {
     });
   }
 
-  async listGeoWhatsNext(projectId: string): Promise<GeoWhatsNextResponse> {
-    return this.request<GeoWhatsNextResponse>("GET", this.geoPath(projectId, "/whats-next"));
+  async listGeoWhatsNext(projectId: string, view?: "work"): Promise<GeoWhatsNextResponse> {
+    return this.request<GeoWhatsNextResponse>("GET", this.geoPath(projectId, "/whats-next"), { params: { view } });
   }
 
   async getGeoWhatsNextItem(projectId: string, key: string): Promise<GeoWhatsNextItemResponse> {
