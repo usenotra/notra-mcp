@@ -5586,14 +5586,19 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
           },
           stalePullRequestDays: {
             type: ["integer", "null"],
-            description: "Days before an untouched draft closes; null never",
+            description:
+              "Days before an untouched draft closes; null never. 14 unless another value was saved while this was a setting",
           },
           maxOpenPullRequests: { type: "integer" },
-          draftEmails: { type: "string", enum: ["without_slack", "always"] },
+          draftEmails: {
+            type: "string",
+            enum: ["without_slack", "always"],
+            description: "Always without_slack: the daily brief lists new drafts",
+          },
           slackBriefStyle: {
             type: "string",
             enum: ["daily", "single"],
-            description: "daily: a new Slack message each day. single: one message edited each day",
+            description: "Always daily: a new Slack message each day",
           },
           slackBriefMentions: {
             type: "array",
@@ -5811,14 +5816,19 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
           },
           stalePullRequestDays: {
             type: ["integer", "null"],
-            description: "Days before an untouched draft closes; null never",
+            description:
+              "Days before an untouched draft closes; null never. 14 unless another value was saved while this was a setting",
           },
           maxOpenPullRequests: { type: "integer" },
-          draftEmails: { type: "string", enum: ["without_slack", "always"] },
+          draftEmails: {
+            type: "string",
+            enum: ["without_slack", "always"],
+            description: "Always without_slack: the daily brief lists new drafts",
+          },
           slackBriefStyle: {
             type: "string",
             enum: ["daily", "single"],
-            description: "daily: a new Slack message each day. single: one message edited each day",
+            description: "Always daily: a new Slack message each day",
           },
           slackBriefMentions: {
             type: "array",
@@ -28947,14 +28957,19 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
           },
           stalePullRequestDays: {
             type: ["integer", "null"],
-            description: "Days before an untouched draft closes; null never",
+            description:
+              "Days before an untouched draft closes; null never. 14 unless another value was saved while this was a setting",
           },
           maxOpenPullRequests: { type: "integer" },
-          draftEmails: { type: "string", enum: ["without_slack", "always"] },
+          draftEmails: {
+            type: "string",
+            enum: ["without_slack", "always"],
+            description: "Always without_slack: the daily brief lists new drafts",
+          },
           slackBriefStyle: {
             type: "string",
             enum: ["daily", "single"],
-            description: "daily: a new Slack message each day. single: one message edited each day",
+            description: "Always daily: a new Slack message each day",
           },
           slackBriefMentions: {
             type: "array",
