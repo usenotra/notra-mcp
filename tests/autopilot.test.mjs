@@ -540,6 +540,10 @@ test("an agent can discover delegated grants before acting on a draft or rule", 
   const tool = (name) => tools.find((entry) => entry.name === name);
   assert.match(tool("update_autopilot_rules").description, /canManageRules.*canDelete/);
   assert.match(tool("act_on_autopilot_item").description, /canApproveDrafts.*canApprove true.*head_sha/);
+  assert.match(
+    tool("act_on_autopilot_item").inputSchema.properties.head_sha.description,
+    /OAuth or an account key.*only the commit Autopilot pushed is merged.*Organization keys must pass the original/,
+  );
   const approvals = await callTool("list_autopilot_approvals", { project_id: "delegated" });
   assert.equal(approvals.result.structuredContent.items[0].canApprove, true);
   const { properties } = tool("get_autopilot_status").outputSchema;

@@ -472,7 +472,7 @@ const approvalHeadShaSchema = z
   .max(64)
   .optional()
   .describe(
-    "For approve with action merge: the commit you reviewed. Organization keys must pass the original headSha from list_autopilot_approvals. A newer commit cannot be merged with an organization key.",
+    "For approve with action merge: the commit you reviewed. With OAuth or an account key, if you omit it, only the commit Autopilot pushed is merged. Organization keys must pass the original headSha from list_autopilot_approvals. A newer commit cannot be merged with an organization key.",
   );
 
 export function actOnAutopilotItemSchema(outreachEnabled: boolean) {
