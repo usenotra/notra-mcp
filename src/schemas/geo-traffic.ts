@@ -35,16 +35,12 @@ export const geoMcpAnalyticsOutputSchema = apiObjectOutputSchema("getGeoMcpAnaly
 
 const geoTrafficWindowShape = {
   ...geoWindowShape,
-  days: geoWindowShape.days.describe(
-    "Rolling reporting window in days, ending today. Ignored when from is set. Omit days and from for the last 30 days.",
-  ),
+  days: geoWindowShape.days.describe("Rolling days through today (default 30). Ignored with from."),
 };
 
 const geoMcpWindowShape = {
   ...geoWindowShape,
-  days: geoWindowShape.days.describe(
-    "Rolling reporting window in days, ending today. Ignored when from is set. Omit days and from for the last 14 days.",
-  ),
+  days: geoWindowShape.days.describe("Rolling days through today (default 14). Ignored with from."),
 };
 
 const geoTrafficHostShape = {
