@@ -164,3 +164,48 @@ test("create, read and replace an off workflow without sending any run or activa
     { method: "PUT", path: "/v1/autopilot/workflows/wf?projectId=project", body: revised },
   ]);
 });
+
+test("large workflow definitions round-trip in order without mixing edits or exceeding the result cap", async (t) => {
+  const nodes = Array.from({ length: 30 }, (_, i) => ({
+    id: `n${i}`,
+    type: i === 0 ? "core.trigger" : "autopilot.check-links",
+    title: "查".repeat(160),
+    description: "文".repeat(998) + "🌍",
+  }));
+  const large = {
+    ...definition,
+    nodes,
+    edges: nodes.slice(1).map(({ id }, i) => ({ source: nodes[i].id, target: id })),
+  };
+  assert.ok(Buffer.byteLength(JSON.stringify(large)) > 96 * 1024);
+  const saved = { workflowId: "wf", enabled: false, requiresDashboardApproval: true };
+  const { calls } = mockApi(t, ({ method }) =>
+    Response.json(method === "GET" ? { ...saved, definition: large } : { ...saved, created: false }),
+  );
+  const target = { project_id: "project", workflow_id: "wf" };
+  const read = async (cursor) => (await call("get_autopilot_workflow", { ...target, cursor })).result;
+  let page = await read();
+  assert.ok(!page.isError);
+  const firstCursor = page.structuredContent.definition.nextCursor;
+  assert.ok(firstCursor);
+  let json = "";
+  for (;;) {
+    assert.ok(Buffer.byteLength(JSON.stringify(page)) <= 96 * 1024);
+    const { chunk, nextCursor } = page.structuredContent.definition;
+    assert.ok(chunk.length && !/[\ud800-\udbff]$/.test(chunk));
+    json += chunk;
+    if (nextCursor === null) break;
+    page = await read(nextCursor);
+  }
+  const edited = { ...JSON.parse(json), name: "Revised" };
+  await call("save_autopilot_workflow", { ...target, confirm: true, definition: edited });
+  assert.deepEqual(calls.at(-1), {
+    method: "PUT",
+    path: "/v1/autopilot/workflows/wf?projectId=project",
+    body: { ...large, name: "Revised" },
+  });
+  large.name = "Concurrent change";
+  const stale = await read(firstCursor);
+  assert.equal(stale.isError, true);
+  assert.match(stale.content[0].text, /restart/i);
+});

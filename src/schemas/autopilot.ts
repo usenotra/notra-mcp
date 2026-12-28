@@ -77,7 +77,14 @@ const longIdSchema = z
   .max(128)
   .regex(/^[A-Za-z0-9_-]+$/);
 
-export const getAutopilotWorkflowSchema = autopilotProjectSchema.extend({ workflowId: longIdSchema });
+export const getAutopilotWorkflowSchema = autopilotProjectSchema.extend({
+  workflowId: longIdSchema,
+  cursor: z
+    .string()
+    .regex(/^[a-f0-9]{64}:[1-9]\d{0,8}$/)
+    .optional()
+    .describe("Pass definition.nextCursor until null."),
+});
 
 const nodeId = z
   .string()
