@@ -107,6 +107,8 @@ import type {
   UnsubscribeEventsRequest,
 } from "./types/mcp-events.js";
 import type {
+  CreateWebhookEndpointRequest,
+  CreateWebhookEndpointResponse,
   ListWebhookDeliveriesParams,
   WebhookDeliveryListResponse,
   WebhookDeliveryResponse,
@@ -251,7 +253,12 @@ import type {
   ListGeoShelfInput,
   UpdateGeoShelfEntryInput,
 } from "./types/geo-shelf.js";
-import type { GeoWhatsNextResponse } from "./types/geo-whats-next.js";
+import type {
+  GeoWhatsNextItemRequest,
+  GeoWhatsNextItemResponse,
+  GeoWhatsNextResponse,
+  MarkGeoWhatsNextDoneRequest,
+} from "./types/geo-whats-next.js";
 import type {
   CreateProjectRequest,
   ProjectDeleteResponse,
@@ -630,6 +637,34 @@ export class NotraClient {
       "PATCH",
       `/v1/autopilot/workflows/${encodeURIComponent(workflowId)}`,
       { params: { projectId }, body: { enabled } },
+    );
+  }
+
+  async getAutopilotWorkflow(workflowId: string, projectId?: string): Promise<AutopilotApiObject> {
+    return this.request<AutopilotApiObject>("GET", `/v1/autopilot/workflows/${encodeURIComponent(workflowId)}`, {
+      params: { projectId },
+    });
+  }
+
+  async createAutopilotWorkflow(body: AutopilotApiObject, projectId?: string): Promise<AutopilotApiObject> {
+    return this.request<AutopilotApiObject, AutopilotApiObject>("POST", "/v1/autopilot/workflows", {
+      body,
+      params: { projectId },
+    });
+  }
+
+  async updateAutopilotWorkflow(
+    workflowId: string,
+    body: AutopilotApiObject,
+    projectId?: string,
+  ): Promise<AutopilotApiObject> {
+    return this.request<AutopilotApiObject, AutopilotApiObject>(
+      "PUT",
+      `/v1/autopilot/workflows/${encodeURIComponent(workflowId)}`,
+      {
+        body,
+        params: { projectId },
+      },
     );
   }
 
@@ -1184,6 +1219,10 @@ export class NotraClient {
 
   async listWebhookEndpoints(): Promise<WebhookEndpointListResponse> {
     return this.request<WebhookEndpointListResponse>("GET", "/v1/webhooks");
+  }
+
+  async createWebhookEndpoint(body: CreateWebhookEndpointRequest): Promise<CreateWebhookEndpointResponse> {
+    return this.request<CreateWebhookEndpointResponse, CreateWebhookEndpointRequest>("POST", "/v1/webhooks", { body });
   }
 
   async deleteWebhookEndpoint(endpointId: string): Promise<WebhookIdResponse> {
@@ -1861,6 +1900,36 @@ export class NotraClient {
 
   async listGeoWhatsNext(projectId: string): Promise<GeoWhatsNextResponse> {
     return this.request<GeoWhatsNextResponse>("GET", this.geoPath(projectId, "/whats-next"));
+  }
+
+  async getGeoWhatsNextItem(projectId: string, key: string): Promise<GeoWhatsNextItemResponse> {
+    return this.request<GeoWhatsNextItemResponse>("GET", this.geoPath(projectId, "/whats-next/item"), {
+      params: { key },
+    });
+  }
+
+  async markGeoWhatsNextDone(projectId: string, body: MarkGeoWhatsNextDoneRequest): Promise<GeoWhatsNextItemResponse> {
+    return this.request<GeoWhatsNextItemResponse, MarkGeoWhatsNextDoneRequest>(
+      "POST",
+      this.geoPath(projectId, "/whats-next/done"),
+      { body },
+    );
+  }
+
+  async dismissGeoWhatsNextItem(projectId: string, body: GeoWhatsNextItemRequest): Promise<GeoWhatsNextItemResponse> {
+    return this.request<GeoWhatsNextItemResponse, GeoWhatsNextItemRequest>(
+      "POST",
+      this.geoPath(projectId, "/whats-next/dismiss"),
+      { body },
+    );
+  }
+
+  async reopenGeoWhatsNextItem(projectId: string, body: GeoWhatsNextItemRequest): Promise<GeoWhatsNextItemResponse> {
+    return this.request<GeoWhatsNextItemResponse, GeoWhatsNextItemRequest>(
+      "POST",
+      this.geoPath(projectId, "/whats-next/reopen"),
+      { body },
+    );
   }
 
   async listGeoContentGaps(projectId: string, options?: RequestTimeoutOptions): Promise<GeoContentGapsResponse> {

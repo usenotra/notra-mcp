@@ -47,3 +47,43 @@ export interface GeoWhatsNextResponse {
   items: GeoWhatsNextItem[];
   organization: Organization;
 }
+
+export interface GeoWhatsNextItemRequest {
+  key: string;
+}
+
+export interface MarkGeoWhatsNextDoneRequest extends GeoWhatsNextItemRequest {
+  agent?: string;
+  url?: string;
+  recheck?: boolean;
+}
+
+export interface GeoWhatsNextItemResponse {
+  key: string;
+  source: GeoWhatsNextItem["source"];
+  state: "open" | "done" | "dismissed" | "gone";
+  doneAt: string | null;
+  doneBy: string | null;
+  url: string | null;
+  recheck: {
+    status: "pending" | "verified" | "unverified";
+    finished: boolean;
+    checking: boolean;
+    nextCheckAt: string | null;
+    lastCheckedAt: string | null;
+    checks: number;
+    confirmedBy: "answers" | "page" | "readiness_scan" | "autopilot" | null;
+    reasons: string[];
+    page: {
+      url: string;
+      httpStatus: number | null;
+      readable: boolean;
+      noindex: boolean;
+      coverage: number;
+      missingTerms: string[];
+    } | null;
+    prompts: { promptId: string; prompt: string; engines: { engine: string; mentioned: boolean }[] }[];
+  } | null;
+  notes: string[];
+  organization: Organization;
+}

@@ -28,6 +28,7 @@ const sections: Record<string, string[]> = {
   attachments: [],
   webhooks: [
     "list_webhook_endpoints",
+    "create_webhook_endpoint",
     "list_webhook_deliveries",
     "get_webhook_delivery",
     "retry_webhook_delivery",
@@ -49,7 +50,7 @@ export function registerSettingsDirectory(server: ToolRegistry, client: NotraCli
     {
       name: "list_settings",
       description:
-        "Find workspace settings, related tools enabled on this connection and dashboard links. This is a directory, not an access grant: roles, scopes and plan still apply. For actions without a tool, give the user the link; never ask for credentials. Setup and delete tools in the admin toolset are listed only when it is on: to use one, reconnect with ?toolsets=…,admin. If selectionRequired, ask which workspace to use first.",
+        "Find workspace settings, related tools enabled on this connection and dashboard links. This is a directory, not an access grant: roles, scopes and plan still apply. For actions without a tool, give the user the link; never ask for credentials. Opt in with ?toolsets=…,admin for admin tools or ?toolsets=…,setup for webhook creation and workflow definitions. If selectionRequired, ask which workspace to use first.",
       annotations: { title: "List Settings", ...readOnly },
       inputSchema: emptyInput,
       outputSchema: shareJsonSchema(settingsDirectory),

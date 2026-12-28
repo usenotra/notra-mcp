@@ -77,6 +77,83 @@ const longIdSchema = z
   .max(128)
   .regex(/^[A-Za-z0-9_-]+$/);
 
+export const getAutopilotWorkflowSchema = autopilotProjectSchema.extend({
+  workflowId: longIdSchema,
+  cursor: z
+    .string()
+    .regex(/^[a-f0-9]{64}:[1-9]\d{0,8}$/)
+    .optional()
+    .describe("Pass definition.nextCursor until null."),
+});
+
+const nodeId = z
+  .string()
+  .min(1)
+  .max(80)
+  .regex(/^[A-Za-z0-9_-]+$/);
+export const saveAutopilotWorkflowSchema = autopilotProjectSchema.extend({
+  confirm: z.literal(true).describe("Only after the user agrees to save this definition and pause the workflow."),
+  workflowId: longIdSchema
+    .optional()
+    .describe("Omit to create. To replace a workflow, use its id from get_autopilot_status."),
+  definition: z.strictObject({
+    name: z.string().min(1).max(120),
+    description: z.string().max(500).optional(),
+    schedule: z
+      .strictObject({
+        frequency: z.enum(["daily", "weekly"]),
+        dayOfWeek: z
+          .number()
+          .int()
+          .min(0)
+          .max(6)
+          .optional()
+          .describe("Required for weekly: Sunday 0 through Saturday 6."),
+      })
+      .refine(({ frequency, dayOfWeek }) => frequency !== "weekly" || dayOfWeek !== undefined, "Pick a weekday")
+      .optional(),
+    nodes: z
+      .array(
+        z.strictObject({
+          id: nodeId,
+          title: z.string().min(1).max(160),
+          description: z.string().max(1000).optional(),
+          type: z.enum([
+            "core.trigger",
+            "core.if",
+            "core.switch",
+            "autopilot.compare-visibility",
+            "autopilot.scan-prompt",
+            "autopilot.check-links",
+            "autopilot.ask-agent",
+            "autopilot.decide",
+            "autopilot.post-to-slack",
+          ]),
+          config: z
+            .record(z.string(), z.unknown())
+            .optional()
+            .describe(
+              "Use exact config keys: compare-visibility {days}, scan-prompt {promptId, engines?}, check-links {maxPages, days}, ask-agent {instructions}, decide {question}, post-to-slack {message} to the workspace channel, if {rule: {subject, operator, value}}, switch {cases: [{id, rule}]}. Reference earlier outputs as {{nodes.ID.output.FIELD}}.",
+            ),
+          onError: z.enum(["fail", "continue", "route"]).optional(),
+        }),
+      )
+      .min(2)
+      .max(30),
+    edges: z
+      .array(
+        z.strictObject({
+          source: nodeId,
+          target: nodeId,
+          sourcePort: nodeId
+            .optional()
+            .describe("Branch: yes/no for decide, true/false for if, case id or otherwise for switch."),
+        }),
+      )
+      .max(60),
+  }),
+});
+
 const JOB_KINDS = [
   "readiness",
   "keywords",

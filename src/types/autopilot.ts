@@ -48,6 +48,15 @@ export interface AutopilotStatusResponse {
   canApproveDrafts?: boolean;
   canManageRules?: boolean;
   canManage: boolean;
+  directoryCheck?: {
+    path: string;
+    lastCheck: {
+      at: string;
+      vendorsChecked: number;
+      skipped: { reason: string; count: number; vendors: string[] }[] | null;
+    } | null;
+    lastSkipped?: { at: string; reason: string };
+  };
   settings: {
     enabled: boolean;
     /** Manual runs only when enabled is true. */

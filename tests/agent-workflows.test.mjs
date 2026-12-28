@@ -57,7 +57,14 @@ test("initialize describes only tools in this connection, even on concurrent req
 test("GEO instructions follow the ranked queue and only name tools this connection lists", async (t) => {
   t.mock.method(globalThis, "fetch", async () => Response.json({}));
   const init = { protocolVersion: "2025-06-18", clientInfo: { name: "test", version: "1" }, capabilities: {} };
-  for (const query of ["", "?toolsets=geo", "?toolsets=core", "?toolsets=core,geo", "?toolsets=content,geo,admin"]) {
+  for (const query of [
+    "",
+    "?toolsets=geo",
+    "?toolsets=core",
+    "?toolsets=coding",
+    "?toolsets=core,geo",
+    "?toolsets=content,geo,admin",
+  ]) {
     const { instructions } = (await rpc("initialize", init, query)).result;
     const tools = new Set((await rpc("tools/list", {}, query)).result.tools.map((tool) => tool.name));
     for (const [, name] of instructions.matchAll(/`([a-z]+(?:_[a-z0-9]+)+)`/g)) {
