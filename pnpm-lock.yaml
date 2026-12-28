@@ -15,6 +15,9 @@ importers:
       '@mcp-use/cli':
         specifier: 5.6.4
         version: 5.6.4(@mcp-use/client@2.5.2(@modelcontextprotocol/server@2.5.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(zod@4.6.7))(@mcp-use/inspector@20.5.0(@base-ui/react@1.9.0(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@mcp-use/client@2.5.2(@modelcontextprotocol/server@2.5.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(zod@4.6.7))(express@5.2.1)(mcp-use@2.14.0(@base-ui/react@1.9.0(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@mcp-use/client@2.5.2(@modelcontextprotocol/server@2.5.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(zod@4.6.7))(@types/node@26.6.12)(express@5.2.1)(jiti@2.7.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vite@8.4.4(@types/node@26.6.12)(jiti@2.7.0)(yaml@2.9.1))(yaml@2.9.1)(zod@4.6.7))(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@types/node@26.6.12)(jiti@2.7.0)(yaml@2.9.1)
+      '@modelcontextprotocol/server':
+        specifier: 2.5.0
+        version: 2.5.0
       '@usenotra/geo':
         specifier: ^0.9.1
         version: 0.9.1(react@19.3.1)(zod@4.6.7)
@@ -46,6 +49,12 @@ importers:
       '@mcp-use/client':
         specifier: ^2.5.2
         version: 2.5.2(@modelcontextprotocol/server@2.5.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(zod@4.6.7)
+      '@modelcontextprotocol/client':
+        specifier: 2.5.0
+        version: 2.5.0
+      '@modelcontextprotocol/ext-tasks':
+        specifier: 0.2.3
+        version: 0.2.3(@modelcontextprotocol/client@2.5.0)
       '@tailwindcss/vite':
         specifier: 4.3.5
         version: 4.3.5(vite@8.4.4(@types/node@26.6.12)(jiti@2.7.0)(yaml@2.9.1))
@@ -287,6 +296,14 @@ packages:
       react:
         optional: true
       react-dom:
+        optional: true
+
+  '@modelcontextprotocol/ext-tasks@0.2.3':
+    resolution: {integrity: sha512-MZKxyGKXDyZuc54GlnvzYBecBAlKNlYI/WgrTuIXLKV6h3ebDZU2sTpQpe7kKgKLJz0TTDIxmnM7HAmXL0GOcA==}
+    peerDependencies:
+      '@modelcontextprotocol/client': ^2.2.0
+    peerDependenciesMeta:
+      '@modelcontextprotocol/client':
         optional: true
 
   '@modelcontextprotocol/server@2.5.0':
@@ -2053,6 +2070,12 @@ snapshots:
       '@modelcontextprotocol/server': 2.5.0
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
+
+  '@modelcontextprotocol/ext-tasks@0.2.3(@modelcontextprotocol/client@2.5.0)':
+    dependencies:
+      zod: 4.6.7
+    optionalDependencies:
+      '@modelcontextprotocol/client': 2.5.0
 
   '@modelcontextprotocol/server@2.5.0':
     dependencies:

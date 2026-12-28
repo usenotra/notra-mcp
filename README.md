@@ -510,6 +510,24 @@ Author changes are saved to the site's `blog.json` as unpublished Design changes
 | `get_webhook_delivery`    | Get a delivery's payload and attempt history               |
 | `retry_webhook_delivery`  | Retry a failed webhook delivery                            |
 
+### MCP Tasks
+
+On protocol `2026-07-28`, clients such as [Claude Code](https://code.claude.com/docs/en/mcp#requirements-for-mcp-tasks) can track long-running work with the [MCP Tasks extension](https://modelcontextprotocol.io/extensions/tasks/overview). This works over HTTP and stdio for four tools.
+
+| Tool                                   | Progress and result                                                                                                         |
+| -------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `generate_post`                        | Job status, then the final job with `postId` when a post was written. Jobs are retained for seven days.                     |
+| `generate_brand_identity`              | Analysis step, then the final job with `brandIdentityId`. Jobs are retained for one day.                                    |
+| `create_geo_scan`, `rescan_geo_prompt` | Checks and mentions, then the scan receipt in structured content and scan details in text. Available while the scan exists. |
+
+1. Check `server/discover` for `capabilities.extensions["io.modelcontextprotocol/tasks"]`. Include `"extensions": { "io.modelcontextprotocol/tasks": {} }` in `params._meta["io.modelcontextprotocol/clientCapabilities"]` on the call and every follow-up.
+2. When `tools/call` returns `resultType: "task"`, save the opaque `taskId`. Poll `tasks/get` with that ID at the suggested interval (10 seconds). HTTP clients send `Mcp-Method: tasks/get` and the task ID as `Mcp-Name`. Reconnect with access to the same workspace and toolset to resume.
+3. On `completed`, read the tool response in `result`. A generation or scan failure sets `result.isError`. A skipped post has `job.status: "skipped"`. A transient lookup error can be retried with the same ID. Repeating the original write could start another billed job.
+
+**Cancellation is advisory.** `tasks/cancel` acknowledges the request. Work already queued in Notra can still finish and consume credits. These jobs never request interactive input.
+
+The server checks that the job is readable before issuing a handle. If that check fails, the client receives the original tool receipt. Clients that omit the extension and 2025 clients keep the existing workflow using `get_post_generation_status`, `get_brand_identity_generation_status` or `get_geo_scan`. The experimental 2025 Tasks API is unsupported.
+
 ### Events
 
 | Tool          | Description                                                                              |
@@ -529,7 +547,7 @@ The server implements the [MCP Events extension](https://modelcontextprotocol.io
 | `events/subscribe`   | `POST /v1/events/subscriptions`             | `events.write` |
 | `events/unsubscribe` | `POST /v1/events/subscriptions/unsubscribe` | `events.write` |
 
-Every event type in `list_events` can be polled, without arguments. A poll reads the 30-day event log, so the cursor it returns resumes after a restart; `cursor: null` starts from now, and an unreadable cursor restarts from now with `truncated: true`. `autopilot.run.finished`, `autopilot.finding.proposed`, `autopilot.brief.ready` and `geo.alert.triggered` can also be delivered by webhook, with no replay (`cursor` is always `null`). Notra verifies a new callback URL with a signed challenge, grants webhook subscriptions for 5 minutes to 24 hours, and signs each delivery with the client's `whsec_` secret using Standard Webhooks headers plus `X-MCP-Subscription-Id`. There is no push (`events/stream`): the hosted server doesn't hold connections open. Errors use the extension's codes, including `-32027` when the callback fails verification. A request whose `Mcp-Method` header, or for poll, subscribe and unsubscribe whose `Mcp-Name` header, doesn't match gets `-32020`; from protocol version `2026-07-28` both are required. The stdio entry point adds them itself. mcp-use has no hook for extension methods, so `src/utils/mcp-events.ts` handles them in a Hono middleware in front of it. See [MCP event subscriptions](https://docs.usenotra.com/api/webhooks/mcp-events).
+Every event type in `list_events` can be polled, without arguments. A poll reads the 30-day event log, so the cursor it returns resumes after a restart; `cursor: null` starts from now, and an unreadable cursor restarts from now with `truncated: true`. `autopilot.run.finished`, `autopilot.finding.proposed`, `autopilot.brief.ready` and `geo.alert.triggered` can also be delivered by webhook, with no replay (`cursor` is always `null`). Notra verifies a new callback URL with a signed challenge, grants webhook subscriptions for 5 minutes to 24 hours, and signs each delivery with the client's `whsec_` secret using Standard Webhooks headers plus `X-MCP-Subscription-Id`. There is no push (`events/stream`): the hosted server doesn't hold connections open. Errors use the extension's codes, including `-32027` when the callback fails verification. A request whose `Mcp-Method` header, or for poll, subscribe and unsubscribe whose `Mcp-Name` header, doesn't match gets `-32020`; from protocol version `2026-07-28` both are required. The stdio entry point adds them itself. `src/utils/mcp-events.ts` handles Events in Hono middleware. See [MCP event subscriptions](https://docs.usenotra.com/api/webhooks/mcp-events).
 
 ### Skills
 

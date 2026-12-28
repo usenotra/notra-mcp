@@ -7,6 +7,7 @@ import * as z from "zod";
 import { LEGACY_TOOL_ALIASES } from "./constants/legacy-tool-aliases.js";
 import { ADMIN_TOOLS, CORE_TOOLS } from "./constants/toolset.js";
 import { formatToolResult } from "./utils/tool-result.js";
+import { mcpTasks } from "./utils/mcp-tasks.js";
 import { shareJsonSchema } from "./utils/json-schema-cache.js";
 import { compactOutputSchema, withWriteReceipt } from "./utils/output-schema.js";
 import {
@@ -239,6 +240,7 @@ export function createServer(options: CreateServerOptions = {}): NotraMcpServer 
       );
     },
     basePath: MCP_BASE_PATH,
+    extensions: [mcpTasks(requestAuth)],
     oauth: createOAuthProvider(getOAuthConfig(), options.authorizationServerMetadata),
     publicLandingPage: true,
     logging: { enabled: false },
