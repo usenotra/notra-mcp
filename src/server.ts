@@ -5,7 +5,7 @@ import type { OAuthAuthInfo } from "mcp-use/oauth";
 import { MCP_BASE_PATH } from "./constants/http.js";
 import * as z from "zod";
 import { LEGACY_TOOL_ALIASES } from "./constants/legacy-tool-aliases.js";
-import { ADMIN_TOOLS, CORE_TOOLS } from "./constants/toolset.js";
+import { ADMIN_TOOLS, CODING_TOOLS, CORE_TOOLS } from "./constants/toolset.js";
 import { formatToolResult } from "./utils/tool-result.js";
 import { shareJsonSchema } from "./utils/json-schema-cache.js";
 import { compactOutputSchema, withWriteReceipt } from "./utils/output-schema.js";
@@ -321,7 +321,12 @@ export function createServer(options: CreateServerOptions = {}): NotraMcpServer 
     if (name === "list_workspaces" && getOrganizationScope() !== undefined) return false;
     if (name === "list_projects" && enabled.has("autopilot")) return true;
     const toolset = toolOwners.get(name);
-    return toolset === undefined || enabled.has(toolset) || (enabled.has("core") && CORE_TOOLS.has(name));
+    return (
+      toolset === undefined ||
+      enabled.has(toolset) ||
+      (enabled.has("core") && CORE_TOOLS.has(name)) ||
+      (enabled.has("coding") && CODING_TOOLS.has(name))
+    );
   };
 
   if (options.trackUsage) {

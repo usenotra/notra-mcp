@@ -360,7 +360,7 @@ export const geoSnapshotOutputSchema = z.object({
   competitors: z
     .object({
       tracked: z.number(),
-      leaders: apiResponsePropertySchema("getGeoVisibilityCompetitorShare", "points"),
+      leaders: z.array(z.object({ brand: z.string(), mentions: z.int() })),
     })
     .nullable(),
   contentGaps: z

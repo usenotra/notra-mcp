@@ -216,11 +216,14 @@ Without a token, tracking is disabled. OAuth calls are attributed to the WorkOS 
 
 ## Toolsets
 
-Every toolset except `admin` is exposed by default. The [Autopilot outreach tools](#autopilot) require an opt-in. Start with `core` for the smallest general-purpose catalog. Pick toolsets with `NOTRA_MCP_TOOLSETS` (stdio and HTTP) or the `toolsets` query parameter on the remote endpoint:
+For VS Code or another client with a limited tool budget, add **`https://mcp.usenotra.com/mcp?toolsets=coding`** as an HTTP server. In [VS Code](https://code.visualstudio.com/docs/agents/reference/mcp-configuration), open **Chat: Open Customizations → MCP Servers → Add Server** and paste that URL. For stdio set `NOTRA_MCP_TOOLSETS=coding`. Use `core` if you only need basic reporting and post editing.
+
+Without a filter you get the everyday catalog. `coding` is a selection of those same tools, not a change to their permissions. Pick sets with `NOTRA_MCP_TOOLSETS` (stdio and HTTP) or the `toolsets` query parameter on the remote endpoint. [Autopilot outreach](#autopilot) requires a separate opt-in.
 
 | Toolset     | Tools                                                                                                     |
 | ----------- | --------------------------------------------------------------------------------------------------------- |
 | `core`      | Project lookup, snapshot, visibility, Search Console overview and queries, list/get/create/update posts   |
+| `coding`    | Core, ranked fixes, Autopilot claims and reporting, gap drafts, Site publishing and results               |
 | `content`   | Posts, Sites, brand identities, integrations, schedules, event triggers, webhooks, skills, feedback inbox |
 | `geo`       | Projects and every GEO tool                                                                               |
 | `autopilot` | Project lookup, Autopilot settings, findings, rules, workflows, runs, the daily brief and opt-in outreach |
@@ -231,25 +234,16 @@ Workspace discovery, `list_settings`, `get_credits` and `submit_feedback` are in
 
 `admin` is off unless named, for example `?toolsets=content,geo,admin` or `NOTRA_MCP_TOOLSETS=content,admin`. It holds Site author, design and deploy tools (`upsert_site_author`, `delete_site_author`, `import_site_authors`, `set_site_author_page`, `publish_site_design`, `deploy_site`, `redeploy_site_deployment`, `update_site_sections`), integration and webhook admin (`create_github_integration`, `delete_integration`, `delete_webhook_endpoint`, `retry_webhook_delivery`), event trigger and schedule writes (`create_event_trigger`, `update_event_trigger`, `delete_event_trigger`, `create_schedule`, `update_schedule`, `delete_schedule`, `run_schedule`), persona runs and sequence writes (`run_geo_persona`, `create_geo_sequence`, `update_geo_sequence`, `delete_geo_sequence`, `run_geo_sequence`), brand colors (`create_brand_color`, `update_brand_color`, `delete_brand_color`), `delete_project` and `delete_brand_identity`. Calling one without `admin` returns "not found" with a hint to enable it.
 
-Measured on December 19, 2026 with the local HTTP server, no workspace pinned, and outreach disabled. Counts include the shared tools. Tokens use `o200k_base` on the entire uncompressed `tools/list` response (protocol 2025-06-18), not just descriptions. Clients may load tools lazily or omit fields.
+The 128-tool budget in [VS Code's Local harness](https://code.visualstudio.com/docs/agents/run/tools) and [Azure OpenAI Chat Completions](https://learn.microsoft.com/en-us/azure/foundry/openai/quotas-limits) is shared with editor tools and other servers. VS Code can group tools on demand; some clients send every definition. `coding` and `core` each stay within 64 tools including shared tools. Combining sets can exceed the budget: both the default and `geo,autopilot` exceed 128. Use `tools/list` for the current catalog.
 
-| Toolsets                  | Tools |   Bytes | Tokens |
-| ------------------------- | ----: | ------: | -----: |
-| Default (all but `admin`) |   196 | 346,403 | 80,137 |
-| `core`                    |    14 |  31,275 |  7,146 |
-| `geo`                     |   119 | 203,646 | 47,579 |
-| `content`                 |    58 |  98,357 | 22,411 |
-| `autopilot`               |    21 |  43,085 |  9,905 |
-| `settings`                |    14 |  20,367 |  4,429 |
-| `admin`                   |    34 |  66,203 | 15,052 |
-| Every toolset             |   225 | 406,586 | 93,872 |
+In `coding`, start at `list_geo_whats_next`. For a ready Autopilot finding, claim it, read `get_autopilot_finding`, apply the approved change in the repository and report it with `report_autopilot_finding_shipped` only once live. Use `update_geo_whats_next_item` with `action: "done"` for finished to-dos and check `get_geo_whats_next_item` later. Draft a post with `create_post`, review it with `get_post` and confirm before publishing with `update_post` or opening a Site PR with `publish_post_to_site`. Check `get_site_publication` and `get_post_agent_reach` for results.
 
 ```bash
-NOTRA_MCP_TOOLSETS=autopilot npx -y @usenotra/mcp
+NOTRA_MCP_TOOLSETS=coding npx -y @usenotra/mcp
 ```
 
 ```text
-https://mcp.usenotra.com/mcp?toolsets=geo
+https://mcp.usenotra.com/mcp?toolsets=coding
 ```
 
 ### Renamed tools
