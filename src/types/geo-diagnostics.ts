@@ -5,7 +5,7 @@ import type { GeoContentGapsResponse } from "./geo-brief.js";
 import type { GeoWindowParams } from "./geo-common.js";
 import type { GeoShelfListResponse } from "./geo-shelf.js";
 import type { GeoTrafficOverviewResponse } from "./geo-traffic.js";
-import type { GeoVisibilityCompetitorShareResponse, GeoVisibilityOverviewResponse } from "./geo-visibility.js";
+import type { GeoVisibilityOverviewResponse } from "./geo-visibility.js";
 
 interface GeoSentimentBucket {
   totalChecks: number;
@@ -157,7 +157,7 @@ export interface GeoSnapshotResponse {
   };
   sentiment: GeoSentimentResponse["summary"] | null;
   changes: GeoChangesResponse["summary"] | null;
-  competitors: { tracked: number; leaders: GeoVisibilityCompetitorShareResponse["points"] } | null;
+  competitors: { tracked: number; leaders: Array<{ brand: string; mentions: number }> } | null;
   contentGaps: {
     hasScanData: boolean;
     promptGapCount: number;

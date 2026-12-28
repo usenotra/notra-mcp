@@ -212,7 +212,13 @@ Set the Notra GEO token on the hosted deployment to enable tracking:
 NOTRA_GEO_TOKEN=your-geo-token
 ```
 
-Without a token, tracking is disabled. OAuth calls are attributed to the WorkOS `user_id`; API-key calls carry no user. Unknown tool names are recorded as `unknown`. Tool arguments and results are never sent. Delivery is batched, asynchronous and best-effort: a failed delivery logs a credential-free warning without failing the tool call.
+Without a token, tracking is disabled. OAuth calls are attributed to the WorkOS `user_id`; API-key calls carry no user. Unknown tool names are recorded as `unknown`. Tool arguments and results are not captured. Delivery is asynchronous and best-effort: a failed delivery logs a credential-free warning without failing the tool call.
+
+Workspace attribution is off by default. On Notra's hosted server, set `NOTRA_MCP_USAGE_SECRET` to the same dedicated random secret (at least 32 characters) on every instance. With both settings, the analytics session ID becomes `ws:<workspace ID>:oauth:<session UUID>` or `ws:<workspace ID>:key-<pseudonym>:<session UUID>`. The pseudonym is a truncated HMAC-SHA256 of the workspace ID and key. Rotating either the key or secret changes it. It is not a person and does not count toward unique users. Free-form error messages are omitted in this mode.
+
+The workspace comes from verified OAuth consent or, for API keys and WorkOS-only tokens, from `/v1/me/workspaces`. The server checks a selection in the background and caches the answer for up to five minutes per instance. A missing selection on a multi-workspace key, a failed lookup or an invalid key leaves the session UUID unprefixed. Sessions still expire after 30 minutes idle and are local to one instance. A change in attribution during a session can split it in analytics.
+
+For [weekly workspace usage](scripts/weekly-workspace-usage.sql), replace the analytics owner's organization and project IDs and set the Monday at 00:00 UTC. Each row is a workspace with at least one successful tool call that week, across both sign-in methods. Handshakes, discovery, errors and unattributed calls do not count. Interpret previous and following week flags only for complete weeks since enablement within the raw log's 90-day window.
 
 ## Toolsets
 

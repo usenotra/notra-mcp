@@ -1,3 +1,4 @@
+import { setImmediate } from "node:timers/promises";
 import { trackMcpTransport } from "@usenotra/geo/mcp";
 import type { McpAnalyticsOptions, McpPeerInfo, McpTransportLike } from "@usenotra/geo/mcp";
 import type { Context, HonoRequest, Next } from "hono";
@@ -7,6 +8,7 @@ import type { NotraMcpServer } from "../types/server.js";
 import { authenticateBearerToken, parseBearerToken } from "./auth.js";
 import { getOAuthConfig } from "./oauth-config.js";
 import { createUsageSessions } from "./usage-session.js";
+import { workspaceSessionId } from "./usage-workspace.js";
 
 const CLIENT_INFO_META_KEY = "io.modelcontextprotocol/clientInfo";
 
@@ -68,12 +70,11 @@ async function track<T>(
   run: () => Promise<T>,
   toResult: (value: T) => unknown,
 ): Promise<T> {
-  const session = resolveSession(
-    request.auth ?? (request.authInfo?.extra?.auth as AuthContext | undefined),
-    request.headers,
-    Date.now(),
-    request.client ?? metaClient(request.params),
-  );
+  if (!options.token) return run();
+  const secret = process.env.NOTRA_MCP_USAGE_SECRET?.trim();
+  const usageSecret = secret && secret.length >= 32 ? secret : undefined;
+  const auth = request.auth ?? (request.authInfo?.extra?.auth as AuthContext | undefined);
+  const session = resolveSession(auth, request.headers, Date.now(), request.client ?? metaClient(request.params));
   const client = request.client ?? metaClient(request.params) ?? session?.client;
   const protocolVersion = request.headers?.get("mcp-protocol-version") ?? undefined;
   // Each request gets a fresh tracked transport, so without a session id the
@@ -85,11 +86,14 @@ async function track<T>(
     send: async () => {},
     close: async () => {},
   };
+  let durationMs: number;
   const transport = trackMcpTransport(sink, {
     ...options,
     beforeSend: (event) =>
       options.beforeSend?.({
         ...event,
+        durationMs: usageSecret ? durationMs : event.durationMs,
+        errorMessage: usageSecret ? undefined : event.errorMessage,
         client: event.client ?? client,
         protocolVersion: event.protocolVersion ?? protocolVersion,
       }) ?? null,
@@ -98,20 +102,30 @@ async function track<T>(
     { jsonrpc: "2.0", id: 0, method: request.method, params: request.params },
     { authInfo: request.authInfo },
   );
+  const started = performance.now();
+  async function send(message: unknown) {
+    durationMs = Math.round(performance.now() - started);
+    try {
+      if (usageSecret && auth && session) {
+        await setImmediate();
+        transport.sessionId = await workspaceSessionId(auth, request.headers, session.id, usageSecret);
+      }
+      await transport.send(message);
+    } finally {
+      await transport.close?.();
+    }
+  }
   try {
     const value = await run();
-    await transport.send({ jsonrpc: "2.0", id: 0, result: toResult(value) });
+    void send({ jsonrpc: "2.0", id: 0, result: toResult(value) }).catch(options.onError);
     return value;
   } catch (error) {
-    await transport.send({
+    void send({
       jsonrpc: "2.0",
       id: 0,
       error: { code: -32603, message: error instanceof Error ? error.message : "Internal error" },
-    });
+    }).catch(options.onError);
     throw error;
-  } finally {
-    // Sends the event and releases the batcher without holding the response.
-    void transport.close?.();
   }
 }
 
