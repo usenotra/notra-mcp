@@ -212,44 +212,45 @@ Set the Notra GEO token on the hosted deployment to enable tracking:
 NOTRA_GEO_TOKEN=your-geo-token
 ```
 
-Without a token, tracking is disabled. OAuth calls are attributed to the WorkOS `user_id`; API-key calls carry no user. Unknown tool names are recorded as `unknown`. Tool arguments and results are never sent. Delivery is batched, asynchronous and best-effort: a failed delivery logs a credential-free warning without failing the tool call.
+Without a token, tracking is disabled. OAuth calls are attributed to the WorkOS `user_id`; API-key calls carry no user. Unknown tool names are recorded as `unknown`. Tool arguments and results are not captured. Delivery is asynchronous and best-effort: a failed delivery logs a credential-free warning without failing the tool call.
+
+Workspace attribution is off by default. On Notra's hosted server, set `NOTRA_MCP_USAGE_SECRET` to the same dedicated random secret (at least 32 characters) on every instance. With both settings, the analytics session ID becomes `ws:<workspace ID>:oauth:<session UUID>` or `ws:<workspace ID>:key-<pseudonym>:<session UUID>`. The pseudonym is a truncated HMAC-SHA256 of the workspace ID and key. Rotating either the key or secret changes it. It is not a person and does not count toward unique users. Free-form error messages are omitted in this mode.
+
+The workspace comes from verified OAuth consent or, for API keys and WorkOS-only tokens, from `/v1/me/workspaces`. The server checks a selection in the background and caches the answer for up to five minutes per instance. A missing selection on a multi-workspace key, a failed lookup or an invalid key leaves the session UUID unprefixed. Sessions still expire after 30 minutes idle and are local to one instance. A change in attribution during a session can split it in analytics.
+
+For [weekly workspace usage](scripts/weekly-workspace-usage.sql), replace the analytics owner's organization and project IDs and set the Monday at 00:00 UTC. Each row is a workspace with at least one successful tool call that week, across both sign-in methods. Handshakes, discovery, errors and unattributed calls do not count. Interpret previous and following week flags only for complete weeks since enablement within the raw log's 90-day window.
 
 ## Toolsets
 
-Every toolset except `admin` is exposed by default. The [Autopilot outreach tools](#autopilot) require an opt-in. Start with `core` for the smallest general-purpose catalog. Pick toolsets with `NOTRA_MCP_TOOLSETS` (stdio and HTTP) or the `toolsets` query parameter on the remote endpoint:
+For VS Code or another client with a limited tool budget, add **`https://mcp.usenotra.com/mcp?toolsets=coding`** as an HTTP server. In [VS Code](https://code.visualstudio.com/docs/agents/reference/mcp-configuration), open **Chat: Open Customizations → MCP Servers → Add Server** and paste that URL. For stdio set `NOTRA_MCP_TOOLSETS=coding`. Use `core` if you only need basic reporting and post editing.
+
+Without a filter you get the everyday catalog. `coding` is a selection of those same tools, not a change to their permissions. Pick sets with `NOTRA_MCP_TOOLSETS` (stdio and HTTP) or the `toolsets` query parameter on the remote endpoint. [Autopilot outreach](#autopilot) requires a separate opt-in.
 
 | Toolset     | Tools                                                                                                     |
 | ----------- | --------------------------------------------------------------------------------------------------------- |
 | `core`      | Project lookup, snapshot, visibility, Search Console overview and queries, list/get/create/update posts   |
+| `coding`    | Core, ranked fixes, Autopilot claims and reporting, gap drafts, Site publishing and results               |
 | `content`   | Posts, Sites, brand identities, integrations, schedules, event triggers, webhooks, skills, feedback inbox |
 | `geo`       | Projects and every GEO tool                                                                               |
 | `autopilot` | Project lookup, Autopilot settings, findings, rules, workflows, runs, the daily brief and opt-in outreach |
 | `settings`  | Workspace notification preferences, alerts, and the member and invitation lists                           |
+| `setup`     | Opt-in: webhook creation and Autopilot workflow definitions, with the reads needed for setup              |
 | `admin`     | Opt-in: rarely used setup and delete tools, listed below                                                  |
 
 Workspace discovery, `list_settings`, `get_credits` and `submit_feedback` are independent of toolset filters.
 
 `admin` is off unless named, for example `?toolsets=content,geo,admin` or `NOTRA_MCP_TOOLSETS=content,admin`. It holds Site author, design and deploy tools (`upsert_site_author`, `delete_site_author`, `import_site_authors`, `set_site_author_page`, `publish_site_design`, `deploy_site`, `redeploy_site_deployment`, `update_site_sections`), integration and webhook admin (`create_github_integration`, `delete_integration`, `delete_webhook_endpoint`, `retry_webhook_delivery`), event trigger and schedule writes (`create_event_trigger`, `update_event_trigger`, `delete_event_trigger`, `create_schedule`, `update_schedule`, `delete_schedule`, `run_schedule`), persona runs and sequence writes (`run_geo_persona`, `create_geo_sequence`, `update_geo_sequence`, `delete_geo_sequence`, `run_geo_sequence`), brand colors (`create_brand_color`, `update_brand_color`, `delete_brand_color`), `delete_project` and `delete_brand_identity`. Calling one without `admin` returns "not found" with a hint to enable it.
 
-Measured on December 19, 2026 with the local HTTP server, no workspace pinned, and outreach disabled. Counts include the shared tools. Tokens use `o200k_base` on the entire uncompressed `tools/list` response (protocol 2025-06-18), not just descriptions. Clients may load tools lazily or omit fields.
+The 128-tool budget in [VS Code's Local harness](https://code.visualstudio.com/docs/agents/run/tools) and [Azure OpenAI Chat Completions](https://learn.microsoft.com/en-us/azure/foundry/openai/quotas-limits) is shared with editor tools and other servers. VS Code can group tools on demand; some clients send every definition. `coding` and `core` each stay within 64 tools including shared tools. Combining sets can exceed the budget: both the default and `geo,autopilot` exceed 128. Use `tools/list` for the current catalog.
 
-| Toolsets                  | Tools |   Bytes | Tokens |
-| ------------------------- | ----: | ------: | -----: |
-| Default (all but `admin`) |   196 | 346,403 | 80,137 |
-| `core`                    |    14 |  31,275 |  7,146 |
-| `geo`                     |   119 | 203,646 | 47,579 |
-| `content`                 |    58 |  98,357 | 22,411 |
-| `autopilot`               |    21 |  43,085 |  9,905 |
-| `settings`                |    14 |  20,367 |  4,429 |
-| `admin`                   |    34 |  66,203 | 15,052 |
-| Every toolset             |   225 | 406,586 | 93,872 |
+In `coding`, start at `list_geo_whats_next`. For a ready Autopilot finding, claim it, read `get_autopilot_finding`, apply the approved change in the repository and report it with `report_autopilot_finding_shipped` only once live. Use `update_geo_whats_next_item` with `action: "done"` for finished to-dos and check `get_geo_whats_next_item` later. Draft a post with `create_post`, review it with `get_post` and confirm before publishing with `update_post` or opening a Site PR with `publish_post_to_site`. Check `get_site_publication` and `get_post_agent_reach` for results.
 
 ```bash
-NOTRA_MCP_TOOLSETS=autopilot npx -y @usenotra/mcp
+NOTRA_MCP_TOOLSETS=coding npx -y @usenotra/mcp
 ```
 
 ```text
-https://mcp.usenotra.com/mcp?toolsets=geo
+https://mcp.usenotra.com/mcp?toolsets=coding
 ```
 
 ### Renamed tools
@@ -291,6 +292,7 @@ Answers leave out what most questions don't need, and say how to get it:
 Tool results are capped at 96 KiB, including text and metadata. If a read is too large, use the narrowing hint in the error. A successful write with an oversized result returns a small `completed: true, truncated: true` receipt. Read the saved record rather than retrying the write.
 
 - `get_post` and `get_skill` return large records as JSON chunks. For just the source, use `field: "markdown"` on posts or `field: "content"` on skills. Pass the record's `nextCursor` as `cursor` with the same field until it is null, then concatenate the `chunk` strings in order. For `field: "json"`, parse the joined string. Restart if `updatedAt` changes between pages.
+- `get_autopilot_workflow` returns large definitions as JSON chunks. Pass `definition.nextCursor` as `cursor` until it is null. Join the `definition.chunk` strings in order and parse the JSON before editing. If the workflow changes between reads, restart without a cursor.
 
 - `list_projects` accepts a case-insensitive `search` and sorts pitch and prospect projects last. `list_projects`, `list_brand_identities`, `list_geo_content_gaps`, `list_cited_source_scores`, `list_geo_traffic_journeys`, `get_geo_traffic_journey_stats`, `get_geo_traffic_overview` and `get_geo_mcp_analytics` accept `limit` and `cursor`. Pass `nextCursor` back with the same filters until it is null. For parallel lists the limit applies to each list and `totalCount` sums the available rows. Counts reflect the API's ranked results, not every historical row.
 - `list_github_activity` defaults to `detail: "summary"`. Exhaust `nextCursor` within the current GitHub page before advancing to `pagination.nextPage` without a cursor. `query_geo_search_console_analytics` uses `row_limit` and `start_row` instead. Follow `nextStartRow` to get the next page.
@@ -380,6 +382,8 @@ Outreach pitch and mailbox tools are off by default. Set `NOTRA_MCP_ENABLE_OUTRE
 | `report_autopilot_finding_shipped` | Report the change as live so Notra checks and measures it                                         |
 | `update_autopilot_rules`           | Add or delete a standing rule                                                                     |
 | `act_on_autopilot_workflow`        | Run a saved custom workflow (with an optional 8 KB `input`), turn it on or off, or delete it      |
+| `get_autopilot_workflow`           | Read a saved definition, schedule and approval state (`setup`)                                    |
+| `save_autopilot_workflow`          | Create or replace a custom workflow and pause it for dashboard review (`setup`)                   |
 | `list_outreach_pitches`            | List outreach pitches by status, stage or due follow-up                                           |
 | `get_outreach_pitch`               | Read a pitch, its reply thread and deal                                                           |
 | `log_outreach_contact`             | Log someone you contacted yourself, with stage, follow-up and notes                               |
@@ -500,11 +504,34 @@ Author changes are saved to the site's `blog.json` as unpublished Design changes
 | `update_event_trigger` | Replace an event trigger's configuration                           |
 | `delete_event_trigger` | Delete an event trigger                                            |
 
+### Workflow setup
+
+Connect with `?toolsets=setup` using an owner's or admin's OAuth session or account key. Use `get_autopilot_status` and `get_autopilot_workflow` (`autopilot.read`) before editing. Pass the whole edited `definition` and `workflow_id` to `save_autopilot_workflow` (`autopilot.write`). Omit `workflow_id` to create. For example, after confirmation:
+
+```json
+{
+  "confirm": true,
+  "definition": {
+    "name": "Check links",
+    "nodes": [
+      { "id": "start", "title": "Start", "type": "core.trigger" },
+      { "id": "links", "title": "Check links", "type": "autopilot.check-links" }
+    ],
+    "edges": [{ "source": "start", "target": "links" }]
+  }
+}
+```
+
+Saving switches off the workflow, even on edits. An owner or admin must review and enable the new definition in the dashboard before it can run on a schedule or through the API. The `setup` toolset itself never includes a run or enable tool.
+
 ### Webhooks
+
+`?toolsets=setup` adds `create_webhook_endpoint`. Confirm the workspace, exact HTTPS URL and events before passing `confirm: true`; delivery starts immediately. The API still checks `webhooks.write`, manager access, the public address and quotas. The signing secret is returned once, **only** in the calling client's `result._meta["com.usenotra/signingSecret"]`. Store it securely without logging the result or sending it to the model. Use the dashboard instead if the client discards metadata.
 
 | Tool                      | Description                                                |
 | ------------------------- | ---------------------------------------------------------- |
 | `list_webhook_endpoints`  | List HTTPS endpoints subscribed to Notra events            |
+| `create_webhook_endpoint` | Subscribe a public HTTPS endpoint (`setup`)                |
 | `delete_webhook_endpoint` | Remove a webhook subscription and cancel unsent deliveries |
 | `list_webhook_deliveries` | List webhook deliveries, optionally filtered by status     |
 | `get_webhook_delivery`    | Get a delivery's payload and attempt history               |
@@ -639,6 +666,8 @@ GEO features are scoped to a project. Most GEO tools take a `project_id`; call `
 | `get_geo_scan`                     | Get a scan and its status                                                                                            |
 | `get_geo_snapshot`                 | Compact cross-signal diagnosis and recommended next actions                                                          |
 | `list_geo_whats_next`              | Everything waiting on a person, ranked by what to do first                                                           |
+| `get_geo_whats_next_item`          | One item's state and what Notra found when it checked the change                                                     |
+| `update_geo_whats_next_item`       | Mark an item done, dismiss it or reopen it                                                                           |
 | `list_geo_shelf`                   | Shelf Space pages with their next step, why and action; `view: "next"` for the few worth the most work now           |
 | `get_geo_shelf_entry`              | One page: citing prompts, contacts on the page, outreach                                                             |
 | `update_geo_shelf_entry`           | Open, assign, schedule or close a Shelf Space ticket                                                                 |
@@ -778,7 +807,7 @@ The server card at `/.well-known/mcp/server-card.json` also carries the server i
 
 ## Review and data boundaries
 
-All supported operations are listed upfront by `tools/list`. General-purpose agent execution and approval tools are not exposed because they can run dynamically discovered third-party operations. Chat history and agent sessions are available through the dashboard and API. Use the Notra dashboard for agent conversations, private-repository authentication, webhook signing secrets, and traffic tracking credentials.
+All supported operations are listed upfront by `tools/list`. General-purpose agent execution and approval tools are not exposed because they can run dynamically discovered third-party operations. Chat history and agent sessions are available through the dashboard and API. Use the Notra dashboard for agent conversations, private-repository authentication, workflow approval and traffic tracking credentials.
 
 Tool inputs are for task-specific business content. Do not send health records, biometric data, government identifiers, payment card information, credentials, or unrelated conversation history. Authenticate through OAuth or local configuration, never through tool arguments. Feedback accepts only the user-approved message, optional title, and feedback kind.
 
