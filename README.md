@@ -216,10 +216,11 @@ Without a token, tracking is disabled. OAuth calls are attributed to the WorkOS 
 
 ## Toolsets
 
-Every toolset except `admin` is exposed by default. The [Autopilot outreach tools](#autopilot) require an opt-in. Start with `core` for the smallest general-purpose catalog. Pick toolsets with `NOTRA_MCP_TOOLSETS` (stdio and HTTP) or the `toolsets` query parameter on the remote endpoint:
+The default catalog includes all non-admin tools. For a read-only AI search audit, set `NOTRA_MCP_TOOLSETS=aeo` or connect with `?toolsets=aeo`. The [Autopilot outreach tools](#autopilot) require an opt-in. Start with `core` for the smallest general-purpose catalog. Pick toolsets with `NOTRA_MCP_TOOLSETS` (stdio and HTTP) or the `toolsets` query parameter on the remote endpoint:
 
 | Toolset     | Tools                                                                                                     |
 | ----------- | --------------------------------------------------------------------------------------------------------- |
+| `aeo`       | Read-only diagnosis, ranked actions, prompt evidence, competitors, cited sources, content and impact      |
 | `core`      | Project lookup, snapshot, visibility, Search Console overview and queries, list/get/create/update posts   |
 | `content`   | Posts, Sites, brand identities, integrations, schedules, event triggers, webhooks, skills, feedback inbox |
 | `geo`       | Projects and every GEO tool                                                                               |
@@ -227,7 +228,9 @@ Every toolset except `admin` is exposed by default. The [Autopilot outreach tool
 | `settings`  | Workspace notification preferences, alerts, and the member and invitation lists                           |
 | `admin`     | Opt-in: rarely used setup and delete tools, listed below                                                  |
 
-Workspace discovery, `list_settings`, `get_credits` and `submit_feedback` are independent of toolset filters.
+Workspace discovery, `list_settings` and `get_credits` are shared. Selecting `aeo` alone hides all write tools, including `submit_feedback`, and rejects direct calls to them. Toolsets are additive. Combining `aeo` with other toolsets can expose writes. Use API permissions to enforce access across connections.
+
+For an audit, run the `geo-health-check` prompt or start with `get_geo_snapshot` and `list_geo_whats_next`. Pick a missed prompt with `list_geo_prompt_result_summaries`, then use its `checkId` with `get_geo_prompt_result_detail` to verify which sources won. Check existing briefs and posts before proposing a page. After publication, check `get_geo_content_citations` for citations and lift.
 
 `admin` is off unless named, for example `?toolsets=content,geo,admin` or `NOTRA_MCP_TOOLSETS=content,admin`. It holds Site author, design and deploy tools (`upsert_site_author`, `delete_site_author`, `import_site_authors`, `set_site_author_page`, `publish_site_design`, `deploy_site`, `redeploy_site_deployment`, `update_site_sections`), integration and webhook admin (`create_github_integration`, `delete_integration`, `delete_webhook_endpoint`, `retry_webhook_delivery`), event trigger and schedule writes (`create_event_trigger`, `update_event_trigger`, `delete_event_trigger`, `create_schedule`, `update_schedule`, `delete_schedule`, `run_schedule`), persona runs and sequence writes (`run_geo_persona`, `create_geo_sequence`, `update_geo_sequence`, `delete_geo_sequence`, `run_geo_sequence`), brand colors (`create_brand_color`, `update_brand_color`, `delete_brand_color`), `delete_project` and `delete_brand_identity`. Calling one without `admin` returns "not found" with a hint to enable it.
 
@@ -292,9 +295,12 @@ Tool results are capped at 96 KiB, including text and metadata. If a read is too
 
 - `get_post` and `get_skill` return large records as JSON chunks. For just the source, use `field: "markdown"` on posts or `field: "content"` on skills. Pass the record's `nextCursor` as `cursor` with the same field until it is null, then concatenate the `chunk` strings in order. For `field: "json"`, parse the joined string. Restart if `updatedAt` changes between pages.
 
-- `list_projects` accepts a case-insensitive `search` and sorts pitch and prospect projects last. `list_projects`, `list_brand_identities`, `list_geo_content_gaps`, `list_cited_source_scores`, `list_geo_traffic_journeys`, `get_geo_traffic_journey_stats`, `get_geo_traffic_overview` and `get_geo_mcp_analytics` accept `limit` and `cursor`. Pass `nextCursor` back with the same filters until it is null. For parallel lists the limit applies to each list and `totalCount` sums the available rows. Counts reflect the API's ranked results, not every historical row.
+- `list_projects` accepts a case-insensitive `search` and sorts pitch and prospect projects last. `list_projects`, `list_brand_identities`, `list_geo_content_gaps`, `list_cited_source_scores`, `list_geo_fanouts`, `list_geo_traffic_journeys`, `get_geo_traffic_journey`, `get_geo_traffic_journey_stats`, `get_geo_traffic_overview` and `get_geo_mcp_analytics` accept `limit` and `cursor`. Pass `nextCursor` back with the same filters until it is null. For parallel lists the limit applies to each list and `totalCount` sums the available rows. Counts reflect the API's ranked results, not every historical row.
 - `list_github_activity` defaults to `detail: "summary"`. Exhaust `nextCursor` within the current GitHub page before advancing to `pagination.nextPage` without a cursor. `query_geo_search_console_analytics` uses `row_limit` and `start_row` instead. Follow `nextStartRow` to get the next page.
-- `get_geo_visibility_overview` and `get_geo_snapshot` default to 30 days. Retired engines have `active: false` and sort last. Use `scan_id` on the overview for one older scan. The snapshot's `limit` controls the top items per section.
+- `get_geo_visibility_overview` and `get_geo_snapshot` default to 30 days. Retired engines have `active: false` and sort last. Use `scan_id` on the overview for one older scan. Visibility excludes branded and other unscored prompts. Sentiment includes them. The snapshot's `limit` controls the top items per section. Shelf sources use compact placements. Check `contentGaps.snapshotReady` before reporting counts for prompt, search and AI search gaps.
+- `get_geo_competitor_share` counts brands beyond the top 50 in its denominator. Follow `nextCursor` for more brands, keeping the filters fixed. The daily chart, trends and points cover the same brands on each page.
+- `list_cited_platforms` applies `limit` per platform, then pages the selected groups and pages together. Keep the same limit and filters when following `nextCursor`.
+- `list_geo_traffic_journeys` returns up to five sample paths per journey. Use `detail: "full"` for all sampled paths. `get_geo_traffic_journey` pages through the first 200 requests, 25 per page by default.
 - `get_geo_traffic_journey_stats` ranks pages and groups source totals by visitor type. Use `detail: "full"` for daily page counts and individual sources. Traffic overview also accepts `detail: "full"` for daily rows by source.
 - `get_credits` returns the wallet when present. On plans with included usage and no wallet, `credits` contains `plan` and `unlimited`. Unlimited applies to long-form posts, images and GEO answers, not every feature. A null balance without plan information does not imply unlimited usage. Generation and scan results do not currently report final billed credits.
 
@@ -652,7 +658,7 @@ GEO features are scoped to a project. Most GEO tools take a `project_id`; call `
 | `list_geo_prompt_result_summaries` | Filtered, paginated results without full answers or URLs                                                             |
 | `get_geo_prompt_result_detail`     | Full answer and sources for one check                                                                                |
 | `get_geo_prompt_history`           | Compact historical checks for one prompt                                                                             |
-| `list_geo_fanouts`                 | Web searches engines ran behind their answers, with prompts, citations and search rank                               |
+| `list_geo_fanouts`                 | Top 100 AI searches with citations and rank. Defaults to 30 days and 10 per page. Follow `nextCursor`                |
 | `get_geo_prompt_fanouts`           | One prompt's searches per engine                                                                                     |
 | `export_geo_checks`                | Bulk export of stored answers, one row per check, with verdict and cited URLs                                        |
 | `export_geo_citations`             | Bulk export of cited URLs, one row per check and URL, with ownership                                                 |
@@ -683,7 +689,7 @@ Needs `shoppingTracking` on in the project's GEO settings. Every result includes
 | `list_geo_content_gaps`     | Prompts where competitors are mentioned and this brand is not                     |
 | `update_geo_content_gap`    | Ignore a prompt gap or restore it                                                 |
 | `list_geo_content_briefs`   | List content briefs and their statuses                                            |
-| `plan_geo_content_brief`    | Research a topic and plan a brief (billed, can take minutes)                      |
+| `plan_geo_content_brief`    | Plan a billed brief. For async planning set `wait: false` and poll status         |
 | `get_geo_content_brief`     | Get a brief with the full document and writer status                              |
 | `update_geo_content_brief`  | Edit a draft brief's outline and planning fields                                  |
 | `approve_geo_content_brief` | Approve a brief and start the article writer                                      |

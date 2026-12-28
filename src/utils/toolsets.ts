@@ -3,7 +3,7 @@ import type { Toolset } from "../types/toolset.js";
 
 /**
  * Parses a comma-separated toolset list such as `content,geo`. Empty input
- * enables every toolset except the opt-in ones (`admin`); unknown names throw
+ * enables every toolset except the opt-in ones (`admin` and `aeo`); unknown names throw
  * so typos don't silently hide tools.
  */
 export function parseToolsets(value: string | undefined): ReadonlySet<Toolset> {

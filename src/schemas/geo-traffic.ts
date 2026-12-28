@@ -107,11 +107,17 @@ export const getGeoTrafficLogSchema = z.object({
 export const listGeoTrafficJourneysSchema = z.object({
   projectId: projectIdSchema,
   cursor: pageInput.cursor,
-  limit: z.int().min(1).max(100).default(5).describe("Journeys per page, most recent first. Defaults to 5."),
+  limit: z.int().min(1).max(100).default(5).describe("Maximum journeys per page, most recent first. Defaults to 5."),
+  detail: z
+    .enum(["summary", "full"])
+    .default("summary")
+    .describe("Summary includes up to 5 unordered samplePaths per journey. Full includes all sampled paths."),
   ...geoTrafficWindowShape,
 });
 
 export const getGeoTrafficJourneySchema = z.object({
+  cursor: pageInput.cursor,
+  limit: z.int().min(1).max(200).default(25).describe("Maximum events per page. Defaults to 25."),
   projectId: projectIdSchema,
   journeyId: z
     .string()

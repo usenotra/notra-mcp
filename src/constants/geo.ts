@@ -1,7 +1,14 @@
 export const GEO_SENTIMENT_LABELS = ["negative", "positive", "neutral"] as const;
 export const GEO_COMPETITOR_KIND_VALUES = ["direct", "indirect"] as const;
 export const GEO_CONTENT_SUBTYPE_VALUES = ["guide", "comparison", "listicle", "how-to", "faq", "alternatives"] as const;
-export const GEO_BRIEF_SOURCE_KIND_VALUES = ["manual", "gap", "prompt", "search_console"] as const;
+export const GEO_BRIEF_SOURCE_KIND_VALUES = [
+  "manual",
+  "gap",
+  "prompt",
+  "search_console",
+  "ai_search",
+  "sentiment",
+] as const;
 export const GEO_CLAIM_SOURCE_KIND_VALUES = ["gap", "prompt", "search_console", "ai_search"] as const;
 export const GEO_CLAIM_DEFAULT_TTL_MINUTES = 30;
 export const GEO_CLAIM_MAX_TTL_MINUTES = 240;

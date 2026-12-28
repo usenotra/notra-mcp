@@ -54,6 +54,21 @@ export function pageTargets<
   return { ...paged, repositoryMap };
 }
 
+/** Keep the same cursor across lists, counting the combined bytes of each row index. */
+export function pageListsByBytes(limit: number, cursor: string | undefined, ...lists: readonly unknown[][]) {
+  const start = Number(cursor ?? 0);
+  let bytes = 0;
+  for (let offset = 0; offset < limit; offset++) {
+    const index = start + offset;
+    if (lists.every((list) => index >= list.length)) break;
+    for (const list of lists) {
+      if (index < list.length) bytes += Buffer.byteLength(JSON.stringify(list[index])) + 1;
+    }
+    if (bytes > RESULT_PAGE_BYTES) return page(Math.max(1, offset), cursor, ...lists);
+  }
+  return page(limit, cursor, ...lists);
+}
+
 export function page(limit: number, cursor: string | undefined, ...lists: readonly unknown[][]) {
   const start = Number(cursor ?? 0);
   const end = start + limit;

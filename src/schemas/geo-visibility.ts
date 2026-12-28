@@ -1,4 +1,5 @@
 import * as z from "zod";
+import { pageInput } from "./pagination.js";
 import {
   GEO_COMPETITOR_SHARE_DEFAULT_LIMIT,
   GEO_COMPETITOR_SHARE_MAX_LIMIT,
@@ -55,6 +56,7 @@ export const getGeoContentCitationsSchema = z.object({
 });
 
 export const listGeoFanoutsSchema = z.object({
+  ...pageInput,
   projectId: projectIdSchema,
   ...geoWindowShape,
 });
@@ -114,6 +116,7 @@ export const geoPromptResultDetailOutputSchema = resultDetail.extend({
 });
 
 export const getGeoCompetitorShareSchema = z.object({
+  cursor: pageInput.cursor,
   projectId: projectIdSchema,
   ...geoWindowShape,
   brands: z
@@ -141,12 +144,14 @@ const geoBrandShareSchema = z.object({
 });
 
 export const geoCompetitorShareOutputSchema = z.object({
+  nextCursor: z.string().nullable(),
   configured: z.boolean(),
   totalBrands: z.number().int().describe("Number of brands mentioned in the window"),
   totalMentions: z.number().int().describe("Mentions across all brands in the window"),
   points: z.array(
     geoBrandShareSchema.extend({
       brand: z.string(),
+      domain: z.string().nullable().describe("Website domain when available for this brand in the API’s top 50."),
       trend: z.array(z.object({ day: z.string(), value: z.number() })).optional(),
     }),
   ),

@@ -121,13 +121,61 @@ before(
           }
         }
         data = { configured, organization, settings };
+      } else if (path.endsWith("/traffic/journeys")) {
+        const samplePaths = Array.from({ length: 300 }, (_, i) => `/guides/integrations/${i}`);
+        const journeys = Array.from({ length: 20 }, (_, i) => ({
+          journeyId: String(i),
+          source: "Example",
+          visitorType: "crawler",
+          pages: 350,
+          distinctPaths: 300,
+          firstSeenAt: day,
+          lastSeenAt: day,
+          entryPath: samplePaths[0],
+          samplePaths,
+        }));
+        data = { configured, organization, journeys };
+      } else if (path.endsWith("/traffic/journeys/0")) {
+        const events = Array.from({ length: 200 }, (_, i) => ({
+          capturedAt: day,
+          path: `/guides/${i}`,
+          host: "example.com",
+          method: "GET",
+          referer: "",
+          country: "",
+          agent: "Example",
+          category: "search-index",
+        }));
+        data = { configured, organization, events };
+      } else if (path.endsWith("/traffic/journey-stats")) {
+        const daily = Array.from({ length: 30 }, (_, i) => ({
+          day: `2026-11-${String(i + 1).padStart(2, "0")}`,
+          journeys: 1,
+        }));
+        const pages = Array.from({ length: 100 }, (_, i) => ({
+          path: `/guides/${i}`,
+          journeys: 30,
+          previousJourneys: 0,
+          entries: 1,
+          lastSeenAt: day,
+          daily,
+        }));
+        data = { configured, organization, pages, sources: [], totalPages: 100, previousTotalPages: 0 };
       } else if (path.endsWith("/traffic/mcp")) {
         data = {
           configured,
           organization,
           server: null,
           totals: { ...totals, requests: active ? 2 : 0, previousRequests: path.includes("/quiet/") ? 5 : 0 },
-          catalog: null,
+          catalog: path.includes("/large/")
+            ? {
+                listedAt: day,
+                unusedTools: Array.from({ length: 200 }, (_, i) => ({
+                  name: `tool_${i}`,
+                  description: "Example ".repeat(70),
+                })),
+              }
+            : null,
           clients: [],
           daily: [],
           elicitations: [],
@@ -377,6 +425,54 @@ before(
             },
           ],
         };
+      } else if (path.endsWith("/visibility/fan-outs")) {
+        data = {
+          organization,
+          answers: 250,
+          searchedAnswers: 225,
+          distinctQueries: 200,
+          engines: [],
+          searchData: { googleConnected: false, bingConnected: false, refreshedAt: null },
+          queries: Array.from({ length: 100 }, (_, i) => ({
+            query: `Search ${i}`,
+            answers: 100 - i,
+            engines: ["example"],
+            promptCount: 1,
+            prompts: [{ id: "question", prompt: "Which tool?" }],
+            citedAnswers: 1,
+            mentionedAnswers: 1,
+            searchRank: null,
+            lastSeenAt: "2026-11-01T00:00:00Z",
+          })),
+        };
+      } else if (path.endsWith("/visibility/fan-outs/question")) {
+        data = { organization, engines: [], promptId: "question" };
+      } else if (path.endsWith("/visibility/competitor-share")) {
+        const points = Array.from({ length: 50 }, (_, i) => ({
+          brand: `Brand ${i}`,
+          domain: `brand${i}.example`,
+          mentions: 2,
+          trend: [{ day, value: 0.02 }],
+        }));
+        data = {
+          configured,
+          organization,
+          points,
+          timeseries: [
+            ...points.map(({ brand, mentions }) => ({ day, brand, mentions })),
+            { day, brand: "Tail", mentions: 1 },
+          ],
+          ...(active ? { checksByDay: [{ day, checks: 30 }] } : {}),
+        };
+      } else if (path.endsWith("/visibility/timeseries")) {
+        data = {
+          configured,
+          organization,
+          points: [
+            { day, checks: 10 },
+            { day, checks: 20 },
+          ],
+        };
       } else if (path.endsWith("/visibility/overview")) {
         data = { configured, organization, engines: [] };
       } else {
@@ -524,6 +620,49 @@ test("a single MCP endpoint scopes parallel calls by header; a scoped URL wins",
   }
 });
 
+test("traffic journeys keep counts in summary and page through the sampled paths and events", async () => {
+  const list = "list_geo_traffic_journeys";
+  const summary = await call(list, "active");
+  assert.equal(summary.journeys.length, 5);
+  assert.equal(summary.journeys[0].samplePaths.length, 5);
+  assert.equal(summary.journeys[0].distinctPaths, 300);
+  const args = { project_id: "active", journey_id: summary.journeys[0].journeyId, days: 7 };
+  const events = (cursor) => rpc("tools/call", { name: "get_geo_traffic_journey", arguments: { ...args, cursor } });
+  const { structuredContent: first } = await events();
+  assert.equal(first.events.length, 25);
+  assert.equal(first.totalCount, 200);
+  const { structuredContent: second } = await events(first.nextCursor);
+  assert.equal(second.events[0].path, "/guides/25");
+  assert.deepEqual(Object.fromEntries(apiRequests.at(-1).searchParams), { days: "7" });
+});
+
+test("large traffic reports end before the size cap and resume on the next row", async () => {
+  for (const [name, args, rows, count] of [
+    ["list_geo_traffic_journeys", { limit: 100, detail: "full" }, (data) => data.journeys, 20],
+    ["get_geo_traffic_journey_stats", { limit: 200, detail: "full" }, (data) => data.pages, 100],
+    ["get_geo_mcp_analytics", { limit: 200 }, (data) => data.catalog.unusedTools, 200],
+  ]) {
+    let cursor;
+    let seen = 0;
+    do {
+      const { structuredContent: data, content } = await rpc("tools/call", {
+        name,
+        arguments: { project_id: "large", ...args, cursor },
+      });
+      assert.deepEqual(JSON.parse(content[0].text), data);
+      const page = rows(data);
+      assert.ok(page.length > 0 && page.length < count);
+      assert.equal(data.totalCount, count);
+      for (const row of page) {
+        if (row.samplePaths) assert.equal(row.samplePaths.length, 300);
+        assert.equal(row.journeyId ?? row.path?.split("/").at(-1) ?? row.name.slice(5), String(seen++));
+      }
+      cursor = data.nextCursor;
+      assert.equal(cursor, seen === count ? null : String(seen));
+    } while (cursor);
+  }
+});
+
 test("MCP reporting status distinguishes configuration and activity in the selected window", async () => {
   for (const [project, status] of [
     ["disabled", "not_configured"],
@@ -598,6 +737,74 @@ test("sentiment evidence forwards the selected label and returns attributable an
     assert.equal(structuredContent.items[0].sentiment, sentiment ?? "negative");
     assert.equal(structuredContent.items[0].id, "check-1");
   }
+});
+
+test("fan-out searches default to 30 days and expose the API top 100 across pages", async () => {
+  apiRequests.length = 0;
+  const name = "list_geo_fanouts";
+  const args = { project_id: "active" };
+  const { structuredContent: first } = await rpc("tools/call", { name, arguments: args });
+  assert.equal(first.distinctQueries, 200);
+  assert.equal(first.totalCount, 100);
+  assert.equal(first.queries.length, 10);
+  assert.equal(first.nextCursor, "10");
+  const { structuredContent: last } = await rpc("tools/call", {
+    name,
+    arguments: { ...args, cursor: first.nextCursor, limit: 90 },
+  });
+  assert.equal(last.queries[0].query, "Search 10");
+  assert.equal(last.queries.at(-1).query, "Search 99");
+  assert.equal(last.nextCursor, null);
+  await rpc("tools/call", { name: "get_geo_prompt_fanouts", arguments: { ...args, prompt_id: "question" } });
+  await rpc("tools/call", { name, arguments: { ...args, days: 7 } });
+  await rpc("tools/call", {
+    name: "get_geo_prompt_fanouts",
+    arguments: { ...args, prompt_id: "question", from: day, to: day },
+  });
+  assert.deepEqual(
+    apiRequests.map((url) => Object.fromEntries(url.searchParams)),
+    [{ days: "30" }, { days: "30" }, { days: "30" }, { days: "7" }, { from: day, to: day }],
+  );
+});
+
+test("share of voice includes brands outside the API top 50 and reuses daily check counts", async () => {
+  apiRequests.length = 0;
+  const {
+    content,
+    structuredContent: share,
+    _meta,
+  } = await rpc("tools/call", {
+    name: "get_geo_competitor_share",
+    arguments: { project_id: "active", days: 30, brands: ["Brand 0", "tail"], include_trends: true },
+  });
+  assert.deepEqual(JSON.parse(content[0].text), share);
+  assert.equal(share.totalBrands, 51);
+  assert.equal(share.totalMentions, 101);
+  assert.deepEqual(share.points, [
+    { brand: "Brand 0", domain: "brand0.example", mentions: 2, share: 0.0198, trend: [{ day, value: 0.0198 }] },
+    { brand: "Tail", domain: null, mentions: 1, share: 0.0099, trend: [{ day, value: 0.0099 }] },
+  ]);
+  assert.deepEqual(share.otherBrands, { count: 49, mentions: 98, share: 0.9703 });
+  assert.equal(share.timeseries.length, 2);
+  assert.deepEqual(_meta["notra/shareOfVoiceTrend"].totals, [101]);
+  assert.deepEqual(_meta["notra/shareOfVoiceTrend"].checks, [30]);
+  assert.equal(apiRequests.length, 1);
+});
+
+test("share of voice falls back to daily visibility when the API omits checks", async () => {
+  apiRequests.length = 0;
+  const { structuredContent: share, _meta } = await rpc("tools/call", {
+    name: "get_geo_competitor_share",
+    arguments: { project_id: "legacy", days: 7 },
+  });
+  assert.deepEqual(_meta["notra/shareOfVoiceTrend"].checks, [30]);
+  assert.equal(share.points.length, 10);
+  assert.equal(share.points[0].trend, undefined);
+  assert.equal(share.timeseries, undefined);
+  assert.equal(
+    apiRequests.find((url) => url.pathname.endsWith("/visibility/timeseries")).searchParams.get("days"),
+    "7",
+  );
 });
 
 test("content citations pass the window through and keep the API's posts, per-engine citations and impact", async () => {

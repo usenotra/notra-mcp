@@ -77,6 +77,7 @@ export interface GeoContentBriefListResponse {
 export interface PlanGeoContentBriefRequest {
   topic: string;
   autoApprove?: boolean;
+  wait?: boolean;
   contentSubtype?: GeoContentSubtype;
   brandVoiceIds?: string[];
   competitorIds?: string[];

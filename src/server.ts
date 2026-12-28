@@ -5,7 +5,7 @@ import type { OAuthAuthInfo } from "mcp-use/oauth";
 import { MCP_BASE_PATH } from "./constants/http.js";
 import * as z from "zod";
 import { LEGACY_TOOL_ALIASES } from "./constants/legacy-tool-aliases.js";
-import { ADMIN_TOOLS, CORE_TOOLS } from "./constants/toolset.js";
+import { ADMIN_TOOLS, AEO_TOOLS, CORE_TOOLS } from "./constants/toolset.js";
 import { formatToolResult } from "./utils/tool-result.js";
 import { shareJsonSchema } from "./utils/json-schema-cache.js";
 import { compactOutputSchema, withWriteReceipt } from "./utils/output-schema.js";
@@ -309,7 +309,8 @@ export function createServer(options: CreateServerOptions = {}): NotraMcpServer 
   registerGeoResources(server);
   const promptOwners = registerPrompts(server);
   const isPromptVisible = (name: string, enabled: ReadonlySet<Toolset>) =>
-    promptOwners.get(name)?.every((toolset) => enabled.has(toolset)) ?? true;
+    (name === "geo-health-check" && enabled.has("aeo")) ||
+    (promptOwners.get(name)?.every((toolset) => enabled.has(toolset)) ?? true);
 
   const views = options.withoutViews ? undefined : loadViewsManifest();
   if (views) server[registerViews](views);
@@ -317,6 +318,11 @@ export function createServer(options: CreateServerOptions = {}): NotraMcpServer 
   // The connection URL is scoped to one workspace (`/mcp/{organization}`), so
   // workspace discovery is hidden like Sentry's org-scoped MCP URLs.
   const isVisible = (name: string, enabled: ReadonlySet<Toolset>) => {
+    if (enabled.has("aeo")) {
+      const read = registered.get(name)?.[0].annotations?.readOnlyHint === true;
+      if (enabled.size === 1 && !read) return false;
+      if (read && AEO_TOOLS.has(name)) return true;
+    }
     if (!toolOwners.has(name)) return true;
     if (name === "list_workspaces" && getOrganizationScope() !== undefined) return false;
     if (name === "list_projects" && enabled.has("autopilot")) return true;
