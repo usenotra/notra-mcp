@@ -115,7 +115,7 @@ test("cited source scores default to one page per domain and return more on requ
   assert.equal(more.topUrls.length, 12);
 });
 
-async function readMarkdown(t, markdown) {
+function mockMarkdown(t, markdown) {
   const post = { ...world.posts[1], markdown };
   t.mock.method(globalThis, "fetch", async () =>
     Response.json({
@@ -124,11 +124,16 @@ async function readMarkdown(t, markdown) {
       organization: { id: "o", slug: "o", name: "O", logo: null, category: null },
     }),
   );
+  return { post_id: post.id, field: "markdown" };
+}
+
+async function readMarkdown(t, markdown) {
+  const args = mockMarkdown(t, markdown);
   let text = "";
   let calls = 0;
   let cursor;
   do {
-    const page = (await call("get_post", { post_id: post.id, field: "markdown", ...(cursor && { cursor }) })).post;
+    const page = (await call("get_post", { ...args, ...(cursor && { cursor }) })).post;
     text += page.chunk;
     cursor = page.nextCursor;
     calls++;
@@ -141,6 +146,16 @@ test("one field of a long post joins back together from larger chunks", async (t
   const { text, calls } = await readMarkdown(t, markdown);
   assert.equal(text, markdown);
   assert.equal(calls, 3);
+});
+
+test("the cursor counts code points when an emoji straddles the end of a chunk", async (t) => {
+  const args = mockMarkdown(t, `${"a".repeat(19_999)}🛒done`);
+  const first = (await call("get_post", args)).post;
+  assert.equal(first.nextCursor, "20000");
+  assert.ok(first.chunk.endsWith("🛒"));
+  const last = (await call("get_post", { ...args, cursor: first.nextCursor })).post;
+  assert.equal(last.chunk, "done");
+  assert.equal(last.nextCursor, null);
 });
 
 test("chunks that grow when encoded still reach clients that only read text", async (t) => {
