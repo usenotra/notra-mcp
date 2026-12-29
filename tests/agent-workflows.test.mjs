@@ -49,6 +49,10 @@ test("initialize describes only tools in this connection, even on concurrent req
   assert.match(reports.result.instructions, /get_geo_snapshot/);
   assert.doesNotMatch(reports.result.instructions, /get_autopilot_status/);
   assert.match(autopilot.result.instructions, /list_outreach_pitches/);
+  for (const connection of [autopilot, pinned]) {
+    assert.match(connection.result.instructions, /get_autopilot_workflow.*save_autopilot_workflow.*dashboard/);
+    assert.doesNotMatch(connection.result.instructions, /create_webhook_endpoint/);
+  }
   assert.doesNotMatch(autopilot.result.instructions, /list_projects|list_posts/);
   assert.doesNotMatch(pinned.result.instructions, /list_workspaces/);
   assert.equal((await rpc("initialize", init, "?toolsets=typo")).error.code, -32602);

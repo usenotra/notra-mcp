@@ -3,13 +3,11 @@ export const TOOLSET_VALUES = ["content", "geo", "autopilot", "settings", "core"
 /** Opt-in toolsets: enabled only when named in `?toolsets=` or NOTRA_MCP_TOOLSETS. */
 export const OPT_IN_TOOLSETS: ReadonlySet<string> = new Set(["admin", "coding", "setup"]);
 
-export const SETUP_TOOLS: ReadonlySet<string> = new Set([
-  "create_webhook_endpoint",
+export const SETUP_ONLY_TOOLS: ReadonlySet<string> = new Set(["create_webhook_endpoint"]);
+
+export const SETUP_SHARED_TOOLS: ReadonlySet<string> = new Set([
   "get_autopilot_workflow",
   "save_autopilot_workflow",
-]);
-
-export const SETUP_READS: ReadonlySet<string> = new Set([
   "list_webhook_endpoints",
   "list_projects",
   "get_autopilot_status",

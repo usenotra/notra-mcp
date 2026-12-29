@@ -79,16 +79,10 @@ test("setup writes require an explicit opt-in and exact user confirmation", asyn
   assert.ok(tools.length <= 64);
   for (const search of ["", "?toolsets=admin,autopilot,content,geo,settings,core,coding"]) {
     const listed = (await rpc("tools/list", {}, search)).result.tools.map(({ name }) => name);
-    for (const [name, args] of [
-      ["create_webhook_endpoint", { ...subscription, confirm: true }],
-      ["get_autopilot_workflow", { workflow_id: "wf" }],
-      ["save_autopilot_workflow", { definition, confirm: true }],
-    ]) {
-      assert.ok(!listed.includes(name));
-      const { result } = await call(name, args, search);
-      assert.equal(result.isError, true);
-      assert.match(result.content[0].text, /setup/);
-    }
+    assert.ok(!listed.includes(create.name));
+    const { result } = await call(create.name, { ...subscription, confirm: true }, search);
+    assert.equal(result.isError, true);
+    assert.match(result.content[0].text, /setup/);
   }
   for (const args of [
     subscription,
@@ -98,6 +92,24 @@ test("setup writes require an explicit opt-in and exact user confirmation", asyn
   ]) {
     const { error, result } = await call("create_webhook_endpoint", args);
     assert.ok(error || result.isError);
+  }
+  assert.deepEqual(calls, []);
+});
+
+test("workflow definitions are shared by autopilot and setup, not coding or core", async (t) => {
+  const { calls } = mockApi(t, () => Response.json({}));
+  for (const set of ["", "autopilot", "setup", "autopilot,setup", "coding", "core"]) {
+    const search = set ? `?toolsets=${set}` : "";
+    const visible = set !== "coding" && set !== "core";
+    const { tools } = (await rpc("tools/list", {}, search)).result;
+    for (const [name, args] of [
+      ["get_autopilot_workflow", { workflow_id: "wf" }],
+      ["save_autopilot_workflow", { definition, confirm: true }],
+    ]) {
+      assert.equal(tools.filter((tool) => tool.name === name).length, visible ? 1 : 0);
+      if (!visible) assert.equal((await call(name, args, search)).result.isError, true);
+    }
+    if (set === "setup") assert.ok(!tools.some((tool) => tool.name === "act_on_autopilot_workflow"));
   }
   assert.deepEqual(calls, []);
 });
@@ -151,10 +163,10 @@ test("create, read and replace an off workflow without sending any run or activa
     assert.ok(error || result.isError);
   }
   assert.equal(calls.length, 0);
-  const created = await call("save_autopilot_workflow", write);
+  const created = await call("save_autopilot_workflow", write, "");
   assert.deepEqual(created.result.structuredContent, { ...saved, created: true });
   const target = { project_id: "project", workflow_id: created.result.structuredContent.workflowId };
-  const read = await call("get_autopilot_workflow", target);
+  const read = await call("get_autopilot_workflow", target, "?toolsets=autopilot");
   const revised = { ...read.result.structuredContent.definition, name: "Monday visibility" };
   const updated = await call("save_autopilot_workflow", { ...target, definition: revised, confirm: true });
   assert.deepEqual(updated.result.structuredContent, { ...saved, created: false });
@@ -163,6 +175,49 @@ test("create, read and replace an off workflow without sending any run or activa
     { method: "GET", path: "/v1/autopilot/workflows/wf?projectId=project", body: undefined },
     { method: "PUT", path: "/v1/autopilot/workflows/wf?projectId=project", body: revised },
   ]);
+});
+
+test("default edits preserve optional node settings, branch ports and literal config keys", async (t) => {
+  const original = {
+    ...definition,
+    nodes: [
+      definition.nodes[0],
+      { ...definition.nodes[1], onError: "continue", description: "Track mentions" },
+      {
+        id: "if",
+        type: "core.if",
+        title: "Behind?",
+        config: { rule: { subject: "{{nodes.compare.output.behind}}", operator: "equals", value: true } },
+      },
+      { id: "scan", type: "autopilot.scan-prompt", title: "Scan", config: { promptId: "prompt_1" } },
+    ],
+    edges: [
+      ...definition.edges,
+      { source: "compare", target: "if" },
+      { source: "if", sourcePort: "true", target: "scan" },
+    ],
+  };
+  const { calls } = mockApi(t, ({ method }) =>
+    Response.json(
+      method === "GET"
+        ? { workflowId: "wf", enabled: true, requiresDashboardApproval: false, definition: original }
+        : { workflowId: "wf", created: false, enabled: false, requiresDashboardApproval: true },
+    ),
+  );
+  const target = { workflow_id: "wf" };
+  const read = await call("get_autopilot_workflow", target, "");
+  const input = read.result.structuredContent.definition;
+  const { dayOfWeek, ...schedule } = input.schedule;
+  const { onError, ...compare } = input.nodes[1];
+  const { sourcePort, ...branch } = input.edges[2];
+  input.schedule = { ...schedule, day_of_week: dayOfWeek };
+  input.nodes[1] = { ...compare, config: { days: 30 }, on_error: onError };
+  input.edges[2] = { ...branch, source_port: sourcePort };
+  const updated = await call("save_autopilot_workflow", { ...target, definition: input, confirm: true }, "");
+  assert.equal(updated.result.structuredContent.enabled, false);
+  const expected = structuredClone(original);
+  expected.nodes[1].config.days = 30;
+  assert.deepEqual(calls[1], { method: "PUT", path: "/v1/autopilot/workflows/wf", body: expected });
 });
 
 test("large workflow definitions round-trip in order without mixing edits or exceeding the result cap", async (t) => {

@@ -232,12 +232,12 @@ Without a filter you get the everyday catalog. `coding` is a selection of those 
 | `coding`    | Core, ranked fixes, Autopilot claims and reporting, gap drafts, Site publishing and results               |
 | `content`   | Posts, Sites, brand identities, integrations, schedules, event triggers, webhooks, skills, feedback inbox |
 | `geo`       | Projects and every GEO tool                                                                               |
-| `autopilot` | Project lookup, Autopilot settings, findings, rules, workflows, runs, the daily brief and opt-in outreach |
+| `autopilot` | Project lookup, settings, findings, rules, workflow editing, runs, the daily brief and opt-in outreach    |
 | `settings`  | Workspace notification preferences, alerts, and the member and invitation lists                           |
 | `setup`     | Opt-in: webhook creation and Autopilot workflow definitions, with the reads needed for setup              |
 | `admin`     | Opt-in: rarely used setup and delete tools, listed below                                                  |
 
-Workspace discovery, `list_settings`, `get_credits` and `submit_feedback` are independent of toolset filters.
+With no workspace slug and outreach off, the default catalog has 209 tools, `autopilot` has 27, and `setup` has 12. Selecting `autopilot,setup` lists 30 distinct tools. Workspace discovery, `list_settings`, `get_credits` and `submit_feedback` are independent of toolset filters.
 
 `admin` is off unless named, for example `?toolsets=content,geo,admin` or `NOTRA_MCP_TOOLSETS=content,admin`. It holds Site author, design and deploy tools (`upsert_site_author`, `delete_site_author`, `import_site_authors`, `set_site_author_page`, `publish_site_design`, `deploy_site`, `redeploy_site_deployment`, `update_site_sections`), integration and webhook admin (`create_github_integration`, `delete_integration`, `delete_webhook_endpoint`, `retry_webhook_delivery`), event trigger and schedule writes (`create_event_trigger`, `update_event_trigger`, `delete_event_trigger`, `create_schedule`, `update_schedule`, `delete_schedule`, `run_schedule`), persona runs and sequence writes (`run_geo_persona`, `create_geo_sequence`, `update_geo_sequence`, `delete_geo_sequence`, `run_geo_sequence`), brand colors (`create_brand_color`, `update_brand_color`, `delete_brand_color`), `delete_project` and `delete_brand_identity`. Calling one without `admin` returns "not found" with a hint to enable it.
 
@@ -382,8 +382,8 @@ Outreach pitch and mailbox tools are off by default. Set `NOTRA_MCP_ENABLE_OUTRE
 | `report_autopilot_finding_shipped` | Report the change as live so Notra checks and measures it                                         |
 | `update_autopilot_rules`           | Add or delete a standing rule                                                                     |
 | `act_on_autopilot_workflow`        | Run a saved custom workflow (with an optional 8 KB `input`), turn it on or off, or delete it      |
-| `get_autopilot_workflow`           | Read a saved definition, schedule and approval state (`setup`)                                    |
-| `save_autopilot_workflow`          | Create or replace a custom workflow and pause it for dashboard review (`setup`)                   |
+| `get_autopilot_workflow`           | Read a saved definition, schedule and approval state                                              |
+| `save_autopilot_workflow`          | Create or replace a custom workflow and pause it for dashboard review                             |
 | `list_outreach_pitches`            | List outreach pitches by status, stage or due follow-up                                           |
 | `get_outreach_pitch`               | Read a pitch, its reply thread and deal                                                           |
 | `log_outreach_contact`             | Log someone you contacted yourself, with stage, follow-up and notes                               |
@@ -506,7 +506,7 @@ Author changes are saved to the site's `blog.json` as unpublished Design changes
 
 ### Workflow setup
 
-Connect with `?toolsets=setup` using an owner's or admin's OAuth session or account key. Use `get_autopilot_status` and `get_autopilot_workflow` (`autopilot.read`) before editing. Pass the whole edited `definition` and `workflow_id` to `save_autopilot_workflow` (`autopilot.write`). Omit `workflow_id` to create. For example, after confirmation:
+Workflow tools are available by default and in both `autopilot` and `setup`. Use an owner's or admin's OAuth session or account key, not an organization key. Find the ID with `get_autopilot_status` and read `get_autopilot_workflow` (`autopilot.read`) before editing. Pass the whole edited `definition` and `workflow_id` to `save_autopilot_workflow` (`autopilot.write`). Omit `workflow_id` to create. For example, after confirmation:
 
 ```json
 {
@@ -521,6 +521,8 @@ Connect with `?toolsets=setup` using an owner's or admin's OAuth session or acco
   }
 }
 ```
+
+Keep optional fields when editing. The read result uses `dayOfWeek`, `onError` and `sourcePort`; send `day_of_week`, `on_error` and `source_port` in tool inputs. Keep keys inside `config` exactly as returned, such as `promptId` and `maxPages`.
 
 Saving switches off the workflow, even on edits. An owner or admin must review and enable the new definition in the dashboard before it can run on a schedule or through the API. The `setup` toolset itself never includes a run or enable tool.
 
