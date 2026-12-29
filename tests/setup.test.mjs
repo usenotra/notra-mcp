@@ -102,6 +102,13 @@ test("workflow definitions are shared by autopilot and setup, not coding or core
     const search = set ? `?toolsets=${set}` : "";
     const visible = set !== "coding" && set !== "core";
     const { tools } = (await rpc("tools/list", {}, search)).result;
+    if (visible) {
+      const save = tools.find((tool) => tool.name === "save_autopilot_workflow");
+      const node = save.inputSchema.properties.definition.properties.nodes.items;
+      assert.match(node.properties.config.description, /behind.*promptId from list_geo_prompts.*brokenCount.*report/);
+      assert.ok(node.properties.config.description.includes("{{nodes.geo.output.behind}}"));
+      assert.ok(node.properties.config.description.includes("{{nodes.links.output.brokenCount}}"));
+    }
     for (const [name, args] of [
       ["get_autopilot_workflow", { workflow_id: "wf" }],
       ["save_autopilot_workflow", { definition, confirm: true }],

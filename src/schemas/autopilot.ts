@@ -133,7 +133,7 @@ export const saveAutopilotWorkflowSchema = autopilotProjectSchema.extend({
             .record(z.string(), z.unknown())
             .optional()
             .describe(
-              "Use exact config keys: compare-visibility {days}, scan-prompt {promptId, engines?}, check-links {maxPages, days}, ask-agent {instructions}, decide {question}, post-to-slack {message} to the workspace channel, if {rule: {subject, operator, value}}, switch {cases: [{id, rule}]}. Reference earlier outputs as {{nodes.ID.output.FIELD}}.",
+              'Config → outputs: trigger → startedAt, trigger, input; compare-visibility {days} → behind (competitor ahead), leader, summary; scan-prompt {promptId from list_geo_prompts, engines?} → finished, noMentions, results, summary; check-links {maxPages: 1–50, days} → brokenCount, report (Slack lists); ask-agent {instructions} → text; decide {question} → answer, reason; post-to-slack {message} → delivered; switch {cases: [{id, rule}]}. Use {{nodes.ID.output.FIELD}}, never bare fields. core.if {"rule":{"subject":"{{nodes.geo.output.behind}}","operator":"equals","value":true}} or "{{nodes.links.output.brokenCount}}" gt 0. Use actual node IDs.',
             ),
           onError: z.enum(["fail", "continue", "route"]).optional(),
         }),
