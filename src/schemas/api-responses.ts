@@ -208,6 +208,7 @@ export type ApiOperationId =
   | "listPostCollections"
   | "listPostComments"
   | "listPosts"
+  | "listPostSummaries"
   | "listPostVersions"
   | "listProjects"
   | "listScheduleRuns"
@@ -24558,6 +24559,117 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
     },
     required: ["organization", "posts", "pagination"],
     description: "One page of posts and the pagination state.",
+  },
+  listPostSummaries: {
+    type: "object",
+    properties: {
+      organization: {
+        type: "object",
+        properties: {
+          id: {
+            type: "string",
+            description: "Workspace ID. Account API keys can send it, or the slug, as X-Notra-Organization-Id.",
+          },
+          slug: { type: "string", description: "URL-safe workspace handle, unique across Notra." },
+          name: { type: "string", description: "Workspace display name." },
+          logo: { type: ["string", "null"], description: "Workspace logo image URL. Null when none is set." },
+          category: {
+            type: ["string", "null"],
+            enum: [
+              "developer_tools",
+              "saas",
+              "ecommerce",
+              "accommodation",
+              "airline",
+              "travel",
+              "food_and_beverage",
+              "fintech",
+              "healthcare",
+              "education",
+              "real_estate",
+              "media",
+              "gaming",
+              "professional_services",
+              "nonprofit",
+              "agency",
+              "other",
+              null,
+            ],
+            description:
+              "Industry category of the workspace. Notra picks it from the workspace website and members can change it in settings. Null until one is set.",
+          },
+        },
+        required: ["id", "slug", "name", "logo", "category"],
+        description: "Workspace the request ran in.",
+      },
+      posts: {
+        type: "array",
+        items: {
+          type: "object",
+          properties: {
+            id: { type: "string", description: "ID of the post, used as postId in the /v1/posts endpoints." },
+            title: { type: "string", description: "Post title." },
+            slug: {
+              type: ["string", "null"],
+              description:
+                "URL slug. Only blog posts and changelogs have one; null when none is set. Unique inside a project, and among the posts without one, so posts of two projects can share a slug.",
+            },
+            contentType: {
+              type: "string",
+              enum: ["changelog", "linkedin_post", "twitter_post", "blog_post", "investor_update", "image"],
+              description:
+                "Kind of content. image posts hold a rendered image instead of text; only blog_post and changelog have a slug and metadata.",
+            },
+            status: {
+              type: "string",
+              enum: ["draft", "published"],
+              description:
+                "Publishing state of the post in Notra, where GET /v1/posts only returns published posts unless its status filter includes draft.",
+            },
+            publishedAt: {
+              type: ["string", "null"],
+              description:
+                "When the post first reached published status in Notra, as an ISO 8601 timestamp. A post on a Notra Site is published once the Site's live build serves its page, and this is the date its entry shows. Null for drafts. This is separate from creation (createdAt), the last change (updatedAt) and the date chosen for display (metadata.displayDate).",
+            },
+            createdAt: { type: "string", description: "When the post was created, as an ISO 8601 timestamp." },
+            updatedAt: { type: "string", description: "When the post was last changed, as an ISO 8601 timestamp." },
+            excerpt: {
+              type: ["string", "null"],
+              description:
+                "Start of the Markdown with whitespace collapsed, up to 280 characters. Null for images and empty text.",
+            },
+            imageUrl: { type: ["string", "null"], description: "Rendered image URL for image posts, null otherwise." },
+          },
+          required: [
+            "id",
+            "title",
+            "slug",
+            "contentType",
+            "status",
+            "publishedAt",
+            "createdAt",
+            "updatedAt",
+            "excerpt",
+            "imageUrl",
+          ],
+        },
+      },
+      pagination: {
+        type: "object",
+        properties: {
+          limit: { type: "integer", minimum: 1, description: "Maximum number of posts per page." },
+          currentPage: { type: "integer", minimum: 1, description: "Page returned, starting at 1." },
+          nextPage: { type: ["integer", "null"], minimum: 1, description: "Null on the last page." },
+          previousPage: { type: ["integer", "null"], minimum: 1, description: "Null on the first page." },
+          totalPages: { type: "integer", minimum: 1, description: "At least 1, even when no posts match." },
+          totalItems: { type: "integer", minimum: 0, description: "Posts matching the filters across all pages." },
+        },
+        required: ["limit", "currentPage", "nextPage", "previousPage", "totalPages", "totalItems"],
+        description: "Page position and totals for the post list.",
+      },
+    },
+    required: ["organization", "posts", "pagination"],
+    description: "One page of post summaries and the pagination state.",
   },
   listPostVersions: {
     type: "object",
