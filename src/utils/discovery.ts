@@ -8,7 +8,7 @@ import {
   DISCOVERY_METHODS,
   DISCOVERY_RESPONSE_HEADERS,
 } from "../constants/http.js";
-import type { DiscoveryReply } from "../types/discovery.js";
+import type { DiscoveryReply, ListUsage } from "../types/discovery.js";
 import { parseBearerToken } from "./auth.js";
 import { trackCachedList } from "./mcp-usage.js";
 import { getOrganizationScope, getRequestToolsets } from "./request-scope.js";
@@ -30,12 +30,17 @@ function discoveryRequest(c: Context) {
   if (typeof id !== "string" && !Number.isSafeInteger(id)) return;
   if (Object.keys(body).some((key) => !["jsonrpc", "method", "id", "params"].includes(key))) return;
   if (!isObject(params) || (method !== "initialize" && Object.keys(params).some((key) => key !== "_meta"))) return;
-  if (params._meta !== undefined && (!isObject(params._meta) || "progressToken" in params._meta)) return;
+  const { _meta: meta = {} } = params;
+  if (!isObject(meta)) return;
+  const { progressToken } = meta;
+  if (progressToken !== undefined && typeof progressToken !== "string" && !Number.isSafeInteger(progressToken)) return;
+  const list = method.endsWith("/list");
+  if (!list && progressToken !== undefined) return;
   const key = createHash("sha256")
     .update(
       JSON.stringify([
         method,
-        params,
+        list ? Object.entries(meta).filter(([name]) => name.startsWith("io.modelcontextprotocol/")) : params,
         new URL(c.req.url).origin,
         [...enabled].sort(),
         getOrganizationScope() !== undefined,
@@ -63,25 +68,39 @@ async function readReply(response: Response, method: string, id: string): Promis
   if (!text.startsWith(`${start}{"result":{`) || !text.endsWith(`,"jsonrpc":"2.0","id":${id}${end}`)) {
     return;
   }
-  const { result } = JSON.parse(text.slice(start.length));
-  if (method === "initialize" || method === "server/discover") {
-    if (!isObject(result.capabilities)) return;
-  } else if (!Array.isArray(result[method.split("/")[0]]) || result.nextCursor !== undefined) {
-    return;
+  if (method === "tools/list") {
+    if (!text.startsWith(`${start}{"result":{"tools":[`)) return;
+    if (stream && text.indexOf("\n", start.length) !== text.length - 2) return;
+  } else {
+    const { result } = JSON.parse(text.slice(start.length));
+    if (method === "initialize" || method === "server/discover") {
+      if (!isObject(result.capabilities)) return;
+    } else if (!Array.isArray(result[method.split("/")[0]]) || result.nextCursor !== undefined) {
+      return;
+    }
   }
   return {
     prefix: Buffer.from(text.slice(0, -id.length - end.length)),
     end,
     headers: new Headers(headers),
-    usage: result.tools && {
+  };
+}
+
+function listUsage(reply: DiscoveryReply): ListUsage | undefined {
+  try {
+    const { result } = JSON.parse(reply.prefix.toString("utf8", reply.prefix.indexOf("{")) + "0}");
+    if (!Array.isArray(result.tools) || result.nextCursor !== undefined) return;
+    return {
       tools: result.tools.map(({ name, description, _meta }: Record<string, unknown>) => ({
         name,
         description,
         _meta,
       })),
       responseBytes: Buffer.byteLength(JSON.stringify({ tools: result.tools })),
-    },
-  };
+    };
+  } catch {
+    return;
+  }
 }
 
 export function cacheDiscovery(serverInfo: McpPeerInfo) {
@@ -102,6 +121,10 @@ export function cacheDiscovery(serverInfo: McpPeerInfo) {
       return;
     }
     replies.delete(key);
+    if (method === "tools/list") {
+      cached.usage ??= listUsage(cached);
+      if (!cached.usage) return next();
+    }
     replies.set(key, cached);
     if (cached.usage) await track(authInfo, c.req.raw.headers, params, cached.usage);
     const body = new ReadableStream({
