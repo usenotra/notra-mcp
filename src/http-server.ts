@@ -10,8 +10,8 @@ import { MUSE_CHALLENGE_CONTENT, MUSE_CHALLENGE_PATH } from "./constants/muse.js
 import { OPENAI_APPS_CHALLENGE_PATH, OPENAI_APPS_CHALLENGE_TOKEN } from "./constants/openai-apps.js";
 import { ORGANIZATION_SCOPE_PATTERN } from "./constants/organization.js";
 import { AI_CATALOG_CONTENT_TYPE, SERVER_CARD_CONTENT_TYPE, SERVER_ICON_SVG_URL } from "./constants/server.js";
-import { createServer, SERVER_VERSION } from "./server.js";
 import { authenticateBearerToken, parseBearerToken } from "./utils/auth.js";
+import { cacheDiscovery } from "./utils/discovery.js";
 import { protectMcpHttp } from "./utils/http-origin.js";
 import { mcpEvents } from "./utils/mcp-events.js";
 import { trackInitialize } from "./utils/mcp-usage.js";
@@ -22,7 +22,10 @@ import { runInRequestScope } from "./utils/request-scope.js";
 import { getAiCatalog, getServerCard } from "./utils/server-card.js";
 
 const oauthConfig = getOAuthConfig();
-const authorizationServerMetadata = await fetchAuthorizationServerMetadata(oauthConfig);
+const [authorizationServerMetadata, { createServer, SERVER_VERSION }] = await Promise.all([
+  fetchAuthorizationServerMetadata(oauthConfig),
+  import("./server.js"),
+]);
 // Unkey sets the commit variable however the image is built, so a build that skips
 // our Dockerfile still listens where the gateway can reach it.
 const host = process.env.NOTRA_MCP_HOST ?? (process.env.UNKEY_GIT_COMMIT_SHA ? "0.0.0.0" : "127.0.0.1");
@@ -81,6 +84,7 @@ server.use(MCP_BASE_PATH, async (c, next) => {
 });
 server.use(MCP_BASE_PATH, trackInitialize({ name: "notra", version: SERVER_VERSION }));
 server.use(MCP_BASE_PATH, mcpEvents());
+server.use(MCP_BASE_PATH, cacheDiscovery({ name: "notra", version: SERVER_VERSION }));
 
 // Account API keys pick their workspace from the scoped URL. OAuth tokens are
 // bound to their consent workspace, so a scoped URL naming another workspace
