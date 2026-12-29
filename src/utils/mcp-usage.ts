@@ -4,6 +4,7 @@ import type { McpAnalyticsOptions, McpPeerInfo, McpTransportLike } from "@usenot
 import type { Context, HonoRequest, Next } from "hono";
 import type { OAuthAuthInfo } from "mcp-use/oauth";
 import type { AuthContext } from "../types/auth.js";
+import type { ListUsage } from "../types/discovery.js";
 import type { NotraMcpServer } from "../types/server.js";
 import { requestBearer, requestMessage } from "./http-request.js";
 import { createUsageSessions } from "./usage-session.js";
@@ -23,6 +24,7 @@ type UsageRequest = {
   auth?: AuthContext;
   headers?: Headers;
   client?: McpPeerInfo;
+  responseBytes?: number;
 };
 
 function readPeer(value: unknown): McpPeerInfo | undefined {
@@ -92,6 +94,7 @@ async function track<T>(
       options.beforeSend?.({
         ...event,
         durationMs: usageSecret ? durationMs : event.durationMs,
+        responseBytes: request.responseBytes ?? event.responseBytes,
         errorMessage: usageSecret ? undefined : event.errorMessage,
         client: event.client ?? client,
         protocolVersion: event.protocolVersion ?? protocolVersion,
@@ -176,6 +179,17 @@ export function instrumentMcpUsage(
       (result) => result,
     ),
   );
+}
+
+export function trackCachedList(serverInfo: McpPeerInfo) {
+  const options = usageOptions(serverInfo, () => true);
+  return (authInfo: OAuthAuthInfo, headers: Headers, params: unknown, { tools, responseBytes }: ListUsage) =>
+    track(
+      options,
+      { method: "tools/list", params, authInfo, headers, responseBytes },
+      async () => tools,
+      (listing) => ({ tools: listing }),
+    );
 }
 
 export function trackInitialize(serverInfo: McpPeerInfo) {
