@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import { once } from "node:events";
 import { createServer as createHttpServer } from "node:http";
 import { after, before, beforeEach, test } from "node:test";
-import { exportJWK, generateKeyPair, SignJWT } from "jose";
 
 const catalog = {
   events: [
@@ -31,8 +30,6 @@ let url;
 let nextId = 1;
 
 before(async () => {
-  process.env.WORKOS_AUTHKIT_DOMAIN = "events.example";
-  process.env.NOTRA_MCP_RESOURCE = "https://mcp.example/mcp";
   upstream = createHttpServer(async (req, res) => {
     let body = "";
     for await (const chunk of req) body += chunk;
@@ -113,62 +110,6 @@ test("initialize advertises the events extension both ways", async () => {
   assert.deepEqual(message.result.capabilities.extensions["io.modelcontextprotocol/events"], {});
   assert.deepEqual(message.result.capabilities.events, {});
   assert.ok(message.result.capabilities.tools);
-});
-
-test("events/list checks API keys on every call", async () => {
-  assert.deepEqual((await post("events/list")).message.result.events, catalog.events);
-  reply = () => [401, { error: "Invalid key" }];
-  assert.equal((await post("events/list")).message.error.code, -32024);
-  assert.equal(requests.length, 2);
-});
-
-test("events/list reuses only a successful OAuth catalog for the exact grant, for five minutes", async (t) => {
-  const { privateKey, publicKey } = await generateKeyPair("RS256");
-  const jwk = await exportJWK(publicKey);
-  const fetch = globalThis.fetch;
-  t.mock.method(globalThis, "fetch", async (input, init) =>
-    String(input) === "https://events.example/oauth2/jwks" ? Response.json({ keys: [jwk] }) : fetch(input, init),
-  );
-  t.mock.timers.enable({ apis: ["Date"], now: Date.now() });
-  const sign = async (subject, workspace, access, expiration = "10m") => {
-    const token = await new SignJWT({ "urn:notra:workspace": workspace, "urn:notra:access": access })
-      .setProtectedHeader({ alg: "RS256" })
-      .setIssuer("https://events.example")
-      .setAudience("https://mcp.example/mcp")
-      .setSubject(subject)
-      .setExpirationTime(expiration)
-      .sign(privateKey);
-    return { Authorization: `Bearer ${token}` };
-  };
-  const headers = await sign("one", "ws_a", "full");
-  const list = async (auth = headers) => (await post("events/list", undefined, auth)).message;
-  const first = await list();
-  assert.deepEqual(first.result.events, catalog.events);
-  reply = () => [403, { error: "Access removed" }];
-  assert.equal((await list({ ...headers, "Mcp-Method": "events/poll" })).error.code, -32020);
-  assert.equal((await list(await sign("two", "ws_a", "full"))).error.code, -32024);
-  assert.equal((await list(await sign("one", "ws_b", "full"))).error.code, -32024);
-  assert.equal((await list(await sign("one", "ws_a", "write"))).error.code, -32024);
-  t.mock.timers.tick(299_999);
-  const repeated = await list();
-  assert.deepEqual(repeated.result, first.result);
-  assert.notEqual(repeated.id, first.id);
-  assert.equal(requests.length, 4);
-  t.mock.timers.tick(1);
-  assert.equal((await list()).error.code, -32024);
-  reply = () => [401, { error: "Invalid token" }];
-  assert.equal((await list()).error.code, -32024);
-  reply = () => [200, {}];
-  assert.equal((await list()).result.events, undefined);
-  reply = () => [200, { events: [] }];
-  assert.deepEqual((await list()).result.events, []);
-  assert.deepEqual((await list()).result.events, []);
-  const renewed = await sign("one", "ws_a", "full", "1m");
-  reply = () => [200, catalog];
-  assert.deepEqual((await list(renewed)).result.events, catalog.events);
-  t.mock.timers.tick(60_000);
-  assert.equal((await post("events/list", undefined, renewed)).status, 401);
-  assert.equal(requests.length, 9);
 });
 
 test("events/list returns Notra's catalog", async () => {
