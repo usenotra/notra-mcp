@@ -1,5 +1,8 @@
+import { createHash } from "node:crypto";
 import type { Context, Next } from "hono";
 import {
+  MCP_EVENT_CATALOG_MAX_ENTRIES,
+  MCP_EVENT_CATALOG_TTL_MS,
   MCP_EVENTS_ERROR_CODES,
   MCP_EVENTS_EXTENSION,
   MCP_EVENTS_LOG_HEAD_SINCE,
@@ -13,6 +16,7 @@ import { WEBHOOK_EVENT_VALUES } from "../constants/webhook.js";
 import { NotraClient } from "../notra-client.js";
 import type { AuthContext } from "../types/auth.js";
 import type {
+  EventCatalogResponse,
   McpEventsErrorCode,
   PollEventsRequest,
   SubscribeEventsRequest,
@@ -241,10 +245,43 @@ async function poll(client: NotraClient, params: PollEventsRequest) {
   };
 }
 
-async function dispatch(client: NotraClient, method: EventsMethod, params: Record<string, unknown>) {
+type CatalogCache = Map<string, { catalog: EventCatalogResponse; expiresAt: number }>;
+
+async function listCatalog(client: NotraClient, catalogs: CatalogCache) {
+  const auth = getRequestAuth();
+  if (auth.kind !== "oauth") return client.listEventTypes();
+
+  const now = Date.now();
+  for (const [key, entry] of catalogs) {
+    if (entry.expiresAt <= now) catalogs.delete(key);
+  }
+  const key = createHash("sha256")
+    .update(JSON.stringify([auth.token, getOrganizationScope()]))
+    .digest("hex");
+  const cached = catalogs.get(key);
+  if (cached) return cached.catalog;
+
+  const catalog = await client.listEventTypes();
+  const expiresAt = now + MCP_EVENT_CATALOG_TTL_MS;
+  if (Array.isArray(catalog.events) && expiresAt > Date.now() && !catalogs.has(key)) {
+    if (catalogs.size >= MCP_EVENT_CATALOG_MAX_ENTRIES) {
+      const oldest = catalogs.keys().next().value;
+      if (oldest !== undefined) catalogs.delete(oldest);
+    }
+    catalogs.set(key, { catalog, expiresAt });
+  }
+  return catalog;
+}
+
+async function dispatch(
+  client: NotraClient,
+  method: EventsMethod,
+  params: Record<string, unknown>,
+  catalogs: CatalogCache,
+) {
   switch (method) {
     case "events/list": {
-      const catalog = await client.listEventTypes();
+      const catalog = await listCatalog(client, catalogs);
       return { resultType: "complete", events: catalog.events };
     }
     case "events/poll":
@@ -270,6 +307,7 @@ async function dispatch(client: NotraClient, method: EventsMethod, params: Recor
  */
 export function mcpEvents() {
   const client = new NotraClient(getRequestAuth);
+  const catalogs: CatalogCache = new Map();
   return async (c: Context, next: Next) => {
     const message = await peekRequest(c);
     if (message?.method === "initialize" || message?.method === "server/discover") {
@@ -298,7 +336,7 @@ export function mcpEvents() {
       checkRoutingHeaders(c, method, params);
       const result = await runInRequestScope(
         { auth: requestAuth(auth, c.req.raw.headers), signal: c.req.raw.signal },
-        () => dispatch(client, method, params),
+        () => dispatch(client, method, params, catalogs),
       );
       return c.json({ jsonrpc: "2.0", id, result });
     } catch (error) {
