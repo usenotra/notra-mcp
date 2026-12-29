@@ -73,11 +73,17 @@ function chunkBytes(chunk: string) {
 }
 
 function readChunk(value: string, cursor: string | undefined, length: number) {
-  const characters = Array.from(value);
+  const characters = /[\u{10000}-\u{10FFFF}]/u.test(value) ? Array.from(value) : value;
   const start = Number(cursor ?? 0);
-  while (chunkBytes(characters.slice(start, start + length).join("")) > MAX_ITEM_BYTES) length = Math.ceil(length / 2);
-  const { slice, metadata } = page(length, cursor, characters);
-  return { chunk: slice(characters).join(""), nextCursor: metadata.nextCursor };
+  while (true) {
+    const end = start + length;
+    const part = characters.slice(start, end);
+    const chunk = typeof part === "string" ? part : part.join("");
+    if (chunkBytes(chunk) <= MAX_ITEM_BYTES) {
+      return { chunk, nextCursor: end < characters.length ? String(end) : null };
+    }
+    length = Math.ceil(length / 2);
+  }
 }
 
 export function readWorkflowDefinition(definition: unknown, cursor: string | undefined) {
@@ -93,14 +99,13 @@ export function readWorkflowDefinition(definition: unknown, cursor: string | und
 export function readRecord<
   T extends { id: string; updatedAt: string; content: string; markdown?: string; rawHtml?: string | null },
 >(record: T, field: "content" | "markdown" | "raw_html" | "json" | undefined, cursor: string | undefined) {
-  const json = JSON.stringify(record);
-  if (!field && !cursor && Buffer.byteLength(json) < INLINE_RECORD_BYTES) return record;
   const asJson = !field || field === "json";
-  const value = asJson ? json : record[field === "raw_html" ? "rawHtml" : field];
+  const value = asJson ? JSON.stringify(record) : (record[field === "raw_html" ? "rawHtml" : field] ?? "");
+  if (!field && !cursor && Buffer.byteLength(value) < INLINE_RECORD_BYTES) return record;
   return {
     id: record.id,
     updatedAt: record.updatedAt,
     field: field ?? "json",
-    ...readChunk(value ?? "", cursor, asJson ? RECORD_CHUNK_LENGTH : FIELD_CHUNK_LENGTH),
+    ...readChunk(value, cursor, asJson ? RECORD_CHUNK_LENGTH : FIELD_CHUNK_LENGTH),
   };
 }
