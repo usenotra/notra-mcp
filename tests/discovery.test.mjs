@@ -18,8 +18,9 @@ test("discovery reuses only matching, verified static lists and keeps each calle
   const server = createMcp();
   let dispatched = 0;
   server.use("/mcp", cacheDiscovery({ name: "notra", version: "test" }));
-  server.use("/mcp", async (_c, next) => {
+  server.use("/mcp", async (c, next) => {
     dispatched++;
+    if (c.req.header("X-Paged")) return c.json({ result: { tools: [], nextCursor: "more" }, jsonrpc: "2.0", id: 17 });
     await next();
   });
   const { url } = await server.listen(0, { host: "127.0.0.1" });
@@ -47,7 +48,13 @@ test("discovery reuses only matching, verified static lists and keeps each calle
     assert.ok(first);
     const count = dispatched;
     assert.deepEqual(await send('2"\n☃', { method, token: "two" }), first);
+    for (const progressToken of [0, "next"]) {
+      const params = { _meta: { progressToken, requestNumber: progressToken, traceparent: "trace" } };
+      assert.deepEqual(await send(progressToken, { method, params }), first);
+    }
     assert.equal(dispatched, count);
+    await send(3, { method, params: { _meta: { progressToken: 1.5 } } });
+    assert.equal(dispatched, count + 1);
   }
   const init = {
     method: "initialize",
@@ -86,4 +93,8 @@ test("discovery reuses only matching, verified static lists and keeps each calle
   await send(10, { params: { cursor: "cursor" } });
   await send(11, { params: { cursor: "cursor" } });
   assert.equal(dispatched, count + 2);
+  const paged = { query: "?toolsets=coding", headers: { "X-Paged": "1" } };
+  assert.equal((await send(17, paged)).nextCursor, "more");
+  assert.equal((await send(17, paged)).nextCursor, "more");
+  assert.equal(dispatched, count + 4);
 });
