@@ -76,7 +76,7 @@ export function registerGeoDiagnosticTools(server: ToolRegistry, client: NotraCl
     ({ projectId, view, limit, cursor }) =>
       handleError(async () => {
         const result = await client.listGeoWhatsNext(projectId, view);
-        if (view === "work" && result.items.some((item) => !("steps" in item))) {
+        if (view === "work" && (result.view !== view || result.items.some((item) => !("steps" in item)))) {
           throw new Error("The connected Notra API does not support the work view yet.");
         }
         return pageList(result, "items", limit, cursor);

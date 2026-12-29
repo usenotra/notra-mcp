@@ -132,11 +132,33 @@ test("work is opt-in and keeps targets, steps and evidence separate through MCP 
     const url = new URL(typeof input === "string" ? input : input.url);
     if (!url.pathname.endsWith("/whats-next")) return Response.json({});
     urls.push(url.search);
-    return Response.json({ organization, items: url.search ? [work, { ...work, rank: 2 }] : [original] });
+    return Response.json(
+      url.search
+        ? { organization, view: "work", items: [work, { ...work, rank: 2 }] }
+        : { organization, items: [original] },
+    );
   });
   const old = await call("list_geo_whats_next", {});
   assert.deepEqual(old.result.structuredContent, { organization, items: [original], totalCount: 1, nextCursor: null });
   const next = await call("list_geo_whats_next", { view: "work", limit: 1 });
-  assert.deepEqual(next.result.structuredContent, { organization, items: [work], totalCount: 2, nextCursor: "1" });
+  assert.deepEqual(next.result.structuredContent, {
+    organization,
+    view: "work",
+    items: [work],
+    totalCount: 2,
+    nextCursor: "1",
+  });
   assert.deepEqual(urls, ["", "?view=work"]);
+});
+
+test("an empty legacy response is not an empty work queue", async (t) => {
+  const organization = { id: "o", name: "Acme", slug: "acme", logo: null, category: null };
+  const body = { organization, items: [] };
+  mockApi(t, 200, body);
+  const old = await call("list_geo_whats_next", { view: "work" });
+  assert.equal(old.result.isError, true);
+  assert.match(old.result.content[0].text, /does not support the work view/);
+  body.view = "work";
+  const empty = await call("list_geo_whats_next", { view: "work" });
+  assert.deepEqual(empty.result.structuredContent, { ...body, totalCount: 0, nextCursor: null });
 });

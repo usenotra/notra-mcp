@@ -23197,6 +23197,11 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
   listGeoWhatsNext: {
     type: "object",
     properties: {
+      view: {
+        type: "string",
+        enum: ["work"],
+        description: "Present only for the requested work view, even when there are no items.",
+      },
       items: {
         type: "array",
         items: {

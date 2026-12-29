@@ -68,6 +68,7 @@ interface GeoWorkItem extends Pick<GeoWhatsNextItem, "key" | "rank" | "title" | 
 }
 
 export interface GeoWhatsNextResponse {
+  view?: "work";
   items: (GeoWhatsNextItem | GeoWorkItem)[];
   organization: Organization;
 }
