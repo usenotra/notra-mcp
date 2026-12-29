@@ -19,9 +19,8 @@ import type {
   UnsubscribeEventsRequest,
 } from "../types/mcp-events.js";
 import { NotraApiError } from "./api-error.js";
-import { authenticateBearerToken, parseBearerToken } from "./auth.js";
+import { requestBearer, requestMessage } from "./http-request.js";
 import { InvalidWorkspaceSelectionError, selectRequestOrganization } from "./organization.js";
-import { getOAuthConfig } from "./oauth-config.js";
 import { getOrganizationScope, getRequestAuth, runInRequestScope } from "./request-scope.js";
 
 type JsonRpcRequest = { jsonrpc?: unknown; id?: unknown; method?: unknown; params?: unknown };
@@ -52,10 +51,7 @@ function isObject(value: unknown): value is Record<string, unknown> {
  */
 async function peekRequest(c: Context): Promise<JsonRpcRequest | undefined> {
   if (c.req.method !== "POST") return undefined;
-  const body: unknown = await c.req.raw
-    .clone()
-    .json()
-    .catch(() => undefined);
+  const body = await requestMessage(c.req.raw);
   return isObject(body) ? body : undefined;
 }
 
@@ -283,8 +279,7 @@ export function mcpEvents() {
     }
     if (!message || !isEventsMethod(message.method)) return next();
 
-    const token = parseBearerToken(c.req.header("authorization"));
-    const auth = token ? await authenticateBearerToken(token, getOAuthConfig()).catch(() => undefined) : undefined;
+    const auth = await requestBearer(c.req.raw);
     // Unauthenticated calls get mcp-use's 401 and its OAuth challenge.
     if (!auth) return next();
 

@@ -5,8 +5,7 @@ import type { Context, HonoRequest, Next } from "hono";
 import type { OAuthAuthInfo } from "mcp-use/oauth";
 import type { AuthContext } from "../types/auth.js";
 import type { NotraMcpServer } from "../types/server.js";
-import { authenticateBearerToken, parseBearerToken } from "./auth.js";
-import { getOAuthConfig } from "./oauth-config.js";
+import { requestBearer, requestMessage } from "./http-request.js";
 import { createUsageSessions } from "./usage-session.js";
 import { workspaceSessionId } from "./usage-workspace.js";
 
@@ -183,17 +182,11 @@ export function trackInitialize(serverInfo: McpPeerInfo) {
   const options = usageOptions(serverInfo, () => true);
   return async (c: Context, next: Next) => {
     if (c.req.method !== "POST") return next();
-    const body: unknown = await c.req.raw
-      .clone()
-      .json()
-      .catch(() => undefined);
+    const body = await requestMessage(c.req.raw);
     const message = body && typeof body === "object" ? (body as { method?: unknown; params?: unknown }) : undefined;
     if (message?.method !== "initialize") return next();
     const params = (message.params ?? {}) as { protocolVersion?: unknown; clientInfo?: unknown };
-    // `initialize` runs ahead of mcp-use's auth, so verify the token here. An
-    // invalid one gets no session, and mcp-use refuses the request anyway.
-    const token = parseBearerToken(c.req.header("authorization"));
-    const auth = token ? await authenticateBearerToken(token, getOAuthConfig()).catch(() => undefined) : undefined;
+    const auth = await requestBearer(c.req.raw);
     await track(
       options,
       { method: "initialize", params, auth, headers: c.req.raw.headers, client: readPeer(params.clientInfo) },

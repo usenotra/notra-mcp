@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import type { Context, Next } from "hono";
+import { getRequestBag } from "mcp-use";
 import {
   bearerAuthChallengeResponse,
   getOAuthProtectedResourceMetadataUrl,
@@ -19,7 +20,7 @@ import {
   SKILLS_CACHE_TTL_MS,
 } from "../constants/skills.js";
 import { NOTRA_API_BASE } from "../notra-client.js";
-import { authenticateBearerToken, parseBearerToken } from "./auth.js";
+import { requestBearer } from "./http-request.js";
 import { getMcpResourceUrl, getOAuthConfig } from "./oauth-config.js";
 import { runInRequestScope } from "./request-scope.js";
 
@@ -42,25 +43,33 @@ function readsSkills(message: RpcMessage): boolean {
 }
 
 /** Reads the JSON-RPC body without buffering more than the HTTP body limit allows; larger bodies are refused later. */
-async function readMessages(c: Context): Promise<RpcMessage[]> {
-  const stream = c.req.method === "POST" ? c.req.raw.clone().body : null;
-  if (!stream) return [];
+async function readBody(c: Context): Promise<unknown> {
+  const { parsedBody } = getRequestBag(c.req.raw);
+  if (parsedBody !== undefined && Number(c.req.header("content-length")) <= MCP_JSON_BODY_LIMIT_BYTES) {
+    return parsedBody;
+  }
+  const stream = c.req.raw.clone().body;
+  if (!stream) return;
   const chunks: Uint8Array[] = [];
   let size = 0;
   for await (const chunk of stream) {
     size += chunk.byteLength;
     if (size > MCP_JSON_BODY_LIMIT_BYTES) {
       await stream.cancel().catch(() => {});
-      return [];
+      return;
     }
     chunks.push(chunk);
   }
-  let body: unknown;
   try {
-    body = JSON.parse(new TextDecoder().decode(Buffer.concat(chunks)));
+    return JSON.parse(new TextDecoder().decode(Buffer.concat(chunks)));
   } catch {
-    return [];
+    return;
   }
+}
+
+async function readMessages(c: Context): Promise<RpcMessage[]> {
+  if (c.req.method !== "POST") return [];
+  const body = await readBody(c);
   return [body].flat().filter((message): message is RpcMessage => typeof message === "object" && message !== null);
 }
 
@@ -162,8 +171,7 @@ export async function skillsHttpMiddleware(c: Context, next: Next) {
   const messages = requests.filter(readsSkills);
   if (!messages.length && !requests.some(({ method }) => method === "tools/list")) return next();
 
-  const token = parseBearerToken(c.req.header("authorization"));
-  const auth = token ? await authenticateBearerToken(token, getOAuthConfig()).catch(() => undefined) : undefined;
+  const auth = await requestBearer(c.req.raw);
   if (auth?.kind === "apiKey") {
     const status = await apiKeyStatus(auth.token);
     if (status === "invalid") return invalidKeyResponse();
