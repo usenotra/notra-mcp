@@ -4,6 +4,7 @@ import * as z from "zod";
 import { NotraClient } from "../notra-client.js";
 import type { AuthContext } from "../types/auth.js";
 import { NotraApiError } from "./api-error.js";
+import { InvalidWorkspaceSelectionError } from "./organization.js";
 import { getRequestAuth, getRequestToolsets, runInRequestScope } from "./request-scope.js";
 import { formatToolResult } from "./tool-result.js";
 
@@ -172,6 +173,7 @@ export function mcpTasks(requestAuth: (info: AuthInfo | undefined, headers?: Hea
           : await readJob(client, id, mode === "ack");
       } catch (error) {
         if (error instanceof ProtocolError) throw error;
+        if (error instanceof InvalidWorkspaceSelectionError) throw unknownTask();
         if (error instanceof NotraApiError && [401, 403, 404].includes(error.status)) throw unknownTask();
         throw new ProtocolError(-32603, "Could not read task status. Retry tasks/get with the same taskId.");
       }

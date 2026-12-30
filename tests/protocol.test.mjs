@@ -52,6 +52,16 @@ const api = createServer((req, res) => {
     if (req.method === "POST") writes++;
     else {
       reads++;
+      const denied =
+        lastScope === "revoked"
+          ? "Workspace access revoked"
+          : lastScope === "mismatch"
+            ? "This API key belongs to a different workspace than X-Notra-Organization-Id names"
+            : undefined;
+      if (denied) {
+        res.writeHead(403, { "Content-Type": "application/json" }).end(JSON.stringify({ error: denied }));
+        return;
+      }
       const code =
         lastScope === "other" || !req.url.endsWith(brand ? brandId : postId)
           ? 404
@@ -569,6 +579,20 @@ test("task requests enforce capability, routing, toolsets and workspace authoriz
   });
   await rpc("tasks/get", params, { tasks: true, headers: { Authorization: "Bearer limited" }, error: -32602 });
   await rpc("tasks/get", params, { tasks: true, headers: { "X-Notra-Organization-Id": "offline" }, error: -32603 });
+});
+
+test("a task lookup that can never succeed is not reported as retryable", async (t) => {
+  const rpc = client(post(await http(t)));
+  for (const organization of ["revoked", "mismatch"]) {
+    for (const method of ["tasks/get", "tasks/cancel"]) {
+      const error = await rpc(
+        method,
+        { taskId: postId },
+        { tasks: true, headers: { "X-Notra-Organization-Id": organization }, error: -32602 },
+      );
+      assert.doesNotMatch(error.message, /Retry/);
+    }
+  }
 });
 
 test("GEO scans and rescans return live progress and preserve the receipt on completion", async (t) => {
