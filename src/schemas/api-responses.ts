@@ -5309,7 +5309,10 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
             description:
               "What the autonomy gate would have done with a new post, in its test run. Nothing acts on it yet",
           },
-          autoPublished: { type: "boolean", description: "Autopilot's scheduled publish merged it, not a person" },
+          autoPublished: {
+            type: "boolean",
+            description: "A scheduled publish or organization API key merged it, not a person",
+          },
           openedAt: { type: ["string", "null"], format: "date-time" },
           mergedAt: { type: ["string", "null"], format: "date-time" },
           dismissedAt: { type: ["string", "null"], format: "date-time" },
@@ -5755,6 +5758,9 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
   getAutopilotStatus: {
     type: "object",
     properties: {
+      projectId: { type: "string" },
+      canApproveDrafts: { type: "boolean" },
+      canManageRules: { type: "boolean" },
       canManage: { type: "boolean" },
       directoryCheck: {
         type: "object",
@@ -5942,7 +5948,7 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
         type: "array",
         items: {
           type: "object",
-          properties: { id: { type: "string" }, text: { type: "string" } },
+          properties: { id: { type: "string" }, text: { type: "string" }, canDelete: { type: "boolean" } },
           required: ["id", "text"],
         },
       },
@@ -17365,6 +17371,10 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
           type: "object",
           properties: {
             id: { type: "string", description: "Pass it to approve or decline" },
+            canApprove: {
+              type: "boolean",
+              description: "For organization keys, whether this key can approve this draft in this project",
+            },
             kind: {
               type: "string",
               enum: [
