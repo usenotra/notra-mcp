@@ -6,6 +6,9 @@ export const MCP_ROUTING_HEADERS_PROTOCOL_VERSION = "2026-07-28";
 
 export const MCP_EVENTS_METHODS = ["events/list", "events/poll", "events/subscribe", "events/unsubscribe"] as const;
 
+export const MCP_EVENT_CATALOG_TTL_MS = 5 * 60_000;
+export const MCP_EVENT_CATALOG_MAX_ENTRIES = 128;
+
 /** `nextPollMs` when nothing more is waiting. */
 export const MCP_EVENTS_POLL_INTERVAL_MS = 30_000;
 
