@@ -553,6 +553,8 @@ On protocol `2026-07-28`, clients such as [Claude Code](https://code.claude.com/
 2. When `tools/call` returns `resultType: "task"`, save the opaque `taskId`. Poll `tasks/get` with that ID at the suggested interval (10 seconds). HTTP clients send `Mcp-Method: tasks/get` and the task ID as `Mcp-Name`. Reconnect with access to the same workspace and toolset to resume.
 3. On `completed`, read the tool response in `result`. A generation or scan failure sets `result.isError`. A skipped post has `job.status: "skipped"`. A transient lookup error can be retried with the same ID. Repeating the original write could start another billed job.
 
+If Claude Code can't reach the server for more than about 15 seconds, reconnect it in `/mcp`. The same task continues.
+
 **Cancellation is advisory.** `tasks/cancel` acknowledges the request. Work already queued in Notra can still finish and consume credits. These jobs never request interactive input.
 
 The server checks that the job is readable before issuing a handle. If that check fails, the client receives the original tool receipt. Clients that omit the extension and 2025 clients keep the existing workflow using `get_post_generation_status`, `get_brand_identity_generation_status` or `get_geo_scan`. The experimental 2025 Tasks API is unsupported.
