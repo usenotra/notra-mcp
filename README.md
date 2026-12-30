@@ -232,12 +232,12 @@ Without a filter you get the everyday catalog. `coding` is a selection of those 
 | `coding`    | Core, ranked fixes, Autopilot claims and reporting, gap drafts, Site publishing and results               |
 | `content`   | Posts, Sites, brand identities, integrations, schedules, event triggers, webhooks, skills, feedback inbox |
 | `geo`       | Projects and every GEO tool                                                                               |
-| `autopilot` | Project lookup, settings, findings, rules, workflow editing, runs, the daily brief and opt-in outreach    |
+| `autopilot` | Project and prompt lookup, settings, findings, rules, workflows, runs, daily brief and opt-in outreach    |
 | `settings`  | Workspace notification preferences, alerts, and the member and invitation lists                           |
 | `setup`     | Opt-in: webhook creation and Autopilot workflow definitions, with the reads needed for setup              |
 | `admin`     | Opt-in: rarely used setup and delete tools, listed below                                                  |
 
-With no workspace slug and outreach off, the default catalog has 209 tools, `autopilot` has 27, and `setup` has 12. Selecting `autopilot,setup` lists 30 distinct tools. Workspace discovery, `list_settings`, `get_credits` and `submit_feedback` are independent of toolset filters.
+With no workspace slug and outreach off, the default catalog has 209 tools, `autopilot` has 28, and `setup` has 12. Selecting `autopilot,setup` lists 30 distinct tools. Workspace discovery, `list_settings`, `get_credits` and `submit_feedback` are independent of toolset filters.
 
 `admin` is off unless named, for example `?toolsets=content,geo,admin` or `NOTRA_MCP_TOOLSETS=content,admin`. It holds Site author, design and deploy tools (`upsert_site_author`, `delete_site_author`, `import_site_authors`, `set_site_author_page`, `publish_site_design`, `deploy_site`, `redeploy_site_deployment`, `update_site_sections`), integration and webhook admin (`create_github_integration`, `delete_integration`, `delete_webhook_endpoint`, `retry_webhook_delivery`), event trigger and schedule writes (`create_event_trigger`, `update_event_trigger`, `delete_event_trigger`, `create_schedule`, `update_schedule`, `delete_schedule`, `run_schedule`), persona runs and sequence writes (`run_geo_persona`, `create_geo_sequence`, `update_geo_sequence`, `delete_geo_sequence`, `run_geo_sequence`), brand colors (`create_brand_color`, `update_brand_color`, `delete_brand_color`), `delete_project` and `delete_brand_identity`. Calling one without `admin` returns "not found" with a hint to enable it.
 

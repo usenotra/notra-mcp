@@ -342,6 +342,14 @@ before(async () => {
           ],
         },
       ],
+      "GET /v1/projects/project-1/geo/prompts": [
+        200,
+        {
+          organization: { id: workspace, name: "Example", slug: "example", logo: null, category: null },
+          configured: true,
+          prompts: [{ id: "prompt-1", prompt: "Best docs tools?", enabled: true, source: "custom" }],
+        },
+      ],
       "GET /v1/autopilot/status": [200, hasDirectory ? { ...status, directoryCheck } : status],
       "GET /v1/autopilot/runs?limit=1": [200, { runs: [heldRun] }],
       "POST /v1/autopilot/runs": [202, { runId: "run-1", alreadyRunning: false }],
@@ -536,6 +544,8 @@ test("Autopilot-only connections can find a project and select it on every tool"
       result: { tools },
     } = await rpc("tools/list", undefined, options);
     assert.match(tools.find((tool) => tool.name === "list_projects").description, /projects\.read/);
+    assert.equal(tools.find((tool) => tool.name === "list_geo_prompts").annotations.readOnlyHint, true);
+    assert.ok(!tools.some((tool) => tool.name === "update_geo_prompt"));
     assert.ok(!tools.some((tool) => tool.name === "create_project"));
     for (const tool of tools.filter((tool) => isAutopilotTool(tool.name))) {
       assert.equal(tool.inputSchema.properties.project_id.type, "string", tool.name);
@@ -554,6 +564,8 @@ test("Autopilot-only connections can find a project and select it on every tool"
     }
     const { result } = await callTool("list_projects", {}, options);
     const projectId = result.structuredContent.projects[0].id;
+    const prompts = await callTool("list_geo_prompts", { project_id: projectId, detail: "compact" }, options);
+    assert.equal(prompts.result.structuredContent.prompts[0].id, "prompt-1");
     const snapshot = await callTool("get_autopilot_status", { projectId }, options);
     assert.deepEqual(snapshot.result.structuredContent, status);
     assert.equal(requests.at(-1).route, "GET /v1/autopilot/status?projectId=project-1");
