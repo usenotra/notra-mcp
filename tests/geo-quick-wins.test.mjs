@@ -352,12 +352,14 @@ test("the server card carries the instructions and a capability summary", async 
   assert.equal(card._meta["com.usenotra/instructions"], SERVER_INSTRUCTIONS);
   assert.deepEqual(Object.keys(card._meta["com.usenotra/capabilitySummary"]), [
     "aeo",
+    "coding",
     "core",
     "content",
     "geo",
     "autopilot",
     "settings",
     "admin",
+    "setup",
     "resources",
   ]);
   assert.match(SERVER_INSTRUCTIONS, /notra:\/\/geo\/glossary/);

@@ -15,6 +15,7 @@ test("browser navigation serves the public connection guide", async () => {
   assert.match(response.headers.get("vary"), /Accept/);
   assert.equal(response.headers.get("cache-control"), "no-store");
   const html = await response.text();
+  assert.ok(html.includes(`${MCP_HOSTED_URL}?toolsets=coding`));
   assert.ok(html.includes(`claude mcp add --transport http notra ${MCP_HOSTED_URL}`));
   assert.ok(html.includes(`codex mcp add notra --url ${MCP_HOSTED_URL}`));
   assert.ok(html.includes('<base href="https://www.usenotra.com/">'));

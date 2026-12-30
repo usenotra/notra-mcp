@@ -16,6 +16,7 @@ import { shareJsonSchema } from "../utils/json-schema-cache.js";
 
 import type { NotraClient } from "../notra-client.js";
 
+import { GEO_PROMPT_OUTCOME_PAGE_SIZE } from "../constants/geo.js";
 import { geoPromptImportSchema } from "../schemas/geo-import.js";
 import { bulkUpdateGeoPrompts } from "../utils/geo-prompt-bulk.js";
 import { toImportSource } from "../utils/import-source.js";
@@ -27,7 +28,7 @@ export function registerGeoPromptTools(server: ToolRegistry, client: NotraClient
     {
       name: "list_geo_prompts",
       description:
-        "Page through the GEO prompts tracked for a project: custom prompts, newest first, then the ones derived automatically from the brand context. Pass nextCursor as cursor until it is null; totalCount counts every prompt. detail compact returns only id, prompt, enabled and source, which is enough to pick IDs for update_geo_prompt or bulk_update_geo_prompts. Every enabled prompt is asked on all of the project's engines (get_geo_settings).",
+        "Page through the GEO prompts tracked for a project: custom prompts, newest first, then the ones derived automatically from the brand context. Pass nextCursor as cursor until it is null; totalCount counts every prompt. detail compact returns only id, prompt, enabled and source, which is enough to pick IDs for update_geo_prompt or bulk_update_geo_prompts. To learn which prompts the brand loses, why, and what to fix first, pass outcome losing: one call returns them ranked, each with its reasons, the answers that prove them and the next step. Every enabled prompt is asked on all of the project's engines (get_geo_settings).",
       annotations: {
         title: "List GEO Prompts",
         readOnlyHint: true,
@@ -38,8 +39,32 @@ export function registerGeoPromptTools(server: ToolRegistry, client: NotraClient
       inputSchema: shareJsonSchema(listGeoPromptsSchema),
       outputSchema: shareJsonSchema(listGeoPromptsOutputSchema),
     },
-    ({ projectId, limit, cursor, detail }) =>
+    ({ projectId, limit, cursor, detail, outcome }) =>
       handleError(async () => {
+        if (outcome) {
+          const page = await client.listGeoPrompts(projectId, {
+            outcome,
+            cursor,
+            limit: Math.min(limit, GEO_PROMPT_OUTCOME_PAGE_SIZE),
+          });
+          const counts = page.outcomeCounts;
+          return {
+            ...page,
+            prompts: page.prompts.map(({ id, prompt, enabled, source, outcome }) => ({
+              id,
+              prompt,
+              enabled,
+              source,
+              outcome,
+            })),
+            totalCount: counts
+              ? outcome === "all"
+                ? counts.losing + counts.unclear + counts.winning
+                : counts[outcome]
+              : page.prompts.length,
+            nextCursor: page.nextCursor ?? null,
+          };
+        }
         const result = await client.listGeoPrompts(projectId);
         const prompts =
           detail === "compact"

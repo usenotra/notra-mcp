@@ -53,7 +53,6 @@ const EXCLUDED_SPEC_ROUTES = {
   "GET /v2/agent-chats": "agent sessions remain available through the API",
   "POST /v1/chats": "general-purpose agent execution is not exposed through MCP",
   "POST /v1/chats/{chatId}": "agent continuation and approvals are not exposed through MCP",
-  "POST /v1/webhooks": "signing-secret creation belongs in the dashboard",
   "POST /v1/geo/ingest/token": "credential issuance belongs in the dashboard",
   "POST /v1/geo/ingest/rotate-token": "credential rotation belongs in the dashboard",
   "GET /v1/status": "unauthenticated reachability probe, no value inside an authenticated MCP session",
@@ -169,7 +168,7 @@ async function collectSourceFiles(dir) {
 
 /** Tool names the built server registers at runtime. */
 async function listRegisteredTools() {
-  process.env.NOTRA_MCP_TOOLSETS = "content,geo,autopilot,settings,admin";
+  process.env.NOTRA_MCP_TOOLSETS = "content,geo,autopilot,settings,admin,setup";
   process.env.NOTRA_MCP_ENABLE_OUTREACH = "true";
   const originalFetch = globalThis.fetch;
   globalThis.fetch = async (url) => {

@@ -4,6 +4,7 @@ import { once } from "node:events";
 import { createServer } from "node:http";
 import { createInterface } from "node:readline";
 import { after, before, test } from "node:test";
+import { geoSnapshotOutputSchema } from "../build/schemas/geo-diagnostics.js";
 
 let api, mcp, endpoint;
 const apiRequests = [];
@@ -673,6 +674,15 @@ test("MCP reporting status distinguishes configuration and activity in the selec
     const result = await call("get_geo_mcp_analytics", project);
     assert.equal(result.reportingStatus, status);
   }
+});
+
+test("snapshot leaders match the compact output contract when competitors have domains", async () => {
+  const snapshot = await call("get_geo_snapshot", "active");
+  geoSnapshotOutputSchema.shape.competitors.parse(snapshot.competitors);
+  assert.deepEqual(snapshot.competitors.leaders, [
+    { brand: "Brand 0", domain: "brand0.example", mentions: 2 },
+    { brand: "Brand 1", domain: "brand1.example", mentions: 2 },
+  ]);
 });
 
 test("classification counts requests, including humans and unknowns, across the overview and snapshot", async () => {
