@@ -309,7 +309,7 @@ export function registerAutopilotTools(server: ToolRegistry, client: NotraClient
   server.tool(
     {
       name: "save_autopilot_workflow",
-      description: `Create or replace a custom workflow. Connect exactly one core.trigger to its steps. To edit, read get_autopilot_workflow first and send the full definition with your edits. Confirm with the user: saving turns off even an active workflow. An owner or admin must review and enable it in the dashboard before API runs or scheduling; steps can spend credits or post to Slack. ${WRITE}`,
+      description: `Create or replace a custom workflow. Connect exactly one core.trigger to its steps. To edit, read get_autopilot_workflow first and copy the full definition, changing only what the user requested. Preserve optional fields: send schedule.day_of_week, node.on_error and edge.source_port in snake_case, but keep keys inside config unchanged. Get explicit user confirmation: saving turns off even an active workflow. An owner or admin must review and enable it in the dashboard before API runs or scheduling; steps can spend credits or post to Slack. ${WRITE}`,
       annotations: {
         title: "Save Autopilot Workflow for Review",
         readOnlyHint: false,

@@ -5,7 +5,7 @@ import type { OAuthAuthInfo } from "mcp-use/oauth";
 import { MCP_BASE_PATH } from "./constants/http.js";
 import * as z from "zod";
 import { LEGACY_TOOL_ALIASES } from "./constants/legacy-tool-aliases.js";
-import { ADMIN_TOOLS, CODING_TOOLS, CORE_TOOLS, SETUP_READS, SETUP_TOOLS } from "./constants/toolset.js";
+import { ADMIN_TOOLS, CODING_TOOLS, CORE_TOOLS, SETUP_ONLY_TOOLS, SETUP_SHARED_TOOLS } from "./constants/toolset.js";
 import { formatToolResult } from "./utils/tool-result.js";
 import { shareJsonSchema } from "./utils/json-schema-cache.js";
 import { compactOutputSchema, withWriteReceipt } from "./utils/output-schema.js";
@@ -287,7 +287,7 @@ export function createServer(options: CreateServerOptions = {}): NotraMcpServer 
     const registry: ToolRegistry = {
       tool: (definition, callback) => {
         const owner = ADMIN_TOOLS.has(definition.name) ? "admin" : toolset;
-        toolOwners.set(definition.name, SETUP_TOOLS.has(definition.name) ? "setup" : owner);
+        toolOwners.set(definition.name, SETUP_ONLY_TOOLS.has(definition.name) ? "setup" : owner);
         if (definition.annotations?.readOnlyHint === false) writeTools.add(definition.name);
         const tool = snakeCaseTool(definition, allInputNames, allInputPaths);
         const final =
@@ -320,8 +320,8 @@ export function createServer(options: CreateServerOptions = {}): NotraMcpServer 
   const isVisible = (name: string, enabled: ReadonlySet<Toolset>) => {
     if (!toolOwners.has(name)) return true;
     if (name === "list_workspaces" && getOrganizationScope() !== undefined) return false;
-    if (name === "list_projects" && enabled.has("autopilot")) return true;
-    if (enabled.has("setup") && SETUP_READS.has(name)) return true;
+    if (enabled.has("autopilot") && (name === "list_projects" || name === "list_geo_prompts")) return true;
+    if (enabled.has("setup") && SETUP_SHARED_TOOLS.has(name)) return true;
     const toolset = toolOwners.get(name);
     return (
       toolset === undefined ||
