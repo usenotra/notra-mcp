@@ -49,6 +49,10 @@ test("initialize describes only tools in this connection, even on concurrent req
   assert.match(reports.result.instructions, /get_geo_snapshot/);
   assert.doesNotMatch(reports.result.instructions, /get_autopilot_status/);
   assert.match(autopilot.result.instructions, /list_outreach_pitches/);
+  for (const connection of [autopilot, pinned]) {
+    assert.match(connection.result.instructions, /get_autopilot_workflow.*save_autopilot_workflow.*dashboard/);
+    assert.doesNotMatch(connection.result.instructions, /create_webhook_endpoint/);
+  }
   assert.doesNotMatch(autopilot.result.instructions, /list_projects|list_posts/);
   assert.doesNotMatch(pinned.result.instructions, /list_workspaces/);
   assert.equal((await rpc("initialize", init, "?toolsets=typo")).error.code, -32602);
@@ -57,7 +61,14 @@ test("initialize describes only tools in this connection, even on concurrent req
 test("GEO instructions follow the ranked queue and only name tools this connection lists", async (t) => {
   t.mock.method(globalThis, "fetch", async () => Response.json({}));
   const init = { protocolVersion: "2025-06-18", clientInfo: { name: "test", version: "1" }, capabilities: {} };
-  for (const query of ["", "?toolsets=geo", "?toolsets=core", "?toolsets=core,geo", "?toolsets=content,geo,admin"]) {
+  for (const query of [
+    "",
+    "?toolsets=geo",
+    "?toolsets=core",
+    "?toolsets=coding",
+    "?toolsets=core,geo",
+    "?toolsets=content,geo,admin",
+  ]) {
     const { instructions } = (await rpc("initialize", init, query)).result;
     const tools = new Set((await rpc("tools/list", {}, query)).result.tools.map((tool) => tool.name));
     for (const [, name] of instructions.matchAll(/`([a-z]+(?:_[a-z0-9]+)+)`/g)) {

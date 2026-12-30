@@ -1,5 +1,7 @@
+import { createHash } from "node:crypto";
 import {
   FIELD_CHUNK_LENGTH,
+  INLINE_RECORD_BYTES,
   MAX_ITEM_BYTES,
   MAX_ITEM_BYTES_WITH_TEXT,
   RECORD_CHUNK_LENGTH,
@@ -70,22 +72,35 @@ function chunkBytes(chunk: string) {
   return Buffer.byteLength(json) + (isShortTextRequested() ? 0 : Buffer.byteLength(JSON.stringify(json)));
 }
 
+function readChunk(value: string, cursor: string | undefined, length: number) {
+  const characters = Array.from(value);
+  const start = Number(cursor ?? 0);
+  while (chunkBytes(characters.slice(start, start + length).join("")) > MAX_ITEM_BYTES) length = Math.ceil(length / 2);
+  const { slice, metadata } = page(length, cursor, characters);
+  return { chunk: slice(characters).join(""), nextCursor: metadata.nextCursor };
+}
+
+export function readWorkflowDefinition(definition: unknown, cursor: string | undefined) {
+  const json = JSON.stringify(definition);
+  if (!cursor && Buffer.byteLength(json) < INLINE_RECORD_BYTES) return definition;
+  const version = createHash("sha256").update(json).digest("hex");
+  const [expected, offset] = cursor?.split(":") ?? [];
+  if (cursor && expected !== version) throw new Error("Workflow changed. Restart without a cursor.");
+  const { chunk, nextCursor } = readChunk(json, offset, RECORD_CHUNK_LENGTH);
+  return { chunk, nextCursor: nextCursor && `${version}:${nextCursor}` };
+}
+
 export function readRecord<
   T extends { id: string; updatedAt: string; content: string; markdown?: string; rawHtml?: string | null },
 >(record: T, field: "content" | "markdown" | "raw_html" | "json" | undefined, cursor: string | undefined) {
   const json = JSON.stringify(record);
-  if (!field && !cursor && Buffer.byteLength(json) < 24000) return record;
-  const value = !field || field === "json" ? json : record[field === "raw_html" ? "rawHtml" : field];
-  const characters = Array.from(value ?? "");
-  const start = Number(cursor ?? 0);
-  let length = !field || field === "json" ? RECORD_CHUNK_LENGTH : FIELD_CHUNK_LENGTH;
-  while (chunkBytes(characters.slice(start, start + length).join("")) > MAX_ITEM_BYTES) length = Math.ceil(length / 2);
-  const { slice, metadata } = page(length, cursor, characters);
+  if (!field && !cursor && Buffer.byteLength(json) < INLINE_RECORD_BYTES) return record;
+  const asJson = !field || field === "json";
+  const value = asJson ? json : record[field === "raw_html" ? "rawHtml" : field];
   return {
     id: record.id,
     updatedAt: record.updatedAt,
     field: field ?? "json",
-    chunk: slice(characters).join(""),
-    nextCursor: metadata.nextCursor,
+    ...readChunk(value ?? "", cursor, asJson ? RECORD_CHUNK_LENGTH : FIELD_CHUNK_LENGTH),
   };
 }

@@ -47,3 +47,9 @@ export const postReadOutput = apiObjectOutputSchema("getPost").extend({
 export const skillReadOutput = apiObjectOutputSchema("getSkill").extend({
   skill: z.union([apiResponsePropertySchema("getSkill", "skill"), recordChunk]),
 });
+export const workflowReadOutput = apiObjectOutputSchema("getAutopilotWorkflow").extend({
+  definition: z.union([
+    apiResponsePropertySchema("getAutopilotWorkflow", "definition"),
+    recordChunk.pick({ chunk: true, nextCursor: true }),
+  ]),
+});

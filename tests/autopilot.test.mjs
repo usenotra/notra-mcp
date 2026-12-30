@@ -297,6 +297,24 @@ before(async () => {
       body: body ? JSON.parse(body) : undefined,
     });
     const path = new URL(req.url, "http://localhost");
+    if (path.searchParams.get("projectId") === "delegated" && path.pathname === "/v1/autopilot/approvals") {
+      const [draft] = manageRoutes["GET /v1/autopilot/approvals?limit=10"].items;
+      return res
+        .writeHead(200, { "Content-Type": "application/json" })
+        .end(JSON.stringify({ items: [{ ...draft, canApprove: true }] }));
+    }
+    if (path.searchParams.get("projectId") === "delegated" && path.pathname === "/v1/autopilot/status") {
+      return res.writeHead(200, { "Content-Type": "application/json" }).end(
+        JSON.stringify({
+          ...status,
+          projectId: "delegated",
+          canManage: false,
+          canApproveDrafts: true,
+          canManageRules: false,
+          rules: [{ ...status.rules[0], canDelete: false }],
+        }),
+      );
+    }
     if (path.searchParams.get("projectId") === "unknown") {
       return res
         .writeHead(400, { "Content-Type": "application/json" })
@@ -322,6 +340,14 @@ before(async () => {
               createdAt: "2026-01-01T00:00:00Z",
             },
           ],
+        },
+      ],
+      "GET /v1/projects/project-1/geo/prompts": [
+        200,
+        {
+          organization: { id: workspace, name: "Example", slug: "example", logo: null, category: null },
+          configured: true,
+          prompts: [{ id: "prompt-1", prompt: "Best docs tools?", enabled: true, source: "custom" }],
         },
       ],
       "GET /v1/autopilot/status": [200, hasDirectory ? { ...status, directoryCheck } : status],
@@ -439,6 +465,7 @@ const READ_ONLY_TOOLS = [
   "get_autopilot_finding",
   "get_autopilot_run",
   "get_autopilot_status",
+  "get_autopilot_workflow",
   "get_outreach_mailbox",
   "get_outreach_pitch",
   "list_autopilot_approvals",
@@ -461,6 +488,7 @@ const WRITE_TOOLS = [
   "release_autopilot_finding",
   "report_autopilot_finding_shipped",
   "run_autopilot",
+  "save_autopilot_workflow",
   "send_outreach_pitch",
   "set_outreach_pitch_later",
   "setup_autopilot",
@@ -516,6 +544,8 @@ test("Autopilot-only connections can find a project and select it on every tool"
       result: { tools },
     } = await rpc("tools/list", undefined, options);
     assert.match(tools.find((tool) => tool.name === "list_projects").description, /projects\.read/);
+    assert.equal(tools.find((tool) => tool.name === "list_geo_prompts").annotations.readOnlyHint, true);
+    assert.ok(!tools.some((tool) => tool.name === "update_geo_prompt"));
     assert.ok(!tools.some((tool) => tool.name === "create_project"));
     for (const tool of tools.filter((tool) => isAutopilotTool(tool.name))) {
       assert.equal(tool.inputSchema.properties.project_id.type, "string", tool.name);
@@ -534,10 +564,44 @@ test("Autopilot-only connections can find a project and select it on every tool"
     }
     const { result } = await callTool("list_projects", {}, options);
     const projectId = result.structuredContent.projects[0].id;
+    const prompts = await callTool("list_geo_prompts", { project_id: projectId, detail: "compact" }, options);
+    assert.equal(prompts.result.structuredContent.prompts[0].id, "prompt-1");
     const snapshot = await callTool("get_autopilot_status", { projectId }, options);
     assert.deepEqual(snapshot.result.structuredContent, status);
     assert.equal(requests.at(-1).route, "GET /v1/autopilot/status?projectId=project-1");
   }
+});
+
+test("the daily brief and initialization both explain delegated decisions", async () => {
+  const { result: initialized } = await rpc("initialize", initializeParams);
+  const { result: prompt } = await rpc("prompts/get", { name: "autopilot-daily-brief", arguments: {} });
+  for (const text of [initialized.instructions, prompt.messages[0].content.text]) {
+    assert.match(text, /get_autopilot_status.*list_autopilot_approvals/s);
+    assert.match(text, /canApproveDrafts.*canApprove.*headSha.*head_sha.*declines.*owner or admin.*dashboard/s);
+  }
+});
+
+test("an agent can discover delegated grants before acting on a draft or rule", async () => {
+  const { result } = await callTool("get_autopilot_status", { project_id: "delegated" });
+  assert.equal(result.structuredContent.canManage, false);
+  assert.equal(result.structuredContent.canApproveDrafts, true);
+  assert.equal(result.structuredContent.canManageRules, false);
+  assert.equal(result.structuredContent.rules[0].canDelete, false);
+  const {
+    result: { tools },
+  } = await rpc("tools/list", undefined, { toolsets: "autopilot" });
+  const tool = (name) => tools.find((entry) => entry.name === name);
+  assert.match(tool("update_autopilot_rules").description, /canManageRules.*canDelete/);
+  assert.match(tool("act_on_autopilot_item").description, /canApproveDrafts.*canApprove true.*head_sha/);
+  assert.match(
+    tool("act_on_autopilot_item").inputSchema.properties.head_sha.description,
+    /OAuth or an account key.*only the commit Autopilot pushed is merged.*Organization keys must pass the original/,
+  );
+  const approvals = await callTool("list_autopilot_approvals", { project_id: "delegated" });
+  assert.equal(approvals.result.structuredContent.items[0].canApprove, true);
+  const { properties } = tool("get_autopilot_status").outputSchema;
+  assert.equal(properties.canManageRules.type, "boolean");
+  assert.equal(properties.canApproveDrafts.type, "boolean");
 });
 
 test("an unknown project returns the API error without retrying unscoped", async () => {
