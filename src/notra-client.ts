@@ -84,6 +84,10 @@ import type {
   ImportSiteAuthorsResponse,
   PublishSiteDesignRequest,
   PublishSiteDesignResponse,
+  SiteBrandingResponse,
+  UpdateSiteBrandingRequest,
+  UploadSiteImageRequest,
+  UploadSiteImageResponse,
   SetSiteAuthorPageRequest,
   SiteSections,
   UpdateSiteSectionsResponse,
@@ -1181,6 +1185,26 @@ export class NotraClient {
       `/v1/sites/${encodeURIComponent(siteId)}/sections`,
       { body },
     );
+  }
+
+  async getSiteBranding(siteId: string): Promise<SiteBrandingResponse> {
+    return this.request<SiteBrandingResponse>("GET", sitePath(siteId, "/branding"), {
+      timeoutMs: SITE_WRITE_TIMEOUT_MS,
+    });
+  }
+
+  async updateSiteBranding(siteId: string, body: UpdateSiteBrandingRequest): Promise<SiteBrandingResponse> {
+    return this.request<SiteBrandingResponse, UpdateSiteBrandingRequest>("PATCH", sitePath(siteId, "/branding"), {
+      body,
+      timeoutMs: SITE_WRITE_TIMEOUT_MS,
+    });
+  }
+
+  async uploadSiteImage(siteId: string, body: UploadSiteImageRequest): Promise<UploadSiteImageResponse> {
+    return this.request<UploadSiteImageResponse, UploadSiteImageRequest>("POST", sitePath(siteId, "/images"), {
+      body,
+      timeoutMs: POST_IMAGE_UPLOAD_TIMEOUT_MS,
+    });
   }
 
   async publishSiteDesign(siteId: string, body: PublishSiteDesignRequest): Promise<PublishSiteDesignResponse> {
