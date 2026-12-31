@@ -303,7 +303,8 @@ import {
   InvalidWorkspaceSelectionError,
   isInvalidSelectionError,
 } from "./utils/organization.js";
-import { createRequestSignal } from "./utils/request-scope.js";
+import { createRequestSignal, getToolLog } from "./utils/request-scope.js";
+import { recordApiResponse } from "./utils/tool-log.js";
 
 /** A failed response as an error, retryable when it names a Retry-After delay. */
 function apiError(response: Response, message: string, body: unknown): NotraApiError {
@@ -424,6 +425,8 @@ export class NotraClient {
     }
 
     const headers = requestHeaders(this.auth, "application/json", options?.withoutOrganization);
+    const log = getToolLog();
+    if (log) headers["X-Request-Id"] = log.requestId;
     if (options?.idempotencyKey) headers["Idempotency-Key"] = options.idempotencyKey;
 
     const timeoutMs = options?.timeoutMs ?? 30_000;
@@ -437,7 +440,10 @@ export class NotraClient {
     try {
       response = await fetch(url.toString(), fetchOptions);
     } catch (error) {
-      throw asTimeoutError(error, timeoutMs, method) ?? asCancellationError(error) ?? error;
+      const timeout = asTimeoutError(error, timeoutMs, method);
+      const cancelled = asCancellationError(error);
+      recordApiResponse(undefined, timeout ? "timeout" : cancelled ? "cancelled" : "network_error");
+      throw timeout ?? cancelled ?? error;
     }
 
     let data: unknown;
@@ -446,12 +452,15 @@ export class NotraClient {
     } catch (error) {
       const timeout = asTimeoutError(error, timeoutMs, method);
       if (timeout) {
+        recordApiResponse(response, "timeout");
         throw timeout;
       }
       const cancelled = asCancellationError(error);
       if (cancelled) {
+        recordApiResponse(response, "cancelled");
         throw cancelled;
       }
+      recordApiResponse(response, response.ok ? "invalid_json" : "api_error");
       if (!response.ok) {
         throw apiError(
           response,
@@ -462,6 +471,7 @@ export class NotraClient {
       throw new Error("Invalid JSON response from API");
     }
 
+    recordApiResponse(response, response.ok ? undefined : "api_error");
     if (!response.ok) {
       const auth = this.auth;
       const workspaces = await workspaceChoices(this, auth, data);
