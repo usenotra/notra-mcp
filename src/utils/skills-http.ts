@@ -41,8 +41,7 @@ function readsSkills(message: RpcMessage): boolean {
   );
 }
 
-/** Reads the JSON-RPC body without buffering more than the HTTP body limit allows; larger bodies are refused later. */
-async function readMessages(c: Context): Promise<RpcMessage[]> {
+async function readMessages(c: Context): Promise<RpcMessage[] | null> {
   const stream = c.req.method === "POST" ? c.req.raw.clone().body : null;
   if (!stream) return [];
   const chunks: Uint8Array[] = [];
@@ -50,8 +49,8 @@ async function readMessages(c: Context): Promise<RpcMessage[]> {
   for await (const chunk of stream) {
     size += chunk.byteLength;
     if (size > MCP_JSON_BODY_LIMIT_BYTES) {
-      await stream.cancel().catch(() => {});
-      return [];
+      void c.req.raw.body?.cancel().catch(() => {});
+      return null;
     }
     chunks.push(chunk);
   }
@@ -150,6 +149,19 @@ async function rewriteResponse(response: Response, rewrite: (message: unknown) =
  */
 export async function skillsHttpMiddleware(c: Context, next: Next) {
   const requests = await readMessages(c);
+  if (requests === null) {
+    return c.json(
+      {
+        jsonrpc: "2.0",
+        id: null,
+        error: {
+          code: -32600,
+          message: `Request body exceeds the ${MCP_JSON_BODY_LIMIT_BYTES / (1024 * 1024)} MiB limit`,
+        },
+      },
+      413,
+    );
+  }
   // mcp-use removes the protocol envelope before tools/call middleware runs.
   const [request] = requests;
   if (

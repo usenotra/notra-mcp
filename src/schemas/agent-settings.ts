@@ -34,6 +34,16 @@ export const updateSiteSettingsSchema = z
       .max(200)
       .optional()
       .describe("Directory that holds blog.json; empty string for the repository root"),
+    mounts: z
+      .strictObject({
+        blog: z.string().trim().min(1).max(80).optional(),
+        changelog: z.string().trim().min(1).max(80).optional(),
+      })
+      .refine(({ blog, changelog }) => Boolean(blog || changelog), "Enable the blog, the changelog, or both")
+      .optional()
+      .describe(
+        "Replace the Site's section paths, for example {blog: '/blog', changelog: '/updates'}. Omitting a section disables it. When mountsFromConfig is true use update_site_sections instead.",
+      ),
     previewsEnabled: z.boolean().optional().describe("Build previews for branches and pull requests"),
     smartDeployments: z.boolean().optional().describe("Skip builds whose site inputs did not change"),
     previewCommentsEnabled: z.boolean().optional().describe("Let signed-in workspace members comment on previews"),
