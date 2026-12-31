@@ -414,7 +414,7 @@ Use OAuth, an account API key with a selected workspace, or an organization API 
 
 | Tool                         | Description                                                                                        |
 | ---------------------------- | -------------------------------------------------------------------------------------------------- |
-| `list_posts`                 | Filter by `project_id`. Summaries include `projectId` when available and `publishedAt` for live posts |
+| `list_posts`                 | Filter by `project_id`. See `projectId` when available and `publishedAt` for live posts            |
 | `list_post_authors`          | Look up workspace author IDs to credit in `metadata.author_ids` on a blog post or changelog        |
 | `get_post`                   | Get a single post by ID                                                                            |
 | `get_post_agent_reach`       | AI crawler, citation and referral visits to a post's live page on its Notra Site                   |

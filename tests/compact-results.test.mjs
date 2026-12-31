@@ -116,7 +116,10 @@ test("list_posts preserves publication timestamps, draft nulls and older API res
   const pagination = { limit: 10, currentPage: 1, nextPage: null, previousPage: null, totalPages: 1, totalItems: 3 };
   const api = t.mock.method(globalThis, "fetch", async () => Response.json({ organization, posts, pagination }));
   const result = await call("list_posts", {});
-  assert.deepEqual(result.structuredContent.posts.map((post) => post.projectId), ["project_1", null, undefined]);
+  assert.deepEqual(
+    result.structuredContent.posts.map((post) => post.projectId),
+    ["project_1", null, undefined],
+  );
   assert.equal(new URL(api.mock.calls[0].arguments[0]).searchParams.has("projectId"), false);
   await call("list_posts", { project_id: "project_1", page: 2 });
   const params = new URL(api.mock.calls[1].arguments[0]).searchParams;
