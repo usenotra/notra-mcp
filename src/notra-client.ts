@@ -200,7 +200,13 @@ import type {
   RunGeoSequenceResponse,
   UpdateGeoSequenceRequest,
 } from "./types/geo-sequence.js";
-import type { GeoEngineListResponse, GeoSettingsResponse, UpdateGeoSettingsRequest } from "./types/geo-settings.js";
+import type {
+  GeoEngineListResponse,
+  GeoSettingsPreview,
+  GeoSettingsPreviewResponse,
+  GeoSettingsResponse,
+  UpdateGeoSettingsRequest,
+} from "./types/geo-settings.js";
 import type {
   GeoIngestSetupResponse,
   GeoMcpAnalyticsResponse,
@@ -1349,6 +1355,14 @@ export class NotraClient {
 
   async getGeoSettings(projectId: string, options?: RequestTimeoutOptions): Promise<GeoSettingsResponse> {
     return this.request<GeoSettingsResponse>("GET", this.geoPath(projectId, "/settings"), options);
+  }
+
+  async previewGeoSettings(projectId: string, body: GeoSettingsPreview): Promise<GeoSettingsPreviewResponse> {
+    return this.request<GeoSettingsPreviewResponse, GeoSettingsPreview>(
+      "POST",
+      this.geoPath(projectId, "/settings/preview"),
+      { body },
+    );
   }
 
   async listGeoEngines(projectId: string): Promise<GeoEngineListResponse> {

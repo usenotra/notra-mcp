@@ -77,7 +77,8 @@ export function registerGeoPromptTools(server: ToolRegistry, client: NotraClient
   server.tool(
     {
       name: "create_geo_prompt",
-      description: "Track a new GEO prompt so future scans check it against every configured answer engine.",
+      description:
+        "First show the estimate from preview_geo_settings with additionalPrompts: 1. Track a new GEO prompt so future scans check it against every configured answer engine.",
       annotations: {
         title: "Create GEO Prompt",
         readOnlyHint: false,
@@ -95,7 +96,7 @@ export function registerGeoPromptTools(server: ToolRegistry, client: NotraClient
     {
       name: "update_geo_prompt",
       description:
-        "Enable or disable a tracked GEO prompt. Disabled prompts are skipped by future scans and stay in the project, so you can enable them again later; this is the reversible alternative to delete_geo_prompt. Get prompt IDs from list_geo_prompts.",
+        "Before enabling, show preview_geo_settings with additionalPrompts: 1. Enable or disable a tracked GEO prompt. Disabled prompts are skipped by future scans and stay in the project, so you can enable them again later; this is the reversible alternative to delete_geo_prompt. Get prompt IDs from list_geo_prompts.",
       annotations: {
         title: "Update GEO Prompt",
         readOnlyHint: false,
@@ -131,7 +132,7 @@ export function registerGeoPromptTools(server: ToolRegistry, client: NotraClient
     {
       name: "bulk_update_geo_prompts",
       description:
-        "Enable, disable or delete many tracked GEO prompts in one call, for example to pause every prompt about a retired product. Each prompt is changed on its own, so one bad ID does not stop the rest. disable is the reversible way to stop scanning prompts; delete cannot be undone, so confirm the list with the user first. Get prompt IDs from list_geo_prompts. Prompt text cannot be edited; create a new prompt instead. results has one entry per distinct ID, in the order given. The call is an error when no prompt succeeded. Retry only the failed IDs.",
+        "Before enabling, show preview_geo_settings with additionalPrompts set to the number being enabled. Enable, disable or delete many tracked GEO prompts in one call, for example to pause every prompt about a retired product. Each prompt is changed on its own, so one bad ID does not stop the rest. disable is the reversible way to stop scanning prompts; delete cannot be undone, so confirm the list with the user first. Get prompt IDs from list_geo_prompts. Prompt text cannot be edited; create a new prompt instead. results has one entry per distinct ID, in the order given. The call is an error when no prompt succeeded. Retry only the failed IDs.",
       annotations: {
         title: "Bulk Update GEO Prompts",
         readOnlyHint: false,
@@ -152,7 +153,7 @@ export function registerGeoPromptTools(server: ToolRegistry, client: NotraClient
     {
       name: "import_geo_prompts",
       description:
-        "Bulk import GEO prompts from structured rows or raw CSV text. Prompts that already exist are skipped, not duplicated. issues lists CSV lines rejected while parsing (always empty when rows are sent).",
+        "Before importing, show preview_geo_settings with additionalPrompts set to the number of new prompts. Bulk import GEO prompts from structured rows or raw CSV text. Prompts that already exist are skipped, not duplicated. issues lists CSV lines rejected while parsing (always empty when rows are sent).",
       annotations: {
         title: "Import GEO Prompts",
         readOnlyHint: false,
@@ -189,7 +190,7 @@ export function registerGeoPromptTools(server: ToolRegistry, client: NotraClient
     {
       name: "resolve_geo_prompt_suggestion",
       description:
-        "accept: start tracking a suggested prompt; it is added to the project's tracked prompts, and future scans, which use billed AI credits, check it. If the project already tracks the same prompt, that prompt is returned instead of a duplicate; undo with update_geo_prompt or delete_geo_prompt. dismiss: hide it from list_geo_prompt_suggestions without tracking it. This is permanent: dismissed suggestions cannot be brought back; tracked prompts are not affected. Confirm the workspace and target with the user before dismissing. Get suggestion IDs from list_geo_prompt_suggestions.",
+        "Before accepting, show preview_geo_settings with additionalPrompts: 1. accept: start tracking a suggested prompt; it is added to the project's tracked prompts, and future scans, which use billed AI credits, check it. If the project already tracks the same prompt, that prompt is returned instead of a duplicate; undo with update_geo_prompt or delete_geo_prompt. dismiss: hide it from list_geo_prompt_suggestions without tracking it. This is permanent: dismissed suggestions cannot be brought back; tracked prompts are not affected. Confirm the workspace and target with the user before dismissing. Get suggestion IDs from list_geo_prompt_suggestions.",
       annotations: {
         title: "Accept or Dismiss GEO Prompt Suggestion",
         readOnlyHint: false,

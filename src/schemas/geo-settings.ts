@@ -101,6 +101,10 @@ const updateGeoSettingsInput = z.strictObject({
     ),
 });
 
+export const previewGeoSettingsSchema = updateGeoSettingsInput
+  .pick({ projectId: true, engines: true, languages: true, scanIntervalHours: true, enabled: true })
+  .extend({ additionalPrompts: z.number().int().min(0).max(1000).optional().describe("Number of prompts to add") });
+
 export const updateGeoSettingsSchema = updateGeoSettingsInput.refine(
   ({ projectId, ...changes }) => Object.values(changes).some((value) => value !== undefined),
   { message: "Provide at least one field to update" },

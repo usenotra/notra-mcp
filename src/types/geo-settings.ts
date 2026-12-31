@@ -67,3 +67,11 @@ export interface UpdateGeoSettingsRequest {
 }
 
 export type GeoSettingsPatch = Partial<UpdateGeoSettingsRequest>;
+
+export type GeoSettingsPreview = Pick<GeoSettingsPatch, "engines" | "languages" | "scanIntervalHours" | "enabled"> & {
+  additionalPrompts?: number;
+};
+
+export interface GeoSettingsPreviewResponse {
+  pace: { answersPerScan: number; intervalDays: number; partial: boolean; nextScanAt: string | null } | null;
+}

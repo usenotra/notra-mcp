@@ -84,7 +84,13 @@ before(
       const configured = !path.includes("/disabled/");
       const active = path.includes("/active/");
       let data;
-      if (path.endsWith("/settings")) {
+      if (path.endsWith("/settings/preview")) {
+        assert.equal(req.method, "POST");
+        let body = "";
+        for await (const chunk of req) body += chunk;
+        assert.deepEqual(JSON.parse(body), { additionalPrompts: 3, scanIntervalHours: 24 });
+        data = { pace: { answersPerScan: 900, intervalDays: 6, partial: false, nextScanAt: day } };
+      } else if (path.endsWith("/settings")) {
         const settings = {
           id: "settings-id",
           organizationId: organization.id,
@@ -566,6 +572,17 @@ async function call(name, projectId, workspace, path) {
   assert.deepEqual(JSON.parse(content[0].text), structuredContent);
   return structuredContent;
 }
+
+test("previewing GEO prompts returns a read-only scan estimate", async () => {
+  const name = "preview_geo_settings";
+  const { tools } = await rpc("tools/list", {});
+  assert.equal(tools.find((tool) => tool.name === name).annotations.readOnlyHint, true);
+  const { structuredContent } = await rpc("tools/call", {
+    name,
+    arguments: { projectId: "active", additionalPrompts: 3, scanIntervalHours: 24 },
+  });
+  assert.deepEqual(structuredContent.pace, { answersPerScan: 900, intervalDays: 6, partial: false, nextScanAt: day });
+});
 
 test("updating GEO domains explains when www hosts are saved without the prefix", async () => {
   const name = "update_geo_settings";
