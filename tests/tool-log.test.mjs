@@ -27,7 +27,7 @@ function credits() {
   );
 }
 
-async function call(name, args = {}, path = "/mcp", modern = false) {
+async function call(name, args = {}, path = "/mcp", modern = false, workspace = "workspace-canary") {
   const version = modern ? "2026-07-28" : "2025-06-18";
   const params = { name, arguments: args };
   if (modern) {
@@ -46,7 +46,7 @@ async function call(name, args = {}, path = "/mcp", modern = false) {
         Accept: "application/json, text/event-stream",
         "MCP-Protocol-Version": version,
         ...(modern && { "MCP-Method": "tools/call", "MCP-Name": name }),
-        "X-Notra-Organization-Id": "workspace-canary",
+        ...(workspace && { "X-Notra-Organization-Id": workspace }),
         "X-Request-Id": "user-canary",
       },
       body: JSON.stringify({ jsonrpc: "2.0", id: secret, method: "tools/call", params }),
@@ -167,6 +167,24 @@ test("API error bodies and arbitrary request ID headers are not logged", async (
   assert.equal(log.apiRequestId, undefined);
   assert.equal(log.apiStatus, 502);
   assert.equal(log.cause, "api_error");
+});
+
+test("a timed-out workspace hint preserves the rejecting API response", async (t) => {
+  const read = capture(t);
+  const api = t.mock.method(globalThis, "fetch", async (url) => {
+    if (url.endsWith("/workspaces")) throw new DOMException(secret, "TimeoutError");
+    return Response.json(
+      { message: "Organization selection required" },
+      { status: 400, headers: { "X-Request-Id": apiId } },
+    );
+  });
+  const response = await call("get_credits", {}, "/mcp", false, "");
+  assert.equal(api.mock.callCount(), 2);
+  assert.match(response.text, /list_workspaces/);
+  const log = read(response);
+  assert.equal(log.cause, "api_error");
+  assert.equal(log.apiStatus, 400);
+  assert.equal(log.apiRequestId, apiId);
 });
 
 test("overlapping requests keep API failures and identifiers separate", async (t) => {

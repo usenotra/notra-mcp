@@ -471,10 +471,10 @@ export class NotraClient {
       throw new Error("Invalid JSON response from API");
     }
 
-    recordApiResponse(response, response.ok ? undefined : "api_error");
     if (!response.ok) {
       const auth = this.auth;
       const workspaces = await workspaceChoices(this, auth, data);
+      recordApiResponse(response, "api_error");
       const message = describeApiError(response, data, (apiMessage) =>
         describeOrganizationError(apiMessage, auth, workspaces),
       );
@@ -485,6 +485,7 @@ export class NotraClient {
       throw apiError(response, message, data);
     }
 
+    recordApiResponse(response);
     return data as T;
   }
 
