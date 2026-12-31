@@ -83,7 +83,7 @@ export interface PublishSiteDesignResponse {
   deploymentQueued: boolean;
 }
 
-export interface SiteBranding {
+interface SiteBranding {
   logoLight: string;
   logoDark: string;
   separateLogos: boolean;

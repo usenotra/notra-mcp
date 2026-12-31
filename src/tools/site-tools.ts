@@ -197,7 +197,7 @@ export function registerSiteTools(server: ToolRegistry, client: NotraClient) {
     {
       name: "upload_site_image",
       description:
-        "Stage a logo, favicon, background or share image and return its path. Pass a public HTTPS url (up to 3 MiB) or base64 (4,000,000 characters, about 2.86 MiB decoded). The client must read and encode local files. PNG, JPEG, WebP, GIF, AVIF, SVG and ICO; SVG is sanitized, not allowed for share images. Nothing goes live. Read get_site_branding after upload for the current revision, then set the path with update_site_branding. Without GitHub, edits need a workspace owner or admin through OAuth or an account API key.",
+        "Stage a Site image and return its path. Pass a public HTTPS url (up to 3 MiB) or base64 (4,000,000 characters, about 2.86 MiB decoded). The client must read and encode local files. PNG, JPEG, WebP, GIF, AVIF, SVG and ICO; SVG is sanitized, not allowed for share images. Nothing goes live. For a logo or favicon, read get_site_branding after upload for the current revision, then set the path with update_site_branding. For background and share images, use the dashboard's Design editor to assign the image. The branding tool only accepts background colors. Without GitHub, edits need a workspace owner or admin through OAuth or an account API key.",
       annotations: {
         title: "Upload Site Image",
         readOnlyHint: false,
