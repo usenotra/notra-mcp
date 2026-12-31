@@ -1546,7 +1546,9 @@ export class NotraClient {
   }
 
   async updateGeoRadar(projectId: string, body: Record<string, string>) {
-    return this.request<Record<string, unknown>, Record<string, string>>("POST", this.geoPath(projectId, "/radar"), { body });
+    return this.request<Record<string, unknown>, Record<string, string>>("POST", this.geoPath(projectId, "/radar"), {
+      body,
+    });
   }
 
   async listGeoKeywords(projectId: string): Promise<GeoKeywordsResponse> {
