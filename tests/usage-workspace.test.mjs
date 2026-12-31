@@ -167,4 +167,7 @@ test("a self-hosted server with just the existing GEO token performs no lookups 
   assert.match(call.sessionId, /^[\da-f-]{36}$/);
   assert.equal(call.userId, undefined);
   assert.equal(call.lookups, 0);
+  const rejected = await rpc("wrong-key", "tools/call", { instance });
+  assert.equal(rejected.status, "tool_error");
+  assert.equal(rejected.lookups, 0);
 });

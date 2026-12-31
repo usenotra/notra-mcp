@@ -118,6 +118,43 @@ test("unknown names, RPC IDs and raw errors never become log fields", async (t) 
   assert.equal(log.outcome, "error");
 });
 
+test("a legacy batch logs each call once, including failures before dispatch", async (t) => {
+  const logs = t.mock.method(console, "log", () => {});
+  const api = t.mock.method(globalThis, "fetch", credits);
+  const batch = ["get_credits", "get_post", "get_credits", secret].map((name, id) => ({
+    jsonrpc: "2.0",
+    id,
+    method: "tools/call",
+    params: { name, arguments: {} },
+  }));
+  const response = await server.fetch(
+    new Request("http://localhost/mcp", {
+      method: "POST",
+      headers: {
+        Authorization: "Bearer token-canary",
+        "Content-Type": "application/json",
+        Accept: "application/json, text/event-stream",
+        "MCP-Protocol-Version": "2025-06-18",
+      },
+      body: JSON.stringify(batch),
+    }),
+  );
+  await response.text();
+  await setImmediate();
+  const rows = logs.mock.calls.map((entry) => JSON.parse(entry.arguments[0]));
+  assert.deepEqual(rows.map((row) => `${row.tool}:${row.outcome}`).sort(), [
+    "get_credits:success",
+    "get_credits:success",
+    "get_post:error",
+    "unknown:error",
+  ]);
+  assert.equal(new Set(rows.map((row) => row.requestId)).size, 4);
+  for (const call of api.mock.calls) {
+    const id = new Headers(call.arguments[1].headers).get("x-request-id");
+    assert.equal(rows.find((row) => row.requestId === id).tool, "get_credits");
+  }
+});
+
 test("API error bodies and arbitrary request ID headers are not logged", async (t) => {
   const read = capture(t);
   t.mock.method(globalThis, "fetch", () =>

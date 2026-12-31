@@ -19,6 +19,7 @@ export interface RequestOptions<
 
 export type RequestScope = {
   toolLog?: ToolLog;
+  pendingTools?: ToolLog[];
   /** The client reads structuredContent, so its results carry no JSON text copy. */
   shortText?: boolean;
   debugRequested?: boolean;

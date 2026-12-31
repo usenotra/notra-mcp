@@ -3,7 +3,7 @@ import { HTTPException } from "hono/http-exception";
 import { getRequestBag } from "mcp-use";
 import { MCP_BASE_PATH } from "../constants/http.js";
 import type { NotraMcpServer } from "../types/server.js";
-import { getToolLog, runInRequestScope } from "./request-scope.js";
+import { getPendingTools, getToolLog, runInRequestScope } from "./request-scope.js";
 import { readMessages } from "./stdio.js";
 
 type ApiCause = "api_error" | "timeout" | "cancelled" | "network_error" | "invalid_json";
@@ -18,6 +18,7 @@ export type ToolLog = {
 };
 
 const uuid = /^[\da-f]{8}-[\da-f]{4}-4[\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/i;
+const SDK_MAX_BATCH_SIZE = 100;
 
 export function recordApiResponse(response?: Response, cause?: ApiCause) {
   const log = getToolLog();
@@ -59,9 +60,25 @@ async function observeReply(log: ToolLog, response: Response, signal: AbortSigna
   finish(log, response.status, cause);
 }
 
+async function finishUndispatched(pending: ToolLog[], response: Response, signal: AbortSignal) {
+  let cause: Cause = "http_error";
+  if (response.ok) {
+    try {
+      await response.clone().body?.pipeTo(new WritableStream(), { signal });
+      cause = "rpc_error";
+    } catch {
+      cause = "stream_error";
+    }
+  }
+  for (const log of pending.splice(0)) finish(log, response.status, cause);
+}
+
 export function instrumentToolCalls(server: NotraMcpServer, tools: ReadonlyMap<string, unknown>) {
   function start(name: unknown): ToolLog {
     const tool = typeof name === "string" && tools.has(name) ? name : "unknown";
+    const pending = getPendingTools();
+    const index = pending?.findIndex((log) => log.tool === tool) ?? -1;
+    if (pending && index >= 0) return pending.splice(index, 1)[0];
     return { tool, requestId: randomUUID(), started: performance.now() };
   }
 
@@ -75,8 +92,20 @@ export function instrumentToolCalls(server: NotraMcpServer, tools: ReadonlyMap<s
 
   for (const path of [MCP_BASE_PATH, `${MCP_BASE_PATH}/:organization`] as const) {
     server.use(path, async (c, next) => {
-      const body = getRequestBag(c.req.raw).parsedBody as { method?: unknown; params?: { name?: unknown } } | undefined;
-      if (body?.method !== "tools/call" || getToolLog()) return next();
+      if (getToolLog() || getPendingTools()) return next();
+      type Message = { method?: unknown; params?: { name?: unknown } };
+      const body = getRequestBag(c.req.raw).parsedBody as Message | Message[] | undefined;
+      if (Array.isArray(body)) {
+        if (body.length > SDK_MAX_BATCH_SIZE) return next();
+        const pendingTools = body
+          .filter((item) => item?.method === "tools/call")
+          .map((item) => start(item.params?.name));
+        if (!pendingTools.length) return next();
+        await runInRequestScope({ pendingTools }, next);
+        if (pendingTools.length) void finishUndispatched(pendingTools, c.res, c.req.raw.signal);
+        return;
+      }
+      if (body?.method !== "tools/call") return next();
       const toolLog = start(body.params?.name);
       await runInRequestScope({ toolLog }, next);
       c.header("X-Request-Id", toolLog.requestId);
