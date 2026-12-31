@@ -158,7 +158,7 @@ export interface GeoSnapshotResponse {
   };
   sentiment: GeoSentimentResponse["summary"] | null;
   changes: GeoChangesResponse["summary"] | null;
-  competitors: { tracked: number; leaders: Array<{ brand: string; mentions: number }> } | null;
+  competitors: { tracked: number; leaders: Array<{ brand: string; domain: string | null; mentions: number }> } | null;
   contentGaps: {
     hasScanData: boolean;
     snapshotReady: boolean;

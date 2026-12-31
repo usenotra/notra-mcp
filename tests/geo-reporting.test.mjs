@@ -623,11 +623,14 @@ test("a single MCP endpoint scopes parallel calls by header; a scoped URL wins",
 
 test("traffic journeys keep counts in summary and page through the sampled paths and events", async () => {
   const list = "list_geo_traffic_journeys";
-  const summary = await call(list, "active");
+  const { structuredContent: summary } = await rpc("tools/call", {
+    name: list,
+    arguments: { project_id: "active", detail: "summary" },
+  });
   assert.equal(summary.journeys.length, 5);
   assert.equal(summary.journeys[0].samplePaths.length, 5);
   assert.equal(summary.journeys[0].distinctPaths, 300);
-  const args = { project_id: "active", journey_id: summary.journeys[0].journeyId, days: 7 };
+  const args = { project_id: "active", journey_id: summary.journeys[0].journeyId, days: 7, limit: 25 };
   const events = (cursor) => rpc("tools/call", { name: "get_geo_traffic_journey", arguments: { ...args, cursor } });
   const { structuredContent: first } = await events();
   assert.equal(first.events.length, 25);
@@ -635,6 +638,26 @@ test("traffic journeys keep counts in summary and page through the sampled paths
   const { structuredContent: second } = await events(first.nextCursor);
   assert.equal(second.events[0].path, "/guides/25");
   assert.deepEqual(Object.fromEntries(apiRequests.at(-1).searchParams), { days: "7" });
+});
+
+test("fan-outs return together when they fit", async () => {
+  const fanouts = await call("list_geo_fanouts", "active");
+  assert.equal(fanouts.queries.length, 100);
+  assert.equal(fanouts.nextCursor, null);
+});
+
+test("journey paths stay complete by default", async () => {
+  const journeys = await call("list_geo_traffic_journeys", "active");
+  assert.equal(journeys.journeys[0].samplePaths.length, 300);
+});
+
+test("journey events return together when they fit", async () => {
+  const { structuredContent } = await rpc("tools/call", {
+    name: "get_geo_traffic_journey",
+    arguments: { project_id: "active", journey_id: "0" },
+  });
+  assert.equal(structuredContent.events.length, 200);
+  assert.equal(structuredContent.nextCursor, null);
 });
 
 test("large traffic reports end before the size cap and resume on the next row", async () => {
@@ -753,7 +776,7 @@ test("fan-out searches default to 30 days and expose the API top 100 across page
   apiRequests.length = 0;
   const name = "list_geo_fanouts";
   const args = { project_id: "active" };
-  const { structuredContent: first } = await rpc("tools/call", { name, arguments: args });
+  const { structuredContent: first } = await rpc("tools/call", { name, arguments: { ...args, limit: 10 } });
   assert.equal(first.distinctQueries, 200);
   assert.equal(first.totalCount, 100);
   assert.equal(first.queries.length, 10);

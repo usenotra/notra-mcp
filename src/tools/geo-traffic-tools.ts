@@ -26,6 +26,7 @@ import { apiOutputSchema } from "../utils/output-schema.js";
 import { trafficClassification } from "../utils/traffic-classification.js";
 import { dailyTraffic } from "../utils/traffic-summary.js";
 import { page, pageList, pageListsByBytes } from "../utils/pagination.js";
+import { MAX_ITEM_BYTES_WITH_TEXT } from "../constants/results.js";
 import { pagedOutput } from "../schemas/pagination.js";
 import { inputRequired } from "mcp-use";
 import { GEO_TRACKING_TOKEN_ENV } from "../constants/geo.js";
@@ -100,7 +101,7 @@ export function registerGeoTrafficTools(server: ToolRegistry, client: NotraClien
     {
       name: "list_geo_traffic_journeys",
       description:
-        "Page through the 100 most recent AI traffic journeys: sessions grouped by agent. Without days or from, covers the last 30 days. Use entryPath for the first page, distinctPaths for the count and detail full for all sampled paths. Large pages end early. Pass nextCursor as cursor, or journeyId to get_geo_traffic_journey for events.",
+        "Page through the 100 most recent AI traffic journeys: sessions grouped by agent. Without days or from, covers the last 30 days. Use entryPath for the first page, distinctPaths for the count and detail summary for only the first five sampled paths. All sampled paths are returned by default. Large pages end early. Pass nextCursor as cursor, or journeyId to get_geo_traffic_journey for events.",
       annotations: {
         title: "List AI Traffic Journeys",
         readOnlyHint: true,
@@ -140,7 +141,7 @@ export function registerGeoTrafficTools(server: ToolRegistry, client: NotraClien
     ({ projectId, journeyId, limit, cursor, ...params }) =>
       handleError(async () => {
         const result = await client.getGeoTrafficJourney(projectId, journeyId, params);
-        return pageList(result, "events", limit, cursor);
+        return pageList(result, "events", limit, cursor, MAX_ITEM_BYTES_WITH_TEXT);
       }),
   );
 

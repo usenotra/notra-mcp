@@ -56,7 +56,8 @@ export const getGeoContentCitationsSchema = z.object({
 });
 
 export const listGeoFanoutsSchema = z.object({
-  ...pageInput,
+  limit: pageInput.limit.default(100).describe("Maximum queries per page. Defaults to the API's top 100."),
+  cursor: pageInput.cursor,
   projectId: projectIdSchema,
   ...geoWindowShape,
 });

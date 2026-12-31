@@ -5,7 +5,7 @@ import type {
   GeoVisibilityCompetitorShareResponse,
 } from "../types/geo-visibility.js";
 import { RESULT_PAGE_BYTES } from "../constants/results.js";
-import { takeBytes } from "./pagination.js";
+import { pageStart, takeBytes } from "./pagination.js";
 import { shareOfVoiceViewMeta } from "./geo-share-of-voice-view.js";
 
 function shareOf(mentions: number, total: number): number {
@@ -32,10 +32,10 @@ export function summarizeCompetitorShare(
   let totalMentions = 0;
   for (const mentions of counts.values()) totalMentions += mentions;
   const wanted = brands && new Set(brands.map((brand) => brand.toLowerCase()));
-  const start = Number(cursor ?? 0);
   const matches = [...counts]
     .filter(([brand]) => !wanted || wanted.has(brand.toLowerCase()))
     .sort((left, right) => right[1] - left[1]);
+  const start = pageStart(cursor, matches.length);
   const ranked = matches.slice(start, start + limit);
   const returned = new Set(ranked.map(([brand]) => brand));
 

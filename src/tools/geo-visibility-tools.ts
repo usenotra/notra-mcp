@@ -14,6 +14,7 @@ import {
   listGeoPromptResultSummariesSchema,
 } from "../schemas/geo-visibility.js";
 import { pagedOutput } from "../schemas/pagination.js";
+import { MAX_ITEM_BYTES_WITH_TEXT } from "../constants/results.js";
 import { pageList } from "../utils/pagination.js";
 import type { ToolRegistry } from "../types/server.js";
 import { shareJsonSchema } from "../utils/json-schema-cache.js";
@@ -107,7 +108,7 @@ export function registerGeoVisibilityTools(server: ToolRegistry, client: NotraCl
     {
       name: "list_geo_fanouts",
       description:
-        "List the web searches (query fan-outs) AI engines ran behind their answers to the project's tracked prompts, most frequent first. Defaults to 30 days and 10 queries per page. Pass nextCursor as cursor until null. totalCount counts the top 100 available queries at most. distinctQueries counts all searches with unique text in the window. Each query shows how many answers ran it, which engines, the prompts behind it, how many of those answers cited your pages or mentioned your brand, and where you rank for it in Google Search Console or Bing Webmaster Tools (searchRank, null when neither reports it). engines[].availability is unavailable for engines that don't report their searches and noSearches when they answered without searching. Use get_geo_prompt_fanouts for one prompt's searches per engine.",
+        "List the web searches (query fan-outs) AI engines ran behind their answers to the project's tracked prompts, most frequent first. Defaults to 30 days and up to 100 queries per page. Large pages end early. Pass nextCursor as cursor until null. totalCount counts the top 100 available queries at most. distinctQueries counts all searches with unique text in the window. Each query shows how many answers ran it, which engines, the prompts behind it, how many of those answers cited your pages or mentioned your brand, and where you rank for it in Google Search Console or Bing Webmaster Tools (searchRank, null when neither reports it). engines[].availability is unavailable for engines that don't report their searches and noSearches when they answered without searching. Use get_geo_prompt_fanouts for one prompt's searches per engine.",
       annotations: {
         title: "List GEO Fan-out Searches",
         readOnlyHint: true,
@@ -120,7 +121,13 @@ export function registerGeoVisibilityTools(server: ToolRegistry, client: NotraCl
     },
     ({ projectId, limit, cursor, ...params }) =>
       handleError(async () =>
-        pageList(await client.listGeoFanouts(projectId, withDailySeriesDefault(params)), "queries", limit, cursor),
+        pageList(
+          await client.listGeoFanouts(projectId, withDailySeriesDefault(params)),
+          "queries",
+          limit,
+          cursor,
+          MAX_ITEM_BYTES_WITH_TEXT,
+        ),
       ),
   );
 

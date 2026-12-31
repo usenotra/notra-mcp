@@ -306,7 +306,7 @@ Tool results are capped at 96 KiB, including text and metadata. If a read is too
 - `get_geo_visibility_overview` and `get_geo_snapshot` default to 30 days. Retired engines have `active: false` and sort last. Use `scan_id` on the overview for one older scan. Visibility excludes branded and other unscored prompts. Sentiment includes them. The snapshot's `limit` controls the top items per section. Shelf sources use compact placements. Check `contentGaps.snapshotReady` before reporting counts for prompt, search and AI search gaps.
 - `get_geo_competitor_share` counts brands beyond the top 50 in its denominator. Follow `nextCursor` for more brands, keeping the filters fixed. The daily chart, trends and points cover the same brands on each page.
 - `list_cited_platforms` applies `limit` per platform, then pages the selected groups and pages together. Keep the same limit and filters when following `nextCursor`.
-- `list_geo_traffic_journeys` returns up to five sample paths per journey. Use `detail: "full"` for all sampled paths. `get_geo_traffic_journey` pages through the first 200 requests, 25 per page by default.
+- `list_geo_traffic_journeys` returns all sampled paths by default. Use `detail: "summary"` for up to five paths per journey. `get_geo_traffic_journey` returns up to 200 requests. Large results end early; follow `nextCursor` until null.
 - `get_geo_traffic_journey_stats` ranks pages and groups source totals by visitor type. Use `detail: "full"` for daily page counts and individual sources. Traffic overview also accepts `detail: "full"` for daily rows by source.
 - `get_credits` returns the wallet when present. On plans with included usage and no wallet, `credits` contains `plan` and `unlimited`. Unlimited applies to long-form posts, images and GEO answers, not every feature. A null balance without plan information does not imply unlimited usage. Generation and scan results do not currently report final billed credits.
 
@@ -691,7 +691,7 @@ GEO features are scoped to a project. Most GEO tools take a `project_id`; call `
 | `list_geo_prompt_result_summaries` | Filtered, paginated results without full answers or URLs                                                             |
 | `get_geo_prompt_result_detail`     | Full answer and sources for one check                                                                                |
 | `get_geo_prompt_history`           | Compact historical checks for one prompt                                                                             |
-| `list_geo_fanouts`                 | Top 100 AI searches with citations and rank. Defaults to 30 days and 10 per page. Follow `nextCursor`                |
+| `list_geo_fanouts`                 | Top 100 AI searches with citations and rank. Defaults to 30 days and up to 100 per page. Follow `nextCursor`         |
 | `get_geo_prompt_fanouts`           | One prompt's searches per engine                                                                                     |
 | `export_geo_checks`                | Bulk export of stored answers, one row per check, with verdict and cited URLs                                        |
 | `export_geo_citations`             | Bulk export of cited URLs, one row per check and URL, with ownership                                                 |

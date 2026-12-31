@@ -806,6 +806,9 @@ test("AEO discovery, prompts and direct calls enforce the same read-only catalog
   const { tools } = await rpc("tools/list", {}, query);
   assert.ok(tools.every((tool) => tool.annotations.readOnlyHint === true));
   const names = new Set(tools.map((t) => t.name));
+  const { AEO_TOOLS } = await import("../build/constants/toolset.js");
+  assert.equal(names.size, 33);
+  assert.deepEqual(names, new Set([...AEO_TOOLS, "whoami", "list_workspaces", "list_settings", "get_credits"]));
   const { prompts } = await rpc("prompts/list", {}, query);
   assert.deepEqual(
     prompts.map((p) => p.name),
@@ -891,6 +894,30 @@ test("cited platforms page large responses without dropping groups or changing u
     keys,
     groups.map((g) => g.key),
   );
+});
+
+test("invalid or stale offsets return a cursor error, not an empty last page", async (t) => {
+  t.mock.method(globalThis, "fetch", async () =>
+    Response.json({
+      organization,
+      queries: [{ query: "a" }],
+      pages: [{ path: "/" }],
+      sources: [],
+      points: [{ brand: "A", mentions: 1 }],
+      timeseries: [],
+      checksByDay: [],
+    }),
+  );
+  for (const [name, cursor] of [
+    ["list_geo_fanouts", "broken"],
+    ["list_geo_fanouts", "1"],
+    ["get_geo_competitor_share", "2"],
+    ["get_geo_traffic_journey_stats", "2"],
+  ]) {
+    const result = await call(name, { project_id: "p", cursor });
+    assert.equal(result.isError, true, name);
+    assert.match(result.content[0].text, /cursor/i);
+  }
 });
 
 test("dense competitor trends page with their chart and retain the full denominator", async (t) => {
