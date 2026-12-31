@@ -144,7 +144,8 @@ interface GeoVisibilityPromptResultsResponse {
 
 export interface GeoVisibilityCompetitorShareResponse {
   configured: boolean;
-  points: Array<{ brand: string; mentions: number; trend?: GeoSparklinePoint[] }>;
+  points: Array<{ brand: string; domain: string | null; mentions: number; trend?: GeoSparklinePoint[] }>;
+  checksByDay?: Array<{ day: string; checks: number }>;
   timeseries: Array<{ brand: string; day: string; mentions: number }>;
   organization: Organization;
 }
@@ -229,6 +230,7 @@ export interface GeoCompetitorShareParams {
   from?: string;
   to?: string;
   brands?: string[];
+  cursor?: string;
   limit: number;
   includeTrends: boolean;
 }
@@ -239,10 +241,11 @@ interface GeoBrandShare {
 }
 
 export interface GeoCompetitorShareSummary {
+  nextCursor: string | null;
   configured: boolean;
   totalBrands: number;
   totalMentions: number;
-  points: Array<GeoBrandShare & { brand: string; trend?: GeoSparklinePoint[] }>;
+  points: Array<GeoBrandShare & { brand: string; domain: string | null; trend?: GeoSparklinePoint[] }>;
   otherBrands: GeoBrandShare & { count: number };
   timeseries?: GeoVisibilityCompetitorShareResponse["timeseries"];
   organization: Organization;

@@ -11,7 +11,7 @@ import { shareJsonSchema } from "../utils/json-schema-cache.js";
 import { handleError } from "../utils/mcp.js";
 import { chartView } from "../utils/views.js";
 import { anyOfOutputSchema, apiOutputSchema } from "../utils/output-schema.js";
-import { page } from "../utils/pagination.js";
+import { pageListsByBytes } from "../utils/pagination.js";
 import { journeyTotals } from "../utils/traffic-summary.js";
 
 const READ_ONLY = { readOnlyHint: true, openWorldHint: false, destructiveHint: false, idempotentHint: true } as const;
@@ -59,7 +59,7 @@ export function registerGeoWebAnalyticsTools(server: ToolRegistry, client: Notra
     {
       name: "get_geo_traffic_journey_stats",
       description:
-        "Get top pages by AI journeys in the last 30 days by default. Page through up to 500 ranked paths using nextCursor. totalCount counts available rows; totalPages covers all paths. Summary groups sources by visitor type. Set detail to full to page through sourceDetails and daily counts per page. The sources totals always cover the full window. Use list_geo_traffic_journeys for individual journeys. Requires website analytics.",
+        "Get top pages by AI journeys in the last 30 days by default. Page through up to 500 ranked paths using nextCursor. Large pages end early. totalCount counts ranked paths plus sourceDetails rows in full mode. totalPages covers all paths. Summary groups sources by visitor type. Set detail to full to page through sourceDetails and daily counts per page. The sources totals always cover the full window. Use list_geo_traffic_journeys for individual journeys. Requires website analytics.",
       annotations: { title: "Get AI Journey Statistics", ...READ_ONLY },
       inputSchema: shareJsonSchema(getGeoTrafficJourneyStatsSchema),
       outputSchema: shareJsonSchema(geoJourneyStatsOutputSchema),
@@ -68,12 +68,13 @@ export function registerGeoWebAnalyticsTools(server: ToolRegistry, client: Notra
     ({ projectId, limit, cursor, detail, ...params }) =>
       handleError(async () => {
         const result = await client.getGeoTrafficJourneyStats(projectId, params);
-        const { slice, metadata } = page(limit, cursor, result.pages, detail === "full" ? result.sources : []);
-        const pages = slice(result.pages.sort((a, b) => b.journeys - a.journeys));
+        const ranked = result.pages.sort((a, b) => b.journeys - a.journeys);
+        const pages = detail === "full" ? ranked : ranked.map(({ daily, ...row }) => row);
+        const { slice, metadata } = pageListsByBytes(limit, cursor, pages, detail === "full" ? result.sources : []);
         return {
           ...result,
           ...metadata,
-          pages: detail === "full" ? pages : pages.map(({ daily, ...row }) => row),
+          pages: slice(pages),
           sources: journeyTotals(result.sources),
           sourceDetails: detail === "full" ? slice(result.sources) : undefined,
         };

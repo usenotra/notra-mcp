@@ -30,7 +30,12 @@ type Output = {
   sentiment: { score: number | null; mentions: number } | null;
   changes: { gained: number; lost: number; citationsAdded: number; citationsRemoved: number } | null;
   competitors: { tracked: number; leaders: { brand: string; mentions: number }[] } | null;
-  contentGaps: { promptGapCount: number; searchGapCount: number } | null;
+  contentGaps: {
+    snapshotReady?: boolean;
+    aiSearchGapCount?: number;
+    promptGapCount: number;
+    searchGapCount: number;
+  } | null;
   agentReadiness: { status: string; score: number | null; scoreLabel: string | null } | null;
   traffic: { configured: boolean; totals: { crawler: number; aiReferral: number } } | null;
   recommendedNextActions: NextAction[];
@@ -124,8 +129,18 @@ function Signals({ output }: { output: Output }) {
         {contentGaps ? (
           <Signal
             label="Content gaps"
-            value={formatCount(contentGaps.promptGapCount + contentGaps.searchGapCount)}
-            detail={`${contentGaps.promptGapCount} prompt, ${contentGaps.searchGapCount} search`}
+            value={
+              contentGaps.snapshotReady === false
+                ? "Preparing"
+                : formatCount(
+                    contentGaps.promptGapCount + contentGaps.searchGapCount + (contentGaps.aiSearchGapCount ?? 0),
+                  )
+            }
+            detail={
+              contentGaps.snapshotReady === false
+                ? "Check back shortly"
+                : `${contentGaps.promptGapCount} prompt, ${contentGaps.searchGapCount} search, ${contentGaps.aiSearchGapCount ?? 0} AI search`
+            }
           />
         ) : null}
         {traffic?.configured ? (
@@ -139,7 +154,7 @@ function Signals({ output }: { output: Output }) {
           <Signal
             label="Most mentioned brand"
             value={leader.brand}
-            detail={`${plural(leader.mentions, "mention")} · ${plural(competitors!.tracked, "brand")} tracked`}
+            detail={`${plural(leader.mentions, "mention")} · ${plural(competitors!.tracked, "brand")} mentioned`}
           />
         ) : null}
       </dl>
