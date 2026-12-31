@@ -1,5 +1,6 @@
 import type { AuthContext } from "./auth.js";
 import type { Toolset } from "./toolset.js";
+import type { ToolLog } from "../utils/tool-log.js";
 
 export interface RequestTimeoutOptions {
   timeoutMs?: number;
@@ -17,6 +18,8 @@ export interface RequestOptions<
 }
 
 export type RequestScope = {
+  toolLog?: ToolLog;
+  pendingTools?: ToolLog[];
   /** The client reads structuredContent, so its results carry no JSON text copy. */
   shortText?: boolean;
   debugRequested?: boolean;

@@ -12,7 +12,7 @@ type JsonRpcMessage = {
     uri?: unknown;
     taskId?: unknown;
   };
-  result?: { protocolVersion?: unknown };
+  result?: { protocolVersion?: unknown; isError?: boolean };
   error?: unknown;
   error_description?: unknown;
 };
@@ -52,7 +52,7 @@ function protocolHeaders(message: JsonRpcMessage, negotiated?: string): Record<s
   return headers;
 }
 
-async function* readMessages(response: Response, signal: AbortSignal): AsyncGenerator<JsonRpcMessage> {
+export async function* readMessages(response: Response, signal: AbortSignal): AsyncGenerator<JsonRpcMessage> {
   if (response.body && response.headers.get("content-type")?.includes("text/event-stream")) {
     let buffer = "";
     for await (const chunk of response.body.pipeThrough(new TextDecoderStream(), { signal })) {

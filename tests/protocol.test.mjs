@@ -412,21 +412,22 @@ test("hosted HTTP accepts connector origins and clients without Origin before di
     assert.ok((await res.json()).result.supportedVersions.includes(modern));
   }
   assert.equal(warn.mock.callCount(), 0);
-  for (const [origin, logged] of [
-    ["null", "null"],
-    ["", "malformed"],
-    ["https://untrusted.example", "https://untrusted.example"],
-    ["http://claude.ai", "http://claude.ai"],
-    ["https://evil.claude.com", "https://evil.claude.com"],
-    ["http://localhost.example:6274", "http://localhost.example:6274"],
-    ["HTTPS://untrusted.example", "https://untrusted.example"],
-    ["vscode-file://vscode-app, https://untrusted.example", "malformed"],
-    ["https://chatgpt.com:8443", "https://chatgpt.com:8443"],
-    ["https://cursor.com.example", "https://cursor.com.example"],
-    ["https://custom.example/", "https://custom.example"],
-    ["https://claude.ai, https://chatgpt.com", "malformed"],
-    ["https://user:secret@untrusted.example/path?token=secret", "https://untrusted.example"],
-    [`https://${"a".repeat(500)}.example`, `https://${"a".repeat(192)}`],
+  for (const origin of [
+    "null",
+    "",
+    "https://untrusted.example",
+    "http://claude.ai",
+    "https://evil.claude.com",
+    "http://localhost.example:6274",
+    "HTTPS://untrusted.example",
+    "vscode-file://vscode-app, https://untrusted.example",
+    "https://chatgpt.com:8443",
+    "https://cursor.com.example",
+    "https://custom.example/",
+    "https://claude.ai, https://chatgpt.com",
+    "https://user:secret@untrusted.example/path?token=secret",
+    "https://192.0.2.5",
+    `https://${"a".repeat(500)}.example`,
   ]) {
     for (const endpoint of [url, url + "/demo"]) {
       warn.mock.resetCalls();
@@ -435,7 +436,7 @@ test("hosted HTTP accepts connector origins and clients without Origin before di
       await res.body.cancel();
       assert.deepEqual(
         warn.mock.calls.map((call) => call.arguments),
-        [["MCP request refused, origin not allowed:", logged]],
+        [["MCP request refused, origin not allowed"]],
       );
     }
   }

@@ -89,6 +89,7 @@ import { landingPage } from "./utils/landing-page.js";
 import { skillsHttpMiddleware } from "./utils/skills-http.js";
 import { loadViewsManifest, withWidgetDomain } from "./utils/views.js";
 import { inputVocabulary, snakeCaseTool } from "./utils/snake-case-input.js";
+import { instrumentToolCalls } from "./utils/tool-log.js";
 
 export const SERVER_VERSION = "1.7.0";
 
@@ -253,6 +254,8 @@ export function createServer(options: CreateServerOptions = {}): NotraMcpServer 
     logging: { enabled: false },
   });
   if (!options.withoutSkills) server[registerSkills](readSkillsSnapshot());
+  const toolOwners = new Map<string, Toolset | undefined>();
+  if (options.logToolCalls) instrumentToolCalls(server, toolOwners);
   server.use(MCP_BASE_PATH, skillsHttpMiddleware);
   server.use(MCP_BASE_PATH, landingPage);
 
@@ -268,7 +271,6 @@ export function createServer(options: CreateServerOptions = {}): NotraMcpServer 
   });
 
   const client = new NotraClient(getRequestAuth);
-  const toolOwners = new Map<string, Toolset | undefined>();
   const writeTools = new Set<string>();
   const registered = new Map<string, [ToolDefinition, ToolCallback]>();
   const toolsets: [readonly Registrar[], Toolset | undefined][] = [

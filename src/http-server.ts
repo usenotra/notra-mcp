@@ -18,7 +18,7 @@ import { trackInitialize } from "./utils/mcp-usage.js";
 import { getMcpResourceUrl, getOAuthConfig, getProtectedResourceMetadata } from "./utils/oauth-config.js";
 import { fetchAuthorizationServerMetadata } from "./utils/oauth-provider.js";
 import { oauthTokenMatchesScope } from "./utils/oauth-scope.js";
-import { runInRequestScope } from "./utils/request-scope.js";
+import { getToolLog, runInRequestScope } from "./utils/request-scope.js";
 import { getAiCatalog, getServerCard } from "./utils/server-card.js";
 
 const oauthConfig = getOAuthConfig();
@@ -27,7 +27,7 @@ const authorizationServerMetadata = await fetchAuthorizationServerMetadata(oauth
 // our Dockerfile still listens where the gateway can reach it.
 const host = process.env.NOTRA_MCP_HOST ?? (process.env.UNKEY_GIT_COMMIT_SHA ? "0.0.0.0" : "127.0.0.1");
 const publicListener = !["127.0.0.1", "localhost", "::1"].includes(host);
-const server = createServer({ trackUsage: true, authorizationServerMetadata });
+const server = createServer({ trackUsage: true, logToolCalls: true, authorizationServerMetadata });
 
 function jsonRpcError(c: Context, status: 400 | 403 | 404 | 413 | 502, code: number, message: string) {
   return c.json({ jsonrpc: "2.0", error: { code, message }, id: null }, status);
@@ -97,8 +97,8 @@ server.all(`${MCP_BASE_PATH}/:organization`, async (c) => {
     let matches: boolean;
     try {
       matches = await oauthTokenMatchesScope(auth, scope);
-    } catch (error) {
-      console.error("Error resolving the connection URL workspace:", error);
+    } catch {
+      if (!getToolLog()) console.error("Error resolving the connection URL workspace");
       return jsonRpcError(c, 502, -32000, "Could not verify the workspace in the connection URL, try again later");
     }
     if (!matches) {
