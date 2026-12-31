@@ -19,7 +19,7 @@ if (variant === undefined) {
   }
 
   const { loadSkills } = await import("../build/utils/skills.js");
-  const skills = loadSkills(ROOT);
+  const skills = await loadSkills(ROOT);
   await writeFile(path.join(BUILD, SKILLS_SNAPSHOT_FILE), JSON.stringify(skills ?? null));
   console.log(`Wrote ${skills?.skills.length ?? 0} skills to build/${SKILLS_SNAPSHOT_FILE}`);
 
