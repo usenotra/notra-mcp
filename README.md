@@ -404,7 +404,7 @@ Use OAuth, an account API key with a selected workspace, or an organization API 
 
 | Tool                         | Description                                                                                        |
 | ---------------------------- | -------------------------------------------------------------------------------------------------- |
-| `list_posts`                 | List summaries including `publishedAt` (first publication, null for drafts or unavailable dates)   |
+| `list_posts`                 | Filter by `project_id`. Summaries include `projectId` when available and `publishedAt` for live posts |
 | `list_post_authors`          | Look up workspace author IDs to credit in `metadata.author_ids` on a blog post or changelog        |
 | `get_post`                   | Get a single post by ID                                                                            |
 | `get_post_agent_reach`       | AI crawler, citation and referral visits to a post's live page on its Notra Site                   |
@@ -421,6 +421,10 @@ Use OAuth, an account API key with a selected workspace, or an organization API 
 | `cancel_post_schedule`       | Cancel pending publishing destinations; pass `withdraw` to also close the post's open pull request |
 
 To illustrate a post, call `upload_image` with `url` when the image is online, or `base64` for a local or generated image up to about 3 MB, and put the returned URL in the markdown as `![alt text](url)`. Pass the same kind of URL to `set_post_cover` to set the cover, or `null` to remove it. Uploaded images are public and permanent, even while the post is a draft.
+
+Use `list_projects` to find a project's ID. Pass it as `project_id` to `generate_post` or `create_post`, then use the same filter on `list_posts`. Omit it to use the only project in a workspace. Generation can also infer a unique project from the brand identity. Otherwise the post lands in **No project**, as it does when you explicitly pass `null`.
+
+For a blog post about a topic, call `generate_post` with `content_type: "blog_post"` and a `brief` describing the topic. It needs connected GitHub or Linear activity. Without that, use `plan_geo_content_brief` for research and `approve_geo_content_brief` to start writing after confirmation, or give `create_post` your own text.
 
 To turn a pull request into a post, call `generate_post` with `pull_request` (`owner`, `repo`, `number`) and optionally a `brief`, poll `get_post_generation_status` for the `postId`, then call `create_post_pull_request` to open a draft pull request with the post. It opens in the repository the post was generated from; when several repositories could take the post, pass `integration_id` from `list_integrations`. Calling it again updates that pull request. A `brief` also works on its own to say what a post from recent activity should cover.
 

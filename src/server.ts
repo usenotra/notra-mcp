@@ -321,6 +321,7 @@ export function createServer(options: CreateServerOptions = {}): NotraMcpServer 
     if (!toolOwners.has(name)) return true;
     if (name === "list_workspaces" && getOrganizationScope() !== undefined) return false;
     if (enabled.has("autopilot") && (name === "list_projects" || name === "list_geo_prompts")) return true;
+    if (enabled.has("content") && name === "list_projects") return true;
     if (enabled.has("setup") && SETUP_SHARED_TOOLS.has(name)) return true;
     const toolset = toolOwners.get(name);
     return (
