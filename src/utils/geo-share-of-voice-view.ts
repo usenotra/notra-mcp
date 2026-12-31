@@ -3,18 +3,17 @@ import type {
   GeoCompetitorShareSummary,
   GeoShareOfVoiceViewTrend,
   GeoVisibilityCompetitorShareResponse,
-  GeoVisibilityTimeseriesResponse,
 } from "../types/geo-visibility.js";
 
 export function shareOfVoiceViewMeta(
   response: GeoVisibilityCompetitorShareResponse,
   summary: GeoCompetitorShareSummary,
-  visibility: GeoVisibilityTimeseriesResponse | null,
+  dailyChecks: GeoVisibilityCompetitorShareResponse["checksByDay"] | null,
 ): Record<string, GeoShareOfVoiceViewTrend> {
   const brands = summary.points.map((point) => point.brand);
   const uniqueDays = new Set<string>();
   for (const point of response.timeseries) uniqueDays.add(point.day);
-  for (const point of visibility?.points ?? []) uniqueDays.add(point.day);
+  for (const point of dailyChecks ?? []) uniqueDays.add(point.day);
   const days = [...uniqueDays].sort();
   const dayIndex = new Map(days.map((day, index) => [day, index]));
   const mentionsOf = new Map(brands.map((brand) => [brand, days.map(() => 0)]));
@@ -27,9 +26,9 @@ export function shareOfVoiceViewMeta(
     if (values) values[index] += point.mentions;
   }
   let checks: number[] | null = null;
-  if (visibility) {
+  if (dailyChecks) {
     checks = days.map(() => 0);
-    for (const point of visibility.points) {
+    for (const point of dailyChecks) {
       const index = dayIndex.get(point.day);
       if (index !== undefined) checks[index] += point.checks;
     }

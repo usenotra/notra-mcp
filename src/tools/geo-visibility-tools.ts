@@ -13,6 +13,9 @@ import {
   getGeoCompetitorDetailSchema,
   listGeoPromptResultSummariesSchema,
 } from "../schemas/geo-visibility.js";
+import { pagedOutput } from "../schemas/pagination.js";
+import { MAX_ITEM_BYTES_WITH_TEXT } from "../constants/results.js";
+import { pageList } from "../utils/pagination.js";
 import type { ToolRegistry } from "../types/server.js";
 import { shareJsonSchema } from "../utils/json-schema-cache.js";
 
@@ -22,7 +25,6 @@ import { summarizeCompetitorShare } from "../utils/geo-competitor-share.js";
 import { withRetrievedSources } from "../utils/geo-compact.js";
 import { handleError, handleViewResult } from "../utils/mcp.js";
 import { GEO_SHARE_OF_VOICE_CHECKS_TIMEOUT_MS } from "../constants/geo.js";
-import { shareOfVoiceViewMeta } from "../utils/geo-share-of-voice-view.js";
 import { chartView } from "../utils/views.js";
 import { withDailySeriesDefault } from "../utils/geo-window.js";
 import { visibilityOverview } from "../utils/visibility-overview.js";
@@ -33,7 +35,7 @@ export function registerGeoVisibilityTools(server: ToolRegistry, client: NotraCl
     {
       name: "get_geo_visibility_overview",
       description:
-        "Get GEO mention, visibility and recommendation rates per answer engine. recommendationRate counts answers that picked the brand, not only named it. Defaults to 30 days; pass scanId to read one scan on its own. Currently tracked engines come first. Retired engines have active false, and active is null if settings are unavailable. Metric definitions: notra://geo/glossary.",
+        "Get GEO mention, visibility and recommendation rates per answer engine. Excludes branded and unscored prompts. recommendationRate counts answers that picked the brand, not only named it. Defaults to 30 days; pass scanId to read one scan on its own. Currently tracked engines come first. Retired engines have active false, and active is null if settings are unavailable. Metric definitions: notra://geo/glossary.",
       annotations: {
         title: "Get GEO Visibility Overview",
         readOnlyHint: true,
@@ -57,7 +59,7 @@ export function registerGeoVisibilityTools(server: ToolRegistry, client: NotraCl
     {
       name: "get_geo_visibility_timeseries",
       description:
-        "Get daily GEO visibility per answer engine, including how many answers recommended the brand, at most 365 days per call. Without days or from, covers the last 30 days; page back through older history with consecutive from and to windows.",
+        "Get daily GEO visibility per answer engine, including how many answers recommended the brand, at most 365 days per call. Excludes branded and unscored prompts. Without days or from, covers the last 30 days; page back through older history with consecutive from and to windows.",
       annotations: {
         title: "Get GEO Visibility Timeseries",
         readOnlyHint: true,
@@ -106,7 +108,7 @@ export function registerGeoVisibilityTools(server: ToolRegistry, client: NotraCl
     {
       name: "list_geo_fanouts",
       description:
-        "List the web searches (query fan-outs) AI engines ran behind their answers to the project's tracked prompts, most frequent first. Without days or from, the last 30 days. Each query shows how many answers ran it, which engines, the prompts behind it, how many of those answers cited your pages or mentioned your brand, and where you rank for it in Google Search Console or Bing Webmaster Tools (searchRank, null when neither reports it). engines[].availability is unavailable for engines that don't report their searches and noSearches when they answered without searching. Use get_geo_prompt_fanouts for one prompt's searches per engine.",
+        "List the web searches (query fan-outs) AI engines ran behind their answers to the project's tracked prompts, most frequent first. Defaults to 30 days and up to 100 queries per page. Large pages end early. Pass nextCursor as cursor until null. totalCount counts the top 100 available queries at most. distinctQueries counts all searches with unique text in the window. Each query shows how many answers ran it, which engines, the prompts behind it, how many of those answers cited your pages or mentioned your brand, and where you rank for it in Google Search Console or Bing Webmaster Tools (searchRank, null when neither reports it). engines[].availability is unavailable for engines that don't report their searches and noSearches when they answered without searching. Use get_geo_prompt_fanouts for one prompt's searches per engine.",
       annotations: {
         title: "List GEO Fan-out Searches",
         readOnlyHint: true,
@@ -115,9 +117,18 @@ export function registerGeoVisibilityTools(server: ToolRegistry, client: NotraCl
         idempotentHint: true,
       },
       inputSchema: shareJsonSchema(listGeoFanoutsSchema),
-      outputSchema: shareJsonSchema(apiOutputSchema("listGeoFanouts")),
+      outputSchema: shareJsonSchema(pagedOutput("listGeoFanouts")),
     },
-    ({ projectId, ...params }) => handleError(() => client.listGeoFanouts(projectId, params)),
+    ({ projectId, limit, cursor, ...params }) =>
+      handleError(async () =>
+        pageList(
+          await client.listGeoFanouts(projectId, withDailySeriesDefault(params)),
+          "queries",
+          limit,
+          cursor,
+          MAX_ITEM_BYTES_WITH_TEXT,
+        ),
+      ),
   );
 
   server.tool(
@@ -135,7 +146,8 @@ export function registerGeoVisibilityTools(server: ToolRegistry, client: NotraCl
       inputSchema: shareJsonSchema(getGeoPromptFanoutsSchema),
       outputSchema: shareJsonSchema(apiOutputSchema("getGeoPromptFanouts")),
     },
-    ({ projectId, promptId, ...params }) => handleError(() => client.getGeoPromptFanouts(projectId, promptId, params)),
+    ({ projectId, promptId, ...params }) =>
+      handleError(() => client.getGeoPromptFanouts(projectId, promptId, withDailySeriesDefault(params))),
   );
 
   server.tool(
@@ -181,7 +193,7 @@ export function registerGeoVisibilityTools(server: ToolRegistry, client: NotraCl
     {
       name: "get_geo_competitor_share",
       description:
-        "Get GEO share of voice: the top brands by mentions with their share of all brand mentions, including the project's own brand, plus a summary of the remaining brands. Filter with brands, cap with limit, and set includeTrends for daily trends of the returned brands. Without days or from, covers all stored history. otherBrands sums brands not in points; trend and timeseries come only with includeTrends. Metric definitions: notra://geo/glossary.",
+        "Get GEO share of voice: the top brands by mentions with their share of all brand mentions, including the project's own brand, plus a summary of the remaining brands. Filter with brands, cap with limit, and set includeTrends for daily trends. Large trend pages end early. Pass nextCursor as cursor for more brands with the same filters. Without days or from, covers all stored history. otherBrands sums brands not in points; trend and timeseries come only with includeTrends. Metric definitions: notra://geo/glossary.",
       annotations: {
         title: "Get GEO Competitor Share",
         readOnlyHint: true,
@@ -198,16 +210,17 @@ export function registerGeoVisibilityTools(server: ToolRegistry, client: NotraCl
         "Share of voice ready",
       ),
     },
-    ({ projectId, brands, limit, includeTrends, ...window }) =>
+    ({ projectId, brands, limit, cursor, includeTrends, ...window }) =>
       handleViewResult(async () => {
-        const [response, visibility] = await Promise.all([
-          client.getGeoVisibilityCompetitorShare(projectId, window),
-          client
+        const response = await client.getGeoVisibilityCompetitorShare(projectId, window);
+        // Older API versions don't include the daily check counts needed by the chart.
+        const checks =
+          response.checksByDay ??
+          (await client
             .getGeoVisibilityTimeseries(projectId, window, { timeoutMs: GEO_SHARE_OF_VOICE_CHECKS_TIMEOUT_MS })
-            .catch(() => null),
-        ]);
-        const data = summarizeCompetitorShare(response, { brands, limit, includeTrends });
-        return { data, viewMeta: shareOfVoiceViewMeta(response, data, visibility) };
+            .then((visibility) => visibility.points)
+            .catch(() => null));
+        return summarizeCompetitorShare(response, { brands, limit, cursor, includeTrends }, checks);
       }),
   );
 

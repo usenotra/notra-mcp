@@ -36,8 +36,12 @@ export const planGeoContentBriefSchema = z.object({
     .min(3)
     .max(200)
     .describe(
-      "What the article should target, such as a buyer question or subject. Replaced by the source prompt when sourceKind is gap, prompt or search_console.",
+      "Article topic. For ai_search use the search query, for sentiment use the question behind the negative answer. For a long question supply a short topic and the sourceId.",
     ),
+  wait: z
+    .boolean()
+    .optional()
+    .describe("Wait for planning (default true). Set false to poll get_geo_content_brief instead."),
   autoApprove: z.boolean().optional().describe("Approve the brief immediately and start the writer (default false)"),
   contentSubtype: z
     .enum(GEO_CONTENT_SUBTYPE_VALUES)
@@ -63,15 +67,13 @@ export const planGeoContentBriefSchema = z.object({
   sourceKind: z
     .enum(GEO_BRIEF_SOURCE_KIND_VALUES)
     .optional()
-    .describe(
-      "Where the topic comes from: manual uses topic as given; gap, prompt and search_console use the row named by sourceId. Omit for manual.",
-    ),
+    .describe("Defaults to manual. Otherwise send sourceId from the matching row."),
   sourceId: z
     .string()
     .min(1)
     .optional()
     .describe(
-      "Source row for sourceKind: a tracked prompt ID (a promptGaps row or list_geo_prompts) for gap or prompt, or a prompt suggestion ID (a searchGaps row or list_geo_prompt_suggestions) for search_console. An open brief for the same source is reused.",
+      "Row id from list_geo_content_gaps (gap: promptGaps, search_console: searchGaps, ai_search: aiSearchGaps), list_geo_prompts (prompt) or a negative answer from list_geo_sentiment_evidence (sentiment).",
     ),
   existingPageUrl: z
     .url()

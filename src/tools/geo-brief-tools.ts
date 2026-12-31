@@ -10,7 +10,7 @@ import {
   updateGeoContentGapSchema,
 } from "../schemas/geo-brief.js";
 import type { ToolRegistry } from "../types/server.js";
-import { page } from "../utils/pagination.js";
+import { pageListsByBytes } from "../utils/pagination.js";
 import { pagedOutput } from "../schemas/pagination.js";
 import { shareJsonSchema } from "../utils/json-schema-cache.js";
 
@@ -24,7 +24,7 @@ export function registerGeoBriefTools(server: ToolRegistry, client: NotraClient)
     {
       name: "list_geo_content_gaps",
       description:
-        "Page through GEO content gaps. The limit applies per gap type, totalCount sums all types. promptGaps: at least half the engines answering in the last 30 days omitted the brand, even without competitors; won gaps with a brief stay listed. searchGaps: untracked queries, metrics and recommendations (engine is google or bing, absent means Google). Query page fields and Google-ranked page evidence are Google-only; a Bing recommendation can still match existing content. Use sourceKind search_console and the gap id to plan a brief for either engine. aiSearchGaps are web searches without a brand mention or citation.",
+        "Page through GEO content gaps. Limit per type, totalCount across types. Large pages end early. Pass nextCursor as cursor until null. promptGaps: at least half the engines answering in the last 30 days omitted the brand, even without competitors; won gaps with a brief stay listed. searchGaps: untracked queries, metrics and recommendations (engine is google or bing, absent means Google). Query page fields and Google-ranked page evidence are Google-only; a Bing recommendation can still match existing content. Use sourceKind search_console and the gap id to plan a brief for either engine. aiSearchGaps are web searches without a brand mention or citation.",
       annotations: {
         title: "List GEO Content Gaps",
         readOnlyHint: true,
@@ -39,7 +39,7 @@ export function registerGeoBriefTools(server: ToolRegistry, client: NotraClient)
       handleError(async () => {
         const result = await client.listGeoContentGaps(projectId);
         const { promptGaps, searchGaps, aiSearchGaps } = result;
-        const { slice, metadata } = page(limit, cursor, promptGaps, searchGaps, aiSearchGaps);
+        const { slice, metadata } = pageListsByBytes(limit, cursor, promptGaps, searchGaps, aiSearchGaps);
         return {
           ...result,
           promptGaps: slice(promptGaps),
@@ -72,7 +72,7 @@ export function registerGeoBriefTools(server: ToolRegistry, client: NotraClient)
     {
       name: "list_geo_content_briefs",
       description:
-        "List a project's GEO content briefs. A brief is the outline of a GEO post; match a post to its brief by postId.",
+        "List the project's 20 most recent GEO content briefs. Match posts by postId and check status for completion.",
       annotations: {
         title: "List GEO Content Briefs",
         readOnlyHint: true,
@@ -90,7 +90,7 @@ export function registerGeoBriefTools(server: ToolRegistry, client: NotraClient)
     {
       name: "plan_geo_content_brief",
       description:
-        "Research a topic and save a GEO content brief as a draft. Uses billed AI credits and can take a few minutes; confirm with the user first. If an open brief already exists for the same source, it is reused instead. Set autoApprove to also start the article writer, which creates a post. runId and postId are null until the writer starts. Edit the draft with update_geo_content_brief. If the call times out, the research may still finish; check list_geo_content_briefs before running it again.",
+        "Research a GEO content brief or reuse an open brief for the same source. Uses billed AI credits. Confirm first. Planning takes minutes. Set wait false to return immediately and poll get_geo_content_brief with briefId while planning. Edit drafts with update_geo_content_brief. autoApprove also starts the writer. A postId can exist before writing finishes. On timeout, check list_geo_content_briefs before retrying.",
       annotations: {
         title: "Plan GEO Content Brief",
         readOnlyHint: false,
@@ -125,7 +125,7 @@ export function registerGeoBriefTools(server: ToolRegistry, client: NotraClient)
     {
       name: "update_geo_content_brief",
       description:
-        "Edit a GEO content brief, the outline of a GEO post. Omitted fields keep their value; list fields replace the whole list, so send the full outline when changing sections. Only briefs in draft or failed status can be edited, and the draft post's plan is updated with them. Editing drops research notes such as the baseline and recommended angle. To change a finished article, use update_post.",
+        "Edit a GEO content brief, the outline of a GEO post. Omitted fields keep their value; list fields replace the whole list, so send the full outline when changing sections. Only briefs in draft or failed status can be edited, and the draft post's plan is updated with them. Editing preserves research notes such as the baseline and recommended angle. To change a finished article, use update_post.",
       annotations: {
         title: "Update GEO Content Brief",
         readOnlyHint: false,
@@ -143,7 +143,7 @@ export function registerGeoBriefTools(server: ToolRegistry, client: NotraClient)
     {
       name: "approve_geo_content_brief",
       description:
-        "Approve a GEO content brief and start the article writer, which uses billed AI credits; confirm with the user first. Only briefs in draft or failed status can be approved. Returns 409 while another agent holds a claim on the brief or its gap; if you hold the claim yourself, approving hands the writing to Notra and releases it. Poll get_geo_content_brief for writer progress; the finished article appears as a post.",
+        "Approve a GEO content brief and start the article writer, which uses billed AI credits; confirm with the user first. Only briefs in draft or failed status can be approved. Returns 409 while another agent holds a claim on the brief or its gap; if you hold the claim yourself, approving hands the writing to Notra and releases it. Poll get_geo_content_brief until completed or failed. A linked postId alone does not mean writing finished.",
       annotations: {
         title: "Approve GEO Content Brief",
         readOnlyHint: false,
