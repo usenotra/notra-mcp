@@ -331,3 +331,120 @@ test("a timed out write warns against duplicating the work", async (t) => {
   assert.equal(result.isError, true);
   assert.match(result.content[0].text, /timed out after 30s.*check its result before retrying/);
 });
+
+test("large content gaps and brand lists remain readable and page without lost rows", async (t) => {
+  const rows = (length) => Array.from({ length }, (_, id) => ({ id: String(id), prompt: "語".repeat(500) }));
+  const common = {
+    engines: [],
+    competitors: [],
+    discoveredCompetitors: [],
+    ownMentionRate: 0,
+    opportunity: 1,
+    brief: null,
+  };
+  const gaps = {
+    promptGaps: rows(19).map((row) => ({
+      ...common,
+      ...row,
+      title: null,
+      mentionedEngines: [],
+      searchQueries: [],
+      engineCoverage: 0,
+      won: false,
+    })),
+    searchGaps: rows(10).map((row) => ({
+      ...row,
+      title: null,
+      impressions: 1,
+      clicks: 0,
+      position: 3,
+      queries: [],
+      brief: null,
+      recommendation: { action: "create", reason: "Missing", targets: [] },
+    })),
+    aiSearchGaps: rows(100).map(({ id, prompt }) => ({
+      ...common,
+      id,
+      query: prompt,
+      variants: [],
+      prompts: [],
+      searches: 1,
+    })),
+  };
+  const brands = rows(92).map(({ id, prompt }) => ({
+    id,
+    name: id,
+    websiteUrl: "https://example.com",
+    companyName: null,
+    companyDescription: prompt,
+    isDefault: id === "91",
+    toneProfile: null,
+    customTone: null,
+    customInstructions: null,
+    audience: null,
+    language: null,
+    createdAt: "2026-10-01",
+    updatedAt: "2026-11-01",
+  }));
+  t.mock.method(globalThis, "fetch", async (url) =>
+    Response.json({
+      organization,
+      ...(String(url).endsWith("/brand-identities")
+        ? { brandIdentities: brands }
+        : { ...gaps, hasScanData: true, snapshotReady: true }),
+    }),
+  );
+  for (const [name, args, lists] of [
+    ["list_geo_content_gaps", { project_id: "p" }, gaps],
+    ["list_brand_identities", {}, { brandIdentities: [brands.at(-1), ...brands.slice(0, -1)] }],
+  ]) {
+    const keys = Object.keys(lists);
+    const collected = Object.fromEntries(keys.map((key) => [key, []]));
+    let cursor;
+    do {
+      const result = await call(name, { ...args, cursor, limit: 200 });
+      assert.ok(!result.isError, result.content[0].text.slice(0, 200));
+      const data = JSON.parse(result.content[0].text);
+      assert.equal(data.totalCount, Object.values(lists).flat().length);
+      for (const key of keys) collected[key].push(...data[key]);
+      if (cursor === undefined) assert.ok(data.nextCursor);
+      if (data.nextCursor !== null) assert.ok(Number(data.nextCursor) > Number(cursor ?? 0));
+      cursor = data.nextCursor;
+    } while (cursor !== null);
+    assert.deepEqual(collected, lists);
+  }
+});
+
+test("brief planning accepts negative answers and AI search gaps without waiting for research", async (t) => {
+  const brief = {
+    targetPrompt: "Question",
+    intent: "",
+    contentSubtype: "guide",
+    workingTitle: "",
+    audience: "",
+    jobToBeDone: "",
+    sections: [],
+    questionsToAnswer: [],
+    internalLinks: [],
+    acceptanceChecklist: [],
+  };
+  const fetch = t.mock.method(globalThis, "fetch", async () =>
+    Response.json({ organization, brief, briefId: "b", status: "planning", runId: null, postId: null }),
+  );
+  for (const source_kind of ["sentiment", "ai_search"]) {
+    const result = await call("plan_geo_content_brief", {
+      project_id: "p",
+      source_kind,
+      source_id: "s",
+      topic: "Example",
+      wait: false,
+    });
+    assert.equal(result.structuredContent?.status, "planning", result.content[0].text);
+    const [url, init] = fetch.mock.calls.at(-1).arguments;
+    assert.equal(new URL(url).pathname, "/v1/projects/p/geo/briefs");
+    assert.equal(init.method, "POST");
+    assert.deepEqual(JSON.parse(init.body), { sourceKind: source_kind, sourceId: "s", topic: "Example", wait: false });
+  }
+  const prompt = await rpc("prompts/get", { name: "close-content-gap", arguments: {} });
+  assert.match(prompt.result.messages[0].content.text, /wait: false.*while approved or writing.*missing postId/s);
+});

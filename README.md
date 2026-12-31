@@ -226,8 +226,11 @@ For VS Code or another client with a limited tool budget, add **`https://mcp.use
 
 Without a filter you get the everyday catalog. `coding` is a selection of those same tools, not a change to their permissions. Pick sets with `NOTRA_MCP_TOOLSETS` (stdio and HTTP) or the `toolsets` query parameter on the remote endpoint. [Autopilot outreach](#autopilot) requires a separate opt-in.
 
+For a read-only AI search audit, set `NOTRA_MCP_TOOLSETS=aeo` or connect with `?toolsets=aeo`.
+
 | Toolset     | Tools                                                                                                     |
 | ----------- | --------------------------------------------------------------------------------------------------------- |
+| `aeo`       | Read-only diagnosis, ranked actions, prompt evidence, competitors, cited sources, content and impact      |
 | `core`      | Project lookup, snapshot, visibility, Search Console overview and queries, list/get/create/update posts   |
 | `coding`    | Core, ranked fixes, Autopilot claims and reporting, gap drafts, Site publishing and results               |
 | `content`   | Posts, Sites, brand identities, integrations, schedules, event triggers, webhooks, skills, feedback inbox |
@@ -237,7 +240,11 @@ Without a filter you get the everyday catalog. `coding` is a selection of those 
 | `setup`     | Opt-in: webhook creation and Autopilot workflow definitions, with the reads needed for setup              |
 | `admin`     | Opt-in: rarely used setup and delete tools, listed below                                                  |
 
-With no workspace slug and outreach off, the default catalog has 209 tools, `autopilot` has 28, and `setup` has 12. Selecting `autopilot,setup` lists 30 distinct tools. Workspace discovery, `list_settings`, `get_credits` and `submit_feedback` are independent of toolset filters.
+With no workspace slug and outreach off, the default catalog has 209 tools, `autopilot` has 28, and `setup` has 12. Selecting `autopilot,setup` lists 30 distinct tools. Workspace discovery, `list_settings`, and `get_credits` are independent of toolset filters.
+
+Selecting `aeo` alone hides all write tools, including `submit_feedback`, and rejects direct calls to them. Toolsets are additive. Combining `aeo` with other toolsets can expose writes. Use API permissions to enforce access across connections.
+
+For an audit, run the `geo-health-check` prompt or start with `get_geo_snapshot` and `list_geo_whats_next`. Pick a missed prompt with `list_geo_prompt_result_summaries`, then use its `checkId` with `get_geo_prompt_result_detail` to verify which sources won. Check existing briefs and posts before proposing a page. After publication, check `get_geo_content_citations` for citations and lift.
 
 `admin` is off unless named, for example `?toolsets=content,geo,admin` or `NOTRA_MCP_TOOLSETS=content,admin`. It holds Site author, design and deploy tools (`upsert_site_author`, `delete_site_author`, `import_site_authors`, `set_site_author_page`, `publish_site_design`, `deploy_site`, `redeploy_site_deployment`, `update_site_sections`), integration and webhook admin (`create_github_integration`, `delete_integration`, `delete_webhook_endpoint`, `retry_webhook_delivery`), event trigger and schedule writes (`create_event_trigger`, `update_event_trigger`, `delete_event_trigger`, `create_schedule`, `update_schedule`, `delete_schedule`, `run_schedule`), persona runs and sequence writes (`run_geo_persona`, `create_geo_sequence`, `update_geo_sequence`, `delete_geo_sequence`, `run_geo_sequence`), brand colors (`create_brand_color`, `update_brand_color`, `delete_brand_color`), `delete_project` and `delete_brand_identity`. Calling one without `admin` returns "not found" with a hint to enable it.
 
@@ -294,9 +301,12 @@ Tool results are capped at 96 KiB, including text and metadata. If a read is too
 - `get_post` and `get_skill` return large records as JSON chunks. For just the source, use `field: "markdown"` on posts or `field: "content"` on skills. Pass the record's `nextCursor` as `cursor` with the same field until it is null, then concatenate the `chunk` strings in order. For `field: "json"`, parse the joined string. Restart if `updatedAt` changes between pages.
 - `get_autopilot_workflow` returns large definitions as JSON chunks. Pass `definition.nextCursor` as `cursor` until it is null. Join the `definition.chunk` strings in order and parse the JSON before editing. If the workflow changes between reads, restart without a cursor.
 
-- `list_projects` accepts a case-insensitive `search` and sorts pitch and prospect projects last. `list_projects`, `list_brand_identities`, `list_geo_content_gaps`, `list_cited_source_scores`, `list_geo_traffic_journeys`, `get_geo_traffic_journey_stats`, `get_geo_traffic_overview` and `get_geo_mcp_analytics` accept `limit` and `cursor`. Pass `nextCursor` back with the same filters until it is null. For parallel lists the limit applies to each list and `totalCount` sums the available rows. Counts reflect the API's ranked results, not every historical row.
+- `list_projects` accepts a case-insensitive `search` and sorts pitch and prospect projects last. `list_projects`, `list_brand_identities`, `list_geo_content_gaps`, `list_cited_source_scores`, `list_geo_fanouts`, `list_geo_traffic_journeys`, `get_geo_traffic_journey`, `get_geo_traffic_journey_stats`, `get_geo_traffic_overview` and `get_geo_mcp_analytics` accept `limit` and `cursor`. Pass `nextCursor` back with the same filters until it is null. For parallel lists the limit applies to each list and `totalCount` sums the available rows. Counts reflect the API's ranked results, not every historical row.
 - `list_github_activity` defaults to `detail: "summary"`. Exhaust `nextCursor` within the current GitHub page before advancing to `pagination.nextPage` without a cursor. `query_geo_search_console_analytics` uses `row_limit` and `start_row` instead. Follow `nextStartRow` to get the next page.
-- `get_geo_visibility_overview` and `get_geo_snapshot` default to 30 days. Retired engines have `active: false` and sort last. Use `scan_id` on the overview for one older scan. The snapshot's `limit` controls the top items per section.
+- `get_geo_visibility_overview` and `get_geo_snapshot` default to 30 days. Retired engines have `active: false` and sort last. Use `scan_id` on the overview for one older scan. Visibility excludes branded and other unscored prompts. Sentiment includes them. The snapshot's `limit` controls the top items per section. Shelf sources use compact placements. Check `contentGaps.snapshotReady` before reporting counts for prompt, search and AI search gaps.
+- `get_geo_competitor_share` counts brands beyond the top 50 in its denominator. Follow `nextCursor` for more brands, keeping the filters fixed. The daily chart, trends and points cover the same brands on each page.
+- `list_cited_platforms` applies `limit` per platform, then pages the selected groups and pages together. Keep the same limit and filters when following `nextCursor`.
+- `list_geo_traffic_journeys` returns all sampled paths by default. Use `detail: "summary"` for up to five paths per journey. `get_geo_traffic_journey` returns up to 200 requests. Large results end early; follow `nextCursor` until null.
 - `get_geo_traffic_journey_stats` ranks pages and groups source totals by visitor type. Use `detail: "full"` for daily page counts and individual sources. Traffic overview also accepts `detail: "full"` for daily rows by source.
 - `get_credits` returns the wallet when present. On plans with included usage and no wallet, `credits` contains `plan` and `unlimited`. Unlimited applies to long-form posts, images and GEO answers, not every feature. A null balance without plan information does not imply unlimited usage. Generation and scan results do not currently report final billed credits.
 
@@ -543,6 +553,26 @@ Saving switches off the workflow, even on edits. An owner or admin must review a
 | `get_webhook_delivery`    | Get a delivery's payload and attempt history               |
 | `retry_webhook_delivery`  | Retry a failed webhook delivery                            |
 
+### MCP Tasks
+
+On protocol `2026-07-28`, clients such as [Claude Code](https://code.claude.com/docs/en/mcp#requirements-for-mcp-tasks) can track long-running work with the [MCP Tasks extension](https://modelcontextprotocol.io/extensions/tasks/overview). This works over HTTP and stdio for four tools.
+
+| Tool                                   | Progress and result                                                                                                         |
+| -------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `generate_post`                        | Job status, then the final job with `postId` when a post was written. Jobs are retained for seven days.                     |
+| `generate_brand_identity`              | Analysis step, then the final job with `brandIdentityId`. Jobs are retained for one day.                                    |
+| `create_geo_scan`, `rescan_geo_prompt` | Checks and mentions, then the scan receipt in structured content and scan details in text. Available while the scan exists. |
+
+1. Check `server/discover` for `capabilities.extensions["io.modelcontextprotocol/tasks"]`. Include `"extensions": { "io.modelcontextprotocol/tasks": {} }` in `params._meta["io.modelcontextprotocol/clientCapabilities"]` on the call and every follow-up.
+2. When `tools/call` returns `resultType: "task"`, save the opaque `taskId`. Poll `tasks/get` with that ID at the suggested interval (10 seconds). HTTP clients send `Mcp-Method: tasks/get` and the task ID as `Mcp-Name`. Reconnect with access to the same workspace and toolset to resume.
+3. On `completed`, read the tool response in `result`. A generation or scan failure sets `result.isError`. A skipped post has `job.status: "skipped"`. A transient lookup error can be retried with the same ID. Repeating the original write could start another billed job.
+
+If Claude Code can't reach the server for more than about 15 seconds, reconnect it in `/mcp`. The same task continues. Plain `claude -p` doesn't opt in to tasks, so it gets the original receipt and polls the status tool.
+
+**Cancellation is advisory.** `tasks/cancel` acknowledges the request. Work already queued in Notra can still finish and consume credits. These jobs never request interactive input.
+
+The server checks that the job is readable before issuing a handle. If that check fails, the client receives the original tool receipt. Clients that omit the extension and 2025 clients keep the existing workflow using `get_post_generation_status`, `get_brand_identity_generation_status` or `get_geo_scan`. The experimental 2025 Tasks API is unsupported.
+
 ### Events
 
 | Tool          | Description                                                                              |
@@ -562,7 +592,7 @@ The server implements the [MCP Events extension](https://modelcontextprotocol.io
 | `events/subscribe`   | `POST /v1/events/subscriptions`             | `events.write` |
 | `events/unsubscribe` | `POST /v1/events/subscriptions/unsubscribe` | `events.write` |
 
-Every event type in `list_events` can be polled, without arguments. A poll reads the 30-day event log, so the cursor it returns resumes after a restart; `cursor: null` starts from now, and an unreadable cursor restarts from now with `truncated: true`. `autopilot.run.finished`, `autopilot.finding.proposed`, `autopilot.brief.ready` and `geo.alert.triggered` can also be delivered by webhook, with no replay (`cursor` is always `null`). Notra verifies a new callback URL with a signed challenge, grants webhook subscriptions for 5 minutes to 24 hours, and signs each delivery with the client's `whsec_` secret using Standard Webhooks headers plus `X-MCP-Subscription-Id`. There is no push (`events/stream`): the hosted server doesn't hold connections open. Errors use the extension's codes, including `-32027` when the callback fails verification. A request whose `Mcp-Method` header, or for poll, subscribe and unsubscribe whose `Mcp-Name` header, doesn't match gets `-32020`; from protocol version `2026-07-28` both are required. The stdio entry point adds them itself. mcp-use has no hook for extension methods, so `src/utils/mcp-events.ts` handles them in a Hono middleware in front of it. See [MCP event subscriptions](https://docs.usenotra.com/api/webhooks/mcp-events).
+Every event type in `list_events` can be polled, without arguments. A poll reads the 30-day event log, so the cursor it returns resumes after a restart; `cursor: null` starts from now, and an unreadable cursor restarts from now with `truncated: true`. `autopilot.run.finished`, `autopilot.finding.proposed`, `autopilot.brief.ready` and `geo.alert.triggered` can also be delivered by webhook, with no replay (`cursor` is always `null`). Notra verifies a new callback URL with a signed challenge, grants webhook subscriptions for 5 minutes to 24 hours, and signs each delivery with the client's `whsec_` secret using Standard Webhooks headers plus `X-MCP-Subscription-Id`. There is no push (`events/stream`): the hosted server doesn't hold connections open. Errors use the extension's codes, including `-32027` when the callback fails verification. A request whose `Mcp-Method` header, or for poll, subscribe and unsubscribe whose `Mcp-Name` header, doesn't match gets `-32020`; from protocol version `2026-07-28` both are required. The stdio entry point adds them itself. `src/utils/mcp-events.ts` handles Events in Hono middleware. See [MCP event subscriptions](https://docs.usenotra.com/api/webhooks/mcp-events).
 
 ### Skills
 
@@ -685,7 +715,7 @@ GEO features are scoped to a project. Most GEO tools take a `project_id`; call `
 | `list_geo_prompt_result_summaries` | Filtered, paginated results without full answers or URLs                                                             |
 | `get_geo_prompt_result_detail`     | Full answer and sources for one check                                                                                |
 | `get_geo_prompt_history`           | Compact historical checks for one prompt                                                                             |
-| `list_geo_fanouts`                 | Web searches engines ran behind their answers, with prompts, citations and search rank                               |
+| `list_geo_fanouts`                 | Top 100 AI searches with citations and rank. Defaults to 30 days and up to 100 per page. Follow `nextCursor`         |
 | `get_geo_prompt_fanouts`           | One prompt's searches per engine                                                                                     |
 | `export_geo_checks`                | Bulk export of stored answers, one row per check, with verdict and cited URLs                                        |
 | `export_geo_citations`             | Bulk export of cited URLs, one row per check and URL, with ownership                                                 |
@@ -716,7 +746,7 @@ Needs `shoppingTracking` on in the project's GEO settings. Every result includes
 | `list_geo_content_gaps`     | Prompts where competitors are mentioned and this brand is not                     |
 | `update_geo_content_gap`    | Ignore a prompt gap or restore it                                                 |
 | `list_geo_content_briefs`   | List content briefs and their statuses                                            |
-| `plan_geo_content_brief`    | Research a topic and plan a brief (billed, can take minutes)                      |
+| `plan_geo_content_brief`    | Plan a billed brief. For async planning set `wait: false` and poll status         |
 | `get_geo_content_brief`     | Get a brief with the full document and writer status                              |
 | `update_geo_content_brief`  | Edit a draft brief's outline and planning fields                                  |
 | `approve_geo_content_brief` | Approve a brief and start the article writer                                      |

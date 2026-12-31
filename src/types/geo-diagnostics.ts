@@ -142,6 +142,7 @@ export interface GeoPromptHistoryResponse {
 }
 
 export interface GeoSnapshotResponse {
+  countingNote: string;
   generatedAt: string;
   window: GeoWindowParams;
   visibility: {
@@ -157,15 +158,22 @@ export interface GeoSnapshotResponse {
   };
   sentiment: GeoSentimentResponse["summary"] | null;
   changes: GeoChangesResponse["summary"] | null;
-  competitors: { tracked: number; leaders: Array<{ brand: string; mentions: number }> } | null;
+  competitors: { tracked: number; leaders: Array<{ brand: string; domain: string | null; mentions: number }> } | null;
   contentGaps: {
     hasScanData: boolean;
+    snapshotReady: boolean;
+    aiSearchGapCount: number;
+    topAiSearchGaps: GeoContentGapsResponse["aiSearchGaps"];
     promptGapCount: number;
     searchGapCount: number;
     topPromptGaps: GeoContentGapsResponse["promptGaps"];
     topSearchGaps: GeoContentGapsResponse["searchGaps"];
   } | null;
-  shelf: { returnedSources: number; hasMore: boolean; topSources: GeoShelfListResponse["sources"] } | null;
+  shelf: {
+    returnedSources: number;
+    hasMore: boolean;
+    topSources: Array<GeoShelfListResponse["sources"][number] & { absentCompetitors: string[] }>;
+  } | null;
   agentReadiness: {
     targetUrl: string;
     status: GeoAgentReadinessReport["status"] | "not_scanned";
