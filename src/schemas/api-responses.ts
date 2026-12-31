@@ -188,6 +188,7 @@ export type ApiOperationId =
   | "listGeoPrompts"
   | "listGeoPromptSuggestions"
   | "listGeoPromptTranslations"
+  | "listGeoRadar"
   | "listGeoScans"
   | "listGeoSearchConsoleDecliningPages"
   | "listGeoSearchConsoleOpportunities"
@@ -291,6 +292,7 @@ export type ApiOperationId =
   | "updateGeoProduct"
   | "updateGeoPrompt"
   | "updateGeoPromptTranslation"
+  | "updateGeoRadar"
   | "updateGeoSequence"
   | "updateGeoSettings"
   | "updateGeoShelfEntry"
@@ -21636,13 +21638,13 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
             },
             source: {
               type: "string",
-              enum: ["search_console"],
-              description: "Where the suggestion came from: search queries from a connected search engine.",
+              enum: ["search_console", "radar"],
+              description: "Where the suggestion came from: search queries or Radar.",
             },
             engine: {
               type: "string",
-              enum: ["google", "bing"],
-              description: "Search engine the queries came from: Google Search Console or Bing Webmaster Tools.",
+              enum: ["google", "bing", "radar"],
+              description: "Google Search Console, Bing Webmaster Tools or Radar.",
             },
             keywords: {
               type: "array",
@@ -21806,6 +21808,122 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
     },
     required: ["promptLanguage", "limit", "languages", "organization"],
     description: "Which prompts each translated language scans, and their wording.",
+  },
+  listGeoRadar: {
+    type: "object",
+    properties: {
+      organization: {
+        type: "object",
+        properties: {
+          id: {
+            type: "string",
+            description: "Workspace ID. Account API keys can send it, or the slug, as X-Notra-Organization-Id.",
+          },
+          slug: { type: "string", description: "URL-safe workspace handle, unique across Notra." },
+          name: { type: "string", description: "Workspace display name." },
+          logo: { type: ["string", "null"], description: "Workspace logo image URL. Null when none is set." },
+          category: {
+            type: ["string", "null"],
+            enum: [
+              "developer_tools",
+              "saas",
+              "ecommerce",
+              "accommodation",
+              "airline",
+              "travel",
+              "food_and_beverage",
+              "fintech",
+              "healthcare",
+              "education",
+              "real_estate",
+              "media",
+              "gaming",
+              "professional_services",
+              "nonprofit",
+              "agency",
+              "other",
+              null,
+            ],
+            description:
+              "Industry category of the workspace. Notra picks it from the workspace website and members can change it in settings. Null until one is set.",
+          },
+        },
+        required: ["id", "slug", "name", "logo", "category"],
+        description: "Workspace the request ran in.",
+      },
+      enabled: { type: "boolean" },
+      refreshed: { type: ["string", "null"] },
+      topics: {
+        type: "array",
+        items: {
+          type: "object",
+          properties: {
+            id: { type: "string" },
+            title: { type: "string" },
+            summary: { type: "string" },
+            mentions7: { type: "number" },
+            mentions30: { type: "number" },
+            previous: { type: "number" },
+            change: { type: ["number", "null"] },
+            direction: { type: "string" },
+            sources: { type: "number" },
+            history: { type: "array", items: { type: "number" } },
+            relevance: { type: ["number", "null"] },
+            priority: { type: ["string", "null"] },
+            generated: { type: "boolean" },
+            alerts: {
+              type: "array",
+              items: {
+                type: "object",
+                properties: { kind: { type: "string" }, expires: { type: "string" } },
+                required: ["kind", "expires"],
+              },
+            },
+            prompts: {
+              type: "array",
+              items: {
+                type: "object",
+                properties: { persona: { type: "string" }, prompt: { type: "string" }, status: { type: "string" } },
+                required: ["persona", "prompt", "status"],
+              },
+            },
+            evidence: {
+              type: "array",
+              items: {
+                type: "object",
+                properties: {
+                  source: { type: "string" },
+                  title: { type: "string" },
+                  url: { type: "string" },
+                  day: { type: "string" },
+                  key: { type: "string" },
+                },
+                required: ["source", "title", "url", "day", "key"],
+              },
+            },
+          },
+          required: [
+            "id",
+            "title",
+            "summary",
+            "mentions7",
+            "mentions30",
+            "previous",
+            "change",
+            "direction",
+            "sources",
+            "history",
+            "relevance",
+            "priority",
+            "generated",
+            "alerts",
+            "prompts",
+            "evidence",
+          ],
+        },
+      },
+    },
+    required: ["organization", "enabled", "refreshed", "topics"],
   },
   listGeoScans: {
     type: "object",
@@ -31897,6 +32015,122 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
     },
     required: ["promptLanguage", "limit", "languages", "organization"],
     description: "Which prompts each translated language scans, and their wording.",
+  },
+  updateGeoRadar: {
+    type: "object",
+    properties: {
+      organization: {
+        type: "object",
+        properties: {
+          id: {
+            type: "string",
+            description: "Workspace ID. Account API keys can send it, or the slug, as X-Notra-Organization-Id.",
+          },
+          slug: { type: "string", description: "URL-safe workspace handle, unique across Notra." },
+          name: { type: "string", description: "Workspace display name." },
+          logo: { type: ["string", "null"], description: "Workspace logo image URL. Null when none is set." },
+          category: {
+            type: ["string", "null"],
+            enum: [
+              "developer_tools",
+              "saas",
+              "ecommerce",
+              "accommodation",
+              "airline",
+              "travel",
+              "food_and_beverage",
+              "fintech",
+              "healthcare",
+              "education",
+              "real_estate",
+              "media",
+              "gaming",
+              "professional_services",
+              "nonprofit",
+              "agency",
+              "other",
+              null,
+            ],
+            description:
+              "Industry category of the workspace. Notra picks it from the workspace website and members can change it in settings. Null until one is set.",
+          },
+        },
+        required: ["id", "slug", "name", "logo", "category"],
+        description: "Workspace the request ran in.",
+      },
+      enabled: { type: "boolean" },
+      refreshed: { type: ["string", "null"] },
+      topics: {
+        type: "array",
+        items: {
+          type: "object",
+          properties: {
+            id: { type: "string" },
+            title: { type: "string" },
+            summary: { type: "string" },
+            mentions7: { type: "number" },
+            mentions30: { type: "number" },
+            previous: { type: "number" },
+            change: { type: ["number", "null"] },
+            direction: { type: "string" },
+            sources: { type: "number" },
+            history: { type: "array", items: { type: "number" } },
+            relevance: { type: ["number", "null"] },
+            priority: { type: ["string", "null"] },
+            generated: { type: "boolean" },
+            alerts: {
+              type: "array",
+              items: {
+                type: "object",
+                properties: { kind: { type: "string" }, expires: { type: "string" } },
+                required: ["kind", "expires"],
+              },
+            },
+            prompts: {
+              type: "array",
+              items: {
+                type: "object",
+                properties: { persona: { type: "string" }, prompt: { type: "string" }, status: { type: "string" } },
+                required: ["persona", "prompt", "status"],
+              },
+            },
+            evidence: {
+              type: "array",
+              items: {
+                type: "object",
+                properties: {
+                  source: { type: "string" },
+                  title: { type: "string" },
+                  url: { type: "string" },
+                  day: { type: "string" },
+                  key: { type: "string" },
+                },
+                required: ["source", "title", "url", "day", "key"],
+              },
+            },
+          },
+          required: [
+            "id",
+            "title",
+            "summary",
+            "mentions7",
+            "mentions30",
+            "previous",
+            "change",
+            "direction",
+            "sources",
+            "history",
+            "relevance",
+            "priority",
+            "generated",
+            "alerts",
+            "prompts",
+            "evidence",
+          ],
+        },
+      },
+    },
+    required: ["organization", "enabled", "refreshed", "topics"],
   },
   updateGeoSequence: {
     type: "object",

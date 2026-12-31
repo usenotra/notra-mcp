@@ -11,6 +11,7 @@ export const WEBHOOK_EVENT_VALUES = [
   "post.unpublished",
   "geo.scan.completed",
   "geo.scan.failed",
+  "radar.topic.emerged",
   "geo.alert.triggered",
   "geo.prompt.won",
   "geo.prompt.lost",
