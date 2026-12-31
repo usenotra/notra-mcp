@@ -66,6 +66,8 @@ export const ADMIN_TOOLS: ReadonlySet<string> = new Set([
   "delete_site_author",
   "import_site_authors",
   "set_site_author_page",
+  "update_site_branding",
+  "upload_site_image",
   "publish_site_design",
   "deploy_site",
   "redeploy_site_deployment",

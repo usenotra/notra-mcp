@@ -49,3 +49,7 @@ export const POST_PREVIEW_POLL_MS = 3_000;
 export const POST_PREVIEW_READ_GRACE_MS = 5_000;
 /** A preview build that ended without going live. */
 export const POST_PREVIEW_STOPPED_STATUSES = new Set(["failed", "canceled", "expired", "superseded", "skipped"]);
+
+export const SITE_HEX_COLOR_PATTERN = /^#(?:[0-9a-fA-F]{3}){1,2}$/;
+export const SITE_LINK_HREF_PATTERN = /^(?:\/(?!\/)|https?:\/\/|mailto:)/;
+export const SITE_THEME_PATTERN = /^(?:notra|\.\/themes\/[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?)$/;

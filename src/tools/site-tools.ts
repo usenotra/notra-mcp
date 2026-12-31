@@ -7,6 +7,8 @@ import {
   setSiteAuthorPageSchema,
   updateSiteSectionsSchema,
   publishSiteDesignSchema,
+  updateSiteBrandingSchema,
+  uploadSiteImageSchema,
 } from "../schemas/site.js";
 import type { ToolRegistry } from "../types/server.js";
 import {
@@ -163,9 +165,57 @@ export function registerSiteTools(server: ToolRegistry, client: NotraClient) {
 
   server.tool(
     {
+      name: "get_site_branding",
+      description:
+        "Read a Notra Site's branding: logos, favicons, colors, fonts and theme. live is what visitors see (null if nothing is deployed or its source is unavailable), base is the production branch or newest hosted design, and draft holds unpublished changes (null when there are none). Edit from draft, or base without one, and pass revision to update_site_branding.",
+      annotations: { title: "Get Site Branding", ...SITE_READ_ANNOTATIONS },
+      inputSchema: shareJsonSchema(siteSchema),
+      outputSchema: shareJsonSchema(apiOutputSchema("getSiteBranding")),
+    },
+    ({ siteId }) => handleError(() => client.getSiteBranding(siteId)),
+  );
+
+  server.tool(
+    {
+      name: "update_site_branding",
+      description:
+        "Change a Notra Site's logos, favicons, colors, fonts or theme. Only the fields you send change. The change is saved as an unpublished design change and is not live until publish_site_design (pass it the returned revision) or the dashboard publishes it. On a conflict, read get_site_branding again and check the draft with the user before retrying, since someone else may have edited it. Sites hosted without GitHub need a workspace owner or admin through OAuth or an account API key.",
+      annotations: {
+        title: "Update Site Branding",
+        readOnlyHint: false,
+        openWorldHint: false,
+        destructiveHint: true,
+        idempotentHint: false,
+      },
+      inputSchema: shareJsonSchema(updateSiteBrandingSchema),
+      outputSchema: shareJsonSchema(apiOutputSchema("updateSiteBranding")),
+    },
+    ({ siteId, ...changes }) => handleError(() => client.updateSiteBranding(siteId, changes)),
+  );
+
+  server.tool(
+    {
+      name: "upload_site_image",
+      description:
+        "Stage a logo, favicon, background or share image and return its path. Pass a public HTTPS url (up to 3 MiB) or base64 (4,000,000 characters, about 2.86 MiB decoded). The client must read and encode local files. PNG, JPEG, WebP, GIF, AVIF, SVG and ICO; SVG is sanitized, not allowed for share images. Nothing goes live. Read get_site_branding after upload for the current revision, then set the path with update_site_branding. Without GitHub, edits need a workspace owner or admin through OAuth or an account API key.",
+      annotations: {
+        title: "Upload Site Image",
+        readOnlyHint: false,
+        openWorldHint: true,
+        destructiveHint: false,
+        idempotentHint: false,
+      },
+      inputSchema: shareJsonSchema(uploadSiteImageSchema),
+      outputSchema: shareJsonSchema(apiOutputSchema("uploadSiteImage")),
+    },
+    ({ siteId, ...image }) => handleError(() => client.uploadSiteImage(siteId, image)),
+  );
+
+  server.tool(
+    {
       name: "publish_site_design",
       description:
-        "Publish a Notra Site's unpublished blog.json Design changes (authors, author page layout, sections and the images they use): commits them to the site's production branch and deploys the live site, like Publish in the dashboard. Confirm with the user before calling. Fails with SITE_HAS_OTHER_CHANGES while other files have unpublished changes; those are published from the dashboard. published is false when there was nothing to publish.",
+        "Publish a Notra Site's unpublished Design changes (branding, authors, author page layout, sections and the images they use) and deploy the live site, like Publish in the dashboard. A GitHub Site gets a commit on its production branch. A Site hosted without GitHub needs revision and a workspace owner or admin through OAuth or an account API key. Confirm with the user before calling. Fails with SITE_HAS_OTHER_CHANGES while other files have unpublished changes; those are published from the dashboard. A stale revision also fails: read get_site_branding and review again. published is false when there was nothing to publish.",
       annotations: {
         title: "Publish Site Design",
         readOnlyHint: false,
@@ -176,7 +226,7 @@ export function registerSiteTools(server: ToolRegistry, client: NotraClient) {
       inputSchema: shareJsonSchema(publishSiteDesignSchema),
       outputSchema: shareJsonSchema(apiOutputSchema("publishSite")),
     },
-    ({ siteId, message }) => handleError(() => client.publishSiteDesign(siteId, { message })),
+    ({ siteId, revision, message }) => handleError(() => client.publishSiteDesign(siteId, { revision, message })),
   );
 
   server.tool(

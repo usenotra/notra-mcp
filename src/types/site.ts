@@ -73,6 +73,7 @@ export interface UpdateSiteSectionsResponse {
 }
 
 export interface PublishSiteDesignRequest {
+  revision?: string;
   message?: string;
 }
 
@@ -80,6 +81,50 @@ export interface PublishSiteDesignResponse {
   published: boolean;
   commitSha: string | null;
   deploymentQueued: boolean;
+}
+
+export interface SiteBranding {
+  logoLight: string;
+  logoDark: string;
+  separateLogos: boolean;
+  logoHref: string;
+  faviconLight: string;
+  faviconDark: string;
+  separateFavicons: boolean;
+  primary: string;
+  darkModeAccent: string;
+  button: string;
+  backgroundLight: string;
+  backgroundDark: string;
+  headingFamily: string;
+  bodyFamily: string;
+  theme: string;
+}
+
+export interface SiteBrandingResponse {
+  site: { id: string; name: string };
+  revision: string;
+  live: SiteBranding | null;
+  base: SiteBranding;
+  draft: SiteBranding | null;
+  hasUnpublishedChanges: boolean;
+}
+
+export interface UpdateSiteBrandingRequest extends Partial<SiteBranding> {
+  revision: string;
+  useBrandIdentity?: true;
+}
+
+export interface UploadSiteImageRequest {
+  kind: "logo" | "favicon" | "background" | "share";
+  fileName?: string;
+  url?: string;
+  base64?: string;
+}
+
+export interface UploadSiteImageResponse {
+  path: string;
+  staged: boolean;
 }
 
 interface SiteDetail {
