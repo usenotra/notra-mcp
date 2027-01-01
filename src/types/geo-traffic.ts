@@ -227,6 +227,7 @@ type PerFramework = Record<GeoIngestFramework, string>;
 interface PerMcpTransport {
   http: string;
   stdio: string;
+  mcpUse: string;
 }
 
 export interface GeoIngestSetupResponse {

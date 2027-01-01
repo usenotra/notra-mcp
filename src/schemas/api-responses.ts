@@ -8070,8 +8070,9 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
             properties: {
               http: { type: "string", description: "Streamable HTTP servers." },
               stdio: { type: "string", description: "stdio servers." },
+              mcpUse: { type: "string", description: "Servers built with mcp-use." },
             },
-            required: ["http", "stdio"],
+            required: ["http", "stdio", "mcpUse"],
             description: "Prompt for MCP server analytics, per transport.",
           },
           cloudflare: {
@@ -8088,8 +8089,9 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
         properties: {
           http: { type: "string", description: "Streamable HTTP servers." },
           stdio: { type: "string", description: "stdio servers." },
+          mcpUse: { type: "string", description: "Servers built with mcp-use." },
         },
-        required: ["http", "stdio"],
+        required: ["http", "stdio", "mcpUse"],
         description:
           "Code that adds @usenotra/sdk/mcp tracking to an MCP server, per transport. It reads the token from NOTRA_GEO_TOKEN.",
       },
@@ -16956,8 +16958,9 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
             properties: {
               http: { type: "string", description: "Streamable HTTP servers." },
               stdio: { type: "string", description: "stdio servers." },
+              mcpUse: { type: "string", description: "Servers built with mcp-use." },
             },
-            required: ["http", "stdio"],
+            required: ["http", "stdio", "mcpUse"],
             description: "Prompt for MCP server analytics, per transport.",
           },
           cloudflare: {
@@ -16974,8 +16977,9 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
         properties: {
           http: { type: "string", description: "Streamable HTTP servers." },
           stdio: { type: "string", description: "stdio servers." },
+          mcpUse: { type: "string", description: "Servers built with mcp-use." },
         },
-        required: ["http", "stdio"],
+        required: ["http", "stdio", "mcpUse"],
         description:
           "Code that adds @usenotra/sdk/mcp tracking to an MCP server, per transport. It reads the token from NOTRA_GEO_TOKEN.",
       },
@@ -18347,9 +18351,9 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
             urlCount: { type: "integer", minimum: 0, description: "Cited URLs on the domain." },
             opportunity: {
               type: "string",
-              enum: ["outreach_target", "community", "owned", "ignore"],
+              enum: ["outreach_target", "expand", "community", "owned", "ignore"],
               description:
-                "Set automatically from the page checks. outreach_target: a third-party page that lists a tracked competitor but not your brand, or a page cited often enough (score 60+) that blocks automated reads and needs checking by hand. community: a community scoring 60+. owned: your own site. ignore: everything else. A domain is an outreach target when any of its pages is one, even if another page already lists your brand.",
+                "Set automatically from the page checks. outreach_target: a third-party page that lists a tracked competitor but not your brand, or a page cited often enough (score 60+) that blocks automated reads and needs checking by hand. expand: domains only, a blog, review or news site scoring 60+ that already lists your brand, has no outreach target left and is not cited less than before, so another page there is worth pitching. community: a community scoring 60+. owned: your own site. ignore: everything else. A domain is an outreach target when any of its pages is one, even if another page already lists your brand.",
             },
             opportunityScore: {
               type: "number",
@@ -18418,9 +18422,9 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
                   },
                   opportunity: {
                     type: "string",
-                    enum: ["outreach_target", "community", "owned", "ignore"],
+                    enum: ["outreach_target", "expand", "community", "owned", "ignore"],
                     description:
-                      "Set automatically from the page checks. outreach_target: a third-party page that lists a tracked competitor but not your brand, or a page cited often enough (score 60+) that blocks automated reads and needs checking by hand. community: a community scoring 60+. owned: your own site. ignore: everything else. A domain is an outreach target when any of its pages is one, even if another page already lists your brand.",
+                      "Set automatically from the page checks. outreach_target: a third-party page that lists a tracked competitor but not your brand, or a page cited often enough (score 60+) that blocks automated reads and needs checking by hand. expand: domains only, a blog, review or news site scoring 60+ that already lists your brand, has no outreach target left and is not cited less than before, so another page there is worth pitching. community: a community scoring 60+. owned: your own site. ignore: everything else. A domain is an outreach target when any of its pages is one, even if another page already lists your brand.",
                   },
                   opportunityScore: {
                     type: "number",
@@ -24423,6 +24427,10 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
             contentTypes: { type: "array", items: { type: "string" } },
             isGenerating: { type: "boolean", description: "Whether posts are still being written into it." },
             createdAt: { type: "string", description: "ISO 8601 timestamp." },
+            projectId: {
+              type: ["string", "null"],
+              description: "Project the collection belongs to, or null for none.",
+            },
             postCount: { type: "integer" },
             singlePost: {
               type: ["object", "null"],
@@ -24911,6 +24919,7 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
           type: "object",
           properties: {
             id: { type: "string", description: "ID of the post, used as postId in the /v1/posts endpoints." },
+            projectId: { type: ["string", "null"], description: "Project the post belongs to, or null for none." },
             title: { type: "string", description: "Post title." },
             slug: {
               type: ["string", "null"],
@@ -24945,6 +24954,7 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
           },
           required: [
             "id",
+            "projectId",
             "title",
             "slug",
             "contentType",
@@ -28657,8 +28667,9 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
             properties: {
               http: { type: "string", description: "Streamable HTTP servers." },
               stdio: { type: "string", description: "stdio servers." },
+              mcpUse: { type: "string", description: "Servers built with mcp-use." },
             },
-            required: ["http", "stdio"],
+            required: ["http", "stdio", "mcpUse"],
             description: "Prompt for MCP server analytics, per transport.",
           },
           cloudflare: {
@@ -28675,8 +28686,9 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
         properties: {
           http: { type: "string", description: "Streamable HTTP servers." },
           stdio: { type: "string", description: "stdio servers." },
+          mcpUse: { type: "string", description: "Servers built with mcp-use." },
         },
-        required: ["http", "stdio"],
+        required: ["http", "stdio", "mcpUse"],
         description:
           "Code that adds @usenotra/sdk/mcp tracking to an MCP server, per transport. It reads the token from NOTRA_GEO_TOKEN.",
       },

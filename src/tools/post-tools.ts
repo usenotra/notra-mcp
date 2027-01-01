@@ -33,7 +33,7 @@ export function registerPostTools(server: ToolRegistry, client: NotraClient) {
     {
       name: "list_posts",
       description:
-        "List post summaries from Notra, drafts and published posts alike unless status narrows it, with optional filters for sorting, pagination, content type, and brand identity. publishedAt is the first publication time, null for drafts or when unavailable. Use get_post for full content.",
+        "List drafts and published posts. Filter by project_id from list_projects, status, content type or brand identity. publishedAt is the first publication time, null for drafts or when unavailable. Use get_post for full content.",
       annotations: {
         title: "List Posts",
         readOnlyHint: true,
@@ -223,7 +223,7 @@ export function registerPostTools(server: ToolRegistry, client: NotraClient) {
     {
       name: "generate_post",
       description:
-        "Queue an async job in which Notra writes a post from your GitHub and Linear activity. Returns the job, not the post. Poll get_post_generation_status until it completes; job.postId then holds the new post. Pass pullRequest to write about one pull request, and brief to say what the post should cover. Then create_post_pull_request can put a blog post or changelog into a draft pull request; it opens in the repository the post was generated from when that is one repository, otherwise pass integrationId from the github array of list_integrations.",
+        "Write a blog post, changelog, LinkedIn post, X post or image from connected GitHub or Linear activity. Uses AI credits. Set project_id from list_projects. Give the topic in brief or select one pull_request. A brief alone cannot replace a source: for a topic without activity use plan_geo_content_brief, or supply your own markdown to create_post. Poll get_post_generation_status for the new post ID.",
       annotations: {
         title: "Generate Post",
         readOnlyHint: false,
@@ -259,7 +259,7 @@ export function registerPostTools(server: ToolRegistry, client: NotraClient) {
     {
       name: "get_post_generation_status",
       description:
-        "Check a post generation job started by generate_post. status moves from queued to running and ends as completed, failed or skipped; then fetch job.postId with get_post.",
+        "Poll a generate_post job until completed, failed or skipped. On completion read job.postId with get_post. On failure or skip, stop and report job.error. For no activity, try a wider lookback_window or another source. Do not resubmit a start_unconfirmed job.",
       annotations: {
         title: "Get Post Generation Status",
         readOnlyHint: true,

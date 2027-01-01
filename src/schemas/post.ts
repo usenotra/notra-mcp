@@ -13,11 +13,12 @@ import {
 } from "../constants/post.js";
 import { apiObjectOutputSchema, apiResponsePropertySchema } from "../utils/output-schema.js";
 import { idempotencyKeySchema } from "./api.js";
-import { geoWindowShape } from "./geo-fields.js";
+import { geoWindowShape, projectIdSchema } from "./geo-fields.js";
 import { recordCursor } from "./pagination.js";
 import { brandIdentityIdFilterSchema, contentTypeFilterSchema, statusFilterSchema } from "./post-filters.js";
 
 export const listPostsSchema = z.object({
+  projectId: projectIdSchema.optional().describe("Only posts in this project from list_projects."),
   sort: z.enum(["asc", "desc"]).optional().describe("Order of posts by creation date. Omit to list the newest first."),
   limit: z.number().int().min(1).max(100).optional().describe("Number of posts per page. Defaults to 10."),
   page: z
@@ -36,6 +37,7 @@ export const postSummaryListOutputSchema = z.object({
   posts: z.array(
     z.object({
       id: z.string(),
+      projectId: z.string().nullable().optional().describe("Project ID, null for no project, omitted if unavailable."),
       title: z.string(),
       slug: z.string().nullable(),
       excerpt: z.string().nullable().describe("Start of the post's markdown. Use get_post for the full content."),
@@ -152,7 +154,12 @@ const postMetadataSchema = z.strictObject({
     .describe("Date shown on the post, as YYYY-MM-DD. null falls back to the publish date."),
 });
 
+const postProjectId = projectIdSchema
+  .nullish()
+  .describe("ID from list_projects. If omitted, ambiguous matches go to No project. Null forces No project.");
+
 export const createPostSchema = z.object({
+  projectId: postProjectId,
   idempotencyKey: idempotencyKeySchema,
   title: z
     .string()
@@ -253,6 +260,7 @@ export const deletePostSchema = z.object({
 
 export const generatePostSchema = z
   .object({
+    projectId: postProjectId,
     idempotencyKey: idempotencyKeySchema,
     contentType: z
       .enum(GENERATABLE_CONTENT_TYPE_VALUES)

@@ -23,6 +23,7 @@ interface SourceMetadata {
 }
 
 export interface Post {
+  projectId?: string | null;
   id: string;
   title: string;
   slug: string | null;
@@ -53,6 +54,7 @@ export interface PostListResponse {
 }
 
 export interface PostSummary {
+  projectId?: string | null;
   id: string;
   title: string;
   slug: string | null;
@@ -115,6 +117,7 @@ interface PostMetadataInput {
 }
 
 export interface CreatePostRequest {
+  projectId?: string | null;
   title: string;
   contentType: CreatableContentType;
   slug?: string | null;
@@ -133,6 +136,7 @@ type ToneProfile = "Conversational" | "Professional" | "Casual" | "Formal";
 type Language = (typeof LANGUAGE_VALUES)[number];
 
 export interface GeneratePostRequest {
+  projectId?: string | null;
   contentType: GeneratableContentType;
   lookbackWindow?: LookbackWindow;
   timezone?: string;
@@ -417,6 +421,7 @@ export interface UpdatePostRequest {
 }
 
 export interface ListPostsParams {
+  projectId?: string;
   sort?: "asc" | "desc";
   limit?: number;
   page?: number;

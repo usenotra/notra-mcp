@@ -61,6 +61,43 @@ test("schedule_post forwards the selected GitHub site without changing merge beh
   ]);
 });
 
+test("post tools pass project choices without confusing null and automatic selection", async (t) => {
+  const requests = [];
+  t.mock.method(globalThis, "fetch", async (url, init) => {
+    requests.push([new URL(url).pathname, JSON.parse(init.body)]);
+    return Response.json({ organization, job: { id: "job_1" }, post: { id: "post_1" } });
+  });
+  for (const [tool, path, args] of [
+    ["generate_post", "/v1/posts/generate", { content_type: "changelog", brief: "Explain the release" }],
+    ["create_post", "/v1/posts", { content_type: "blog_post", title: "Release", markdown: "News" }],
+  ]) {
+    for (const project_id of ["project_1", null, undefined]) {
+      await call(tool, { ...args, project_id });
+      const [route, body] = requests.shift();
+      assert.equal(route, path);
+      assert.equal(body.projectId, project_id);
+      assert.equal(body.contentType, args.content_type);
+      if (args.brief) assert.equal(body.brief, args.brief);
+    }
+    assert.equal((await call(tool, { ...args, project_id: "bad/id" })).isError, true);
+  }
+  assert.deepEqual(requests, []);
+});
+
+test("generation accepts the image format and reports source, credit and permission errors", async (t) => {
+  for (const [status, error] of [
+    [400, "No connected GitHub repository is available for this request."],
+    [402, "Add AI credits to continue."],
+    [403, "Requires content.write."],
+  ]) {
+    const api = t.mock.method(globalThis, "fetch", async () => Response.json({ error }, { status }));
+    const result = await call("generate_post", { content_type: "image" });
+    assert.equal(result.isError, true);
+    assert.ok(result.content[0].text.includes(error));
+    api.mock.restore();
+  }
+});
+
 test("list_posts preserves publication timestamps, draft nulls and older API responses", async (t) => {
   const date = "2026-12-10T11:30:00.000Z";
   const base = {
@@ -72,13 +109,24 @@ test("list_posts preserves publication timestamps, draft nulls and older API res
     updatedAt: "2026-12-12T00:00:00Z",
   };
   const posts = [
-    { ...base, id: "published", status: "published", publishedAt: date },
-    { ...base, id: "draft", status: "draft", publishedAt: null },
+    { ...base, id: "published", status: "published", publishedAt: date, projectId: "project_1" },
+    { ...base, id: "draft", status: "draft", publishedAt: null, projectId: null },
     { ...base, id: "legacy", status: "published" },
   ];
   const pagination = { limit: 10, currentPage: 1, nextPage: null, previousPage: null, totalPages: 1, totalItems: 3 };
-  t.mock.method(globalThis, "fetch", async () => Response.json({ organization, posts, pagination }));
+  const api = t.mock.method(globalThis, "fetch", async () => Response.json({ organization, posts, pagination }));
   const result = await call("list_posts", {});
+  assert.deepEqual(
+    result.structuredContent.posts.map((post) => post.projectId),
+    ["project_1", null, undefined],
+  );
+  assert.equal(new URL(api.mock.calls[0].arguments[0]).searchParams.has("projectId"), false);
+  await call("list_posts", { project_id: "project_1", page: 2 });
+  const params = new URL(api.mock.calls[1].arguments[0]).searchParams;
+  assert.equal(params.get("projectId"), "project_1");
+  assert.equal(params.get("page"), "2");
+  assert.equal((await call("list_posts", { project_id: "bad/id" })).isError, true);
+  assert.equal(api.mock.callCount(), 2);
   assert.deepEqual(
     result.structuredContent.posts.map((post) => post.publishedAt),
     [date, null, null],

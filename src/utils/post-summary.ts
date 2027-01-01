@@ -11,6 +11,7 @@ function toPostSummary(post: Post): PostSummary {
   const isImage = post.contentType === "image";
   return {
     id: post.id,
+    projectId: post.projectId,
     title: post.title,
     slug: post.slug,
     excerpt: isImage ? null : excerptOf(post.markdown),

@@ -104,6 +104,7 @@ test("admin tools are opt-in and an admin tool call without it names the toolset
     assert.ok(!defaults.has(name), name);
   }
   assert.ok(defaults.has("update_feedback") && content.has("update_feedback"));
+  assert.ok(content.has("list_projects") && content.has("generate_post") && !content.has("update_project"));
   assert.ok(defaults.has("generate_geo_personas") && geo.has("generate_geo_personas"));
   assert.ok(!adminOnly.has("update_feedback") && !adminOnly.has("generate_geo_personas"));
   assert.ok(admin.has("deploy_site") && admin.has("create_schedule") && admin.has("list_posts"));
