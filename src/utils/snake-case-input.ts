@@ -2,7 +2,7 @@ import type { StandardSchemaWithJSON } from "mcp-use";
 
 type JsonNode = Record<string, unknown>;
 
-const wrappers = new WeakMap<object, StandardSchemaWithJSON>();
+const wrappers = new WeakMap<object, Map<string, StandardSchemaWithJSON>>();
 
 const CAMEL_CASE_NAME = /\b[a-z][a-z0-9]*[A-Z][A-Za-z0-9]*\b/g;
 const OUTPUT_SENTENCE = /\bReturns?\b/;
@@ -170,13 +170,68 @@ function normalize(value: unknown, schema: unknown, root: JsonNode): unknown {
   return output;
 }
 
-function snakeCaseIssues<R>(result: R): R {
-  const issues = (result as { issues?: ReadonlyArray<{ path?: ReadonlyArray<unknown> }> }).issues;
+type InputIssue = { path?: readonly unknown[]; code?: string; keys?: string[]; message: string };
+
+function fieldHint(tool: string, issue: InputIssue, root: JsonNode): string {
+  const keys = issue.keys?.map(toSnakeCase) ?? [];
+  const path = issue.path ?? [];
+  if (!path.length) {
+    if (tool === "update_geo_prompt" && keys.some((key) => ["prompt", "text", "wording"].includes(key)))
+      return "Only enabled can be changed here. Edit wording in the dashboard or use create_geo_prompt for a new prompt.";
+    if (tool === "delete_post")
+      return "Only post_id is accepted. To also remove the repository file, use the dashboard.";
+    if (tool === "create_post_pull_request" && keys.includes("path"))
+      return "The repository sets the path. Select it with integration_id or github.";
+    if (tool === "update_geo_shelf_entry" && keys.includes("title"))
+      return "The page title cannot be changed here. Omit title.";
+    if (tool === "get_geo_traffic_log" && keys.some((key) => ["path", "from", "to", "days"].includes(key)))
+      return "Use get_geo_traffic_overview with path and a date range for totals, or filter log entries locally.";
+    if (tool === "get_geo_changes" && keys.some((key) => ["from", "to", "days"].includes(key)))
+      return "This compares the latest two scans. For a date range use get_geo_visibility_timeseries with from and to.";
+    if (tool === "list_schedule_runs" && keys.includes("status"))
+      return "Use schedule_id and optional limit, then filter the returned runs by status.";
+    if (["create_event_trigger", "update_event_trigger"].includes(tool) && keys.includes("notify"))
+      return "Use output_config.notify with slack, email and optional slack_full_text.";
+    if (tool === "update_event_trigger" && keys.some((key) => ["id", "project_id", "name"].includes(key)))
+      return "Use trigger_id for id. Omit name, project_id, organization_id and timestamps; the project is preserved.";
+  }
+  if (
+    ["create_schedule", "update_schedule"].includes(tool) &&
+    keys.some((key) => ["project_id", "instructions", "notify"].includes(key))
+  )
+    return "Set project, writing instructions and notifications in the dashboard; these are not schedule tool inputs.";
+  if (tool === "schedule_post" && path[0] === "destinations")
+    return "For destination github use repository_id, optional site_id and merge. For social use account_id.";
+
+  let nodes = [root];
+  for (const segment of path) {
+    nodes = nodes.flatMap((node) => {
+      const child =
+        typeof segment === "number"
+          ? node.items
+          : isPlainObject(node.properties)
+            ? node.properties[String(segment)]
+            : undefined;
+      const resolved = resolve(child, root);
+      return resolved ? branches(resolved, root) : [];
+    });
+  }
+  const fields = new Set(
+    nodes.flatMap((node) => (isPlainObject(node.properties) ? Object.keys(node.properties).map(toSnakeCase) : [])),
+  );
+  if (fields.has("from") && fields.has("to") && keys.some((key) => ["start_date", "end_date"].includes(key)))
+    return "Use from and to for a fixed date range.";
+  return fields.size ? `Accepted fields: ${[...fields].join(", ")}.` : "Remove the extra fields.";
+}
+
+function snakeCaseIssues<R>(result: R, tool: string, root: JsonNode): R {
+  const issues = (result as { issues?: readonly InputIssue[] }).issues;
   if (!issues) return result;
   return {
     ...result,
     issues: issues.map((issue) => ({
       ...issue,
+      ...(issue.code === "unrecognized_keys" && { message: `${issue.message}. ${fieldHint(tool, issue, root)}` }),
       path: issue.path?.map((segment) => {
         if (typeof segment === "string") return toSnakeCase(segment);
         if (isPlainObject(segment) && typeof segment.key === "string")
@@ -187,7 +242,7 @@ function snakeCaseIssues<R>(result: R): R {
   };
 }
 
-type ToolDefinition = { description?: string; inputSchema?: unknown; outputSchema?: unknown };
+type ToolDefinition = { name: string; description?: string; inputSchema?: unknown; outputSchema?: unknown };
 
 function jsonSchemaOf(schema: unknown, io: "input" | "output"): unknown {
   if (!isPlainObject(schema)) return undefined;
@@ -215,8 +270,10 @@ export function snakeCaseTool<D extends ToolDefinition>(
   const outputs = collectPropertyNames(jsonSchemaOf(definition.outputSchema, "output"), new Set());
   const otherNames = new Set([...allInputNames].filter((name) => !names.has(name) && !outputs.has(name)));
 
+  const byName = wrappers.get(schema) ?? new Map<string, StandardSchemaWithJSON>();
+  const { name } = definition;
   const wrapped =
-    wrappers.get(schema) ??
+    byName.get(name) ??
     ({
       "~standard": {
         ...standard,
@@ -226,10 +283,11 @@ export function snakeCaseTool<D extends ToolDefinition>(
             snakeCaseSchema(standard.jsonSchema.input(options), names, allInputPaths) as Record<string, unknown>,
         },
         validate: async (data: unknown) =>
-          snakeCaseIssues(await standard.validate(normalize(data, camelInput, camelInput))),
+          snakeCaseIssues(await standard.validate(normalize(data, camelInput, camelInput)), name, camelInput),
       },
     } as StandardSchemaWithJSON);
-  wrappers.set(schema, wrapped);
+  byName.set(name, wrapped);
+  wrappers.set(schema, byName);
 
   return {
     ...definition,

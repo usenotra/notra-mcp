@@ -226,6 +226,8 @@ For [weekly workspace usage](scripts/weekly-workspace-usage.sql), replace the an
 
 ## Toolsets
 
+Use the input fields listed by `tools/list`. Unknown fields, including nested settings, now fail validation instead of being silently ignored. Existing camelCase spellings still work alongside the advertised snake_case names; send each field only once. For example, pass `from` and `to` to `get_geo_visibility_overview`, not `start_date` and `end_date`.
+
 For VS Code or another client with a limited tool budget, add **`https://mcp.usenotra.com/mcp?toolsets=coding`** as an HTTP server. In [VS Code](https://code.visualstudio.com/docs/agents/reference/mcp-configuration), open **Chat: Open Customizations → MCP Servers → Add Server** and paste that URL. For stdio set `NOTRA_MCP_TOOLSETS=coding`. Use `core` if you only need basic reporting and post editing.
 
 Without a filter you get the everyday catalog. `coding` is a selection of those same tools, not a change to their permissions. Pick sets with `NOTRA_MCP_TOOLSETS` (stdio and HTTP) or the `toolsets` query parameter on the remote endpoint. [Autopilot outreach](#autopilot) requires a separate opt-in.
@@ -528,6 +530,8 @@ To change a logo, enable `content,admin` and call `upload_site_image` with `site
 | `create_event_trigger` | Create an event trigger                                            |
 | `update_event_trigger` | Replace an event trigger's configuration                           |
 | `delete_event_trigger` | Delete an event trigger                                            |
+
+To update a trigger, read it first. Use its `id` as `trigger_id` and send back `source_type`, `source_config`, `targets`, `output_type`, `output_config`, `enabled` and `auto_publish`. Leave out `name`, `project_id`, `organization_id` and timestamps. The API replaces all output settings. Preserve `output_config.notify` (`slack`, `email`, optional `slack_full_text`) when changing other fields.
 
 ### Workflow setup
 

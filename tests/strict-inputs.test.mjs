@@ -76,13 +76,49 @@ test("nested settings and both spellings of one argument cannot silently lose a 
     schedule_id: "demo",
     output_config: { site: { site_id: "site", merge: true } },
   });
-  assert.match(message, /output_config\.site.*merge/);
+  assert.match(message, /output_config\.site.*merge.*auto_merge/);
   assert.match(await invalid("delete_post", { postId: "one", post_id: "two" }), /post_id/);
   assert.match(await invalid("create_event_trigger", { name: "demo" }), /name/);
 });
 
 test("argument normalization does not swallow prototype-named fields", async () => {
-  const tool = snakeCaseTool({ inputSchema: deletePostSchema }, new Set(), new Set());
+  const tool = snakeCaseTool({ name: "delete_post", inputSchema: deletePostSchema }, new Set(), new Set());
   const result = await tool.inputSchema["~standard"].validate({ post_id: "one", ["__proto__"]: "two" });
   assert.match(result.issues[0].message, /__proto__/);
+});
+
+test("errors name the extra fields and how to correct the call", async () => {
+  const cases = [
+    [
+      "get_geo_visibility_overview",
+      { start_date: "2026-12-20", end_date: "2026-12-20" },
+      /start_date.*end_date.*from and to/,
+    ],
+    ["create_schedule", { project_id: "project" }, /project_id.*dashboard/],
+    [
+      "update_schedule",
+      { schedule_id: "schedule", output_config: { instructions: "brief", notify: {} } },
+      /output_config.*instructions.*notify.*dashboard/,
+    ],
+    ["create_event_trigger", { notify: {} }, /notify.*output_config\.notify/],
+    ["update_event_trigger", { id: "trigger", name: "demo" }, /id.*name.*trigger_id/],
+    ["update_geo_prompt", { wording: "demo" }, /wording.*enabled.*create_geo_prompt/],
+    ["delete_post", { post_id: "post", remove_from_repository: true }, /remove_from_repository.*dashboard/],
+    ["create_post_pull_request", { post_id: "post", path: "demo" }, /path.*integration_id/],
+    ["update_geo_shelf_entry", { title: "demo" }, /title.*cannot be changed/],
+    ["get_geo_traffic_log", { path: "/demo" }, /path.*get_geo_traffic_overview/],
+    ["get_geo_changes", { from: "2026-12-20" }, /from.*get_geo_visibility_timeseries/],
+    ["list_schedule_runs", { scheduleId: "schedule", status: "failed" }, /status.*filter/],
+    [
+      "schedule_post",
+      { destinations: [{ destination: "github", repository_id: "repo", account_id: "social" }] },
+      /destinations.*github.*repository_id.*social.*account_id/,
+    ],
+    [
+      "generate_post",
+      { selected_items: { release_tag_names: [{ repository_id: "repo", tag_name: "v1", ref: "main" }] } },
+      /selected_items\.release_tag_names.*ref.*tag_name/,
+    ],
+  ];
+  for (const [name, args, hint] of cases) assert.match(await invalid(name, args), hint, name);
 });
