@@ -78,7 +78,7 @@ function capture(t) {
 test("one bounded line for a successful call, joining the generated and returned API IDs", async (t) => {
   const read = capture(t);
   const api = t.mock.method(globalThis, "fetch", credits);
-  const response = await call("get_credits", { prompt: secret });
+  const response = await call("get_credits");
   assert.match(response.text, /workspace-canary/);
   const log = read(response);
   assert.deepEqual(Object.keys(log).sort(), [
@@ -98,6 +98,19 @@ test("one bounded line for a successful call, joining the generated and returned
   assert.equal(log.apiRequestId, apiId);
   assert.equal(log.apiStatus, 200);
   assert.equal(new Headers(api.mock.calls[0].arguments[1].headers).get("x-request-id"), log.requestId);
+});
+
+test("unknown arguments fail before dispatch without logging their names or values", async (t) => {
+  const read = capture(t);
+  const api = t.mock.method(globalThis, "fetch", credits);
+  const response = await call("get_credits", { prompt: secret, private_canary: true });
+  assert.match(response.text, /Unrecognized keys.*prompt.*private_canary/);
+  assert.match(response.text, /"isError":true/);
+  assert.equal(api.mock.callCount(), 0);
+  const log = read(response);
+  assert.equal(log.tool, "get_credits");
+  assert.equal(log.outcome, "error");
+  assert.equal(log.cause, "tool_error");
 });
 
 test("a schema rejection inside HTTP 200 is a tool error even before handler dispatch", async (t) => {
