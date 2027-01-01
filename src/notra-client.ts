@@ -1576,6 +1576,16 @@ export class NotraClient {
     );
   }
 
+  async listGeoRadar(projectId: string) {
+    return this.request<Record<string, unknown>>("GET", this.geoPath(projectId, "/radar"));
+  }
+
+  async updateGeoRadar(projectId: string, body: Record<string, string>) {
+    return this.request<Record<string, unknown>, Record<string, string>>("POST", this.geoPath(projectId, "/radar"), {
+      body,
+    });
+  }
+
   async listGeoKeywords(projectId: string): Promise<GeoKeywordsResponse> {
     return this.request<GeoKeywordsResponse>("GET", this.geoPath(projectId, "/keywords"));
   }
