@@ -8,7 +8,7 @@ import { isWorkspaceSelectionRequired } from "../utils/organization.js";
 import { apiOutputSchema } from "../utils/output-schema.js";
 import { getRequestAuth, isToolVisible } from "../utils/request-scope.js";
 
-const geoTools = ["list_projects", "get_geo_settings", "update_geo_settings"];
+const geoTools = ["list_projects", "get_geo_settings", "preview_geo_settings", "update_geo_settings"];
 const sections: Record<string, string[]> = {
   account: [],
   appearance: [],

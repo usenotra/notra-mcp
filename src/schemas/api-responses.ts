@@ -228,6 +228,7 @@ export type ApiOperationId =
   | "mergeAutopilotFinding"
   | "patchSkill"
   | "planGeoContentBrief"
+  | "previewGeoSettings"
   | "publishPostToSite"
   | "publishSite"
   | "queryGeoSearchConsoleAnalytics"
@@ -10777,12 +10778,12 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
               scanIntervalHours: {
                 type: "integer",
                 description:
-                  "Hours between automatic scans, in whole days. Scheduled scans repeat on a fixed cadence from the first one, so a daily scan keeps the same time of day. Manual scans do not move the schedule.",
+                  "Requested hours between automatic scans, in whole days. If the workspace would run out of AI answers, scans may run less often. Preview settings for the estimated pace.",
               },
               nextScanAt: {
                 type: ["string", "null"],
                 description:
-                  "When the next automatic scan is due, as an ISO 8601 timestamp in UTC. The scheduler checks every 10 minutes, so the scan starts within 10 minutes after this time. A time in the past means the scan is due and starts on the next check. Saving settings with a new interval, or turning automatic scans back on, recalculates it from the last finished scan. Null while automatic scans are off.",
+                  "Next requested scan slot, as an ISO 8601 timestamp in UTC. The scheduler checks every 10 minutes. Preview settings for the estimated run time with the answers left. Changing the interval or enabling scans recalculates the slot from the last finished scan. Null while automatic scans are off.",
               },
               scanStartedAt: {
                 type: ["string", "null"],
@@ -26892,6 +26893,34 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
     required: ["briefId", "brief", "status", "runId", "postId", "organization"],
     description: "The planned or reused brief, its writer state and the workspace it belongs to.",
   },
+  previewGeoSettings: {
+    type: "object",
+    properties: {
+      pace: {
+        anyOf: [
+          {
+            type: "object",
+            properties: {
+              answersPerScan: { type: "integer", description: "AI answers one scan would use." },
+              intervalDays: { type: "number", description: "Days between automatic scans." },
+              partial: {
+                type: "boolean",
+                description: "True when the estimate does not cover everything a scan asks.",
+              },
+              nextScanAt: {
+                type: ["string", "null"],
+                description: "When the next automatic scan would be due, as an ISO 8601 timestamp in UTC, or null.",
+              },
+            },
+            required: ["answersPerScan", "intervalDays", "partial", "nextScanAt"],
+          },
+          { type: "null" },
+        ],
+        description: "Null when no estimate is available for the project.",
+      },
+    },
+    required: ["pace"],
+  },
   publishPostToSite: {
     type: "object",
     properties: {
@@ -32185,12 +32214,12 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
               scanIntervalHours: {
                 type: "integer",
                 description:
-                  "Hours between automatic scans, in whole days. Scheduled scans repeat on a fixed cadence from the first one, so a daily scan keeps the same time of day. Manual scans do not move the schedule.",
+                  "Requested hours between automatic scans, in whole days. If the workspace would run out of AI answers, scans may run less often. Preview settings for the estimated pace.",
               },
               nextScanAt: {
                 type: ["string", "null"],
                 description:
-                  "When the next automatic scan is due, as an ISO 8601 timestamp in UTC. The scheduler checks every 10 minutes, so the scan starts within 10 minutes after this time. A time in the past means the scan is due and starts on the next check. Saving settings with a new interval, or turning automatic scans back on, recalculates it from the last finished scan. Null while automatic scans are off.",
+                  "Next requested scan slot, as an ISO 8601 timestamp in UTC. The scheduler checks every 10 minutes. Preview settings for the estimated run time with the answers left. Changing the interval or enabling scans recalculates the slot from the last finished scan. Null while automatic scans are off.",
               },
               scanStartedAt: {
                 type: ["string", "null"],

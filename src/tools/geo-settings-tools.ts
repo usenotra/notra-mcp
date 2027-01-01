@@ -1,6 +1,11 @@
 import * as z from "zod";
 
-import { getGeoSettingsSchema, listGeoEnginesSchema, updateGeoSettingsSchema } from "../schemas/geo-settings.js";
+import {
+  getGeoSettingsSchema,
+  listGeoEnginesSchema,
+  previewGeoSettingsSchema,
+  updateGeoSettingsSchema,
+} from "../schemas/geo-settings.js";
 import type { ToolRegistry } from "../types/server.js";
 import { shareJsonSchema } from "../utils/json-schema-cache.js";
 
@@ -13,9 +18,27 @@ import { apiObjectOutputSchema, apiOutputSchema } from "../utils/output-schema.j
 export function registerGeoSettingsTools(server: ToolRegistry, client: NotraClient) {
   server.tool(
     {
+      name: "preview_geo_settings",
+      description:
+        "Estimate AI answers per scan and days between scans without writing or spending answers. Before adding prompts or changing languages, engines or frequency, show the user this estimate. Pass additionalPrompts for new prompts and complete lists for proposed engines or languages. Omit fields to use current settings. partial means smaller rotating batches. A null pace means no estimate is available, not a free scan.",
+      annotations: {
+        title: "Preview GEO Scan Pace",
+        readOnlyHint: true,
+        openWorldHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+      },
+      inputSchema: shareJsonSchema(previewGeoSettingsSchema),
+      outputSchema: shareJsonSchema(apiOutputSchema("previewGeoSettings")),
+    },
+    ({ projectId, ...changes }) => handleError(() => client.previewGeoSettings(projectId, changes)),
+  );
+
+  server.tool(
+    {
       name: "get_geo_settings",
       description:
-        "Get a project's GEO settings: tracked company name, aliases, domains, conversion paths, languages, answer engines and the recurring scan configuration. settings may be null. nextScanAt is the exact UTC time the next automatic scan is due (it starts within 10 minutes after it, keeps the same time of day on every interval, and is null while automatic scans are off); manual scans never move it.",
+        "Get a project's GEO settings: tracked company name, aliases, domains, conversion paths, languages, answer engines and the recurring scan configuration. settings may be null. nextScanAt is the next requested UTC slot, null while automatic scans are off. Use preview_geo_settings for the estimated pace with the remaining answers.",
       annotations: {
         title: "Get GEO Settings",
         readOnlyHint: true,
@@ -51,7 +74,7 @@ export function registerGeoSettingsTools(server: ToolRegistry, client: NotraClie
     {
       name: "update_geo_settings",
       description:
-        "Change a project's GEO settings. Changing scanIntervalHours or turning enabled back on recalculates nextScanAt from the last finished scan (due right away if that time has passed), setting enabled to false clears it to null, and other changes keep it. Send only the fields to change; omitted fields keep their stored value. List fields replace the whole list, so include existing entries you want to keep, or they are dropped. Tracked domains drop the leading www. and merge duplicates; traffic from both hosts is still covered. Changes are reversible by sending the old values. Recurring scans use billed AI credits, so more engines or languages, or a shorter interval, raise spend. Use engine IDs from list_geo_engines. warnings are set when a submitted www. host was normalized.",
+        "Call preview_geo_settings and show the estimate before changing engines, languages or frequency. Change a project's GEO settings. Changing scanIntervalHours or turning enabled back on recalculates nextScanAt from the last finished scan (due right away if that time has passed), setting enabled to false clears it to null, and other changes keep it. Send only the fields to change; omitted fields keep their stored value. List fields replace the whole list, so include existing entries you want to keep, or they are dropped. Tracked domains drop the leading www. and merge duplicates; traffic from both hosts is still covered. Changes are reversible by sending the old values. Recurring scans use billed AI credits, so more engines or languages, or a shorter interval, raise spend. Use engine IDs from list_geo_engines. warnings are set when a submitted www. host was normalized.",
       annotations: {
         title: "Update GEO Settings",
         readOnlyHint: false,
