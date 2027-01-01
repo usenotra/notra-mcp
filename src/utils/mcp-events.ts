@@ -245,7 +245,7 @@ async function poll(client: NotraClient, params: PollEventsRequest) {
   };
 }
 
-type CatalogCache = Map<string, { catalog: EventCatalogResponse; expiresAt: number }>;
+type CatalogCache = Map<string, { catalog: EventCatalogResponse | Promise<EventCatalogResponse>; expiresAt: number }>;
 
 async function listCatalog(client: NotraClient, catalogs: CatalogCache) {
   const auth = getRequestAuth();
@@ -259,18 +259,29 @@ async function listCatalog(client: NotraClient, catalogs: CatalogCache) {
     .update(JSON.stringify([auth.token, getOrganizationScope()]))
     .digest("hex");
   const cached = catalogs.get(key);
-  if (cached) return cached.catalog;
-
-  const catalog = await client.listEventTypes();
-  const expiresAt = now + MCP_EVENT_CATALOG_TTL_MS;
-  if (Array.isArray(catalog.events) && expiresAt > Date.now() && !catalogs.has(key)) {
-    if (catalogs.size >= MCP_EVENT_CATALOG_MAX_ENTRIES) {
-      const oldest = catalogs.keys().next().value;
-      if (oldest !== undefined) catalogs.delete(oldest);
-    }
-    catalogs.set(key, { catalog, expiresAt });
+  if (cached) {
+    if (!(cached.catalog instanceof Promise)) return cached.catalog;
+    const catalog = await cached.catalog.catch(() => undefined);
+    if (Array.isArray(catalog?.events) && cached.expiresAt > Date.now()) return catalog;
+    return client.listEventTypes();
   }
-  return catalog;
+
+  if (catalogs.size >= MCP_EVENT_CATALOG_MAX_ENTRIES) {
+    const oldest = catalogs.keys().next().value;
+    if (oldest !== undefined) catalogs.delete(oldest);
+  }
+  const pending = client.listEventTypes();
+  const expiresAt = now + MCP_EVENT_CATALOG_TTL_MS;
+  catalogs.set(key, { catalog: pending, expiresAt });
+  try {
+    const catalog = await pending;
+    if (Array.isArray(catalog.events) && expiresAt > Date.now() && catalogs.get(key)?.catalog === pending) {
+      catalogs.set(key, { catalog, expiresAt });
+    }
+    return catalog;
+  } finally {
+    if (catalogs.get(key)?.catalog === pending) catalogs.delete(key);
+  }
 }
 
 async function dispatch(

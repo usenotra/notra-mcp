@@ -42,7 +42,7 @@ before(async () => {
       headers: req.headers,
       body: body ? JSON.parse(body) : undefined,
     });
-    const [status, payload] = reply(req);
+    const [status, payload] = await reply(req);
     res.writeHead(status, { "Content-Type": "application/json" }).end(JSON.stringify(payload));
   }).listen(0, "127.0.0.1");
   await once(upstream, "listening");
@@ -142,8 +142,16 @@ test("events/list reuses only a successful OAuth catalog for the exact grant, fo
   };
   const headers = await sign("one", "ws_a", "full");
   const list = async (auth = headers) => (await post("events/list", undefined, auth)).message;
-  const first = await list();
+  const respond = reply;
+  reply = async (req) => {
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    return respond(req);
+  };
+  const [first, paired] = await Promise.all([list(), list()]);
   assert.deepEqual(first.result.events, catalog.events);
+  assert.deepEqual(paired.result, first.result);
+  assert.notEqual(first.id, paired.id);
+  assert.equal(requests.length, 1);
   reply = () => [403, { error: "Access removed" }];
   assert.equal((await list({ ...headers, "Mcp-Method": "events/poll" })).error.code, -32020);
   assert.equal((await list(await sign("two", "ws_a", "full"))).error.code, -32024);
@@ -169,6 +177,16 @@ test("events/list reuses only a successful OAuth catalog for the exact grant, fo
   t.mock.timers.tick(60_000);
   assert.equal((await post("events/list", undefined, renewed)).status, 401);
   assert.equal(requests.length, 9);
+  const fresh = await sign("three", "ws_a", "full");
+  reply = async () => {
+    const failed = requests.length === 10;
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    return failed ? [403, { error: "Access removed" }] : [200, catalog];
+  };
+  const pair = await Promise.all([list(fresh), list(fresh)]);
+  assert.equal(pair.find((message) => message.error)?.error.code, -32024);
+  assert.deepEqual(pair.find((message) => message.result)?.result.events, catalog.events);
+  assert.equal(requests.length, 11);
 });
 
 test("events/list returns Notra's catalog", async () => {
