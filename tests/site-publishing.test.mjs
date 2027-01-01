@@ -29,7 +29,10 @@ const eventTrigger = {
   sourceConfig: { eventTypes: ["release"] },
   targets: { repositoryIds: ["repo-1"] },
   outputType: "changelog",
-  outputConfig: { site: { siteId: "site-1", autoMerge: true } },
+  outputConfig: {
+    site: { siteId: "site-1", autoMerge: true },
+    notify: { slack: true, email: false, slackFullText: true },
+  },
   enabled: true,
   autoPublish: false,
   ...timestamps,
@@ -82,6 +85,7 @@ before(async () => {
       "POST /v1/schedules": [201, { schedule, organization }],
       "PATCH /v1/schedules/schedule-1": [200, { schedule, organization }],
       "POST /v1/event-triggers": [201, { eventTrigger, organization }],
+      "GET /v1/event-triggers/trigger-1": [200, { eventTrigger, organization }],
       "PATCH /v1/event-triggers/trigger-1": [200, { eventTrigger, organization }],
     };
     const [code, data] = routes[route] ?? [404, { error: "Not found" }];
@@ -233,6 +237,36 @@ test("create_event_trigger forwards outputConfig.site", async () => {
   assert.equal(request.route, "POST /v1/event-triggers");
   assert.deepEqual(request.body.outputConfig, { site });
   assert.deepEqual(result.structuredContent.eventTrigger.outputConfig.site, eventTrigger.outputConfig.site);
+});
+
+test("create_event_trigger accepts notification settings with and without full text", async () => {
+  const notify = { slack: true, email: false };
+  await callTool("create_event_trigger", { ...triggerBody, output_config: { notify } });
+  assert.deepEqual(onlyRequest().body.outputConfig.notify, notify);
+  await callTool("create_event_trigger", {
+    ...triggerBody,
+    output_config: { notify: { ...notify, slack_full_text: false } },
+  });
+  assert.deepEqual(requests[1].body.outputConfig.notify, { ...notify, slackFullText: false });
+});
+
+test("pausing a trigger preserves the complete outputConfig returned by get_event_trigger", async () => {
+  const { structuredContent } = await callTool("get_event_trigger", { trigger_id: eventTrigger.id });
+  const { id, sourceType, sourceConfig, targets, outputType, outputConfig, autoPublish } =
+    structuredContent.eventTrigger;
+  await callTool("update_event_trigger", {
+    trigger_id: id,
+    sourceType,
+    sourceConfig,
+    targets,
+    outputType,
+    outputConfig,
+    autoPublish,
+    enabled: false,
+  });
+  assert.equal(requests[1].route, "PATCH /v1/event-triggers/trigger-1");
+  assert.deepEqual(requests[1].body.outputConfig, eventTrigger.outputConfig);
+  assert.equal(requests[1].body.enabled, false);
 });
 
 test("update_event_trigger forwards outputConfig.site and drops a null outputConfig", async () => {

@@ -47,6 +47,17 @@ const eventTriggerBodyShape = {
         .optional()
         .describe("Deprecated and ignored. To publish generated posts to a Notra Site, set outputConfig.site instead."),
       brandVoiceId: z.string().min(1).optional().describe("Brand identity ID from list_brand_identities"),
+      notify: z
+        .object({
+          slack: z.boolean().describe("Post to the workspace's Slack notification channel after a successful run"),
+          email: z.boolean().describe("Email workspace owners after a successful run"),
+          slackFullText: z
+            .boolean()
+            .optional()
+            .describe("Include the generated text in Slack instead of only a link. Defaults to false."),
+        })
+        .optional()
+        .describe("Where to announce generated content. Send the current settings back on update to keep them."),
       site: z
         .object({
           siteId: z.string().min(1).describe("Notra Site ID, from list_sites"),

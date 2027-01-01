@@ -24,6 +24,7 @@ interface EventTriggerTargets {
 interface EventTriggerOutputConfig {
   publishDestination?: EventTriggerPublishDestination;
   brandVoiceId?: string;
+  notify?: { slack: boolean; email: boolean; slackFullText?: boolean };
   site?: ScheduleSiteTarget;
 }
 
