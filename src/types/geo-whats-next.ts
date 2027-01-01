@@ -43,8 +43,33 @@ interface GeoWhatsNextItem {
   } | null;
 }
 
+interface GeoWorkItem extends Pick<GeoWhatsNextItem, "key" | "rank" | "title" | "suggestedAction" | "url" | "why"> {
+  source: GeoWhatsNextItem["source"] | "shelf" | "outreach";
+  category: GeoWhatsNextItem["category"] | "shelf" | "outreach";
+  action:
+    | "update_page"
+    | "create_page"
+    | "check_target"
+    | "fix_site"
+    | "review_draft"
+    | "review_todo"
+    | "review_listing"
+    | "review_outreach";
+  targetUrl: string | null;
+  actor: "agent" | "person";
+  evidence: Record<string, unknown>;
+  steps: string[];
+  check: {
+    kind: "page_and_prompts" | "page" | "readiness" | "none";
+    optIn: boolean;
+    usesPlanAnswers: boolean;
+    description: string;
+  };
+}
+
 export interface GeoWhatsNextResponse {
-  items: GeoWhatsNextItem[];
+  view?: "work";
+  items: (GeoWhatsNextItem | GeoWorkItem)[];
   organization: Organization;
 }
 

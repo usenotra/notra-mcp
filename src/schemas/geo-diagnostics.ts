@@ -19,7 +19,16 @@ export const getGeoSnapshotSchema = z.object({
 
 export const getGeoChangesSchema = z.object({ projectId: projectIdSchema });
 
-export const listGeoWhatsNextSchema = z.object({ projectId: projectIdSchema, ...listPageInput });
+export const listGeoWhatsNextSchema = z.object({
+  projectId: projectIdSchema,
+  view: z
+    .literal("work")
+    .optional()
+    .describe(
+      "Include steps, actor, target and verification, plus authorized Shelf Space and outreach reviews. Omit for the original list.",
+    ),
+  ...listPageInput,
+});
 
 const whatsNextKeySchema = z
   .string()

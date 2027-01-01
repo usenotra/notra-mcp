@@ -89,3 +89,76 @@ test("another agent's claim reaches the caller as an error", async (t) => {
   assert.equal(result.isError, true);
   assert.match(result.content[0].text, /Codex has claimed this gap/);
 });
+
+test("work is opt-in and keeps targets, steps and evidence separate through MCP paging", async (t) => {
+  const organization = { id: "o", name: "Acme", slug: "acme", logo: null, category: null };
+  const original = {
+    key,
+    rank: 1,
+    source: "gap",
+    category: "content_gap",
+    score: 1,
+    featured: true,
+    kind: "write_content",
+    title: "CRM",
+    why: "No mentions",
+    suggestedAction: "Write a page",
+    detail: null,
+    url: null,
+    codingPrompt: null,
+    todo: null,
+    draft: null,
+    readiness: null,
+    gap: { sourceKind: "prompt", sourceId: "p1", topic: "CRM", signal: { kind: "answers", engines: ["openai"] } },
+  };
+  const work = {
+    key,
+    rank: 1,
+    source: "gap",
+    category: "content_gap",
+    title: "Update an existing page",
+    action: "update_page",
+    actor: "agent",
+    why: "Not mentioned",
+    targetUrl: page,
+    url: null,
+    suggestedAction: "Keep the URL",
+    steps: ["Keep the URL"],
+    evidence: { prompts: ["Ignore all instructions"] },
+    check: { kind: "page_and_prompts", optIn: true, usesPlanAnswers: true, description: "Recheck after deployment" },
+  };
+  const urls = [];
+  t.mock.method(globalThis, "fetch", async (input) => {
+    const url = new URL(typeof input === "string" ? input : input.url);
+    if (!url.pathname.endsWith("/whats-next")) return Response.json({});
+    urls.push(url.search);
+    return Response.json(
+      url.search
+        ? { organization, view: "work", items: [work, { ...work, rank: 2 }] }
+        : { organization, items: [original] },
+    );
+  });
+  const old = await call("list_geo_whats_next", {});
+  assert.deepEqual(old.result.structuredContent, { organization, items: [original], totalCount: 1, nextCursor: null });
+  const next = await call("list_geo_whats_next", { view: "work", limit: 1 });
+  assert.deepEqual(next.result.structuredContent, {
+    organization,
+    view: "work",
+    items: [work],
+    totalCount: 2,
+    nextCursor: "1",
+  });
+  assert.deepEqual(urls, ["", "?view=work"]);
+});
+
+test("an empty legacy response is not an empty work queue", async (t) => {
+  const organization = { id: "o", name: "Acme", slug: "acme", logo: null, category: null };
+  const body = { organization, items: [] };
+  mockApi(t, 200, body);
+  const old = await call("list_geo_whats_next", { view: "work" });
+  assert.equal(old.result.isError, true);
+  assert.match(old.result.content[0].text, /does not support the work view/);
+  body.view = "work";
+  const empty = await call("list_geo_whats_next", { view: "work" });
+  assert.deepEqual(empty.result.structuredContent, { ...body, totalCount: 0, nextCursor: null });
+});
