@@ -1691,6 +1691,18 @@ export class NotraClient {
     });
   }
 
+  async getGeoVisibilityDay(
+    projectId: string,
+    day: string,
+    params?: { from?: string; to?: string; limit?: number },
+  ): Promise<Record<string, unknown>> {
+    return this.request<Record<string, unknown>>(
+      "GET",
+      this.geoPath(projectId, `/visibility/days/${encodeURIComponent(day)}`),
+      { params },
+    );
+  }
+
   async getGeoContentCitations(projectId: string, params?: GeoWindowParams): Promise<GeoContentCitationsResponse> {
     return this.request<GeoContentCitationsResponse>("GET", this.geoPath(projectId, "/visibility/content-citations"), {
       params,

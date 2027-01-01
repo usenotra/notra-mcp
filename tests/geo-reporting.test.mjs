@@ -474,6 +474,43 @@ before(
             { day, checks: 20 },
           ],
         };
+      } else if (path.includes("/visibility/days/")) {
+        const scan = { answers: 2, becameVisible: 0, noLongerVisible: 0 };
+        const result = { position: null, cited: false, citedPost: null, cause: null };
+        data = {
+          configured,
+          organization,
+          day: path.split("/").at(-1),
+          from: "2026-10-03",
+          to: day,
+          previousDay: "2026-10-31",
+          visibilityPct: 25,
+          previousVisibilityPct: 0,
+          changePts: 25,
+          engines: [{ engine: "openai", name: "ChatGPT", visibilityPct: 25, changePts: 25, answers: 4, visible: 1 }],
+          scans: [
+            { ...scan, scanId: "morning", capturedAt: `${day}T06:00:00.000Z`, visible: 1, becameVisible: 1 },
+            { ...scan, scanId: "evening", capturedAt: `${day}T17:00:00.000Z`, visible: 0, noLongerVisible: 1 },
+          ],
+          events: [],
+          counts: { prompts: 2, up: 1, down: 0, changed: 1, turnedBack: 1 },
+          changes: [
+            {
+              promptId: "prompt-1",
+              prompt: "Best tools",
+              engine: "openai",
+              language: "English",
+              previousPct: 0,
+              pct: 50,
+              wasVisible: false,
+              turnedBack: true,
+              results: [
+                { ...result, scanId: "morning", checkId: "check-1", mentioned: true, position: 2 },
+                { ...result, scanId: "evening", checkId: "check-2", mentioned: false },
+              ],
+            },
+          ],
+        };
       } else if (path.endsWith("/visibility/overview")) {
         data = { configured, organization, engines: [] };
       } else {
@@ -866,6 +903,45 @@ test("content citations pass the window through and keep the API's posts, per-en
   assert.equal(cited.firstCitedDay, "2026-10-24");
   assert.equal(cited.daysToFirstCitation, 4);
   assert.deepEqual(cited.engines, [{ engine: "openai/gpt-5.4-grounded", citations: 9, firstCitedDay: "2026-10-24" }]);
+});
+
+test("a visibility day takes one API call and keeps each scan and what was undone", async () => {
+  const name = "get_geo_visibility_day";
+  apiRequests.length = 0;
+  const { content, structuredContent } = await rpc("tools/call", {
+    name,
+    arguments: { project_id: "active", day, from: "2026-10-03", to: day },
+  });
+  assert.deepEqual(JSON.parse(content[0].text), structuredContent);
+  const requests = apiRequests.filter((url) => url.pathname.includes("/projects/"));
+  assert.equal(requests.length, 1);
+  assert.match(requests[0].pathname, /\/projects\/active\/geo\/visibility\/days\/2026-11-01$/);
+  assert.deepEqual(Object.fromEntries(requests[0].searchParams), { from: "2026-10-03", to: day, limit: "20" });
+  assert.deepEqual(
+    structuredContent.scans.map((scan) => [scan.scanId, scan.visible]),
+    [
+      ["morning", 1],
+      ["evening", 0],
+    ],
+  );
+  assert.equal(structuredContent.changes[0].turnedBack, true);
+  assert.deepEqual(
+    structuredContent.changes[0].results.map((result) => [result.mentioned, result.cause]),
+    [
+      [true, null],
+      [false, null],
+    ],
+  );
+
+  apiRequests.length = 0;
+  for (const [extra, message] of [
+    [{ start_date: day }, /start_date/],
+    [{ from: day }, /Set from and to together/],
+    [{ day: "yesterday" }, /YYYY-MM-DD/],
+  ]) {
+    await assert.rejects(rpc("tools/call", { name, arguments: { project_id: "active", day, ...extra } }), message);
+  }
+  assert.equal(apiRequests.filter((url) => url.pathname.includes("/projects/")).length, 0);
 });
 
 test("cited source scores send the filters and keep nullable trend fields and hints", async () => {

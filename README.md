@@ -244,7 +244,7 @@ For a read-only AI search audit, set `NOTRA_MCP_TOOLSETS=aeo` or connect with `?
 | `setup`     | Opt-in: webhook creation and Autopilot workflow definitions, with the reads needed for setup              |
 | `admin`     | Opt-in: rarely used setup and delete tools, listed below                                                  |
 
-With no workspace slug and outreach off, the default catalog has 210 tools, `autopilot` has 28, and `setup` has 12. Selecting `autopilot,setup` lists 30 distinct tools. Workspace discovery, `list_settings`, and `get_credits` are independent of toolset filters.
+With no workspace slug and outreach off, the default catalog has 211 tools, `autopilot` has 28, and `setup` has 12. Selecting `autopilot,setup` lists 30 distinct tools. Workspace discovery, `list_settings`, and `get_credits` are independent of toolset filters.
 
 Selecting `aeo` alone hides all write tools, including `submit_feedback`, and rejects direct calls to them. Toolsets are additive. Combining `aeo` with other toolsets can expose writes. Use API permissions to enforce access across connections.
 
@@ -722,6 +722,7 @@ GEO features are scoped to a project. Most GEO tools take a `project_id`; call `
 | `get_geo_changes`                  | Changes between the two latest scans                                                                                 |
 | `get_geo_visibility_overview`      | Mention rates per answer engine                                                                                      |
 | `get_geo_visibility_timeseries`    | Daily mention counts per engine                                                                                      |
+| `get_geo_visibility_day`           | What changed on one day, each scan on its own, with the dashboard's numbers                                          |
 | `get_geo_content_citations`        | Published posts, their first AI citation and prompt lift                                                             |
 | `list_geo_prompt_result_summaries` | Filtered, paginated results without full answers or URLs                                                             |
 | `get_geo_prompt_result_detail`     | Full answer and sources for one check                                                                                |

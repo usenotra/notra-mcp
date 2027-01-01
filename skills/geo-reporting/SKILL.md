@@ -19,6 +19,7 @@ Which tools answer common GEO questions. Start every project with `list_projects
 - Over time: `get_geo_visibility_timeseries`.
 - Per language: `get_geo_language_share`.
 - Only the latest scan: `list_geo_scans` for its ID, then `get_geo_visibility_overview` and `list_geo_prompt_result_summaries` with `scan_id`.
+- What changed on a day, and whether it lasted: `get_geo_visibility_day`.
 - What changed since the last scan: `get_geo_changes`.
 
 ## Why does a prompt win or lose?
