@@ -30,10 +30,10 @@ const setup = {
   agentPrompts: {
     server: perFramework("prompt"),
     script: "prompt script",
-    mcp: { http: "prompt http", stdio: "prompt stdio" },
+    mcp: { http: "prompt http", stdio: "prompt stdio", mcpUse: "prompt mcp-use" },
     cloudflare: "prompt cloudflare",
   },
-  mcpSnippets: { http: "mcp http", stdio: "mcp stdio" },
+  mcpSnippets: { http: "mcp http", stdio: "mcp stdio", mcpUse: "snippet mcp-use" },
   docs: {
     agentSetup: "https://docs/agent-setup",
     overview: "https://docs/overview",
