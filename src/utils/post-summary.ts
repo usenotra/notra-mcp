@@ -15,6 +15,7 @@ function toPostSummary(post: Post | PostSummary): PostSummary {
   const summary = "imageUrl" in post;
   return {
     id: post.id,
+    projectId: post.projectId,
     title: post.title,
     slug: post.slug,
     excerpt: summary ? post.excerpt : isImage ? null : excerptOf(post.markdown),

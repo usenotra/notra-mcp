@@ -298,7 +298,7 @@ test("a SKILL.md without or with bad frontmatter is skipped with a warning", asy
   const warn = console.warn;
   console.warn = (message) => warnings.push(String(message));
   try {
-    const snapshot = loadSkills(project);
+    const snapshot = await loadSkills(project);
     assert.deepEqual(
       snapshot.skills.map((skill) => skill.uri),
       ["skill://good/SKILL.md"],
@@ -313,7 +313,7 @@ test("a SKILL.md without or with bad frontmatter is skipped with a warning", asy
         warnings.some((warning) => warning.startsWith("[skills] Skipping invalid skill:") && warning.includes(name)),
       );
     }
-    assert.equal(loadSkills(path.join(project, "missing")), undefined);
+    assert.equal(await loadSkills(path.join(project, "missing")), undefined);
   } finally {
     console.warn = warn;
     rmSync(project, { recursive: true, force: true });

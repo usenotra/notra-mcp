@@ -299,11 +299,10 @@ async function dispatch(
 }
 
 /**
- * Serves the MCP Events extension ahead of mcp-use, which has no hook for
- * custom methods or capabilities: answers `events/list`, `events/poll`,
- * `events/subscribe` and `events/unsubscribe` through the Notra API, and adds
- * the extension to the `initialize` and `server/discover` capabilities. Every
- * other request passes through.
+ * Serves the MCP Events extension ahead of mcp-use: answers `events/list`,
+ * `events/poll`, `events/subscribe` and `events/unsubscribe` through the Notra
+ * API, and adds the extension to the `initialize` and `server/discover`
+ * capabilities. Every other request passes through.
  */
 export function mcpEvents() {
   const client = new NotraClient(getRequestAuth);

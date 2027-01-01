@@ -61,6 +61,43 @@ test("schedule_post forwards the selected GitHub site without changing merge beh
   ]);
 });
 
+test("post tools pass project choices without confusing null and automatic selection", async (t) => {
+  const requests = [];
+  t.mock.method(globalThis, "fetch", async (url, init) => {
+    requests.push([new URL(url).pathname, JSON.parse(init.body)]);
+    return Response.json({ organization, job: { id: "job_1" }, post: { id: "post_1" } });
+  });
+  for (const [tool, path, args] of [
+    ["generate_post", "/v1/posts/generate", { content_type: "changelog", brief: "Explain the release" }],
+    ["create_post", "/v1/posts", { content_type: "blog_post", title: "Release", markdown: "News" }],
+  ]) {
+    for (const project_id of ["project_1", null, undefined]) {
+      await call(tool, { ...args, project_id });
+      const [route, body] = requests.shift();
+      assert.equal(route, path);
+      assert.equal(body.projectId, project_id);
+      assert.equal(body.contentType, args.content_type);
+      if (args.brief) assert.equal(body.brief, args.brief);
+    }
+    assert.equal((await call(tool, { ...args, project_id: "bad/id" })).isError, true);
+  }
+  assert.deepEqual(requests, []);
+});
+
+test("generation accepts the image format and reports source, credit and permission errors", async (t) => {
+  for (const [status, error] of [
+    [400, "No connected GitHub repository is available for this request."],
+    [402, "Add AI credits to continue."],
+    [403, "Requires content.write."],
+  ]) {
+    const api = t.mock.method(globalThis, "fetch", async () => Response.json({ error }, { status }));
+    const result = await call("generate_post", { content_type: "image" });
+    assert.equal(result.isError, true);
+    assert.ok(result.content[0].text.includes(error));
+    api.mock.restore();
+  }
+});
+
 test("list_posts preserves publication timestamps, draft nulls and older API responses", async (t) => {
   const date = "2026-12-10T11:30:00.000Z";
   const base = {
@@ -72,13 +109,24 @@ test("list_posts preserves publication timestamps, draft nulls and older API res
     updatedAt: "2026-12-12T00:00:00Z",
   };
   const posts = [
-    { ...base, id: "published", status: "published", publishedAt: date },
-    { ...base, id: "draft", status: "draft", publishedAt: null },
+    { ...base, id: "published", status: "published", publishedAt: date, projectId: "project_1" },
+    { ...base, id: "draft", status: "draft", publishedAt: null, projectId: null },
     { ...base, id: "legacy", status: "published" },
   ];
   const pagination = { limit: 10, currentPage: 1, nextPage: null, previousPage: null, totalPages: 1, totalItems: 3 };
-  t.mock.method(globalThis, "fetch", async () => Response.json({ organization, posts, pagination }));
+  const api = t.mock.method(globalThis, "fetch", async () => Response.json({ organization, posts, pagination }));
   const result = await call("list_posts", {});
+  assert.deepEqual(
+    result.structuredContent.posts.map((post) => post.projectId),
+    ["project_1", null, undefined],
+  );
+  assert.equal(new URL(api.mock.calls[0].arguments[0]).searchParams.has("projectId"), false);
+  await call("list_posts", { project_id: "project_1", page: 2 });
+  const params = new URL(api.mock.calls[1].arguments[0]).searchParams;
+  assert.equal(params.get("projectId"), "project_1");
+  assert.equal(params.get("page"), "2");
+  assert.equal((await call("list_posts", { project_id: "bad/id" })).isError, true);
+  assert.equal(api.mock.callCount(), 2);
   assert.deepEqual(
     result.structuredContent.posts.map((post) => post.publishedAt),
     [date, null, null],
@@ -495,7 +543,7 @@ test("snapshot keeps scan losses and traffic setup separate from the ranked queu
   assert.deepEqual((await snapshot()).diagnosticHints, []);
 });
 
-test("snapshot keeps negative sentiment and the ranked queue when there are no scans yet", async (t) => {
+test("snapshot recommends reviewing scoring instead of paying for a scan when only sentiment has checks", async (t) => {
   t.mock.method(globalThis, "fetch", async (url) => {
     const { pathname } = new URL(url);
     if (pathname.endsWith("/visibility/overview")) {
@@ -526,7 +574,7 @@ test("snapshot keeps negative sentiment and the ranked queue when there are no s
   const { recommendedNextActions, diagnosticHints } = result.structuredContent;
   assert.deepEqual(
     recommendedNextActions.map(({ tool }) => tool),
-    ["create_geo_scan", "list_geo_whats_next"],
+    ["list_geo_prompts", "list_geo_whats_next"],
   );
   assert.deepEqual(diagnosticHints, [
     {
@@ -609,6 +657,47 @@ test("list_geo_prompts pages hundreds of prompts under the cap and offers compac
   });
   assert.equal(compact.prompts.length, 50);
   assert.equal(compact.nextCursor, null);
+});
+
+test("list_geo_prompts with an outcome passes the filter on and keeps the API's order and page", async (t) => {
+  const requests = [];
+  const row = (id, state) => ({
+    id,
+    prompt: `Prompt ${id}`,
+    enabled: true,
+    source: "custom",
+    tags: [],
+    createdAt: null,
+    wording: "buyer",
+    branded: false,
+    scored: true,
+    unscoredReason: null,
+    outcome: sample(outcomeSchema, state),
+  });
+  const outcomeSchema = API_RESPONSE_SCHEMAS.listGeoPrompts.properties.prompts.items.properties.outcome;
+  const prompts = [row("b", "losing"), row("a", "losing")];
+  t.mock.method(globalThis, "fetch", async (url) => {
+    requests.push(Object.fromEntries(new URL(url).searchParams));
+    return Response.json({
+      organization,
+      configured: true,
+      prompts,
+      outcomeCounts: { losing: 12, unclear: 5, winning: 3 },
+      nextCursor: "2",
+    });
+  });
+  const result = await call("list_geo_prompts", { project_id: "p", outcome: "losing", limit: 200, cursor: "0" });
+  assert.notEqual(result.isError, true, result.content[0].text);
+  assert.deepEqual(requests, [{ outcome: "losing", limit: "10", cursor: "0" }]);
+  const { structuredContent } = result;
+  assert.deepEqual(
+    structuredContent.prompts,
+    prompts.map(({ id, prompt, enabled, source, outcome }) => ({ id, prompt, enabled, source, outcome })),
+  );
+  assert.equal(structuredContent.totalCount, 12);
+  assert.equal(structuredContent.nextCursor, "2");
+  const all = await call("list_geo_prompts", { project_id: "p", outcome: "all" });
+  assert.equal(all.structuredContent.totalCount, 20);
 });
 
 function sample(schema, filler) {
@@ -706,5 +795,216 @@ test("an oversized row keeps its page and cursor, and repositoryMap follows the 
   assert.deepEqual(
     page2.eventTriggers.map(({ id }) => id),
     ["t2"],
+  );
+});
+
+test("snapshot preserves leader domains, counts the long tail and includes AI search gaps", async (t) => {
+  const points = [
+    { brand: "A", domain: "a.example", mentions: 12, trend: [] },
+    { brand: "B", domain: null, mentions: 10 },
+  ];
+  const aiSearchGaps = [1, 4, 3].map((opportunity) => ({
+    id: String(opportunity),
+    query: "Query " + opportunity,
+    opportunity,
+    variants: ["extra"],
+  }));
+  t.mock.method(globalThis, "fetch", async (url) => {
+    const path = new URL(url).pathname;
+    if (path.endsWith("/visibility/overview"))
+      return Response.json({ organization, configured: true, engines: [snapshotEngine] });
+    if (path.endsWith("/visibility/competitor-share"))
+      return Response.json({
+        organization,
+        configured: true,
+        points,
+        timeseries: [{ brand: "Other", day: "2026-01-01", mentions: 1 }],
+      });
+    if (path.endsWith("/gaps"))
+      return Response.json({
+        organization,
+        hasScanData: true,
+        snapshotReady: true,
+        promptGaps: [],
+        searchGaps: [],
+        aiSearchGaps,
+      });
+    return Response.json({ error: "Unavailable" }, { status: 503 });
+  });
+  const result = await call("get_geo_snapshot", { project_id: "p" }, "?toolsets=aeo");
+  assert.ok(!result.isError, result.content[0].text);
+  const snapshot = result.structuredContent;
+  assert.deepEqual(snapshot.competitors, {
+    tracked: 3,
+    leaders: [{ brand: "A", domain: "a.example", mentions: 12 }, points[1]],
+  });
+  assert.equal(snapshot.contentGaps.snapshotReady, true);
+  assert.equal(snapshot.contentGaps.aiSearchGapCount, 3);
+  assert.deepEqual(
+    snapshot.contentGaps.topAiSearchGaps.map((row) => row.opportunity),
+    [4, 3],
+  );
+  assert.match(snapshot.countingNote, /unscored/);
+  assert.equal(snapshot.recommendedNextActions[0].tool, "list_geo_whats_next");
+});
+
+test("AEO discovery, prompts and direct calls enforce the same read-only catalog", async (t) => {
+  t.mock.method(globalThis, "fetch", async () => Response.json({}));
+  const query = "?toolsets=aeo";
+  const { tools } = await rpc("tools/list", {}, query);
+  assert.ok(tools.every((tool) => tool.annotations.readOnlyHint === true));
+  const names = new Set(tools.map((t) => t.name));
+  const { AEO_TOOLS } = await import("../build/constants/toolset.js");
+  assert.equal(names.size, 33);
+  assert.deepEqual(names, new Set([...AEO_TOOLS, "whoami", "list_workspaces", "list_settings", "get_credits"]));
+  const { prompts } = await rpc("prompts/list", {}, query);
+  assert.deepEqual(
+    prompts.map((p) => p.name),
+    ["geo-health-check"],
+  );
+  const prompt = await rpc("prompts/get", { name: "geo-health-check", arguments: {} }, query);
+  const { instructions } = await rpc(
+    "initialize",
+    { protocolVersion: "2025-06-18", clientInfo: { name: "test", version: "1" }, capabilities: {} },
+    query,
+  );
+  for (const [, name] of (instructions + prompt.messages[0].content.text).matchAll(/`([a-z]+(?:_[a-z0-9]+)+)`/g))
+    assert.ok(names.has(name), name);
+  for (const [name, args] of Object.entries({
+    submit_feedback: { message: "Example feedback" },
+    create_geo_scan: { project_id: "p" },
+    create_post: { title: "Draft", content_type: "blog_post" },
+    archive_geo_persona: { project_id: "p", persona_id: "x" },
+    plan_geo_content_brief: { project_id: "p", topic: "Example article" },
+  })) {
+    assert.ok(!names.has(name));
+    const result = await call(name, args, query);
+    assert.equal(result.isError, true);
+    assert.match(result.content[0].text, /not found/);
+  }
+  const mixed = await rpc("tools/list", {}, "?toolsets=aeo,content");
+  assert.ok(mixed.tools.some((t) => t.name === "create_post"));
+  assert.ok(!mixed.tools.some((t) => t.name === "create_geo_scan"));
+});
+
+test("cited platforms page large responses without dropping groups or changing upstream filters", async (t) => {
+  const entry = {
+    platform: "reddit",
+    citations: 6,
+    previousCitations: null,
+    trend: null,
+    engines: ["openai/chatgpt"],
+    prompts: [],
+    lastCitedAt: "2026-10-31T10:00:00.000Z",
+    brandState: "absent",
+    competitorsPresent: [],
+    url: "https://reddit.com/",
+    label: "x".repeat(4000),
+  };
+  const pages = Array.from({ length: 20 }, (_, i) => ({
+    ...entry,
+    title: String(i),
+    group: null,
+    shelfSourceId: null,
+  }));
+  const groups = pages.slice(0, 7).map(({ title }) => ({ ...entry, key: title, pageCount: 1 }));
+  t.mock.method(globalThis, "fetch", async (url) => {
+    assert.equal(new URL(url).searchParams.get("limit"), "20");
+    assert.ok(!new URL(url).searchParams.has("cursor"));
+    return Response.json({
+      organization,
+      pages,
+      groups,
+      from: "2026-10-01",
+      to: "2026-10-31",
+      trackedEngines: [],
+      platforms: [],
+    });
+  });
+  let cursor;
+  const titles = [],
+    keys = [];
+  do {
+    const result = await call("list_cited_platforms", { project_id: "p", limit: 20, cursor });
+    assert.ok(!result.isError, result.content[0].text);
+    const data = JSON.parse(result.content[0].text);
+    assert.equal(data.totalCount, 27);
+    titles.push(...data.pages.map((row) => row.title));
+    keys.push(...data.groups.map((row) => row.key));
+    assert.ok(data.nextCursor === null || Number(data.nextCursor) > Number(cursor ?? 0));
+    cursor = data.nextCursor;
+  } while (cursor);
+  assert.deepEqual(
+    titles,
+    pages.map((p) => p.title),
+  );
+  assert.deepEqual(
+    keys,
+    groups.map((g) => g.key),
+  );
+});
+
+test("invalid or stale offsets return a cursor error, not an empty last page", async (t) => {
+  t.mock.method(globalThis, "fetch", async () =>
+    Response.json({
+      organization,
+      queries: [{ query: "a" }],
+      pages: [{ path: "/" }],
+      sources: [],
+      points: [{ brand: "A", mentions: 1 }],
+      timeseries: [],
+      checksByDay: [],
+    }),
+  );
+  for (const [name, cursor] of [
+    ["list_geo_fanouts", "broken"],
+    ["list_geo_fanouts", "1"],
+    ["get_geo_competitor_share", "2"],
+    ["get_geo_traffic_journey_stats", "2"],
+  ]) {
+    const result = await call(name, { project_id: "p", cursor });
+    assert.equal(result.isError, true, name);
+    assert.match(result.content[0].text, /cursor/i);
+  }
+});
+
+test("dense competitor trends page with their chart and retain the full denominator", async (t) => {
+  const points = Array.from({ length: 50 }, (_, i) => ({ brand: "Brand " + i, domain: null, mentions: 30 }));
+  const timeseries = points.flatMap(({ brand }) =>
+    Array.from({ length: 30 }, (_, i) => ({ brand, day: "2026-11-" + String(i + 1).padStart(2, "0"), mentions: 1 })),
+  );
+  t.mock.method(globalThis, "fetch", async (url) => {
+    assert.ok(!new URL(url).searchParams.has("cursor"));
+    return Response.json({ organization, configured: true, points, timeseries, checksByDay: [] });
+  });
+  let cursor;
+  const seen = [];
+  do {
+    const result = await call("get_geo_competitor_share", {
+      project_id: "p",
+      days: 30,
+      limit: 50,
+      include_trends: true,
+      cursor,
+    });
+    assert.ok(!result.isError, result.content[0].text);
+    const data = JSON.parse(result.content[0].text);
+    const names = data.points.map((p) => p.brand);
+    assert.ok(names.length > 0 && names.length < 50);
+    assert.deepEqual(
+      result._meta["notra/shareOfVoiceTrend"].brands.map((row) => row.brand),
+      names,
+    );
+    assert.equal(data.timeseries.length, 30 * names.length);
+    assert.equal(data.points[0].trend[0].value, 0.02);
+    assert.equal(data.totalMentions, 1500);
+    assert.equal(data.otherBrands.mentions, 1500 - data.timeseries.length);
+    seen.push(...names);
+    assert.ok(seen.length <= 50);
+    cursor = data.nextCursor;
+  } while (cursor);
+  assert.deepEqual(
+    seen,
+    points.map((p) => p.brand),
   );
 });

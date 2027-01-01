@@ -5,13 +5,101 @@ import { createServer, request } from "node:http";
 import { createInterface } from "node:readline";
 import { Readable } from "node:stream";
 import { after, before, test } from "node:test";
+import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
+import { createTaskSessionFromClient, resultFromTaskOutcome } from "@modelcontextprotocol/ext-tasks/client";
 import { TOOLSET_VALUES } from "../build/constants/toolset.js";
 
 const modern = "2026-07-28";
 const legacy = ["2025-11-25", "2025-06-18"];
 const clientInfo = { name: "protocol-test", version: "1" };
 const workspace = { id: "ws_demo", name: "Demo", slug: "demo", logo: null, category: null };
+const extension = "io.modelcontextprotocol/tasks";
+const capabilities = { extensions: { [extension]: {} } };
+const brandId = "brand_job_" + "a".repeat(32);
+const postId = "job_" + "b".repeat(32);
+const rescanId = "18e2b918-14f8-4605-a7f4-9d1667a3f53d";
+const fullScanId = "17e2b918-14f8-4605-a7f4-9d1667a3f53d";
+const scanPath = "/v1/projects/demo/geo/scans";
+let status = "queued";
+let writes = 0;
+let reads = 0;
+let lastScope;
 const api = createServer((req, res) => {
+  if (req.url.startsWith(scanPath)) {
+    const scanId = req.url.includes("/prompts/") || req.url.endsWith(rescanId) ? rescanId : fullScanId;
+    const createdAt = "2026-12-28T09:00:00.000Z";
+    const scan = {
+      id: scanId,
+      projectId: "demo",
+      status,
+      createdAt,
+      startedAt: createdAt,
+      finishedAt: status === "running" ? null : "2026-12-28T09:01:00.000Z",
+      errorMessage: status === "failed" ? "Scan failed" : null,
+      summary: { completedChecks: 2, plannedChecks: 3, mentionCount: 1, failedChecks: 0, engines: [] },
+    };
+    const statusUrl = scanPath + "/" + scanId;
+    if (req.method === "POST") writes++;
+    else assert.equal(req.url, statusUrl);
+    res
+      .writeHead(req.method === "POST" ? 202 : 200, { "Content-Type": "application/json" })
+      .end(JSON.stringify({ organization: workspace, ...(req.method === "POST" ? { scanId, statusUrl } : { scan }) }));
+    return;
+  }
+  if (req.url.includes("/generate")) {
+    const brand = req.url.includes("brand-identities");
+    lastScope = req.headers["x-notra-organization-id"];
+    if (req.method === "POST") writes++;
+    else {
+      reads++;
+      const denied =
+        lastScope === "revoked"
+          ? "Workspace access revoked"
+          : lastScope === "mismatch"
+            ? "This API key belongs to a different workspace than X-Notra-Organization-Id names"
+            : undefined;
+      if (denied) {
+        res.writeHead(403, { "Content-Type": "application/json" }).end(JSON.stringify({ error: denied }));
+        return;
+      }
+      const code =
+        lastScope === "other" || !req.url.endsWith(brand ? brandId : postId)
+          ? 404
+          : req.headers.authorization === "Bearer limited"
+            ? 403
+            : lastScope === "offline"
+              ? 503
+              : 200;
+      if (code !== 200) {
+        res.writeHead(code, { "Content-Type": "application/json" }).end(JSON.stringify({ error: "Read failed" }));
+        return;
+      }
+    }
+    const job = {
+      id: brand ? brandId : postId,
+      organizationId: workspace.id,
+      createdAt: "2026-12-28T09:00:00.000Z",
+      updatedAt: "2026-12-28T09:01:00.000Z",
+      completedAt: null,
+      status,
+      workflowRunId: "run",
+      error: null,
+      ...(brand
+        ? { brandIdentityId: "brand", step: status === "running" ? "scraping" : null, currentStep: 1, totalSteps: 3 }
+        : {
+            contentType: "changelog",
+            lookbackWindow: "last_7_days",
+            repositoryIds: [],
+            brandVoiceId: null,
+            postId: status === "completed" ? "post" : null,
+            source: "api",
+          }),
+    };
+    res
+      .writeHead(req.method === "POST" ? 202 : 200, { "Content-Type": "application/json" })
+      .end(JSON.stringify(brand || req.method === "POST" ? { job, organization: workspace } : { job, events: [] }));
+    return;
+  }
   assert.equal(req.url, "/v1/me/workspaces");
   res.writeHead(200, { "Content-Type": "application/json" }).end(
     JSON.stringify({
@@ -77,7 +165,7 @@ async function http(t, env) {
 function post(url) {
   return async (message, version, headers) => {
     const { method, params } = message;
-    const name = params?.name ?? params?.uri;
+    const name = params?.name ?? params?.uri ?? params?.taskId;
     const response = await fetch(url, {
       method: "POST",
       headers: {
@@ -115,14 +203,14 @@ function post(url) {
 
 function client(send) {
   let id = 0;
-  return async (method, params = {}, { version = modern, headers, error, logLevel } = {}) => {
+  return async (method, params = {}, { version = modern, headers, error, logLevel, tasks, handle } = {}) => {
     if (version >= modern) {
       params = {
         ...params,
         _meta: {
           "io.modelcontextprotocol/protocolVersion": version,
           "io.modelcontextprotocol/clientInfo": clientInfo,
-          "io.modelcontextprotocol/clientCapabilities": {},
+          "io.modelcontextprotocol/clientCapabilities": tasks ? capabilities : {},
           "io.modelcontextprotocol/logLevel": logLevel,
         },
       };
@@ -148,7 +236,7 @@ function client(send) {
     if (error) return reply.error;
     const { result } = reply;
     if (version === modern) {
-      assert.equal(result.resultType, "complete", method);
+      assert.equal(result.resultType, handle ? "task" : "complete", method);
       const info = result._meta["io.modelcontextprotocol/serverInfo"];
       assert.equal(info.name, "notra");
       assert.ok(info.version);
@@ -201,6 +289,7 @@ for (const transport of ["HTTP", "scoped HTTP", "stdio"]) {
     for (const version of legacy) {
       const init = await rpc("initialize", { protocolVersion: version, capabilities: {}, clientInfo }, { version });
       assert.equal(init.protocolVersion, version);
+      assert.equal(init.capabilities.extensions?.[extension], undefined);
       await send({ jsonrpc: "2.0", method: "notifications/initialized" }, version);
       await tools(rpc, version);
       await rpc("tools/call", whoami);
@@ -323,21 +412,22 @@ test("hosted HTTP accepts connector origins and clients without Origin before di
     assert.ok((await res.json()).result.supportedVersions.includes(modern));
   }
   assert.equal(warn.mock.callCount(), 0);
-  for (const [origin, logged] of [
-    ["null", "null"],
-    ["", "malformed"],
-    ["https://untrusted.example", "https://untrusted.example"],
-    ["http://claude.ai", "http://claude.ai"],
-    ["https://evil.claude.com", "https://evil.claude.com"],
-    ["http://localhost.example:6274", "http://localhost.example:6274"],
-    ["HTTPS://untrusted.example", "https://untrusted.example"],
-    ["vscode-file://vscode-app, https://untrusted.example", "malformed"],
-    ["https://chatgpt.com:8443", "https://chatgpt.com:8443"],
-    ["https://cursor.com.example", "https://cursor.com.example"],
-    ["https://custom.example/", "https://custom.example"],
-    ["https://claude.ai, https://chatgpt.com", "malformed"],
-    ["https://user:secret@untrusted.example/path?token=secret", "https://untrusted.example"],
-    [`https://${"a".repeat(500)}.example`, `https://${"a".repeat(192)}`],
+  for (const origin of [
+    "null",
+    "",
+    "https://untrusted.example",
+    "http://claude.ai",
+    "https://evil.claude.com",
+    "http://localhost.example:6274",
+    "HTTPS://untrusted.example",
+    "vscode-file://vscode-app, https://untrusted.example",
+    "https://chatgpt.com:8443",
+    "https://cursor.com.example",
+    "https://custom.example/",
+    "https://claude.ai, https://chatgpt.com",
+    "https://user:secret@untrusted.example/path?token=secret",
+    "https://192.0.2.5",
+    `https://${"a".repeat(500)}.example`,
   ]) {
     for (const endpoint of [url, url + "/demo"]) {
       warn.mock.resetCalls();
@@ -346,7 +436,7 @@ test("hosted HTTP accepts connector origins and clients without Origin before di
       await res.body.cancel();
       assert.deepEqual(
         warn.mock.calls.map((call) => call.arguments),
-        [["MCP request refused, origin not allowed:", logged]],
+        [["MCP request refused, origin not allowed"]],
       );
     }
   }
@@ -360,4 +450,223 @@ test("an Unkey build without our Dockerfile listens on every interface", async (
   const [response] = await once(req, "response");
   response.resume();
   assert.equal(response.statusCode, 200);
+});
+
+const generate = { name: "generate_post", arguments: { content_type: "changelog" } };
+const generateBrand = { name: "generate_brand_identity", arguments: { website_url: "https://example.com" } };
+const optedIn = { tasks: true };
+
+for (const transport of ["HTTP", "scoped HTTP", "stdio"]) {
+  test(transport + " resumes generation tasks without another write", { timeout: 30000 }, async (t) => {
+    const rpc = client(
+      transport === "stdio" ? stdio(t) : post((await http(t)) + (transport === "scoped HTTP" ? "/demo" : "")),
+    );
+    const discovery = await rpc("server/discover");
+    assert.deepEqual(discovery.capabilities.extensions[extension], {});
+    const before = writes;
+    status = "queued";
+    const task = await rpc("tools/call", generate, { tasks: true, handle: true });
+    assert.equal(task.taskId, postId);
+    assert.equal(task.status, "working");
+    assert.equal(task.ttlMs, 604800000);
+    assert.ok(task.pollIntervalMs > 0);
+    assert.equal(task.createdAt, "2026-12-28T09:00:00.000Z");
+    assert.equal(task.content, undefined);
+    const params = { taskId: postId };
+    status = "running";
+    const working = await rpc("tasks/get", params, optedIn);
+    assert.equal(lastScope, transport === "scoped HTTP" ? "demo" : undefined);
+    assert.equal(working.status, "working");
+    assert.equal(working.statusMessage, "running");
+    assert.equal(working.result, undefined);
+    await rpc("tasks/cancel", params, optedIn);
+    await rpc("tasks/update", { ...params, inputResponses: {} }, optedIn);
+    status = "completed";
+    // A fresh process with the same API credentials can finish the request.
+    const resumed = client(stdio(t));
+    const done = await resumed("tasks/get", params, optedIn);
+    assert.equal(done.status, "completed");
+    assert.equal(done.result.structuredContent.job.postId, "post");
+    assert.deepEqual(done.result.structuredContent.organization, workspace);
+    assert.deepEqual(JSON.parse(done.result.content[0].text), done.result.structuredContent);
+    assert.deepEqual((await rpc("tasks/get", params, optedIn)).result, done.result);
+    assert.equal(writes, before + 1);
+  });
+}
+
+test("brand progress and generation failures use tool result semantics", async (t) => {
+  const rpc = client(post(await http(t)));
+  status = "running";
+  const task = await rpc("tools/call", generateBrand, { tasks: true, handle: true });
+  assert.equal(task.taskId, brandId);
+  assert.equal(task.ttlMs, 86400000);
+  assert.equal(task.statusMessage, "scraping");
+  status = "failed";
+  const done = await rpc("tasks/get", { taskId: brandId }, optedIn);
+  assert.equal(done.status, "completed");
+  assert.equal(done.result.isError, true);
+  assert.equal(done.result.structuredContent.job.status, "failed");
+  status = "skipped";
+  const skip = await rpc("tasks/get", { taskId: postId }, optedIn);
+  assert.equal(skip.status, "completed");
+  assert.equal(skip.result.structuredContent.job.status, "skipped");
+});
+
+test("legacy, non-declaring, failed and unreadable calls keep ordinary results", async (t) => {
+  const rpc = client(post(await http(t)));
+  status = "queued";
+  const before = reads;
+  for (const version of [modern, ...legacy]) {
+    const result = await rpc("tools/call", generate, { version });
+    assert.equal(result.structuredContent.job.id, postId);
+  }
+  await rpc("tools/call", whoami, optedIn);
+  const bad = await rpc("tools/call", { name: "generate_post", arguments: {} }, optedIn);
+  assert.equal(bad.isError, true);
+  assert.equal(reads, before);
+  const original = writes;
+  const limited = await rpc("tools/call", generate, { tasks: true, headers: { Authorization: "Bearer limited" } });
+  assert.equal(limited.structuredContent.job.id, postId);
+  assert.equal(writes, original + 1);
+});
+
+test("task requests enforce capability, routing, toolsets and workspace authorization", async (t) => {
+  const url = await http(t);
+  const rpc = client(post(url));
+  const params = { taskId: postId };
+  const before = reads;
+  const unauthorized = await fetch(url, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Accept: "application/json, text/event-stream",
+      "Mcp-Protocol-Version": modern,
+      "Mcp-Method": "tasks/get",
+      "Mcp-Name": postId,
+    },
+    body: JSON.stringify({
+      jsonrpc: "2.0",
+      id: 1,
+      method: "tasks/get",
+      params: {
+        ...params,
+        _meta: {
+          "io.modelcontextprotocol/protocolVersion": modern,
+          "io.modelcontextprotocol/clientInfo": clientInfo,
+          "io.modelcontextprotocol/clientCapabilities": capabilities,
+        },
+      },
+    }),
+  });
+  assert.equal(unauthorized.status, 401);
+  assert.ok(unauthorized.headers.has("www-authenticate"));
+  await unauthorized.body?.cancel();
+  for (const method of ["tasks/get", "tasks/cancel", "tasks/update"]) {
+    const error = await rpc(method, { ...params, inputResponses: {} }, { error: -32021 });
+    assert.deepEqual(error.data.requiredCapabilities, capabilities);
+  }
+  await rpc("tasks/get", params, { tasks: true, headers: { "Mcp-Name": "other" }, error: -32020 });
+  await rpc("tasks/get", { taskId: "bad" }, { tasks: true, error: -32602 });
+  await rpc("tasks/result", params, { tasks: true, error: -32601 });
+  await rpc("tasks/list", {}, { tasks: true, error: -32601 });
+  await client(post(url + "?toolsets=geo"))("tasks/get", params, { tasks: true, error: -32602 });
+  assert.equal(reads, before);
+  await rpc("tasks/get", { taskId: "job_" + "c".repeat(32) }, { tasks: true, error: -32602 });
+  await rpc("tasks/get", params, { tasks: true, headers: { "X-Notra-Organization-Id": "other" }, error: -32602 });
+  await client(post(url + "/other"))("tasks/cancel", params, {
+    tasks: true,
+    headers: { "X-Notra-Organization-Id": "demo" },
+    error: -32602,
+  });
+  await rpc("tasks/get", params, { tasks: true, headers: { Authorization: "Bearer limited" }, error: -32602 });
+  await rpc("tasks/get", params, { tasks: true, headers: { "X-Notra-Organization-Id": "offline" }, error: -32603 });
+});
+
+test("a task lookup that can never succeed is not reported as retryable", async (t) => {
+  const rpc = client(post(await http(t)));
+  for (const organization of ["revoked", "mismatch"]) {
+    for (const method of ["tasks/get", "tasks/cancel"]) {
+      const error = await rpc(
+        method,
+        { taskId: postId },
+        { tasks: true, headers: { "X-Notra-Organization-Id": organization }, error: -32602 },
+      );
+      assert.doesNotMatch(error.message, /Retry/);
+    }
+  }
+});
+
+test("GEO scans and rescans return live progress and preserve the receipt on completion", async (t) => {
+  const url = await http(t);
+  const rpc = client(post(url + "?toolsets=geo"));
+  const before = writes;
+  for (const name of ["create_geo_scan", "rescan_geo_prompt"]) {
+    status = "running";
+    const prompt = name === "rescan_geo_prompt";
+    const scanId = prompt ? rescanId : fullScanId;
+    const task = await rpc(
+      "tools/call",
+      { name, arguments: { project_id: "demo", ...(prompt && { prompt_id: "p" }) } },
+      { tasks: true, handle: true },
+    );
+    assert.equal(task.taskId, "scan.demo." + scanId);
+    assert.equal(task.statusMessage, "2/3 checks, 1 mention");
+    const params = { taskId: task.taskId };
+    await client(post(url + "?toolsets=content"))("tasks/get", params, { tasks: true, error: -32602 });
+    status = prompt ? "failed" : "completed";
+    const done = await rpc("tasks/get", params, optedIn);
+    assert.equal(done.status, "completed");
+    assert.equal(Boolean(done.result.isError), prompt);
+    assert.deepEqual(done.result.structuredContent, {
+      organization: workspace,
+      scanId,
+      statusUrl: scanPath + "/" + scanId,
+    });
+    assert.equal(JSON.parse(done.result.content[0].text).scan.status, status);
+  }
+  assert.equal(writes, before + 2);
+});
+
+test("the official Tasks client can settle all four tool calls concurrently", { timeout: 30000 }, async (t) => {
+  const url = await http(t);
+  const sdk = new Client(clientInfo, { capabilities, versionNegotiation: { mode: "auto" } });
+  t.after(() => sdk.close());
+  await sdk.connect(
+    new StreamableHTTPClientTransport(new URL(url), {
+      requestInit: { headers: { Authorization: "Bearer synthetic" } },
+    }),
+  );
+  assert.equal(sdk.getProtocolEra(), "modern");
+  const send = post(url);
+  let id = 0;
+  const session = createTaskSessionFromClient(sdk, {
+    endpointId: url,
+    v2RequestFraming: { protocolVersion: modern, clientInfo, clientCapabilities: capabilities },
+    // The Tasks adapter owns the modern wire format and delegates transport to the host.
+    rawDispatch: async (request) => {
+      const reply = (await send({ ...request, jsonrpc: "2.0", id: ++id }, modern)).at(-1);
+      return reply.error ? { kind: "error", error: reply.error } : { kind: "result", result: reply.result };
+    },
+  });
+  t.after(() => session.close());
+  const before = writes;
+  status = "running";
+  const calls = [
+    [generate, postId],
+    [generateBrand, brandId],
+    [{ name: "create_geo_scan", arguments: { project_id: "demo" } }, fullScanId],
+    [{ name: "rescan_geo_prompt", arguments: { project_id: "demo", prompt_id: "p" } }, rescanId],
+  ];
+  const runs = await Promise.all(calls.map(([tool]) => session.callTool(tool.name, tool.arguments)));
+  for (const run of runs) assert.equal(run.kind, "task");
+  status = "completed";
+  await Promise.all(
+    runs.map(async (run, i) => {
+      const { outcome } = await run.settle();
+      const result = resultFromTaskOutcome(outcome);
+      assert.equal(result.structuredContent.organization.id, workspace.id);
+      assert.equal(result.structuredContent.job?.id ?? result.structuredContent.scanId, calls[i][1]);
+    }),
+  );
+  assert.equal(writes, before + calls.length);
 });

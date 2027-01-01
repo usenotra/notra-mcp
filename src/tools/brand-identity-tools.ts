@@ -11,7 +11,7 @@ import {
   deleteBrandColorSchema,
 } from "../schemas/brand-identity.js";
 import type { ToolRegistry } from "../types/server.js";
-import { page } from "../utils/pagination.js";
+import { pageList } from "../utils/pagination.js";
 import { pagedOutput } from "../schemas/pagination.js";
 import { shareJsonSchema } from "../utils/json-schema-cache.js";
 
@@ -23,7 +23,8 @@ export function registerBrandIdentityTools(server: ToolRegistry, client: NotraCl
   server.tool(
     {
       name: "list_brand_identities",
-      description: "Page through brand identities in your organization. Use an id as brandIdentityId in other tools.",
+      description:
+        "List brand identities, default first. Large pages end early. Pass nextCursor as cursor until null. Use an id as brandIdentityId in other tools.",
       annotations: {
         title: "List Brand Identities",
         readOnlyHint: true,
@@ -38,8 +39,7 @@ export function registerBrandIdentityTools(server: ToolRegistry, client: NotraCl
       handleError(async () => {
         const result = await client.listBrandIdentities();
         result.brandIdentities.sort((a, b) => Number(b.isDefault) - Number(a.isDefault));
-        const { slice, metadata } = page(limit, cursor, result.brandIdentities);
-        return { ...result, brandIdentities: slice(result.brandIdentities), ...metadata };
+        return pageList(result, "brandIdentities", limit, cursor);
       }),
   );
 

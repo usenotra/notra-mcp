@@ -1,7 +1,14 @@
 export const GEO_SENTIMENT_LABELS = ["negative", "positive", "neutral"] as const;
 export const GEO_COMPETITOR_KIND_VALUES = ["direct", "indirect"] as const;
 export const GEO_CONTENT_SUBTYPE_VALUES = ["guide", "comparison", "listicle", "how-to", "faq", "alternatives"] as const;
-export const GEO_BRIEF_SOURCE_KIND_VALUES = ["manual", "gap", "prompt", "search_console"] as const;
+export const GEO_BRIEF_SOURCE_KIND_VALUES = [
+  "manual",
+  "gap",
+  "prompt",
+  "search_console",
+  "ai_search",
+  "sentiment",
+] as const;
 export const GEO_CLAIM_SOURCE_KIND_VALUES = ["gap", "prompt", "search_console", "ai_search"] as const;
 export const GEO_CLAIM_DEFAULT_TTL_MINUTES = 30;
 export const GEO_CLAIM_MAX_TTL_MINUTES = 240;
@@ -49,6 +56,9 @@ export const GEO_BULK_PROMPT_MAX_IDS = 200;
 /** Prompt updates bulk_update_geo_prompts sends at once. */
 export const GEO_BULK_PROMPT_CONCURRENCY = 5;
 export const GEO_BULK_PROMPT_ACTION_VALUES = ["enable", "disable", "delete"] as const;
+export const GEO_PROMPT_OUTCOME_FILTER_VALUES = ["losing", "unclear", "winning", "all"] as const;
+/** Rows with an outcome carry reasons and evidence, so a page holds fewer of them. */
+export const GEO_PROMPT_OUTCOME_PAGE_SIZE = 10;
 export const GEO_CSV_IMPORT_MAX_LENGTH = 1024 * 1024;
 export const GEO_LONG_RUNNING_TIMEOUT_MS = 300_000;
 export const GEO_SNAPSHOT_OPTIONAL_TIMEOUT_MS = 5_000;

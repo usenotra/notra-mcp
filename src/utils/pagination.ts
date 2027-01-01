@@ -24,10 +24,21 @@ export function takeBytes<T>(
   return taken;
 }
 
-/** Pages a full API list, ending a page early so its items stay under RESULT_PAGE_BYTES. */
-export function pageByBytes<T>(items: readonly T[], limit: number, cursor: string | undefined) {
+export function pageStart(cursor: string | undefined, length: number) {
   const start = Number(cursor ?? 0);
-  const slice = takeBytes(items.slice(start, start + limit), RESULT_PAGE_BYTES);
+  if (start > 0 && start >= length) throw new Error("Stale cursor. Restart without a cursor using the same filters.");
+  return start;
+}
+
+/** Pages a full API list, ending a page early so its items stay under RESULT_PAGE_BYTES. */
+export function pageByBytes<T>(
+  items: readonly T[],
+  limit: number,
+  cursor: string | undefined,
+  maxBytes = RESULT_PAGE_BYTES,
+) {
+  const start = pageStart(cursor, items.length);
+  const slice = takeBytes(items.slice(start, start + limit), maxBytes);
   const end = start + slice.length;
   return { items: slice, totalCount: items.length, nextCursor: end < items.length ? String(end) : null };
 }
@@ -38,8 +49,9 @@ export function pageList<K extends string, R extends Record<K, readonly unknown[
   key: K,
   limit: number,
   cursor: string | undefined,
+  maxBytes = RESULT_PAGE_BYTES,
 ) {
-  const { items, ...metadata } = pageByBytes(result[key], limit, cursor);
+  const { items, ...metadata } = pageByBytes(result[key], limit, cursor, maxBytes);
   return { ...result, [key]: items, ...metadata };
 }
 
@@ -54,6 +66,21 @@ export function pageTargets<
   const ids = new Set(paged[key].flatMap(({ targets }) => targets.repositoryIds));
   const repositoryMap = Object.fromEntries(Object.entries(result.repositoryMap).filter(([id]) => ids.has(id)));
   return { ...paged, repositoryMap };
+}
+
+/** Keep the same cursor across lists, counting the combined bytes of each row index. */
+export function pageListsByBytes(limit: number, cursor: string | undefined, ...lists: readonly unknown[][]) {
+  const start = pageStart(cursor, Math.max(...lists.map((list) => list.length)));
+  let bytes = 0;
+  for (let offset = 0; offset < limit; offset++) {
+    const index = start + offset;
+    if (lists.every((list) => index >= list.length)) break;
+    for (const list of lists) {
+      if (index < list.length) bytes += Buffer.byteLength(JSON.stringify(list[index])) + 1;
+    }
+    if (bytes > RESULT_PAGE_BYTES) return page(Math.max(1, offset), cursor, ...lists);
+  }
+  return page(limit, cursor, ...lists);
 }
 
 export function page(limit: number, cursor: string | undefined, ...lists: readonly unknown[][]) {

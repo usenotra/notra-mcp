@@ -85,6 +85,10 @@ import type {
   ImportSiteAuthorsResponse,
   PublishSiteDesignRequest,
   PublishSiteDesignResponse,
+  SiteBrandingResponse,
+  UpdateSiteBrandingRequest,
+  UploadSiteImageRequest,
+  UploadSiteImageResponse,
   SetSiteAuthorPageRequest,
   SiteSections,
   UpdateSiteSectionsResponse,
@@ -173,6 +177,7 @@ import type {
 import type {
   DismissGeoPromptSuggestionResponse,
   GeoPromptDeleteResponse,
+  GeoPromptListParams,
   GeoPromptListResponse,
   GeoPromptResponse,
   GeoPromptSuggestionListResponse,
@@ -303,7 +308,8 @@ import {
   InvalidWorkspaceSelectionError,
   isInvalidSelectionError,
 } from "./utils/organization.js";
-import { createRequestSignal } from "./utils/request-scope.js";
+import { createRequestSignal, getToolLog } from "./utils/request-scope.js";
+import { recordApiResponse } from "./utils/tool-log.js";
 
 /** A failed response as an error, retryable when it names a Retry-After delay. */
 function apiError(response: Response, message: string, body: unknown): NotraApiError {
@@ -424,6 +430,8 @@ export class NotraClient {
     }
 
     const headers = requestHeaders(this.auth, "application/json", options?.withoutOrganization);
+    const log = getToolLog();
+    if (log) headers["X-Request-Id"] = log.requestId;
     if (options?.idempotencyKey) headers["Idempotency-Key"] = options.idempotencyKey;
 
     const timeoutMs = options?.timeoutMs ?? 30_000;
@@ -437,7 +445,10 @@ export class NotraClient {
     try {
       response = await fetch(url.toString(), fetchOptions);
     } catch (error) {
-      throw asTimeoutError(error, timeoutMs, method) ?? asCancellationError(error) ?? error;
+      const timeout = asTimeoutError(error, timeoutMs, method);
+      const cancelled = asCancellationError(error);
+      recordApiResponse(undefined, timeout ? "timeout" : cancelled ? "cancelled" : "network_error");
+      throw timeout ?? cancelled ?? error;
     }
 
     let data: unknown;
@@ -446,12 +457,15 @@ export class NotraClient {
     } catch (error) {
       const timeout = asTimeoutError(error, timeoutMs, method);
       if (timeout) {
+        recordApiResponse(response, "timeout");
         throw timeout;
       }
       const cancelled = asCancellationError(error);
       if (cancelled) {
+        recordApiResponse(response, "cancelled");
         throw cancelled;
       }
+      recordApiResponse(response, response.ok ? "invalid_json" : "api_error");
       if (!response.ok) {
         throw apiError(
           response,
@@ -465,6 +479,7 @@ export class NotraClient {
     if (!response.ok) {
       const auth = this.auth;
       const workspaces = await workspaceChoices(this, auth, data);
+      recordApiResponse(response, "api_error");
       const message = describeApiError(response, data, (apiMessage) =>
         describeOrganizationError(apiMessage, auth, workspaces),
       );
@@ -475,6 +490,7 @@ export class NotraClient {
       throw apiError(response, message, data);
     }
 
+    recordApiResponse(response);
     return data as T;
   }
 
@@ -1170,6 +1186,26 @@ export class NotraClient {
     );
   }
 
+  async getSiteBranding(siteId: string): Promise<SiteBrandingResponse> {
+    return this.request<SiteBrandingResponse>("GET", sitePath(siteId, "/branding"), {
+      timeoutMs: SITE_WRITE_TIMEOUT_MS,
+    });
+  }
+
+  async updateSiteBranding(siteId: string, body: UpdateSiteBrandingRequest): Promise<SiteBrandingResponse> {
+    return this.request<SiteBrandingResponse, UpdateSiteBrandingRequest>("PATCH", sitePath(siteId, "/branding"), {
+      body,
+      timeoutMs: SITE_WRITE_TIMEOUT_MS,
+    });
+  }
+
+  async uploadSiteImage(siteId: string, body: UploadSiteImageRequest): Promise<UploadSiteImageResponse> {
+    return this.request<UploadSiteImageResponse, UploadSiteImageRequest>("POST", sitePath(siteId, "/images"), {
+      body,
+      timeoutMs: POST_IMAGE_UPLOAD_TIMEOUT_MS,
+    });
+  }
+
   async publishSiteDesign(siteId: string, body: PublishSiteDesignRequest): Promise<PublishSiteDesignResponse> {
     return this.request<PublishSiteDesignResponse, PublishSiteDesignRequest>(
       "POST",
@@ -1354,8 +1390,8 @@ export class NotraClient {
     });
   }
 
-  async listGeoPrompts(projectId: string): Promise<GeoPromptListResponse> {
-    return this.request<GeoPromptListResponse>("GET", this.geoPath(projectId, "/prompts"));
+  async listGeoPrompts(projectId: string, params: GeoPromptListParams = {}): Promise<GeoPromptListResponse> {
+    return this.request<GeoPromptListResponse>("GET", this.geoPath(projectId, "/prompts"), { params });
   }
 
   async createGeoPrompt(projectId: string, prompt: string): Promise<GeoPromptResponse> {

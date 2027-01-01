@@ -30,8 +30,8 @@ export async function fetchAuthorizationServerMetadata(config: OAuthConfig): Pro
       throw new Error(`Authorization server metadata request failed with HTTP ${response.status}`);
     }
     return (await response.json()) as OAuthMetadata;
-  } catch (error) {
-    console.error("Error fetching authorization server metadata, serving defaults:", error);
+  } catch {
+    console.error("Error fetching authorization server metadata, serving defaults");
     return getAuthorizationServerMetadata(config);
   }
 }

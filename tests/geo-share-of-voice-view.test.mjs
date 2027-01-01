@@ -10,7 +10,7 @@ test("share of voice totals include hidden brands and days with only visibility 
   ];
   const summary = { points: [{ brand: "Selected" }] };
   const visibility = { points: [{ day: "2026-01-02", checks: 7 }] };
-  assert.deepEqual(shareOfVoiceViewMeta({ timeseries }, summary, visibility)["notra/shareOfVoiceTrend"], {
+  assert.deepEqual(shareOfVoiceViewMeta({ timeseries }, summary, visibility.points)["notra/shareOfVoiceTrend"], {
     days: ["2026-01-01", "2026-01-02", "2026-01-03"],
     brands: [{ brand: "Selected", mentions: [5, 0, 0] }],
     totals: [5, 0, 4],

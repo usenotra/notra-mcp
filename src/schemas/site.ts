@@ -6,8 +6,12 @@ import {
   SITE_AUTHOR_AVATAR_PATTERN,
   SITE_AUTHOR_ID_PATTERN,
   SITE_AUTHOR_PAGE_LAYOUT_VALUES,
+  SITE_HEX_COLOR_PATTERN,
+  SITE_LINK_HREF_PATTERN,
   SITE_PATH_PATTERN,
+  SITE_THEME_PATTERN,
 } from "../constants/site.js";
+import { POST_IMAGE_BASE64_MAX_LENGTH, POST_IMAGE_URL_MAX_LENGTH } from "../constants/post.js";
 import { listPageInput } from "./pagination.js";
 
 const siteIdSchema = z
@@ -134,8 +138,15 @@ export const updateSiteSectionsSchema = z.strictObject({
     .describe("Path the changelog is served at, such as /changelog. Omit to turn the changelog off."),
 });
 
+const designRevisionSchema = z.string().min(1).max(500);
+
 export const publishSiteDesignSchema = z.object({
   siteId: siteIdSchema,
+  revision: designRevisionSchema
+    .optional()
+    .describe(
+      "The revision update_site_branding returned for the reviewed draft; publishing fails if the design changed since. Required for a Site hosted without GitHub.",
+    ),
   message: z
     .string()
     .trim()
@@ -220,3 +231,92 @@ export const getSitePostPreviewSchema = sitePostSchema.extend({
       `Wait up to this many seconds for the build to go live or fail before returning. Larger values are cut to ${POST_PREVIEW_MAX_WAIT_SECONDS}, which keeps the call under MCP client timeouts. Use ${POST_PREVIEW_MAX_WAIT_SECONDS} right after preview_post_on_site; builds usually take 1 to 2 minutes, so call again while it is still building.`,
     ),
 });
+
+const brandAssetSchema = (label: string) =>
+  z
+    .union([z.string().trim().max(300).regex(SITE_AUTHOR_AVATAR_PATTERN), z.literal("")])
+    .optional()
+    .describe(
+      `${label}: the path upload_site_image returned, another path in the Site starting with /, or an https:// image URL. "" removes it.`,
+    );
+
+const brandColorSchema = z.string().trim().regex(SITE_HEX_COLOR_PATTERN, "Use a hex color such as #8B5CF6");
+
+const optionalBrandColorSchema = (label: string) =>
+  z
+    .union([brandColorSchema, z.literal("")])
+    .optional()
+    .describe(`${label}, as a hex color. "" removes it.`);
+
+const brandFamilySchema = (label: string) =>
+  z.string().trim().min(1).max(80).optional().describe(`${label} font family name`);
+
+export const updateSiteBrandingSchema = z
+  .strictObject({
+    siteId: siteIdSchema,
+    revision: designRevisionSchema.describe(
+      "The revision from the latest get_site_branding. Read it after upload_site_image, which can change it.",
+    ),
+    useBrandIdentity: z
+      .literal(true)
+      .optional()
+      .describe(
+        "Copy the logo, accent color and fonts of the Site's project brand identity once, before applying the other fields",
+      ),
+    logoLight: brandAssetSchema("Logo, or the light mode logo when logos are separate"),
+    logoDark: brandAssetSchema("Dark mode logo; setting one turns separate logos on"),
+    separateLogos: z.boolean().optional().describe("false uses the light logo in both modes"),
+    logoHref: z
+      .union([z.string().trim().regex(SITE_LINK_HREF_PATTERN), z.literal("")])
+      .optional()
+      .describe('Where the logo links to: a path starting with /, an http(s):// or a mailto: URL. "" removes it.'),
+    faviconLight: brandAssetSchema("Favicon, or the light mode favicon when favicons are separate"),
+    faviconDark: brandAssetSchema("Dark mode favicon"),
+    separateFavicons: z.boolean().optional().describe("false uses the light favicon in both modes"),
+    primary: brandColorSchema.optional().describe("Primary color as a hex color"),
+    darkModeAccent: optionalBrandColorSchema("Accent color in dark mode"),
+    button: optionalBrandColorSchema("Button color"),
+    backgroundLight: optionalBrandColorSchema("Page background in light mode"),
+    backgroundDark: optionalBrandColorSchema("Page background in dark mode"),
+    headingFamily: brandFamilySchema("Heading"),
+    bodyFamily: brandFamilySchema("Body text"),
+    theme: z
+      .string()
+      .regex(SITE_THEME_PATTERN, "Use notra or ./themes/<name>")
+      .optional()
+      .describe("notra, or a theme folder in the Site such as ./themes/acme"),
+  })
+  .refine(
+    ({ siteId: _siteId, revision: _revision, ...changes }) => Object.keys(changes).length > 0,
+    "Name at least one branding change",
+  );
+
+export const uploadSiteImageSchema = z
+  .strictObject({
+    siteId: siteIdSchema,
+    kind: z.enum(["logo", "favicon", "background", "share"]).describe("What the image is used for"),
+    fileName: z
+      .string()
+      .trim()
+      .min(1)
+      .max(200)
+      .optional()
+      .describe("Original file name, such as logo.svg, used to name the stored file"),
+    url: z
+      .url({ protocol: /^https$/, error: "Use a public https URL" })
+      .max(POST_IMAGE_URL_MAX_LENGTH)
+      .optional()
+      .describe("Public https URL of the image for Notra to download. Prefer this whenever the image is online."),
+    base64: z
+      .string()
+      .trim()
+      .min(1)
+      .max(POST_IMAGE_BASE64_MAX_LENGTH)
+      .optional()
+      .describe(
+        "Image bytes as base64 or a data: URL. Limit: 4,000,000 characters including any prefix (3,000,000 bytes before encoding without a prefix). Prefer url if the image is online.",
+      ),
+  })
+  .refine(({ url, base64 }) => Boolean(url) !== Boolean(base64), {
+    message: "Pass exactly one of url or base64",
+  });

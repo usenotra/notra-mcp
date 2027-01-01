@@ -1,15 +1,23 @@
-export const TOOLSET_VALUES = ["content", "geo", "autopilot", "settings", "core", "admin", "coding", "setup"] as const;
+export const TOOLSET_VALUES = [
+  "content",
+  "geo",
+  "autopilot",
+  "settings",
+  "core",
+  "admin",
+  "coding",
+  "setup",
+  "aeo",
+] as const;
 
 /** Opt-in toolsets: enabled only when named in `?toolsets=` or NOTRA_MCP_TOOLSETS. */
-export const OPT_IN_TOOLSETS: ReadonlySet<string> = new Set(["admin", "coding", "setup"]);
+export const OPT_IN_TOOLSETS: ReadonlySet<string> = new Set(["admin", "coding", "setup", "aeo"]);
 
-export const SETUP_TOOLS: ReadonlySet<string> = new Set([
-  "create_webhook_endpoint",
+export const SETUP_ONLY_TOOLS: ReadonlySet<string> = new Set(["create_webhook_endpoint"]);
+
+export const SETUP_SHARED_TOOLS: ReadonlySet<string> = new Set([
   "get_autopilot_workflow",
   "save_autopilot_workflow",
-]);
-
-export const SETUP_READS: ReadonlySet<string> = new Set([
   "list_webhook_endpoints",
   "list_projects",
   "get_autopilot_status",
@@ -68,6 +76,8 @@ export const ADMIN_TOOLS: ReadonlySet<string> = new Set([
   "delete_site_author",
   "import_site_authors",
   "set_site_author_page",
+  "update_site_branding",
+  "upload_site_image",
   "publish_site_design",
   "deploy_site",
   "redeploy_site_deployment",
@@ -93,4 +103,37 @@ export const ADMIN_TOOLS: ReadonlySet<string> = new Set([
   "delete_brand_color",
   "delete_project",
   "delete_brand_identity",
+]);
+
+/** An investigation from diagnosis to evidence and impact. No scans, generation or writes. */
+export const AEO_TOOLS: ReadonlySet<string> = new Set([
+  "list_projects",
+  "get_geo_snapshot",
+  "list_geo_whats_next",
+  "get_geo_whats_next_item",
+  "get_geo_visibility_overview",
+  "get_geo_visibility_timeseries",
+  "get_geo_changes",
+  "get_geo_competitor_share",
+  "get_geo_competitor_detail",
+  "get_geo_sentiment",
+  "list_geo_sentiment_evidence",
+  "list_geo_prompt_result_summaries",
+  "get_geo_prompt_result_detail",
+  "get_geo_prompt_history",
+  "list_geo_prompts",
+  "list_geo_fanouts",
+  "get_geo_prompt_fanouts",
+  "list_geo_content_gaps",
+  "list_cited_source_scores",
+  "list_cited_platforms",
+  "list_geo_shelf_sources",
+  "get_geo_agent_readiness",
+  "get_geo_search_console",
+  "list_geo_search_console_opportunities",
+  "get_geo_traffic_overview",
+  "list_geo_content_briefs",
+  "list_posts",
+  "get_post",
+  "get_geo_content_citations",
 ]);

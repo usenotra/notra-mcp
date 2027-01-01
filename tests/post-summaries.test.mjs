@@ -18,6 +18,7 @@ test("list_posts gets only summaries and keeps the same answer on an older API",
   const organization = { id: "acme", slug: "acme", name: "Acme", logo: null };
   const pagination = { limit: 2, currentPage: 2, nextPage: null, previousPage: 1, totalPages: 2, totalItems: 4 };
   const base = {
+    projectId: "project-1",
     title: "Article",
     slug: null,
     status: "draft",
@@ -26,7 +27,7 @@ test("list_posts gets only summaries and keeps the same answer on an older API",
   };
   const url = "https://example.com/photo.png";
   const text = { ...base, id: "text", contentType: "blog_post" };
-  const photo = { ...base, id: "photo", contentType: "image" };
+  const photo = { ...base, projectId: null, id: "photo", contentType: "image" };
   const posts = [
     { ...text, publishedAt: null, excerpt: "First line", imageUrl: null },
     { ...photo, publishedAt: null, excerpt: null, imageUrl: url },
@@ -50,12 +51,12 @@ test("list_posts gets only summaries and keeps the same answer on an older API",
       pagination,
     });
   });
-  const params = { page: 2, limit: 2, status: ["draft"] };
+  const params = { page: 2, limit: 2, status: ["draft"], projectId: "project-1" };
   const result = await list(params);
   assert.deepEqual(result.structuredContent, { organization, posts, pagination });
   assert.equal(calls.length, 1);
   assert.equal(calls[0].pathname, "/v1/post-summaries");
-  assert.equal(calls[0].search, "?page=2&limit=2&status=draft");
+  assert.equal(calls[0].search, "?page=2&limit=2&projectId=project-1&status=draft");
   legacy = true;
   assert.deepEqual(await list(params), result);
   assert.deepEqual(calls.slice(1), [calls[0], { ...calls[0], pathname: "/v1/posts" }]);

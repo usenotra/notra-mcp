@@ -310,6 +310,7 @@ export const citedSourceScoresOutputSchema = pagedOutput("listCitedSourceScores"
 });
 
 export const listCitedPlatformsSchema = z.object({
+  cursor: pageInput.cursor,
   projectId: projectIdSchema,
   ...geoWindowShape,
   platform: z
@@ -343,6 +344,7 @@ const geoDiagnosticPointerSchema = z.object({
 
 export const geoSnapshotOutputSchema = z.object({
   generatedAt: z.string().describe("ISO 8601 timestamp of when the snapshot was assembled"),
+  countingNote: z.string(),
   window: z.object(geoWindowShape),
   visibility: z.object({
     configured: z.boolean(),
@@ -359,13 +361,16 @@ export const geoSnapshotOutputSchema = z.object({
   changes: apiResponsePropertySchema("listGeoChanges", "summary").nullable(),
   competitors: z
     .object({
-      tracked: z.number(),
-      leaders: z.array(z.object({ brand: z.string(), mentions: z.int() })),
+      tracked: z.number().describe("Distinct brands mentioned, including your own and untracked brands"),
+      leaders: apiResponsePropertySchema("getGeoVisibilityCompetitorShare", "points"),
     })
     .nullable(),
   contentGaps: z
     .object({
       hasScanData: z.boolean(),
+      snapshotReady: apiResponsePropertySchema("listGeoContentGaps", "snapshotReady"),
+      aiSearchGapCount: z.number(),
+      topAiSearchGaps: z.array(z.object({ id: z.string(), query: z.string(), opportunity: z.number() })),
       promptGapCount: z.number(),
       searchGapCount: z.number(),
       topPromptGaps: apiResponsePropertySchema("listGeoContentGaps", "promptGaps"),
@@ -376,7 +381,7 @@ export const geoSnapshotOutputSchema = z.object({
     .object({
       returnedSources: z.number(),
       hasMore: z.boolean(),
-      topSources: apiResponsePropertySchema("listGeoShelfSources", "sources"),
+      topSources: listGeoShelfSourcesOutputSchema.shape.sources,
     })
     .nullable(),
   agentReadiness: z

@@ -55,6 +55,7 @@ function usageOptions(serverInfo: McpPeerInfo, isKnownTool: (name: string) => bo
     },
     beforeSend: (event) => ({
       ...event,
+      errorMessage: undefined,
       server: event.server ?? serverInfo,
       target:
         event.method === "tools/call" && event.target !== undefined && !isKnownTool(event.target)

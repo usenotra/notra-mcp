@@ -13,8 +13,8 @@ function byteSize(resource: SkillsSnapshot["resources"][number]): number {
  * `size` that SEP-2640 requires (mcp-use 2.12 leaves it out, so the
  * official SDK and Inspector reject every skill).
  */
-export function loadSkills(projectRoot: string): SkillsSnapshot | undefined {
-  const snapshot = discoverConfiguredSkills(undefined, projectRoot, SKILLS_DIRECTORY, {
+export async function loadSkills(projectRoot: string): Promise<SkillsSnapshot | undefined> {
+  const snapshot = await discoverConfiguredSkills(undefined, projectRoot, SKILLS_DIRECTORY, {
     onInvalidSkill: (error) => console.warn(`[skills] Skipping invalid skill: ${error.message}`),
   });
   if (!snapshot) return undefined;

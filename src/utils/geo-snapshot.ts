@@ -1,7 +1,9 @@
+import { competitorMentionCounts } from "./geo-competitor-share.js";
 import { GEO_SNAPSHOT_OPTIONAL_TIMEOUT_MS } from "../constants/geo.js";
 import type { NotraClient } from "../notra-client.js";
 import type { GeoWindowParams } from "../types/geo-common.js";
 import type { GeoNextAction, GeoSnapshotResponse } from "../types/geo-diagnostics.js";
+import { compactShelfSources } from "./geo-compact.js";
 import { trafficClassification } from "./traffic-classification.js";
 import { withDailySeriesDefault } from "./geo-window.js";
 import { visibilityOverview } from "./visibility-overview.js";
@@ -45,11 +47,11 @@ export async function loadGeoSnapshot(
   const competitors =
     competitorResult.status === "fulfilled"
       ? {
-          tracked: competitorResult.value.points.length,
+          tracked: competitorMentionCounts(competitorResult.value).size,
           leaders: [...competitorResult.value.points]
             .sort((left, right) => right.mentions - left.mentions)
             .slice(0, limit)
-            .map(({ brand, mentions }) => ({ brand, mentions })),
+            .map(({ brand, domain, mentions }) => ({ brand, domain: domain ?? null, mentions })),
         }
       : null;
   if (competitorResult.status === "rejected") {
@@ -60,6 +62,12 @@ export async function loadGeoSnapshot(
     gapsResult.status === "fulfilled"
       ? {
           hasScanData: gapsResult.value.hasScanData,
+          snapshotReady: gapsResult.value.snapshotReady,
+          aiSearchGapCount: gapsResult.value.aiSearchGaps.length,
+          topAiSearchGaps: [...gapsResult.value.aiSearchGaps]
+            .sort((left, right) => right.opportunity - left.opportunity)
+            .slice(0, limit)
+            .map(({ id, query, opportunity }) => ({ id, query, opportunity })),
           promptGapCount: gapsResult.value.promptGaps.length,
           searchGapCount: gapsResult.value.searchGaps.length,
           topPromptGaps: [...gapsResult.value.promptGaps]
@@ -118,7 +126,7 @@ export async function loadGeoSnapshot(
       ? {
           returnedSources: shelfResult.value.sources.length,
           hasMore: shelfResult.value.nextOffset !== null,
-          topSources: shelfResult.value.sources,
+          topSources: compactShelfSources(shelfResult.value).sources,
         }
       : null;
   if (shelfResult.status === "rejected") {
@@ -152,12 +160,22 @@ export async function loadGeoSnapshot(
       tool: null,
       arguments: null,
     });
+  } else if (checks === 0 && sentiment && sentiment.totalChecks > 0) {
+    recommendedNextActions.push({
+      priority: "high",
+      action: "review_scored_prompts",
+      usesCredits: false,
+      ...pointer(
+        "Sentiment has answers but visibility has no scored checks. Review which prompts count toward visibility before starting another scan.",
+        "list_geo_prompts",
+      ),
+    });
   } else if (checks === 0) {
     recommendedNextActions.push({
       priority: "high",
       action: "run_geo_scan",
       usesCredits: true,
-      ...pointer("No answer-engine checks exist in the selected window.", "create_geo_scan"),
+      ...pointer("No scored visibility checks exist in the selected window.", "create_geo_scan"),
     });
   }
   recommendedNextActions.push({
@@ -191,6 +209,8 @@ export async function loadGeoSnapshot(
 
   return {
     generatedAt: new Date().toISOString(),
+    countingNote:
+      "Visibility excludes branded and other unscored prompts. Sentiment includes them. Use each section's own checks and mentions.",
     window,
     visibility: {
       configured: overview.configured,

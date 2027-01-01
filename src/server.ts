@@ -5,8 +5,16 @@ import type { OAuthAuthInfo } from "mcp-use/oauth";
 import { MCP_BASE_PATH } from "./constants/http.js";
 import * as z from "zod";
 import { LEGACY_TOOL_ALIASES } from "./constants/legacy-tool-aliases.js";
-import { ADMIN_TOOLS, CODING_TOOLS, CORE_TOOLS, SETUP_READS, SETUP_TOOLS } from "./constants/toolset.js";
+import {
+  ADMIN_TOOLS,
+  AEO_TOOLS,
+  CODING_TOOLS,
+  CORE_TOOLS,
+  SETUP_ONLY_TOOLS,
+  SETUP_SHARED_TOOLS,
+} from "./constants/toolset.js";
 import { formatToolResult } from "./utils/tool-result.js";
+import { mcpTasks } from "./utils/mcp-tasks.js";
 import { shareJsonSchema } from "./utils/json-schema-cache.js";
 import { compactOutputSchema, withWriteReceipt } from "./utils/output-schema.js";
 import {
@@ -81,6 +89,7 @@ import { landingPage } from "./utils/landing-page.js";
 import { skillsHttpMiddleware } from "./utils/skills-http.js";
 import { loadViewsManifest, withWidgetDomain } from "./utils/views.js";
 import { inputVocabulary, snakeCaseTool } from "./utils/snake-case-input.js";
+import { instrumentToolCalls } from "./utils/tool-log.js";
 
 export const SERVER_VERSION = "1.7.0";
 
@@ -239,11 +248,14 @@ export function createServer(options: CreateServerOptions = {}): NotraMcpServer 
       );
     },
     basePath: MCP_BASE_PATH,
+    extensions: [mcpTasks(requestAuth)],
     oauth: createOAuthProvider(getOAuthConfig(), options.authorizationServerMetadata),
     publicLandingPage: true,
     logging: { enabled: false },
   });
   if (!options.withoutSkills) server[registerSkills](readSkillsSnapshot());
+  const toolOwners = new Map<string, Toolset | undefined>();
+  if (options.logToolCalls) instrumentToolCalls(server, toolOwners);
   server.use(MCP_BASE_PATH, skillsHttpMiddleware);
   server.use(MCP_BASE_PATH, landingPage);
 
@@ -259,7 +271,6 @@ export function createServer(options: CreateServerOptions = {}): NotraMcpServer 
   });
 
   const client = new NotraClient(getRequestAuth);
-  const toolOwners = new Map<string, Toolset | undefined>();
   const writeTools = new Set<string>();
   const registered = new Map<string, [ToolDefinition, ToolCallback]>();
   const toolsets: [readonly Registrar[], Toolset | undefined][] = [
@@ -287,7 +298,7 @@ export function createServer(options: CreateServerOptions = {}): NotraMcpServer 
     const registry: ToolRegistry = {
       tool: (definition, callback) => {
         const owner = ADMIN_TOOLS.has(definition.name) ? "admin" : toolset;
-        toolOwners.set(definition.name, SETUP_TOOLS.has(definition.name) ? "setup" : owner);
+        toolOwners.set(definition.name, SETUP_ONLY_TOOLS.has(definition.name) ? "setup" : owner);
         if (definition.annotations?.readOnlyHint === false) writeTools.add(definition.name);
         const tool = snakeCaseTool(definition, allInputNames, allInputPaths);
         const final =
@@ -310,7 +321,8 @@ export function createServer(options: CreateServerOptions = {}): NotraMcpServer 
   registerGeoResources(server);
   const promptOwners = registerPrompts(server);
   const isPromptVisible = (name: string, enabled: ReadonlySet<Toolset>) =>
-    promptOwners.get(name)?.every((toolset) => enabled.has(toolset)) ?? true;
+    (name === "geo-health-check" && enabled.has("aeo")) ||
+    (promptOwners.get(name)?.every((toolset) => enabled.has(toolset)) ?? true);
 
   const views = options.withoutViews ? undefined : loadViewsManifest();
   if (views) server[registerViews](views);
@@ -318,10 +330,16 @@ export function createServer(options: CreateServerOptions = {}): NotraMcpServer 
   // The connection URL is scoped to one workspace (`/mcp/{organization}`), so
   // workspace discovery is hidden like Sentry's org-scoped MCP URLs.
   const isVisible = (name: string, enabled: ReadonlySet<Toolset>) => {
+    if (enabled.has("aeo")) {
+      const read = registered.get(name)?.[0].annotations?.readOnlyHint === true;
+      if (enabled.size === 1 && !read) return false;
+      if (read && AEO_TOOLS.has(name)) return true;
+    }
     if (!toolOwners.has(name)) return true;
     if (name === "list_workspaces" && getOrganizationScope() !== undefined) return false;
-    if (name === "list_projects" && enabled.has("autopilot")) return true;
-    if (enabled.has("setup") && SETUP_READS.has(name)) return true;
+    if (enabled.has("autopilot") && (name === "list_projects" || name === "list_geo_prompts")) return true;
+    if (enabled.has("content") && name === "list_projects") return true;
+    if (enabled.has("setup") && SETUP_SHARED_TOOLS.has(name)) return true;
     const toolset = toolOwners.get(name);
     return (
       toolset === undefined ||
