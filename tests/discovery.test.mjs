@@ -4,8 +4,10 @@ import { once } from "node:events";
 import { test } from "node:test";
 
 test("discovery reuses only matching, verified static lists and keeps each caller's id", async (t) => {
+  const verified = [];
   const api = createServer((req, res) => {
     const key = req.headers.authorization;
+    verified.push(key);
     res.writeHead(key === "Bearer bad" ? 401 : key === "Bearer down" ? 503 : 200).end("{}");
   }).listen(0, "127.0.0.1");
   t.after(() => api.close());
@@ -55,7 +57,11 @@ test("discovery reuses only matching, verified static lists and keeps each calle
     assert.equal(dispatched, count);
     await send(3, { method, params: { _meta: { progressToken: 1.5 } } });
     assert.equal(dispatched, count + 1);
+    const uncached = await send(4, { method, token: "two", params: { _meta: { trace: "x".repeat(4096) } } });
+    assert.deepEqual(uncached, first);
+    assert.equal(dispatched, count + 2);
   }
+  assert.deepEqual(verified, ["Bearer one", "Bearer two"]);
   const init = {
     method: "initialize",
     params: { protocolVersion: "2025-06-18", clientInfo: { name: "fixture", version: "1" }, capabilities: {} },
