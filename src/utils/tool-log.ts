@@ -5,6 +5,7 @@ import { MCP_BASE_PATH } from "../constants/http.js";
 import type { NotraMcpServer } from "../types/server.js";
 import { getPendingTools, getToolLog, runInRequestScope } from "./request-scope.js";
 import { readMessages } from "./stdio.js";
+import { writeToolEvent } from "./tool-log-export.js";
 
 type ApiCause = "api_error" | "timeout" | "cancelled" | "network_error" | "invalid_json";
 type Cause = ApiCause | "tool_error" | "rpc_error" | "http_error" | "unhandled" | "stream_error";
@@ -29,21 +30,19 @@ export function recordApiResponse(response?: Response, cause?: ApiCause) {
 
 function finish(log: ToolLog, status: number, cause?: Cause) {
   try {
-    console.log(
-      JSON.stringify({
-        event: "mcp.tool.call",
-        time: new Date().toISOString(),
-        requestId: log.requestId,
-        tool: log.tool,
-        outcome: cause ? "error" : "success",
-        status,
-        cause: cause && (log.unhandled ? "unhandled" : (log.api?.cause ?? cause)),
-        apiStatus: log.api?.status,
-        apiRequestId: log.api?.requestId,
-        durationMs: Math.round(performance.now() - log.started),
-        release: process.env.UNKEY_GIT_COMMIT_SHA?.match(/^[a-f0-9]{7,40}$/i)?.[0] ?? "local",
-      }),
-    );
+    writeToolEvent({
+      event: "mcp.tool.call",
+      time: new Date().toISOString(),
+      requestId: log.requestId,
+      tool: log.tool,
+      outcome: cause ? "error" : "success",
+      status,
+      cause: cause && (log.unhandled ? "unhandled" : (log.api?.cause ?? cause)),
+      apiStatus: log.api?.status,
+      apiRequestId: log.api?.requestId,
+      durationMs: Math.round(performance.now() - log.started),
+      release: process.env.UNKEY_GIT_COMMIT_SHA?.match(/^[a-f0-9]{7,40}$/i)?.[0] ?? "local",
+    });
   } catch {}
 }
 

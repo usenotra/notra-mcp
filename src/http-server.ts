@@ -20,6 +20,7 @@ import { fetchAuthorizationServerMetadata } from "./utils/oauth-provider.js";
 import { oauthTokenMatchesScope } from "./utils/oauth-scope.js";
 import { getToolLog, runInRequestScope } from "./utils/request-scope.js";
 import { getAiCatalog, getServerCard } from "./utils/server-card.js";
+import { enableToolLogExport } from "./utils/tool-log-export.js";
 
 const oauthConfig = getOAuthConfig();
 const authorizationServerMetadata = await fetchAuthorizationServerMetadata(oauthConfig);
@@ -148,6 +149,7 @@ server.get("/favicon.svg", (c) => c.redirect(SERVER_ICON_SVG_URL, 301));
 server.get("/health", (c) => c.json({ status: "ok", commit: process.env.UNKEY_GIT_COMMIT_SHA ?? null }));
 
 const listener = createHttpServer(toNodeHandler({ fetch: protectMcpHttp(server.fetch, resource, !publicListener) }));
+enableToolLogExport(listener);
 listener.listen(Number(process.env.PORT ?? 3000), host, () => {
   const address = listener.address();
   if (address && typeof address !== "string") console.log(`Notra MCP HTTP server listening on port ${address.port}`);
