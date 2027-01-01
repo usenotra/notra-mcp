@@ -23,7 +23,7 @@ const geoScanFilter = {
     ),
 };
 
-export const getGeoVisibilityOverviewSchema = z.object({
+export const getGeoVisibilityOverviewSchema = z.strictObject({
   projectId: projectIdSchema,
   ...geoWindowShape,
   ...geoScanFilter,
@@ -44,31 +44,31 @@ export const visibilityEnginesSchema = z
 export const visibilityOverviewOutputSchema = overview.extend({ engines: visibilityEnginesSchema });
 
 export const getGeoVisibilityTimeseriesSchema = z
-  .object({
+  .strictObject({
     projectId: projectIdSchema,
     ...geoDailySeriesWindowShape,
   })
   .superRefine(checkDailySeriesWindow);
 
-export const getGeoContentCitationsSchema = z.object({
+export const getGeoContentCitationsSchema = z.strictObject({
   projectId: projectIdSchema,
   ...geoWindowShape,
 });
 
-export const listGeoFanoutsSchema = z.object({
+export const listGeoFanoutsSchema = z.strictObject({
   limit: pageInput.limit.default(100).describe("Maximum queries per page. Defaults to the API's top 100."),
   cursor: pageInput.cursor,
   projectId: projectIdSchema,
   ...geoWindowShape,
 });
 
-export const getGeoPromptFanoutsSchema = z.object({
+export const getGeoPromptFanoutsSchema = z.strictObject({
   projectId: projectIdSchema,
   promptId: geoResourceIdSchema.describe("Tracked prompt ID from list_geo_prompts or list_geo_fanouts"),
   ...geoWindowShape,
 });
 
-export const listGeoPromptResultSummariesSchema = z.object({
+export const listGeoPromptResultSummariesSchema = z.strictObject({
   projectId: projectIdSchema,
   ...geoWindowShape,
   ...geoScanFilter,
@@ -91,7 +91,7 @@ export const listGeoPromptResultSummariesSchema = z.object({
     .describe("Only return results whose prompt text contains this phrase"),
 });
 
-export const getGeoPromptResultDetailSchema = z.object({
+export const getGeoPromptResultDetailSchema = z.strictObject({
   projectId: projectIdSchema,
   checkId: geoResourceIdSchema.describe(
     "Check ID: a checkId from list_geo_prompt_result_summaries or a checks[].id from get_geo_prompt_history",
@@ -116,7 +116,7 @@ export const geoPromptResultDetailOutputSchema = resultDetail.extend({
   }),
 });
 
-export const getGeoCompetitorShareSchema = z.object({
+export const getGeoCompetitorShareSchema = z.strictObject({
   cursor: pageInput.cursor,
   projectId: projectIdSchema,
   ...geoWindowShape,
@@ -164,13 +164,13 @@ export const geoCompetitorShareOutputSchema = z.object({
 });
 
 export const getGeoLanguageShareSchema = z
-  .object({
+  .strictObject({
     projectId: projectIdSchema,
     ...geoDailySeriesWindowShape,
   })
   .superRefine(checkDailySeriesWindow);
 
-export const getGeoCompetitorDetailSchema = z.object({
+export const getGeoCompetitorDetailSchema = z.strictObject({
   projectId: projectIdSchema,
   brand: geoShortTextSchema.describe("Competitor brand name as reported by get_geo_competitor_share"),
   ...geoWindowShape,

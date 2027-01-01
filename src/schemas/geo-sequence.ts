@@ -2,11 +2,11 @@ import * as z from "zod";
 import { GEO_SEQUENCE_MAX_TURNS } from "../constants/geo.js";
 import { geoPromptTextSchema, geoResourceIdSchema, geoShortTextSchema, projectIdSchema } from "./geo-fields.js";
 
-export const listGeoSequencesSchema = z.object({
+export const listGeoSequencesSchema = z.strictObject({
   projectId: projectIdSchema,
 });
 
-export const createGeoSequenceSchema = z.object({
+export const createGeoSequenceSchema = z.strictObject({
   projectId: projectIdSchema,
   name: geoShortTextSchema.describe("Label that identifies the sequence in lists and reports"),
   steps: z
@@ -19,7 +19,7 @@ export const createGeoSequenceSchema = z.object({
 });
 
 export const updateGeoSequenceSchema = z
-  .object({
+  .strictObject({
     projectId: projectIdSchema,
     sequenceId: geoResourceIdSchema.describe("ID of the sequence to update, from list_geo_sequences"),
     name: geoShortTextSchema.optional().describe("New label for the sequence. Omit to keep the current name."),
@@ -40,12 +40,12 @@ export const updateGeoSequenceSchema = z
     message: "Provide at least one field to update",
   });
 
-export const deleteGeoSequenceSchema = z.object({
+export const deleteGeoSequenceSchema = z.strictObject({
   projectId: projectIdSchema,
   sequenceId: geoResourceIdSchema.describe("ID of the sequence to delete, from list_geo_sequences"),
 });
 
-export const runGeoSequenceSchema = z.object({
+export const runGeoSequenceSchema = z.strictObject({
   projectId: projectIdSchema,
   sequenceId: geoResourceIdSchema.describe("ID of the prompt sequence to play right away, from list_geo_sequences"),
 });

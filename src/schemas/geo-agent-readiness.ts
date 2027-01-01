@@ -1,10 +1,10 @@
 import * as z from "zod";
 import { projectIdSchema } from "./geo-fields.js";
 
-export const getGeoAgentReadinessSchema = z.object({
+export const getGeoAgentReadinessSchema = z.strictObject({
   projectId: projectIdSchema,
 });
 
-export const startGeoAgentReadinessScanSchema = z.object({
+export const startGeoAgentReadinessScanSchema = z.strictObject({
   projectId: projectIdSchema,
 });

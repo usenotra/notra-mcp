@@ -11,15 +11,15 @@ import { apiObjectOutputSchema, apiResponsePropertySchema } from "../utils/outpu
 import { trafficClassificationSchema } from "./geo-traffic.js";
 import { geoResourceIdSchema, geoWindowShape, projectIdSchema } from "./geo-fields.js";
 
-export const getGeoSnapshotSchema = z.object({
+export const getGeoSnapshotSchema = z.strictObject({
   projectId: projectIdSchema,
   limit: z.int().min(1).max(5).default(2).describe("Top items per diagnostic section, 1–5. Defaults to 2."),
   ...geoWindowShape,
 });
 
-export const getGeoChangesSchema = z.object({ projectId: projectIdSchema });
+export const getGeoChangesSchema = z.strictObject({ projectId: projectIdSchema });
 
-export const listGeoWhatsNextSchema = z.object({ projectId: projectIdSchema, ...listPageInput });
+export const listGeoWhatsNextSchema = z.strictObject({ projectId: projectIdSchema, ...listPageInput });
 
 const whatsNextKeySchema = z
   .string()
@@ -28,10 +28,10 @@ const whatsNextKeySchema = z
   .max(200)
   .describe("The item's key, exactly as list_geo_whats_next returns it, for example gap:prompt:<id>");
 
-export const getGeoWhatsNextItemSchema = z.object({ projectId: projectIdSchema, key: whatsNextKeySchema });
+export const getGeoWhatsNextItemSchema = z.strictObject({ projectId: projectIdSchema, key: whatsNextKeySchema });
 
 export const updateGeoWhatsNextItemSchema = z
-  .object({
+  .strictObject({
     projectId: projectIdSchema,
     key: whatsNextKeySchema,
     action: z
@@ -63,7 +63,7 @@ export const updateGeoWhatsNextItemSchema = z
     { message: "url, recheck and agent only go with action done" },
   );
 
-export const getGeoPromptHistorySchema = z.object({
+export const getGeoPromptHistorySchema = z.strictObject({
   projectId: projectIdSchema,
   promptId: geoResourceIdSchema.describe("Tracked prompt ID from list_geo_prompts or a prompt result summary"),
   scanId: geoResourceIdSchema
@@ -71,7 +71,7 @@ export const getGeoPromptHistorySchema = z.object({
     .describe("Limit the history to checks from this scan, from list_geo_scans. Omit to include every scan."),
 });
 
-const sentimentWindow = z.object({
+const sentimentWindow = z.strictObject({
   projectId: projectIdSchema,
   days: geoWindowShape.days.describe("Days ending on to (default 30). Ignored when from is set."),
   from: geoWindowShape.from.describe("First UTC day, inclusive. A fixed range can span up to 366 days."),
@@ -111,7 +111,7 @@ export const geoSentimentEvidenceOutputSchema = evidencePage.extend({
   nextCursor: z.string().nullable().describe("Reuse as cursor with the same window and sentiment, or null at the end."),
 });
 
-export const listGeoShelfSourcesSchema = z.object({
+export const listGeoShelfSourcesSchema = z.strictObject({
   projectId: projectIdSchema,
   offset: z
     .number()
@@ -152,7 +152,7 @@ const shelfEntryIdSchema = z
   .max(200)
   .describe("Shelf entry ID: the id of an entry from list_geo_shelf");
 
-export const listGeoShelfSchema = z.object({
+export const listGeoShelfSchema = z.strictObject({
   projectId: projectIdSchema,
   view: z
     .enum(["list", "next"])
@@ -191,9 +191,9 @@ export const listGeoShelfSchema = z.object({
     .describe("Entries per page, about 1.3 KB each. Defaults to 10, or 5 for next."),
 });
 
-export const getGeoShelfEntrySchema = z.object({ projectId: projectIdSchema, entryId: shelfEntryIdSchema });
+export const getGeoShelfEntrySchema = z.strictObject({ projectId: projectIdSchema, entryId: shelfEntryIdSchema });
 
-export const updateGeoShelfEntrySchema = z.object({
+export const updateGeoShelfEntrySchema = z.strictObject({
   projectId: projectIdSchema,
   entryId: shelfEntryIdSchema,
   status: z
@@ -230,7 +230,7 @@ export const updateGeoShelfEntrySchema = z.object({
     ),
   onPage: z
     .array(
-      z.object({
+      z.strictObject({
         competitorId: z.string().min(1).nullable().describe("Tracked competitor ID, or null for your own brand"),
         status: z
           .enum(["present", "absent", "unknown"])
@@ -244,7 +244,7 @@ export const updateGeoShelfEntrySchema = z.object({
     .describe("What you saw on the page, after check_page: whether your brand and each competitor is on it."),
 });
 
-export const createGeoShelfEntrySchema = z.object({
+export const createGeoShelfEntrySchema = z.strictObject({
   projectId: projectIdSchema,
   url: z.url().max(2048).describe("Public page to track"),
   title: z
@@ -272,7 +272,7 @@ const citedSourceClassSchema = z.enum([
   "blog_review",
 ]);
 
-export const listCitedSourceScoresSchema = z.object({
+export const listCitedSourceScoresSchema = z.strictObject({
   projectId: projectIdSchema,
   ...geoWindowShape,
   class: z
@@ -309,7 +309,7 @@ export const citedSourceScoresOutputSchema = pagedOutput("listCitedSourceScores"
   topUrlsNote: z.string().optional().describe("Set when a domain has more scored URLs than topUrls shows"),
 });
 
-export const listCitedPlatformsSchema = z.object({
+export const listCitedPlatformsSchema = z.strictObject({
   cursor: pageInput.cursor,
   projectId: projectIdSchema,
   ...geoWindowShape,

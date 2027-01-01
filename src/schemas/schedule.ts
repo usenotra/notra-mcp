@@ -3,7 +3,7 @@ import { GENERATABLE_CONTENT_TYPE_VALUES } from "../constants/post.js";
 import { listPageInput } from "./pagination.js";
 
 const scheduleCronConfigSchema = z
-  .object({
+  .strictObject({
     frequency: z
       .enum(["daily", "weekly", "monthly"])
       .describe("How often the schedule runs: daily, weekly on dayOfWeek, or monthly on dayOfMonth"),
@@ -47,7 +47,7 @@ const linearIntegrationIdsDescription =
   "Linear integration IDs to generate from, taken from the linear array of list_integrations";
 
 const scheduleSourceConfigSchema = z
-  .object({
+  .strictObject({
     cron: scheduleCronConfigSchema.describe(
       "When the schedule runs: frequency plus local hour and minute, with dayOfWeek for weekly or dayOfMonth for monthly",
     ),
@@ -66,14 +66,14 @@ const lookbackWindowSchema = z
     "How far back each run looks for GitHub and Linear activity to write about. The last 7 days are used when it is not set.",
   );
 
-export const schedulePayloadSchema = z.object({
+export const schedulePayloadSchema = z.strictObject({
   name: z.string().min(1).max(120).describe("Label for the schedule shown in Notra"),
   sourceType: z
     .literal("cron")
     .describe("How the schedule is triggered; cron runs it on the timing in sourceConfig.cron"),
   sourceConfig: scheduleSourceConfigSchema,
   targets: z
-    .object({
+    .strictObject({
       repositoryIds: integrationIdsSchema.optional().describe(repositoryIdsDescription),
       linearIntegrationIds: integrationIdsSchema
         .optional()
@@ -87,7 +87,7 @@ export const schedulePayloadSchema = z.object({
     .describe("Data sources the schedule reads from: GitHub, Linear, or both"),
   outputType: outputTypeSchema,
   outputConfig: z
-    .object({
+    .strictObject({
       publishDestination: publishDestinationSchema.optional(),
       brandVoiceId: z
         .string()
@@ -97,7 +97,7 @@ export const schedulePayloadSchema = z.object({
           "Brand identity ID, from list_brand_identities, whose voice each run writes in. Omit to use the default brand identity.",
         ),
       site: z
-        .object({
+        .strictObject({
           siteId: z.string().min(1).describe("Notra Site ID, from list_sites"),
           autoMerge: z
             .boolean()
@@ -123,7 +123,7 @@ export const schedulePayloadSchema = z.object({
   lookbackWindow: lookbackWindowSchema.optional(),
 });
 
-export const listSchedulesSchema = z.object({
+export const listSchedulesSchema = z.strictObject({
   repositoryIds: z
     .array(z.string().min(1))
     .optional()
@@ -134,7 +134,7 @@ export const listSchedulesSchema = z.object({
 });
 
 export const updateScheduleSchema = z
-  .object({
+  .strictObject({
     scheduleId: z.string().min(1).describe("ID of the schedule to change, as returned by list_schedules"),
     name: z
       .string()
@@ -144,7 +144,7 @@ export const updateScheduleSchema = z
       .describe("New display name for the schedule in Notra. Omit to keep the current name."),
     sourceConfig: scheduleSourceConfigSchema.optional().describe("Replaces the cron configuration as a whole"),
     targets: z
-      .object({
+      .strictObject({
         repositoryIds: integrationIdsSchema
           .optional()
           .describe(`${repositoryIdsDescription}. Replaces the current GitHub targets; omit to keep them.`),
@@ -158,7 +158,7 @@ export const updateScheduleSchema = z
       .describe("Data source changes; the schedule must keep at least one GitHub or Linear integration"),
     outputType: outputTypeSchema.optional(),
     outputConfig: z
-      .object({
+      .strictObject({
         publishDestination: publishDestinationSchema
           .nullable()
           .optional()
@@ -172,7 +172,7 @@ export const updateScheduleSchema = z
             "Brand identity ID, from list_brand_identities, whose voice each run writes in. null switches to the default brand identity; omit to keep it.",
           ),
         site: z
-          .object({
+          .strictObject({
             siteId: z.string().min(1).describe("Notra Site ID, from list_sites"),
             autoMerge: z
               .boolean()
@@ -203,15 +203,15 @@ export const updateScheduleSchema = z
     message: "Pass at least one field to update",
   });
 
-export const deleteScheduleSchema = z.object({
+export const deleteScheduleSchema = z.strictObject({
   scheduleId: z.string().min(1).describe("ID of the schedule to delete, as returned by list_schedules"),
 });
 
-export const runScheduleSchema = z.object({
+export const runScheduleSchema = z.strictObject({
   scheduleId: z.string().min(1).describe("ID of the enabled schedule to run now, as returned by list_schedules"),
 });
 
-export const listScheduleRunsSchema = z.object({
+export const listScheduleRunsSchema = z.strictObject({
   scheduleId: z.string().min(1).describe("ID of the schedule whose runs to list, as returned by list_schedules"),
   limit: z
     .number()

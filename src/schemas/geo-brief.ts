@@ -12,23 +12,23 @@ import {
 } from "../constants/geo.js";
 import { geoResourceIdSchema, projectIdSchema } from "./geo-fields.js";
 
-export const listGeoContentGapsSchema = z.object({
+export const listGeoContentGapsSchema = z.strictObject({
   ...pageInput,
   limit: pageInput.limit.default(5).describe("Rows per gap type. Defaults to 5."),
   projectId: projectIdSchema,
 });
 
-export const updateGeoContentGapSchema = z.object({
+export const updateGeoContentGapSchema = z.strictObject({
   projectId: projectIdSchema,
   promptId: geoResourceIdSchema.describe("The id of a promptGaps row from list_geo_content_gaps"),
   ignored: z.boolean().describe("true hides the gap from content gaps and brief planning; false brings it back"),
 });
 
-export const listGeoContentBriefsSchema = z.object({
+export const listGeoContentBriefsSchema = z.strictObject({
   projectId: projectIdSchema,
 });
 
-export const planGeoContentBriefSchema = z.object({
+export const planGeoContentBriefSchema = z.strictObject({
   projectId: projectIdSchema,
   topic: z
     .string()
@@ -84,7 +84,7 @@ export const planGeoContentBriefSchema = z.object({
     ),
 });
 
-export const getGeoContentBriefSchema = z.object({
+export const getGeoContentBriefSchema = z.strictObject({
   projectId: projectIdSchema,
   briefId: geoResourceIdSchema.describe(
     "ID of the brief, from list_geo_content_briefs, plan_geo_content_brief or brief.briefId on a list_geo_content_gaps row",
@@ -98,7 +98,7 @@ const briefLineSchema = z
   .regex(/^[^\r\n]*$/, "Must be a single line");
 
 export const updateGeoContentBriefSchema = z
-  .object({
+  .strictObject({
     projectId: projectIdSchema,
     briefId: geoResourceIdSchema.describe(
       "ID of a draft or failed brief, from list_geo_content_briefs, plan_geo_content_brief or brief.briefId on a list_geo_content_gaps row",
@@ -116,7 +116,7 @@ export const updateGeoContentBriefSchema = z
     jobToBeDone: briefLineSchema.optional().describe("What the reader is trying to get done, one line"),
     sections: z
       .array(
-        z.object({
+        z.strictObject({
           heading: briefLineSchema.describe("H2 heading for the section"),
           goal: briefLineSchema.describe("One sentence on what the reader should take away"),
           claims: z.array(briefLineSchema).max(5).describe("Concrete, checkable claims the section must make"),
@@ -129,7 +129,7 @@ export const updateGeoContentBriefSchema = z
     questionsToAnswer: z.array(briefLineSchema).max(8).optional().describe("FAQ questions. Replaces the whole list"),
     internalLinks: z
       .array(
-        z.object({
+        z.strictObject({
           url: briefLineSchema.describe("URL of the page on your site to link to"),
           anchor: briefLineSchema.describe("Link text to use in the article"),
           why: briefLineSchema.describe("One line on why the reader benefits from this link"),
@@ -152,7 +152,7 @@ export const updateGeoContentBriefSchema = z
     { message: "Provide at least one field to update" },
   );
 
-export const approveGeoContentBriefSchema = z.object({
+export const approveGeoContentBriefSchema = z.strictObject({
   projectId: projectIdSchema,
   briefId: geoResourceIdSchema.describe(
     "ID of a draft or failed brief, from plan_geo_content_brief or list_geo_content_briefs",
@@ -182,7 +182,7 @@ function hasOneClaimTarget(value: { briefId?: string; sourceKind?: string; sourc
 const claimTargetMessage = "Send either briefId, or sourceKind with sourceId";
 
 export const claimGeoContentSchema = z
-  .object({
+  .strictObject({
     ...geoClaimTargetShape,
     agent: z
       .string()
@@ -201,7 +201,7 @@ export const claimGeoContentSchema = z
   .refine(hasOneClaimTarget, { message: claimTargetMessage });
 
 export const releaseGeoContentClaimSchema = z
-  .object({
+  .strictObject({
     ...geoClaimTargetShape,
     reason: z
       .string()

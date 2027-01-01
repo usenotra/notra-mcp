@@ -46,7 +46,7 @@ const geoExportShape = {
     .describe(`Rows per page, 1 to ${GEO_EXPORT_MAX_LIMIT}`),
 };
 
-export const exportGeoChecksSchema = z.object({
+export const exportGeoChecksSchema = z.strictObject({
   ...geoExportShape,
   includeAnswers: z
     .boolean()
@@ -56,7 +56,7 @@ export const exportGeoChecksSchema = z.object({
     ),
 });
 
-export const exportGeoCitationsSchema = z.object({
+export const exportGeoCitationsSchema = z.strictObject({
   ...geoExportShape,
   detail: z
     .enum(["full", "compact"])

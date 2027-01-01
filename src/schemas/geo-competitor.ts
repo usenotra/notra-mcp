@@ -4,12 +4,12 @@ import { apiResponsePropertySchema } from "../utils/output-schema.js";
 import { geoShortTextSchema, projectIdSchema } from "./geo-fields.js";
 import { listPageInput } from "./pagination.js";
 
-export const listGeoCompetitorsSchema = z.object({
+export const listGeoCompetitorsSchema = z.strictObject({
   projectId: projectIdSchema,
   ...listPageInput,
 });
 
-export const upsertGeoCompetitorSchema = z.object({
+export const upsertGeoCompetitorSchema = z.strictObject({
   projectId: projectIdSchema,
   name: geoShortTextSchema.describe("Competitor brand name"),
   previousName: geoShortTextSchema
@@ -32,12 +32,12 @@ export const upsertGeoCompetitorSchema = z.object({
     .describe("Color for this competitor in Notra dashboard charts, such as #2563eb. Omit to keep the current color."),
 });
 
-export const suggestGeoCompetitorsSchema = z.object({
+export const suggestGeoCompetitorsSchema = z.strictObject({
   projectId: projectIdSchema,
   domain: geoShortTextSchema.describe("Domain of the website to find competitors for, such as example.com"),
 });
 
-export const deleteGeoCompetitorSchema = z.object({
+export const deleteGeoCompetitorSchema = z.strictObject({
   projectId: projectIdSchema,
   name: geoShortTextSchema.describe("Competitor name to remove"),
 });

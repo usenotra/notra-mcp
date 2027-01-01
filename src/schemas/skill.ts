@@ -8,7 +8,7 @@ const skillNameSchema = z
   .regex(/^[a-z0-9][a-z0-9-]*[a-z0-9]$|^[a-z0-9]$/)
   .describe("Name that identifies the skill, such as release-notes-style. list_skills shows existing names");
 
-export const skillPayloadSchema = z.object({
+export const skillPayloadSchema = z.strictObject({
   name: skillNameSchema.describe(
     "Name for the new skill, such as release-notes-style; get_skill, update_skill and delete_skill look it up by this name",
   ),
@@ -20,9 +20,9 @@ export const skillPayloadSchema = z.object({
     .describe("The full instructions the skill carries, usually Markdown, such as style rules and examples to follow"),
 });
 
-export const listSkillsSchema = z.object(listPageInput);
+export const listSkillsSchema = z.strictObject(listPageInput);
 
-export const getSkillSchema = z.object({
+export const getSkillSchema = z.strictObject({
   field: z
     .enum(["content", "json"])
     .optional()
@@ -62,6 +62,6 @@ export const updateSkillSchema = updateSkillInput
     { message: "Provide at least one field to update" },
   );
 
-export const deleteSkillSchema = z.object({
+export const deleteSkillSchema = z.strictObject({
   name: skillNameSchema.describe("Name of the skill to delete, from list_skills"),
 });

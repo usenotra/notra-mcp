@@ -2,12 +2,12 @@ import * as z from "zod";
 import { pageInput } from "./pagination.js";
 import { geoResourceIdSchema, geoShortTextSchema, projectIdSchema } from "./geo-fields.js";
 
-export const listProjectsSchema = z.object({
+export const listProjectsSchema = z.strictObject({
   ...pageInput,
   search: geoShortTextSchema.optional().describe("Match part of a project name or ID, ignoring case."),
 });
 
-export const getProjectSchema = z.object({
+export const getProjectSchema = z.strictObject({
   projectId: projectIdSchema,
 });
 
@@ -17,7 +17,7 @@ const projectType = z
   .describe("For publications, tracked brands are editorial subjects. New projects default to business.");
 
 export const createProjectSchema = z
-  .object({
+  .strictObject({
     projectType,
     name: geoShortTextSchema.describe("Display name for the project, usually the brand or website it tracks"),
     brandSettingsId: geoResourceIdSchema
@@ -59,7 +59,7 @@ export const createProjectSchema = z
   });
 
 export const updateProjectSchema = z
-  .object({
+  .strictObject({
     projectId: projectIdSchema,
     projectType,
     name: geoShortTextSchema.optional().describe("New display name for the project. Omit to keep the current name."),
@@ -77,6 +77,6 @@ export const updateProjectSchema = z
     },
   );
 
-export const deleteProjectSchema = z.object({
+export const deleteProjectSchema = z.strictObject({
   projectId: projectIdSchema,
 });

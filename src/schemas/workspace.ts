@@ -1,11 +1,11 @@
 import * as z from "zod";
 import { apiObjectOutputSchema, apiResponsePropertySchema } from "../utils/output-schema.js";
 
-export const whoAmIInputSchema = z.object({});
+export const whoAmIInputSchema = z.strictObject({});
 
-export const listWorkspacesInputSchema = z.object({});
+export const listWorkspacesInputSchema = z.strictObject({});
 
-export const getCreditsInputSchema = z.object({});
+export const getCreditsInputSchema = z.strictObject({});
 
 export const getCreditsOutputSchema = z.object({
   organization: apiResponsePropertySchema("getCredits", "organization"),

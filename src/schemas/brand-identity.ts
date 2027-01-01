@@ -2,9 +2,9 @@ import * as z from "zod";
 import { pageInput } from "./pagination.js";
 import { LANGUAGE_VALUES } from "../constants/brand-identity.js";
 
-export const listBrandIdentitiesSchema = z.object(pageInput);
+export const listBrandIdentitiesSchema = z.strictObject(pageInput);
 
-export const getBrandIdentitySchema = z.object({
+export const getBrandIdentitySchema = z.strictObject({
   brandIdentityId: z
     .string()
     .min(1)
@@ -78,7 +78,7 @@ export const updateBrandIdentitySchema = updateBrandIdentityInput.refine(
   { message: "Provide at least one field to update" },
 );
 
-export const deleteBrandIdentitySchema = z.object({
+export const deleteBrandIdentitySchema = z.strictObject({
   brandIdentityId: z
     .string()
     .min(1)
@@ -110,14 +110,14 @@ const brandColorFields = {
   usage: z.string().max(240).optional().nullable().describe("Where the color is used, e.g. Primary buttons"),
 };
 
-export const listBrandColorsSchema = z.object({
+export const listBrandColorsSchema = z.strictObject({
   brandIdentityId: z
     .string()
     .min(1)
     .describe("ID of the brand identity whose colors to list, as returned by list_brand_identities"),
 });
 
-export const createBrandColorSchema = z.object({
+export const createBrandColorSchema = z.strictObject({
   brandIdentityId: z
     .string()
     .min(1)
@@ -143,7 +143,7 @@ export const updateBrandColorSchema = updateBrandColorInput.refine(
   { message: "Provide at least one field to update" },
 );
 
-export const deleteBrandColorSchema = z.object({
+export const deleteBrandColorSchema = z.strictObject({
   brandIdentityId: z
     .string()
     .min(1)
@@ -151,7 +151,7 @@ export const deleteBrandColorSchema = z.object({
   colorId: z.string().min(1).describe("ID of the color to delete, as returned by list_brand_colors"),
 });
 
-export const generateBrandIdentitySchema = z.object({
+export const generateBrandIdentitySchema = z.strictObject({
   websiteUrl: z
     .string()
     .min(1)
@@ -159,6 +159,6 @@ export const generateBrandIdentitySchema = z.object({
   name: z.string().min(1).max(120).optional().describe("Label for the new brand identity shown in Notra"),
 });
 
-export const getBrandIdentityGenerationStatusSchema = z.object({
+export const getBrandIdentityGenerationStatusSchema = z.strictObject({
   jobId: z.string().min(1).describe("ID of the job to check, from job.id in the generate_brand_identity response"),
 });

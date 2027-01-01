@@ -39,7 +39,7 @@ export function registerEventTriggerTools(server: ToolRegistry, client: NotraCli
     {
       name: "get_event_trigger",
       description:
-        "Get one event trigger by its ID with its full configuration: event types, pre-release and commit filters, target repositories, output type, outputConfig, enabled and autoPublish. Use it before update_event_trigger, which needs every field sent back.",
+        "Get one event trigger by its ID with its full configuration. For update_event_trigger, use id as trigger_id and copy source_type, source_config, targets, output_type, output_config (including notify), enabled and auto_publish. Leave out read-only fields like name and timestamps.",
       annotations: {
         title: "Get Event Trigger",
         readOnlyHint: true,
@@ -75,7 +75,7 @@ export function registerEventTriggerTools(server: ToolRegistry, client: NotraCli
     {
       name: "update_event_trigger",
       description:
-        "Replace an event trigger's whole configuration. Fields you leave out are reset, not kept, so read it with get_event_trigger first and send every field back. When autoPublish is true, future generated content is only marked as published in Notra. With outputConfig.site set, each generated blog post or changelog opens a pull request on that Site's repository, with or without autoPublish.",
+        "Replace an event trigger's configuration. Read it with get_event_trigger first and send every writable setting back, including outputConfig.notify; omitted output settings are reset. When autoPublish is true, future generated content is only marked as published in Notra. With outputConfig.site set, each generated blog post or changelog opens a pull request on that Site's repository, with or without autoPublish.",
       annotations: {
         title: "Update Event Trigger",
         readOnlyHint: false,

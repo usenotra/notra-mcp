@@ -9,7 +9,7 @@ import { geoPromptTextSchema, geoResourceIdSchema, projectIdSchema } from "./geo
 import { listPageInput, pageOutput } from "./pagination.js";
 import { apiObjectOutputSchema, apiResponsePropertySchema } from "../utils/output-schema.js";
 
-export const listGeoPromptsSchema = z.object({
+export const listGeoPromptsSchema = z.strictObject({
   projectId: projectIdSchema,
   ...listPageInput,
   detail: z
@@ -43,36 +43,36 @@ export const listGeoPromptsOutputSchema = listGeoPromptsResponse.extend({
   prompts: z.union([apiResponsePropertySchema("listGeoPrompts", "prompts"), z.array(compactGeoPromptSchema)]),
 });
 
-export const createGeoPromptSchema = z.object({
+export const createGeoPromptSchema = z.strictObject({
   projectId: projectIdSchema,
   prompt: geoPromptTextSchema.describe(
     "Question to ask the answer engines, phrased the way a real buyer would ask an AI assistant",
   ),
 });
 
-export const updateGeoPromptSchema = z.object({
+export const updateGeoPromptSchema = z.strictObject({
   projectId: projectIdSchema,
   promptId: geoResourceIdSchema.describe("ID of the prompt to enable or disable, from list_geo_prompts"),
   enabled: z.boolean().describe("Whether the prompt is checked during scans"),
 });
 
-export const deleteGeoPromptSchema = z.object({
+export const deleteGeoPromptSchema = z.strictObject({
   projectId: projectIdSchema,
   promptId: geoResourceIdSchema.describe("ID of the prompt to delete, from list_geo_prompts"),
 });
 
-export const listGeoPromptSuggestionsSchema = z.object({
+export const listGeoPromptSuggestionsSchema = z.strictObject({
   projectId: projectIdSchema,
   ...listPageInput,
 });
 
-export const resolveGeoPromptSuggestionSchema = z.object({
+export const resolveGeoPromptSuggestionSchema = z.strictObject({
   projectId: projectIdSchema,
   action: z.enum(["accept", "dismiss"]),
   suggestionId: geoResourceIdSchema.describe("The suggestion ID from list_geo_prompt_suggestions"),
 });
 
-export const bulkUpdateGeoPromptsSchema = z.object({
+export const bulkUpdateGeoPromptsSchema = z.strictObject({
   projectId: projectIdSchema,
   promptIds: z
     .array(geoResourceIdSchema)

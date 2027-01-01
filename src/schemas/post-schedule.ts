@@ -6,7 +6,7 @@ export const postScheduleOutput = apiObjectOutputSchema("getPostSchedule").exten
   unavailable: z.literal("not_scheduled").nullable(),
 });
 
-export const postScheduleParamsSchema = z.object({
+export const postScheduleParamsSchema = z.strictObject({
   postId: geoResourceIdSchema.describe("The existing post ID (see list_posts)"),
 });
 
@@ -19,7 +19,7 @@ export const cancelPostScheduleSchema = postScheduleParamsSchema.extend({
     ),
 });
 
-export const schedulePostRequestSchema = z.object({
+export const schedulePostRequestSchema = z.strictObject({
   scheduledAt: z.iso
     .datetime({ offset: true })
     .describe(
@@ -36,7 +36,7 @@ export const schedulePostRequestSchema = z.object({
   destinations: z
     .array(
       z.discriminatedUnion("destination", [
-        z.object({
+        z.strictObject({
           destination: z
             .literal("github")
             .describe("Publish a blog post or changelog to a connected GitHub repository through a pull request"),
@@ -55,7 +55,7 @@ export const schedulePostRequestSchema = z.object({
               "Merge the pull request at publishing time. Default false: Notra only opens or updates the pull request and a person merges it. With true, Notra merges only once checks pass, the Site preview built and only the post's files changed; otherwise it stays open for a person. Set true only when the user explicitly asked to publish without review.",
             ),
         }),
-        z.object({
+        z.strictObject({
           destination: z
             .literal("social")
             .describe("Post to a connected X or LinkedIn account that matches the post's platform"),
@@ -68,7 +68,7 @@ export const schedulePostRequestSchema = z.object({
     .describe("Optional publishing destinations besides Notra. The post is always published in Notra."),
 });
 
-export const schedulePostSchema = z.object({
+export const schedulePostSchema = z.strictObject({
   ...postScheduleParamsSchema.shape,
   ...schedulePostRequestSchema.shape,
 });

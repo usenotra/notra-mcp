@@ -15,13 +15,13 @@ const personaFieldSchema = z.string().trim().min(1).max(GEO_PERSONA_FIELD_MAX_LE
 const personaSummarySchema = z.string().trim().min(1).max(GEO_PERSONA_SUMMARY_MAX_LENGTH);
 const personaProfileListSchema = z.array(personaFieldSchema).max(GEO_PERSONA_PROFILE_LIST_MAX);
 
-export const listGeoPersonasSchema = z.object({
+export const listGeoPersonasSchema = z.strictObject({
   projectId: projectIdSchema,
   ...listPageInput,
 });
 
 export const updateGeoPersonaSchema = z
-  .object({
+  .strictObject({
     projectId: projectIdSchema,
     personaId: personaIdSchema,
     archived: z
@@ -47,7 +47,7 @@ export const updateGeoPersonaSchema = z
       .optional()
       .describe("How the persona phrases questions and researches options when asking AI assistants"),
     profile: z
-      .object({
+      .strictObject({
         goals: personaProfileListSchema
           .optional()
           .describe("Outcomes the persona wants to achieve, one per entry. Replaces the stored goals."),
@@ -83,7 +83,7 @@ export const updateGeoPersonaSchema = z
     { message: "Send archived on its own", path: ["archived"] },
   );
 
-export const getGeoPersonaResultsSchema = z.object({
+export const getGeoPersonaResultsSchema = z.strictObject({
   projectId: projectIdSchema,
   personaId: personaIdSchema,
   scanId: geoResourceIdSchema
@@ -91,18 +91,18 @@ export const getGeoPersonaResultsSchema = z.object({
     .describe("Scan to read. Defaults to the latest scan that played this persona; ids are listed in `scans`."),
 });
 
-export const getGeoPersonaActivitySchema = z.object({
+export const getGeoPersonaActivitySchema = z.strictObject({
   projectId: projectIdSchema,
   ...geoWindowShape,
 });
 
-export const runGeoPersonaSchema = z.object({
+export const runGeoPersonaSchema = z.strictObject({
   projectId: projectIdSchema,
   personaId: personaIdSchema,
 });
 
 export const generateGeoPersonasSchema = z
-  .object({
+  .strictObject({
     projectId: projectIdSchema,
     personaId: geoResourceIdSchema
       .optional()
@@ -127,7 +127,7 @@ export const generateGeoPersonasSchema = z
     path: ["personaId"],
   });
 
-export const getGeoPersonaGenerationSchema = z.object({
+export const getGeoPersonaGenerationSchema = z.strictObject({
   projectId: projectIdSchema,
 });
 

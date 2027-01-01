@@ -1,22 +1,22 @@
 import * as z from "zod";
 import { pageInput } from "./pagination.js";
 
-export const listIntegrationsSchema = z.object({});
+export const listIntegrationsSchema = z.strictObject({});
 
-export const createGithubIntegrationSchema = z.object({
+export const createGithubIntegrationSchema = z.strictObject({
   owner: z.string().min(1).describe("GitHub repository owner (user or organization)"),
   repo: z.string().min(1).describe("GitHub repository name"),
   branch: z.string().min(1).optional().nullable().describe("Default branch (auto-detected if not set)"),
 });
 
-export const deleteIntegrationSchema = z.object({
+export const deleteIntegrationSchema = z.strictObject({
   integrationId: z
     .string()
     .min(1)
     .describe("ID of the GitHub or Linear integration to remove, from the github or linear array of list_integrations"),
 });
 
-export const listGithubActivitySchema = z.object({
+export const listGithubActivitySchema = z.strictObject({
   ...pageInput,
   integrationId: z
     .string()

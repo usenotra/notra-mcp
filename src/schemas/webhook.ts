@@ -5,7 +5,7 @@ import { apiResponsePropertySchema } from "../utils/output-schema.js";
 const endpointIdSchema = z.string().min(1).describe("ID of the webhook endpoint, from list_webhook_endpoints");
 const deliveryIdSchema = z.string().min(1).describe("ID of the webhook delivery, from list_webhook_deliveries");
 
-export const listWebhookEndpointsSchema = z.object({});
+export const listWebhookEndpointsSchema = z.strictObject({});
 
 export const createWebhookEndpointSchema = z.strictObject({
   url: z
@@ -23,9 +23,9 @@ export const createWebhookEndpointOutput = z.object({
   notice: z.string().optional(),
 });
 
-export const deleteWebhookEndpointSchema = z.object({ endpointId: endpointIdSchema });
+export const deleteWebhookEndpointSchema = z.strictObject({ endpointId: endpointIdSchema });
 
-export const listWebhookDeliveriesSchema = z.object({
+export const listWebhookDeliveriesSchema = z.strictObject({
   offset: z
     .number()
     .int()
@@ -43,5 +43,5 @@ export const listWebhookDeliveriesSchema = z.object({
     ),
 });
 
-export const getWebhookDeliverySchema = z.object({ deliveryId: deliveryIdSchema });
-export const retryWebhookDeliverySchema = z.object({ deliveryId: deliveryIdSchema });
+export const getWebhookDeliverySchema = z.strictObject({ deliveryId: deliveryIdSchema });
+export const retryWebhookDeliverySchema = z.strictObject({ deliveryId: deliveryIdSchema });

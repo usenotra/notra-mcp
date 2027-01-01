@@ -35,13 +35,13 @@ const httpsLinkSchema = (label: string) =>
     .optional()
     .describe(`${label} linked from the author page, as a full https:// URL. Leave it out to show no link.`);
 
-export const listSitesSchema = z.object(listPageInput);
+export const listSitesSchema = z.strictObject(listPageInput);
 
-export const listSiteAuthorsSchema = z.object({
+export const listSiteAuthorsSchema = z.strictObject({
   siteId: siteIdSchema,
 });
 
-export const upsertSiteAuthorSchema = z.object({
+export const upsertSiteAuthorSchema = z.strictObject({
   siteId: siteIdSchema,
   authorId: siteAuthorIdSchema,
   name: z.string().trim().min(1).max(80).describe("Author name shown on posts and on the author page"),
@@ -90,7 +90,7 @@ export const upsertSiteAuthorSchema = z.object({
     ),
 });
 
-export const deleteSiteAuthorSchema = z.object({
+export const deleteSiteAuthorSchema = z.strictObject({
   siteId: siteIdSchema,
   authorId: siteAuthorIdSchema,
   force: z
@@ -101,7 +101,7 @@ export const deleteSiteAuthorSchema = z.object({
     ),
 });
 
-export const importSiteAuthorsSchema = z.object({
+export const importSiteAuthorsSchema = z.strictObject({
   siteId: siteIdSchema,
   authorIds: z
     .array(z.string().min(1))
@@ -117,7 +117,7 @@ export const importSiteAuthorsSchema = z.object({
     .describe("Replace blog.json authors that already use an imported author's slug instead of skipping them"),
 });
 
-export const setSiteAuthorPageSchema = z.object({
+export const setSiteAuthorPageSchema = z.strictObject({
   siteId: siteIdSchema,
   layout: z
     .enum(SITE_AUTHOR_PAGE_LAYOUT_VALUES)
@@ -140,7 +140,7 @@ export const updateSiteSectionsSchema = z.strictObject({
 
 const designRevisionSchema = z.string().min(1).max(500);
 
-export const publishSiteDesignSchema = z.object({
+export const publishSiteDesignSchema = z.strictObject({
   siteId: siteIdSchema,
   revision: designRevisionSchema
     .optional()
@@ -162,9 +162,9 @@ const deploymentIdSchema = z
   .describe("ID of the deployment, as returned by list_site_deployments or deploy_site");
 const postIdSchema = z.string().min(1).describe("ID of a saved blog post or changelog, as returned by list_posts");
 
-export const siteSchema = z.object({ siteId: siteIdSchema });
+export const siteSchema = z.strictObject({ siteId: siteIdSchema });
 
-export const listSiteDeploymentsSchema = z.object({
+export const listSiteDeploymentsSchema = z.strictObject({
   siteId: siteIdSchema,
   limit: z
     .number()
@@ -177,9 +177,9 @@ export const listSiteDeploymentsSchema = z.object({
     ),
 });
 
-export const siteDeploymentSchema = z.object({ siteId: siteIdSchema, deploymentId: deploymentIdSchema });
+export const siteDeploymentSchema = z.strictObject({ siteId: siteIdSchema, deploymentId: deploymentIdSchema });
 
-export const createSitePostPreviewSchema = z.object({
+export const createSitePostPreviewSchema = z.strictObject({
   siteId: siteIdSchema,
   postId: postIdSchema,
   lifetime: z
@@ -190,7 +190,7 @@ export const createSitePostPreviewSchema = z.object({
     ),
 });
 
-const sitePostSchema = z.object({ siteId: siteIdSchema, postId: postIdSchema });
+const sitePostSchema = z.strictObject({ siteId: siteIdSchema, postId: postIdSchema });
 
 const publicationWaitSchema = z
   .number()

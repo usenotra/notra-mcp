@@ -65,7 +65,7 @@ const geoTrafficFilterShape = {
     .describe("Leaves out traffic to sites hosted on Notra Sites. Omit to include that traffic."),
 };
 
-export const getGeoTrafficOverviewSchema = z.object({
+export const getGeoTrafficOverviewSchema = z.strictObject({
   ...pageInput,
   detail: z
     .enum(["summary", "full"])
@@ -78,7 +78,7 @@ export const getGeoTrafficOverviewSchema = z.object({
   ...geoTrafficFilterShape,
 });
 
-export const getGeoTrafficLogSchema = z.object({
+export const getGeoTrafficLogSchema = z.strictObject({
   projectId: projectIdSchema,
   limit: z
     .number()
@@ -104,7 +104,7 @@ export const getGeoTrafficLogSchema = z.object({
   ...geoTrafficHostShape,
 });
 
-export const listGeoTrafficJourneysSchema = z.object({
+export const listGeoTrafficJourneysSchema = z.strictObject({
   projectId: projectIdSchema,
   cursor: pageInput.cursor,
   limit: z.int().min(1).max(100).default(5).describe("Maximum journeys per page, most recent first. Defaults to 5."),
@@ -115,7 +115,7 @@ export const listGeoTrafficJourneysSchema = z.object({
   ...geoTrafficWindowShape,
 });
 
-export const getGeoTrafficJourneySchema = z.object({
+export const getGeoTrafficJourneySchema = z.strictObject({
   cursor: pageInput.cursor,
   limit: z.int().min(1).max(200).default(200).describe("Maximum events per page. Defaults to 200."),
   projectId: projectIdSchema,
@@ -127,7 +127,7 @@ export const getGeoTrafficJourneySchema = z.object({
   ...geoTrafficWindowShape,
 });
 
-export const listGeoTrafficPagesSchema = z.object({
+export const listGeoTrafficPagesSchema = z.strictObject({
   projectId: projectIdSchema,
   limit: z
     .number()
@@ -149,7 +149,7 @@ export const listGeoTrafficPagesSchema = z.object({
 const optionalTrackingProjectId = (purpose: string) =>
   projectIdSchema.optional().describe(`${purpose}, from list_projects. Omit for the organization's oldest project.`);
 
-export const getGeoIngestSetupSchema = z.object({
+export const getGeoIngestSetupSchema = z.strictObject({
   projectId: optionalTrackingProjectId("Project whose notra.js web key and prompts to return"),
   framework: z
     .enum(GEO_INGEST_FRAMEWORK_VALUES)
@@ -159,18 +159,18 @@ export const getGeoIngestSetupSchema = z.object({
     ),
 });
 
-export const getGeoTrackingStatusSchema = z.object({
+export const getGeoTrackingStatusSchema = z.strictObject({
   projectId: optionalTrackingProjectId("Project to check"),
 });
 
-export const addGeoTrackedDomainSchema = z.object({
+export const addGeoTrackedDomainSchema = z.strictObject({
   projectId: projectIdSchema,
   host: geoShortTextSchema.describe(
     "Domain to track, such as a host from rejectedHosts in get_geo_tracking_status. Subdomains are included.",
   ),
 });
 
-export const requestGeoTrackingTokenSchema = z.object({
+export const requestGeoTrackingTokenSchema = z.strictObject({
   projectId: projectIdSchema.describe("Project whose tracking token the user should copy, from list_projects."),
   envFile: z
     .string()
@@ -220,13 +220,13 @@ export const geoIngestSetupOutputSchema = (() => {
   });
 })();
 
-export const getGeoWebAnalyticsSchema = z.object({
+export const getGeoWebAnalyticsSchema = z.strictObject({
   projectId: projectIdSchema,
   ...geoTrafficWindowShape,
   ...geoTrafficFilterShape,
 });
 
-export const getGeoWebAnalyticsBreakdownsSchema = z.object({
+export const getGeoWebAnalyticsBreakdownsSchema = z.strictObject({
   projectId: projectIdSchema,
   utmDimension: z
     .enum(["source", "medium", "campaign", "term", "content"])
@@ -236,7 +236,7 @@ export const getGeoWebAnalyticsBreakdownsSchema = z.object({
   ...geoTrafficFilterShape,
 });
 
-export const getGeoTrafficJourneyStatsSchema = z.object({
+export const getGeoTrafficJourneyStatsSchema = z.strictObject({
   ...pageInput,
   detail: z
     .enum(["summary", "full"])
@@ -258,15 +258,15 @@ export const geoJourneyStatsOutputSchema = stats.extend({
   sourceDetails: apiResponsePropertySchema("getGeoTrafficJourneyStats", "sources").optional(),
 });
 
-export const geoProjectOnlySchema = z.object({ projectId: projectIdSchema });
+export const geoProjectOnlySchema = z.strictObject({ projectId: projectIdSchema });
 
-export const getGeoMcpAnalyticsSchema = z.object({
+export const getGeoMcpAnalyticsSchema = z.strictObject({
   ...pageInput,
   projectId: projectIdSchema,
   ...geoMcpWindowShape,
 });
 
-export const getGeoMcpToolAnalyticsSchema = z.object({
+export const getGeoMcpToolAnalyticsSchema = z.strictObject({
   projectId: projectIdSchema,
   toolName: geoShortTextSchema.describe("Tool name as your MCP server registers it (see get_geo_mcp_analytics)"),
   ...geoMcpWindowShape,

@@ -14,11 +14,11 @@ import {
 } from "../constants/geo.js";
 import { geoResourceIdSchema, geoShortTextSchema, projectIdSchema } from "./geo-fields.js";
 
-export const getGeoSettingsSchema = z.object({
+export const getGeoSettingsSchema = z.strictObject({
   projectId: projectIdSchema,
 });
 
-export const listGeoEnginesSchema = z.object({
+export const listGeoEnginesSchema = z.strictObject({
   projectId: projectIdSchema,
 });
 

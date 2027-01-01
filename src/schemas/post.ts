@@ -17,7 +17,7 @@ import { geoWindowShape, projectIdSchema } from "./geo-fields.js";
 import { recordCursor } from "./pagination.js";
 import { brandIdentityIdFilterSchema, contentTypeFilterSchema, statusFilterSchema } from "./post-filters.js";
 
-export const listPostsSchema = z.object({
+export const listPostsSchema = z.strictObject({
   projectId: projectIdSchema.optional().describe("Only posts in this project from list_projects."),
   sort: z.enum(["asc", "desc"]).optional().describe("Order of posts by creation date. Omit to list the newest first."),
   limit: z.number().int().min(1).max(100).optional().describe("Number of posts per page. Defaults to 10."),
@@ -55,7 +55,7 @@ export const postSummaryListOutputSchema = z.object({
   pagination: apiResponsePropertySchema("listPosts", "pagination"),
 });
 
-export const listPostAuthorsSchema = z.object({});
+export const listPostAuthorsSchema = z.strictObject({});
 
 export const postAuthorListOutputSchema = z.object({
   organization: apiResponsePropertySchema("listPostAuthors", "organization"),
@@ -71,7 +71,7 @@ export const postAuthorListOutputSchema = z.object({
     .describe("Every author in the workspace, sorted by name."),
 });
 
-export const getPostSchema = z.object({
+export const getPostSchema = z.strictObject({
   field: z
     .enum(["markdown", "content", "raw_html", "json"])
     .optional()
@@ -86,7 +86,7 @@ export const postAgentReachOutput = apiObjectOutputSchema("getPostAgentReach").e
   unavailable: z.literal("not_live_on_notra_site").nullable(),
 });
 
-export const getPostAgentReachSchema = z.object({
+export const getPostAgentReachSchema = z.strictObject({
   postId: z.string().min(1).describe("The post ID (see list_posts)"),
   ...geoWindowShape,
 });
@@ -158,7 +158,7 @@ const postProjectId = projectIdSchema
   .nullish()
   .describe("ID from list_projects. If omitted, ambiguous matches go to No project. Null forces No project.");
 
-export const createPostSchema = z.object({
+export const createPostSchema = z.strictObject({
   projectId: postProjectId,
   idempotencyKey: idempotencyKeySchema,
   title: z
@@ -254,12 +254,12 @@ export const updatePostSchema = updatePostInput
     message: "Pass authorIds or metadata.authorIds, not both",
   });
 
-export const deletePostSchema = z.object({
+export const deletePostSchema = z.strictObject({
   postId: z.string().min(1).describe("ID of the post to delete permanently, as returned by list_posts."),
 });
 
 export const generatePostSchema = z
-  .object({
+  .strictObject({
     projectId: postProjectId,
     idempotencyKey: idempotencyKeySchema,
     contentType: z
@@ -306,7 +306,7 @@ export const generatePostSchema = z
         "Linear integration IDs, from the linear array of list_integrations, whose issues to include. Deprecated; prefer integrations.linear.",
       ),
     integrations: z
-      .object({
+      .strictObject({
         github: z
           .array(z.string().min(1))
           .min(1)
@@ -323,10 +323,10 @@ export const generatePostSchema = z
         "Source integrations to draw activity from. Omit this and github to use every connected GitHub integration.",
       ),
     github: z
-      .object({
+      .strictObject({
         repositories: z
           .array(
-            z.object({
+            z.strictObject({
               owner: z.string().min(1).describe("GitHub repository owner"),
               repo: z.string().min(1).describe("GitHub repository name"),
             }),
@@ -339,7 +339,7 @@ export const generatePostSchema = z
         "Connected GitHub repositories to analyze, by owner and repo as returned by list_integrations, instead of integrations.github.",
       ),
     dataPoints: z
-      .object({
+      .strictObject({
         includePullRequests: z.boolean().optional().describe("Include pull requests (default true)"),
         includeCommits: z.boolean().optional().describe("Include commits (default true)"),
         includeReleases: z.boolean().optional().describe("Include releases (default true)"),
@@ -350,7 +350,7 @@ export const generatePostSchema = z
         "Kinds of activity to collect from the selected sources. Keep at least one enabled. Ignored when pullRequest is set.",
       ),
     selectedItems: z
-      .object({
+      .strictObject({
         commitShas: z
           .array(z.string().min(1))
           .optional()
@@ -359,7 +359,7 @@ export const generatePostSchema = z
           ),
         pullRequestNumbers: z
           .array(
-            z.object({
+            z.strictObject({
               repositoryId: z
                 .string()
                 .min(1)
@@ -375,7 +375,7 @@ export const generatePostSchema = z
           .array(
             z.union([
               z.string().min(1),
-              z.object({
+              z.strictObject({
                 repositoryId: z
                   .string()
                   .min(1)
@@ -393,7 +393,7 @@ export const generatePostSchema = z
           .describe("Specific release tags to include"),
         linearIssueIds: z
           .array(
-            z.object({
+            z.strictObject({
               integrationId: z
                 .string()
                 .min(1)
@@ -411,7 +411,7 @@ export const generatePostSchema = z
         "Restrict generation to specific commits, pull requests, releases or Linear issues instead of everything in the lookback window.",
       ),
     pullRequest: z
-      .object({
+      .strictObject({
         owner: z.string().min(1).describe("GitHub repository owner"),
         repo: z.string().min(1).describe("GitHub repository name"),
         number: z.number().int().min(1).describe("Pull request number"),
@@ -448,7 +448,7 @@ export const generatePostSchema = z
   );
 
 export const createPostPullRequestSchema = z
-  .object({
+  .strictObject({
     postId: z
       .string()
       .min(1)
@@ -463,7 +463,7 @@ export const createPostPullRequestSchema = z
         "GitHub integration ID, from the github array of list_integrations, of the repository to open the pull request in. Omit to use the repository the post was generated from, or the only one that publishes this content; required when several could.",
       ),
     github: z
-      .object({
+      .strictObject({
         owner: z.string().min(1).describe("User or organization that owns the connected repository, such as vercel"),
         repo: z.string().min(1).describe("Name of the connected repository without the owner, such as next.js"),
       })
@@ -475,7 +475,7 @@ export const createPostPullRequestSchema = z
     path: ["github"],
   });
 
-export const getPostGenerationStatusSchema = z.object({
+export const getPostGenerationStatusSchema = z.strictObject({
   jobId: z.string().min(1).describe("ID of the job to check, from job.id in the generate_post response"),
 });
 

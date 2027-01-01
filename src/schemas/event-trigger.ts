@@ -16,7 +16,7 @@ const eventTriggerBodyShape = {
       "Where the events that fire the trigger come from: GitHub webhooks from the repositories in targets.repositoryIds",
     ),
   sourceConfig: z
-    .object({
+    .strictObject({
       eventTypes: z
         .array(z.enum(EVENT_TRIGGER_EVENT_TYPE_VALUES))
         .min(1)
@@ -32,7 +32,7 @@ const eventTriggerBodyShape = {
     })
     .describe("Which GitHub events fire the trigger"),
   targets: z
-    .object({
+    .strictObject({
       repositoryIds: z
         .array(z.string().min(1))
         .min(1)
@@ -41,14 +41,14 @@ const eventTriggerBodyShape = {
     .describe("Repositories the trigger listens to"),
   outputType: z.enum(EVENT_TRIGGER_OUTPUT_TYPE_VALUES).describe("Content type to generate when the trigger fires"),
   outputConfig: z
-    .object({
+    .strictObject({
       publishDestination: z
         .enum(EVENT_TRIGGER_PUBLISH_DESTINATION_VALUES)
         .optional()
         .describe("Deprecated and ignored. To publish generated posts to a Notra Site, set outputConfig.site instead."),
       brandVoiceId: z.string().min(1).optional().describe("Brand identity ID from list_brand_identities"),
       notify: z
-        .object({
+        .strictObject({
           slack: z.boolean().describe("Post to the workspace's Slack notification channel after a successful run"),
           email: z.boolean().describe("Email workspace owners after a successful run"),
           slackFullText: z
@@ -59,7 +59,7 @@ const eventTriggerBodyShape = {
         .optional()
         .describe("Where to announce generated content. Send the current settings back on update to keep them."),
       site: z
-        .object({
+        .strictObject({
           siteId: z.string().min(1).describe("Notra Site ID, from list_sites"),
           autoMerge: z
             .boolean()
@@ -84,7 +84,7 @@ const eventTriggerBodyShape = {
     ),
 };
 
-export const listEventTriggersSchema = z.object({
+export const listEventTriggersSchema = z.strictObject({
   repositoryIds: z
     .array(z.string().min(1))
     .optional()
@@ -94,12 +94,12 @@ export const listEventTriggersSchema = z.object({
   ...listPageInput,
 });
 
-export const getEventTriggerSchema = z.object({ triggerId: triggerIdSchema });
-export const createEventTriggerSchema = z.object(eventTriggerBodyShape);
+export const getEventTriggerSchema = z.strictObject({ triggerId: triggerIdSchema });
+export const createEventTriggerSchema = z.strictObject(eventTriggerBodyShape);
 // PATCH replaces the whole trigger and applies defaults to omitted fields, so fields
 // with defaults are required here. get_event_trigger returns outputConfig: null for
 // triggers without one; accept it so the read result can be sent back unchanged.
-export const updateEventTriggerSchema = z.object({
+export const updateEventTriggerSchema = z.strictObject({
   triggerId: triggerIdSchema,
   ...eventTriggerBodyShape,
   outputConfig: eventTriggerBodyShape.outputConfig
@@ -113,4 +113,4 @@ export const updateEventTriggerSchema = z.object({
       "Mark generated changelogs and blog posts as published in Notra instead of saving them as drafts; other output types stay drafts. It publishes nothing outside Notra: to open a pull request on a Notra Site's repository, set outputConfig.site, which works with or without autoPublish. Send the current value back.",
     ),
 });
-export const deleteEventTriggerSchema = z.object({ triggerId: triggerIdSchema });
+export const deleteEventTriggerSchema = z.strictObject({ triggerId: triggerIdSchema });

@@ -5,7 +5,7 @@ const postIdSchema = z
   .min(1)
   .describe("ID of a blog post or changelog, as returned by list_posts or list_commented_posts");
 
-export const listCommentedPostsSchema = z.object({
+export const listCommentedPostsSchema = z.strictObject({
   link: z
     .string()
     .trim()
@@ -23,7 +23,7 @@ export const listCommentedPostsSchema = z.object({
   limit: z.number().int().min(1).max(100).optional().describe("Posts per page, 1 to 100. Defaults to 20."),
 });
 
-export const listPostCommentsSchema = z.object({
+export const listPostCommentsSchema = z.strictObject({
   postId: postIdSchema,
   status: z
     .enum(["open", "all"])
@@ -31,7 +31,7 @@ export const listPostCommentsSchema = z.object({
     .describe("open (default) lists unresolved threads; all includes resolved ones"),
 });
 
-export const resolvePostCommentsSchema = z.object({
+export const resolvePostCommentsSchema = z.strictObject({
   postId: postIdSchema,
   threadIds: z
     .array(z.string().min(1))
@@ -40,7 +40,7 @@ export const resolvePostCommentsSchema = z.object({
     .describe("IDs of the threads your change addressed, from list_post_comments"),
 });
 
-export const replyToPostCommentSchema = z.object({
+export const replyToPostCommentSchema = z.strictObject({
   postId: postIdSchema,
   threadId: z.string().min(1).describe("ID of the thread to answer, from list_post_comments"),
   body: z

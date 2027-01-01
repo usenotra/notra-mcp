@@ -24,7 +24,7 @@ const scanOptions = {
     ),
 };
 
-export const createGeoScanSchema = z.object({
+export const createGeoScanSchema = z.strictObject({
   ...scanOptions,
   includeSequences: z
     .boolean()
@@ -34,7 +34,7 @@ export const createGeoScanSchema = z.object({
     ),
 });
 
-export const listGeoScansSchema = z.object({
+export const listGeoScansSchema = z.strictObject({
   projectId: projectIdSchema,
   limit: z.number().int().min(1).max(100).optional().describe("Number of scans per page. Omit for 20."),
   page: z
@@ -45,14 +45,14 @@ export const listGeoScansSchema = z.object({
     .describe("Page to return; use pagination.nextPage from the previous response. Omit for the first page."),
 });
 
-export const getGeoScanSchema = z.object({
+export const getGeoScanSchema = z.strictObject({
   projectId: projectIdSchema,
   scanId: geoResourceIdSchema.describe(
     "ID of the scan, as returned by create_geo_scan, rescan_geo_prompt or list_geo_scans",
   ),
 });
 
-export const rescanGeoPromptSchema = z.object({
+export const rescanGeoPromptSchema = z.strictObject({
   ...scanOptions,
   promptId: geoResourceIdSchema.describe("ID of an enabled tracked prompt, from list_geo_prompts"),
 });

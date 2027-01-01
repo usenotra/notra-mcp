@@ -2,7 +2,7 @@ import * as z from "zod";
 import { feedbackToolInputSchema, feedbackToolOutputSchema } from "@usenotra/geo/feedback";
 import { FEEDBACK_KIND_VALUES, FEEDBACK_STATUS_VALUES } from "../constants/feedback.js";
 
-export const submitFeedbackSchema = z.object({
+export const submitFeedbackSchema = z.strictObject({
   message: feedbackToolInputSchema.message.describe(
     "What the user wants to tell the product team, with steps or URLs when reporting a problem. Send only content the user approved, without conversation history, personal records, payment data or credentials.",
   ),
@@ -17,7 +17,7 @@ export const submitFeedbackSchema = z.object({
 
 export const submitFeedbackOutputSchema = z.object(feedbackToolOutputSchema);
 
-export const listFeedbackSchema = z.object({
+export const listFeedbackSchema = z.strictObject({
   status: z
     .enum(FEEDBACK_STATUS_VALUES)
     .optional()
@@ -42,7 +42,7 @@ export const listFeedbackSchema = z.object({
     .describe("Which page of results to return, starting at 1; follow pagination.nextPage from the previous response"),
 });
 
-export const getFeedbackSchema = z.object({
+export const getFeedbackSchema = z.strictObject({
   feedbackId: z.string().min(1).describe("ID of the feedback entry, from list_feedback"),
 });
 

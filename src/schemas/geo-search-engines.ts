@@ -141,7 +141,7 @@ export const searchAnalyticsSchema = z
   );
 
 export const getGeoSearchConsoleSchema = z
-  .object({
+  .strictObject({
     projectId: projectIdSchema,
     minPosition: positionBoundSchema.describe(
       "Only return queries whose average position is at least this, such as 5. Omit for no lower bound.",

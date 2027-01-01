@@ -2,7 +2,7 @@ import * as z from "zod";
 import { EVENT_LIST_MAX_LIMIT } from "../constants/event.js";
 import { WEBHOOK_EVENT_VALUES } from "../constants/webhook.js";
 
-export const listEventsSchema = z.object({
+export const listEventsSchema = z.strictObject({
   cursor: z
     .string()
     .min(1)

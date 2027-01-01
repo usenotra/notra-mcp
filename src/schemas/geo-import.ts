@@ -8,11 +8,11 @@ import {
 import { geoPromptTextSchema, geoShortTextSchema, projectIdSchema } from "./geo-fields.js";
 
 export const geoPromptImportSchema = z
-  .object({
+  .strictObject({
     projectId: projectIdSchema,
     rows: z
       .array(
-        z.object({
+        z.strictObject({
           prompt: geoPromptTextSchema.describe(
             "Question to track, phrased the way a real buyer would ask an AI assistant",
           ),
@@ -35,11 +35,11 @@ export const geoPromptImportSchema = z
   });
 
 export const geoCompetitorImportSchema = z
-  .object({
+  .strictObject({
     projectId: projectIdSchema,
     rows: z
       .array(
-        z.object({
+        z.strictObject({
           name: geoShortTextSchema.describe("Competitor brand name"),
           domain: z
             .string()

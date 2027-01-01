@@ -157,7 +157,7 @@ function normalize(value: unknown, schema: unknown, root: JsonNode): unknown {
   }
   if (properties.size === 0) return value;
 
-  const output: JsonNode = {};
+  const output: JsonNode = Object.create(null);
   for (const [key, entry] of Object.entries(value)) {
     let name = key;
     if (!properties.has(key) && key.includes("_")) {

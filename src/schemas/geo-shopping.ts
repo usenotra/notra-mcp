@@ -3,7 +3,7 @@ import { apiObjectOutputSchema } from "../utils/output-schema.js";
 import type { ApiOperationId } from "./api-responses.js";
 import { geoResourceIdSchema, geoWindowShape, projectIdSchema } from "./geo-fields.js";
 
-export const getGeoShoppingSchema = z.object({
+export const getGeoShoppingSchema = z.strictObject({
   projectId: projectIdSchema,
   view: z
     .enum(["products", "brands", "merchants", "issues"])

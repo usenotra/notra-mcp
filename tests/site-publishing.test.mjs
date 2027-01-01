@@ -222,7 +222,6 @@ test("schedule writes preserve the timezone when replacing cron settings", async
 });
 
 const triggerBody = {
-  name: eventTrigger.name,
   sourceType: "github_webhook",
   sourceConfig: { eventTypes: ["release"] },
   targets: { repositoryIds: ["repo-1"] },
