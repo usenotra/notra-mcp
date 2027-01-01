@@ -7,6 +7,7 @@ export type NotraMcpServer = MCPServer<AuthContext>;
 export type ToolRegistry = Pick<NotraMcpServer, "tool">;
 
 export type CreateServerOptions = {
+  logToolCalls?: boolean;
   trackUsage?: boolean;
   authorizationServerMetadata?: OAuthMetadata;
   withoutViews?: boolean;

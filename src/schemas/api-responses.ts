@@ -137,6 +137,7 @@ export type ApiOperationId =
   | "getProject"
   | "getPublicApiStatus"
   | "getSite"
+  | "getSiteBranding"
   | "getSiteDeployment"
   | "getSiteNewsletter"
   | "getSiteNewsletterEmail"
@@ -301,11 +302,13 @@ export type ApiOperationId =
   | "updateProject"
   | "updateSchedule"
   | "updateSiteAuthorPage"
+  | "updateSiteBranding"
   | "updateSiteNewsletter"
   | "updateSiteSections"
   | "updateSiteSettings"
   | "updateWorkspace"
   | "uploadPostImage"
+  | "uploadSiteImage"
   | "uploadWorkspaceLogo"
   | "upsertGeoCompetitor"
   | "upsertSiteAuthor"
@@ -15317,6 +15320,139 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
     required: ["site", "domains", "previews", "organization"],
     description: "The Site with its settings, custom domains and live previews.",
   },
+  getSiteBranding: {
+    type: "object",
+    properties: {
+      site: {
+        type: "object",
+        properties: { id: { type: "string" }, name: { type: "string" } },
+        required: ["id", "name"],
+      },
+      revision: {
+        type: "string",
+        minLength: 1,
+        maxLength: 500,
+        description:
+          "Opaque Design revision. Read branding again after a conflict and review the draft before retrying.",
+      },
+      live: {
+        type: ["object", "null"],
+        properties: {
+          logoLight: { type: "string" },
+          logoDark: { type: "string" },
+          separateLogos: { type: "boolean" },
+          logoHref: { type: "string" },
+          faviconLight: { type: "string" },
+          faviconDark: { type: "string" },
+          separateFavicons: { type: "boolean" },
+          primary: { type: "string" },
+          darkModeAccent: { type: "string" },
+          button: { type: "string" },
+          backgroundLight: { type: "string" },
+          backgroundDark: { type: "string" },
+          headingFamily: { type: "string" },
+          bodyFamily: { type: "string" },
+          theme: { type: "string" },
+        },
+        required: [
+          "logoLight",
+          "logoDark",
+          "separateLogos",
+          "logoHref",
+          "faviconLight",
+          "faviconDark",
+          "separateFavicons",
+          "primary",
+          "darkModeAccent",
+          "button",
+          "backgroundLight",
+          "backgroundDark",
+          "headingFamily",
+          "bodyFamily",
+          "theme",
+        ],
+        description: "Active production deployment, or null if not deployed or its source is unavailable.",
+      },
+      base: {
+        type: "object",
+        properties: {
+          logoLight: { type: "string" },
+          logoDark: { type: "string" },
+          separateLogos: { type: "boolean" },
+          logoHref: { type: "string" },
+          faviconLight: { type: "string" },
+          faviconDark: { type: "string" },
+          separateFavicons: { type: "boolean" },
+          primary: { type: "string" },
+          darkModeAccent: { type: "string" },
+          button: { type: "string" },
+          backgroundLight: { type: "string" },
+          backgroundDark: { type: "string" },
+          headingFamily: { type: "string" },
+          bodyFamily: { type: "string" },
+          theme: { type: "string" },
+        },
+        required: [
+          "logoLight",
+          "logoDark",
+          "separateLogos",
+          "logoHref",
+          "faviconLight",
+          "faviconDark",
+          "separateFavicons",
+          "primary",
+          "darkModeAccent",
+          "button",
+          "backgroundLight",
+          "backgroundDark",
+          "headingFamily",
+          "bodyFamily",
+          "theme",
+        ],
+        description: "Production branch or latest hosted design.",
+      },
+      draft: {
+        type: ["object", "null"],
+        properties: {
+          logoLight: { type: "string" },
+          logoDark: { type: "string" },
+          separateLogos: { type: "boolean" },
+          logoHref: { type: "string" },
+          faviconLight: { type: "string" },
+          faviconDark: { type: "string" },
+          separateFavicons: { type: "boolean" },
+          primary: { type: "string" },
+          darkModeAccent: { type: "string" },
+          button: { type: "string" },
+          backgroundLight: { type: "string" },
+          backgroundDark: { type: "string" },
+          headingFamily: { type: "string" },
+          bodyFamily: { type: "string" },
+          theme: { type: "string" },
+        },
+        required: [
+          "logoLight",
+          "logoDark",
+          "separateLogos",
+          "logoHref",
+          "faviconLight",
+          "faviconDark",
+          "separateFavicons",
+          "primary",
+          "darkModeAccent",
+          "button",
+          "backgroundLight",
+          "backgroundDark",
+          "headingFamily",
+          "bodyFamily",
+          "theme",
+        ],
+        description: "Open blog.json draft or unpublished hosted design.",
+      },
+      hasUnpublishedChanges: { type: "boolean" },
+    },
+    required: ["site", "revision", "live", "base", "draft", "hasUnpublishedChanges"],
+  },
   getSiteDeployment: {
     type: "object",
     properties: {
@@ -26858,7 +26994,10 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
     type: "object",
     properties: {
       published: { type: "boolean", description: "False when there was nothing to publish." },
-      commitSha: { type: ["string", "null"], description: "The commit that put the changes live." },
+      commitSha: {
+        type: ["string", "null"],
+        description: "The GitHub commit, or null for a hosted design or no change.",
+      },
       deploymentQueued: {
         type: "boolean",
         description:
@@ -33517,6 +33656,139 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
     description:
       "The Site's authors and author page layout in blog.json after the request, including unpublished changes.",
   },
+  updateSiteBranding: {
+    type: "object",
+    properties: {
+      site: {
+        type: "object",
+        properties: { id: { type: "string" }, name: { type: "string" } },
+        required: ["id", "name"],
+      },
+      revision: {
+        type: "string",
+        minLength: 1,
+        maxLength: 500,
+        description:
+          "Opaque Design revision. Read branding again after a conflict and review the draft before retrying.",
+      },
+      live: {
+        type: ["object", "null"],
+        properties: {
+          logoLight: { type: "string" },
+          logoDark: { type: "string" },
+          separateLogos: { type: "boolean" },
+          logoHref: { type: "string" },
+          faviconLight: { type: "string" },
+          faviconDark: { type: "string" },
+          separateFavicons: { type: "boolean" },
+          primary: { type: "string" },
+          darkModeAccent: { type: "string" },
+          button: { type: "string" },
+          backgroundLight: { type: "string" },
+          backgroundDark: { type: "string" },
+          headingFamily: { type: "string" },
+          bodyFamily: { type: "string" },
+          theme: { type: "string" },
+        },
+        required: [
+          "logoLight",
+          "logoDark",
+          "separateLogos",
+          "logoHref",
+          "faviconLight",
+          "faviconDark",
+          "separateFavicons",
+          "primary",
+          "darkModeAccent",
+          "button",
+          "backgroundLight",
+          "backgroundDark",
+          "headingFamily",
+          "bodyFamily",
+          "theme",
+        ],
+        description: "Active production deployment, or null if not deployed or its source is unavailable.",
+      },
+      base: {
+        type: "object",
+        properties: {
+          logoLight: { type: "string" },
+          logoDark: { type: "string" },
+          separateLogos: { type: "boolean" },
+          logoHref: { type: "string" },
+          faviconLight: { type: "string" },
+          faviconDark: { type: "string" },
+          separateFavicons: { type: "boolean" },
+          primary: { type: "string" },
+          darkModeAccent: { type: "string" },
+          button: { type: "string" },
+          backgroundLight: { type: "string" },
+          backgroundDark: { type: "string" },
+          headingFamily: { type: "string" },
+          bodyFamily: { type: "string" },
+          theme: { type: "string" },
+        },
+        required: [
+          "logoLight",
+          "logoDark",
+          "separateLogos",
+          "logoHref",
+          "faviconLight",
+          "faviconDark",
+          "separateFavicons",
+          "primary",
+          "darkModeAccent",
+          "button",
+          "backgroundLight",
+          "backgroundDark",
+          "headingFamily",
+          "bodyFamily",
+          "theme",
+        ],
+        description: "Production branch or latest hosted design.",
+      },
+      draft: {
+        type: ["object", "null"],
+        properties: {
+          logoLight: { type: "string" },
+          logoDark: { type: "string" },
+          separateLogos: { type: "boolean" },
+          logoHref: { type: "string" },
+          faviconLight: { type: "string" },
+          faviconDark: { type: "string" },
+          separateFavicons: { type: "boolean" },
+          primary: { type: "string" },
+          darkModeAccent: { type: "string" },
+          button: { type: "string" },
+          backgroundLight: { type: "string" },
+          backgroundDark: { type: "string" },
+          headingFamily: { type: "string" },
+          bodyFamily: { type: "string" },
+          theme: { type: "string" },
+        },
+        required: [
+          "logoLight",
+          "logoDark",
+          "separateLogos",
+          "logoHref",
+          "faviconLight",
+          "faviconDark",
+          "separateFavicons",
+          "primary",
+          "darkModeAccent",
+          "button",
+          "backgroundLight",
+          "backgroundDark",
+          "headingFamily",
+          "bodyFamily",
+          "theme",
+        ],
+        description: "Open blog.json draft or unpublished hosted design.",
+      },
+      hasUnpublishedChanges: { type: "boolean" },
+    },
+    required: ["site", "revision", "live", "base", "draft", "hasUnpublishedChanges"],
+  },
   updateSiteNewsletter: {
     type: "object",
     properties: {
@@ -33947,6 +34219,14 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
     },
     required: ["organization", "image"],
     description: "The stored image.",
+  },
+  uploadSiteImage: {
+    type: "object",
+    properties: {
+      path: { type: "string", description: "Use this path in the design, for example /images/logo-0123456789.svg." },
+      staged: { type: "boolean" },
+    },
+    required: ["path", "staged"],
   },
   uploadWorkspaceLogo: {
     type: "object",

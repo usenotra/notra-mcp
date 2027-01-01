@@ -4,6 +4,14 @@ import type { RequestScope } from "../types/request.js";
 
 const requestScope = new AsyncLocalStorage<RequestScope>();
 
+export function getToolLog() {
+  return requestScope.getStore()?.toolLog;
+}
+
+export function getPendingTools() {
+  return requestScope.getStore()?.pendingTools;
+}
+
 export function isDebugRequested() {
   return requestScope.getStore()?.debugRequested === true;
 }
