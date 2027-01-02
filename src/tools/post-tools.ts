@@ -23,7 +23,7 @@ import type { NotraClient } from "../notra-client.js";
 
 import { handleError } from "../utils/mcp.js";
 import { chartView } from "../utils/views.js";
-import { toPostSummaryList } from "../utils/post-summary.js";
+import { listPostSummaries } from "../utils/post-summary.js";
 import { apiOutputSchema } from "../utils/output-schema.js";
 import { postReadOutput } from "../schemas/pagination.js";
 import { readRecord } from "../utils/pagination.js";
@@ -47,9 +47,7 @@ export function registerPostTools(server: ToolRegistry, client: NotraClient) {
     // The API lists only published posts without a status; agents mostly
     // work on drafts, and the filter says omitting it includes every status.
     ({ status, ...params }) =>
-      handleError(async () =>
-        toPostSummaryList(await client.listPosts({ ...params, status: status ?? [...POST_STATUS_VALUES] })),
-      ),
+      handleError(() => listPostSummaries(client, { ...params, status: status ?? [...POST_STATUS_VALUES] })),
   );
 
   server.tool(

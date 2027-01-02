@@ -38,6 +38,7 @@ import type {
   CreatePostPullRequestRequest,
   CreatePostPullRequestResponse,
   PostListResponse,
+  PostSummaryListResponse,
   PostResponse,
   PostWithSyncResponse,
   RunScheduleResponse,
@@ -817,6 +818,10 @@ export class NotraClient {
     return this.request<PostListResponse>("GET", "/v1/posts", {
       params,
     });
+  }
+
+  async listPostSummaries(params: ListPostsParams): Promise<PostSummaryListResponse> {
+    return this.request<PostSummaryListResponse>("GET", "/v1/post-summaries", { params });
   }
 
   async listPostAuthors() {

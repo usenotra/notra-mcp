@@ -30,7 +30,6 @@ const NEWSLETTER_NOT_OPEN = "newsletter is not open to customers yet, tools wait
 
 /** Spec routes deliberately not exposed as MCP tools. */
 const EXCLUDED_SPEC_ROUTES = {
-  "GET /v1/post-summaries": "list_posts already serves summaries via /v1/posts until notra-mcp#222 switches routes",
   "GET /v1/posts/{postId}/versions": "revision history can expose former editors and withdrawn drafts",
   "GET /v1/posts/{postId}/versions/{versionId}":
     "historical Markdown can include material removed from the current post",
