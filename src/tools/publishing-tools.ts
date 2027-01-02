@@ -215,7 +215,7 @@ export function registerPublishingTools(server: ToolRegistry, client: NotraClien
     {
       name: "list_post_versions",
       description:
-        "List a post's saved versions, newest first, with currentRevision, which publish_hosted_post, unpublish_hosted_post and restore_post_version need. Pass nextCursor as cursor for older versions. Needs a workspace owner or admin and posts.write.",
+        "List a post's saved versions, newest first, with currentRevision, which publish_hosted_post, unpublish_hosted_post and restore_post_version need. Pass nextCursor as cursor for older versions. Needs posts.read. OAuth and account keys use your post access. Organization keys require a creator who is still a workspace owner or admin.",
       annotations: { title: "List Post Versions", ...READ },
       inputSchema: shareJsonSchema(listPostVersionsSchema),
       outputSchema: shareJsonSchema(apiOutputSchema("listPostVersions")),
@@ -227,7 +227,7 @@ export function registerPublishingTools(server: ToolRegistry, client: NotraClien
     {
       name: "get_post_version",
       description:
-        "Read one saved version of a post with its markdown and metadata, which may include material since removed. A large version returns version.chunk instead: pass version.nextCursor as cursor until it is null and join the chunks before parsing JSON. Needs a workspace owner or admin and posts.write.",
+        "Read one saved version of a post with its markdown and metadata, which may include material since removed. A large version returns version.chunk instead: pass version.nextCursor as cursor until it is null and join the chunks before parsing JSON. Needs posts.read. OAuth and account keys use your post access. Organization keys require a creator who is still a workspace owner or admin.",
       annotations: { title: "Get Post Version", ...READ },
       inputSchema: shareJsonSchema(getPostVersionSchema),
       outputSchema: shareJsonSchema(postVersionOutput),
@@ -243,7 +243,7 @@ export function registerPublishingTools(server: ToolRegistry, client: NotraClien
     {
       name: "restore_post_version",
       description:
-        "Overwrite a post with a saved version as a new revision, keeping its visibility. It does not publish a hosted build, but on a published post the restored text can become public where Notra serves or syncs it. Confirm with the user first. Needs a workspace owner or admin and posts.write.",
+        "Overwrite a post with a saved version as a new revision, keeping its visibility. It does not publish a hosted build, but on a published post the restored text can become public where Notra serves or syncs it. Confirm with the user first. Needs posts.write. OAuth and account keys use your post access. Organization keys require a creator who is still a workspace owner or admin.",
       annotations: { title: "Restore Post Version", ...WRITE },
       inputSchema: shareJsonSchema(restorePostVersionSchema),
       outputSchema: shareJsonSchema(apiOutputSchema("restorePostVersion")),

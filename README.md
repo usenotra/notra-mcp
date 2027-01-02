@@ -449,7 +449,7 @@ Post publishing schedules are separate from the content-generation schedules bel
 
 ### Publishing controls
 
-These tools are in `content`. They require a current workspace owner or admin with write access to posts or Sites, depending on the tool. OAuth and account keys use your role; organization keys use their creator's current role. No `admin` toolset switch is needed. For a lost response, retry the same write with the same `idempotency_key`, not a new key.
+These tools are in `content`. Publishing controls require a current workspace owner or admin with write access to posts or Sites. For post history, members using OAuth or an account key can list and read versions with `posts.read` and restore them with `posts.write`, subject to their normal project access. Organization keys use their creator's current role and require an owner or admin even for post history. No `admin` toolset switch is needed. For a lost response, retry the same write with the same `idempotency_key`, not a new key.
 
 | Job                             | Example                                                                                                                        | What changes                                                                                       |
 | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------- |
