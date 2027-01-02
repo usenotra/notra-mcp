@@ -12452,7 +12452,7 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
       previousVisibilityPct: {
         type: ["number", "null"],
         description:
-          "Visibility in percent on the dashboard's chart: answers that mentioned your brand or cited your site over the 7 days up to this day. Null without a point on the chart.",
+          "The same on `previousDay`, which `changePts` compares with. Null without an earlier point in the range.",
       },
       changePts: { type: ["number", "null"], description: "Change since `previousDay` in percentage points." },
       engines: {
@@ -12552,7 +12552,8 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
             pct: { type: ["number", "null"], description: "The same over the 7 days up to this day." },
             wasVisible: {
               type: ["boolean", "null"],
-              description: "Whether its last answer in the 6 days before showed your brand. Null without one.",
+              description:
+                "Whether its last answer before this day mentioned your brand or cited your site. Null without one.",
             },
             turnedBack: {
               type: "boolean",

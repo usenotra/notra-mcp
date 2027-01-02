@@ -244,6 +244,7 @@ import type {
   GeoPromptResultSummaryParams,
   GeoVisibilityCompetitorDetailResponse,
   GeoVisibilityCompetitorShareResponse,
+  GeoVisibilityDayResponse,
   GeoVisibilityLanguageShareResponse,
   GeoVisibilityOverviewResponse,
   GeoVisibilityTimeseriesResponse,
@@ -1695,8 +1696,8 @@ export class NotraClient {
     projectId: string,
     day: string,
     params?: { from?: string; to?: string; limit?: number },
-  ): Promise<Record<string, unknown>> {
-    return this.request<Record<string, unknown>>(
+  ): Promise<GeoVisibilityDayResponse> {
+    return this.request<GeoVisibilityDayResponse>(
       "GET",
       this.geoPath(projectId, `/visibility/days/${encodeURIComponent(day)}`),
       { params },

@@ -35,6 +35,63 @@ export interface GeoVisibilityTimeseriesResponse {
   organization: Organization;
 }
 
+export interface GeoVisibilityDayResponse {
+  configured: boolean;
+  day: string;
+  previousDay: string | null;
+  from: string;
+  to: string;
+  visibilityPct: number | null;
+  previousVisibilityPct: number | null;
+  changePts: number | null;
+  engines: Array<{
+    engine: string;
+    name: string;
+    visibilityPct: number | null;
+    changePts: number | null;
+    answers: number;
+    visible: number;
+  }>;
+  scans: Array<{
+    scanId: string;
+    capturedAt: string;
+    answers: number;
+    visible: number;
+    becameVisible: number;
+    noLongerVisible: number;
+  }>;
+  events: Array<{
+    kind: "first_cited" | "model_change";
+    engine: string;
+    title?: string;
+    url?: string;
+    publishedDay?: string;
+    fromModels?: string[];
+    toModels?: string[];
+  }>;
+  counts: { prompts: number; up: number; down: number; changed: number; turnedBack: number };
+  changes: Array<{
+    promptId: string;
+    prompt: string;
+    engine: string;
+    language: string;
+    previousPct: number | null;
+    pct: number | null;
+    wasVisible: boolean | null;
+    turnedBack: boolean;
+    results: Array<{
+      scanId: string;
+      checkId: string;
+      mentioned: boolean;
+      position: number | null;
+      cited: boolean;
+      citedPost: { title: string; url: string } | null;
+      cause: "cited_your_site" | null;
+    }>;
+  }>;
+  organization: Organization;
+}
+
 interface GeoContentImpact {
   status: "ok" | "not_enough_data";
   windowDays: number;
