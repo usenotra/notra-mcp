@@ -115,6 +115,7 @@ export type ApiOperationId =
   | "getGeoTrafficOverview"
   | "getGeoVisibilityCompetitorDetail"
   | "getGeoVisibilityCompetitorShare"
+  | "getGeoVisibilityDay"
   | "getGeoVisibilityLanguageShare"
   | "getGeoVisibilityOverview"
   | "getGeoVisibilityPromptResults"
@@ -12428,6 +12429,245 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
     },
     required: ["configured", "points", "timeseries", "organization"],
     description: "How often answers named each brand, including yours, in the selected window.",
+  },
+  getGeoVisibilityDay: {
+    type: "object",
+    properties: {
+      configured: {
+        type: "boolean",
+        description: "Always true for visibility data, which is read from Notra's own database.",
+      },
+      day: { type: "string", description: "UTC day (YYYY-MM-DD)." },
+      previousDay: {
+        type: ["string", "null"],
+        description: "The scan day before it in the range, which changes compare with. Null when there is none.",
+      },
+      from: { type: "string", description: "First UTC day of the range." },
+      to: { type: "string", description: "Last UTC day of the range." },
+      visibilityPct: {
+        type: ["number", "null"],
+        description:
+          "Visibility in percent on the dashboard's chart: answers that mentioned your brand or cited your site over the 7 days up to this day. Null without a point on the chart.",
+      },
+      previousVisibilityPct: {
+        type: ["number", "null"],
+        description:
+          "The same on `previousDay`, which `changePts` compares with. Null without an earlier point in the range.",
+      },
+      changePts: { type: ["number", "null"], description: "Change since `previousDay` in percentage points." },
+      engines: {
+        type: "array",
+        items: {
+          type: "object",
+          properties: {
+            engine: { type: "string", description: "Engine; models of one provider count together." },
+            name: { type: "string", description: "Engine name to show." },
+            visibilityPct: {
+              type: ["number", "null"],
+              description:
+                "Visibility in percent on the dashboard's chart: answers that mentioned your brand or cited your site over the 7 days up to this day. Null without a point on the chart.",
+            },
+            changePts: { type: ["number", "null"], description: "Change since `previousDay` in percentage points." },
+            answers: { type: "integer", description: "Answers on this day." },
+            visible: {
+              type: "integer",
+              description: "Of those, the ones that mentioned your brand or cited your site.",
+            },
+          },
+          required: ["engine", "name", "visibilityPct", "changePts", "answers", "visible"],
+        },
+        description: "Most visible first. Empty without a scan.",
+      },
+      scans: {
+        type: "array",
+        items: {
+          type: "object",
+          properties: {
+            scanId: { type: "string", description: "Scan id." },
+            capturedAt: { type: "string", description: "ISO timestamp of its first answer." },
+            answers: { type: "integer", description: "Answers." },
+            visible: { type: "integer", description: "Visible answers." },
+            becameVisible: {
+              type: "integer",
+              description: "Prompts per engine that weren't visible in their answer before this scan and are now.",
+            },
+            noLongerVisible: { type: "integer", description: "The opposite." },
+          },
+          required: ["scanId", "capturedAt", "answers", "visible", "becameVisible", "noLongerVisible"],
+        },
+        description: "Every scan of the day, oldest first.",
+      },
+      events: {
+        type: "array",
+        items: {
+          type: "object",
+          properties: {
+            kind: {
+              type: "string",
+              enum: ["first_cited", "model_change"],
+              description:
+                "`first_cited`: an AI answer cited one of your posts for the first time. `model_change`: scans of this engine moved to another model.",
+            },
+            engine: { type: "string", description: "Engine, as in `engines`." },
+            title: { type: "string", description: "The cited post." },
+            url: { type: "string", description: "The cited post's URL." },
+            publishedDay: { type: "string", description: "UTC day the cited post was published." },
+            fromModels: { type: "array", items: { type: "string" }, description: "Models that stopped running." },
+            toModels: { type: "array", items: { type: "string" }, description: "Models that run instead." },
+          },
+          required: ["kind", "engine"],
+        },
+        description:
+          "What else happened on this day. An event isn't the cause of a change just because it fell on the same day.",
+      },
+      counts: {
+        type: "object",
+        properties: {
+          prompts: { type: "integer", description: "Prompts that ran, counted once per engine." },
+          up: {
+            type: "integer",
+            description: "Prompts whose 7-day visibility rose, also when only an older answer left the 7 days.",
+          },
+          down: { type: "integer", description: "The same for those that fell." },
+          changed: { type: "integer", description: "Prompts that became visible or stopped being visible." },
+          turnedBack: { type: "integer", description: "Of `changed`, those that ended the day as they started." },
+        },
+        required: ["prompts", "up", "down", "changed", "turnedBack"],
+        description: "All prompts of the day.",
+      },
+      changes: {
+        type: "array",
+        items: {
+          type: "object",
+          properties: {
+            promptId: { type: "string", description: "Prompt id; use it with getGeoPromptHistory." },
+            prompt: { type: "string", description: "Prompt text." },
+            engine: { type: "string", description: "Engine, as in `engines`." },
+            language: { type: "string", description: "Language of the prompt." },
+            previousPct: {
+              type: ["number", "null"],
+              description:
+                "This prompt's visibility on this engine in percent, over the 7 days up to `previousDay`. Null when the chart doesn't count the prompt.",
+            },
+            pct: { type: ["number", "null"], description: "The same over the 7 days up to this day." },
+            wasVisible: {
+              type: ["boolean", "null"],
+              description:
+                "Whether its last answer before this day mentioned your brand or cited your site. Null without one.",
+            },
+            turnedBack: {
+              type: "boolean",
+              description: "True when it changed in one scan but ended the day as it started, which points to chance.",
+            },
+            results: {
+              type: "array",
+              items: {
+                type: "object",
+                properties: {
+                  scanId: { type: "string", description: "Scan, as in `scans`." },
+                  checkId: { type: "string", description: "Use it with getGeoPromptResultDetail." },
+                  mentioned: { type: "boolean", description: "Whether the answer named your brand." },
+                  position: {
+                    type: ["integer", "null"],
+                    description: "1-based rank of your brand when the answer lists brands, else null.",
+                  },
+                  cited: {
+                    type: "boolean",
+                    description: "Whether the answer cited a page on your website or tracked domains.",
+                  },
+                  citedPost: {
+                    type: ["object", "null"],
+                    properties: {
+                      title: { type: "string", description: "Post title." },
+                      url: { type: "string", description: "Post URL." },
+                    },
+                    required: ["title", "url"],
+                    description: "The cited page, when it is a post of the project.",
+                  },
+                  cause: {
+                    type: ["string", "null"],
+                    enum: ["cited_your_site", null],
+                    description:
+                      "Why the answer became visible, only when the answer itself shows it: `cited_your_site` means it cited your site without naming your brand. Null means the data shows no cause.",
+                  },
+                },
+                required: ["scanId", "checkId", "mentioned", "position", "cited", "citedPost", "cause"],
+              },
+              description: "One per scan of the day, oldest first.",
+            },
+          },
+          required: [
+            "promptId",
+            "prompt",
+            "engine",
+            "language",
+            "previousPct",
+            "pct",
+            "wasVisible",
+            "turnedBack",
+            "results",
+          ],
+        },
+        description:
+          "The prompts in `counts.changed`, up to `limit`. Those that stayed changed come first, then the biggest change.",
+      },
+      organization: {
+        type: "object",
+        properties: {
+          id: {
+            type: "string",
+            description: "Workspace ID. Account API keys can send it, or the slug, as X-Notra-Organization-Id.",
+          },
+          slug: { type: "string", description: "URL-safe workspace handle, unique across Notra." },
+          name: { type: "string", description: "Workspace display name." },
+          logo: { type: ["string", "null"], description: "Workspace logo image URL. Null when none is set." },
+          category: {
+            type: ["string", "null"],
+            enum: [
+              "developer_tools",
+              "saas",
+              "ecommerce",
+              "accommodation",
+              "airline",
+              "travel",
+              "food_and_beverage",
+              "fintech",
+              "healthcare",
+              "education",
+              "real_estate",
+              "media",
+              "gaming",
+              "professional_services",
+              "nonprofit",
+              "agency",
+              "other",
+              null,
+            ],
+            description:
+              "Industry category of the workspace. Notra picks it from the workspace website and members can change it in settings. Null until one is set.",
+          },
+        },
+        required: ["id", "slug", "name", "logo", "category"],
+        description: "Workspace the request ran in.",
+      },
+    },
+    required: [
+      "configured",
+      "day",
+      "previousDay",
+      "from",
+      "to",
+      "visibilityPct",
+      "previousVisibilityPct",
+      "changePts",
+      "engines",
+      "scans",
+      "events",
+      "counts",
+      "changes",
+      "organization",
+    ],
+    description: "What changed in your AI visibility on one day, with the numbers of the dashboard's chart.",
   },
   getGeoVisibilityLanguageShare: {
     type: "object",

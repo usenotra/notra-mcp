@@ -3,6 +3,7 @@ import {
   visibilityOverviewOutputSchema,
   getGeoVisibilityTimeseriesSchema,
   getGeoContentCitationsSchema,
+  getGeoVisibilityDaySchema,
   listGeoFanoutsSchema,
   getGeoPromptFanoutsSchema,
   getGeoPromptResultDetailSchema,
@@ -78,6 +79,24 @@ export function registerGeoVisibilityTools(server: ToolRegistry, client: NotraCl
     },
     ({ projectId, ...params }) =>
       handleError(() => client.getGeoVisibilityTimeseries(projectId, withDailySeriesDefault(params))),
+  );
+
+  server.tool(
+    {
+      name: "get_geo_visibility_day",
+      description:
+        "Explain what changed in AI visibility on one day, in one call, with the same numbers as the day view in the dashboard: visibility and its change since the scan day before, overall and per engine, every scan of the day on its own, and the prompts that became visible or stopped being visible. turnedBack marks changes that were undone by the day's last scan, which points to chance. Say what changed, and name a cause only where a result's cause is set; events fell on the same day but aren't proof. Needs no other tool first. Open an answer with get_geo_prompt_result_detail and its checkId.",
+      annotations: {
+        title: "Explain a GEO Visibility Day",
+        readOnlyHint: true,
+        openWorldHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+      },
+      inputSchema: shareJsonSchema(getGeoVisibilityDaySchema),
+      outputSchema: shareJsonSchema(apiOutputSchema("getGeoVisibilityDay")),
+    },
+    ({ projectId, day, ...params }) => handleError(() => client.getGeoVisibilityDay(projectId, day, params)),
   );
 
   server.tool(

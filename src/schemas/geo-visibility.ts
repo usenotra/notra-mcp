@@ -9,6 +9,7 @@ import { apiObjectOutputSchema, apiResponseDescription, apiResponsePropertySchem
 import {
   checkDailySeriesWindow,
   geoDailySeriesWindowShape,
+  geoDaySchema,
   geoResourceIdSchema,
   geoShortTextSchema,
   geoWindowShape,
@@ -49,6 +50,20 @@ export const getGeoVisibilityTimeseriesSchema = z
     ...geoDailySeriesWindowShape,
   })
   .superRefine(checkDailySeriesWindow);
+
+export const getGeoVisibilityDaySchema = z
+  .strictObject({
+    projectId: projectIdSchema,
+    day: geoDaySchema.describe("UTC day to explain (YYYY-MM-DD)."),
+    from: geoDaySchema
+      .optional()
+      .describe(
+        "First day of the chart's range, which decides which prompts count. Omit from and to for the dashboard's default of 30 days.",
+      ),
+    to: geoDaySchema.optional().describe("Last day of the chart's range. Set with from."),
+    limit: z.number().int().min(1).max(100).default(20).describe("Changed prompts to list. counts always has all."),
+  })
+  .refine(({ from, to }) => Boolean(from) === Boolean(to), { path: ["from"], message: "Set from and to together" });
 
 export const getGeoContentCitationsSchema = z.object({
   projectId: projectIdSchema,

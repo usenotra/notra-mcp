@@ -245,6 +245,7 @@ import type {
   GeoPromptResultSummaryParams,
   GeoVisibilityCompetitorDetailResponse,
   GeoVisibilityCompetitorShareResponse,
+  GeoVisibilityDayResponse,
   GeoVisibilityLanguageShareResponse,
   GeoVisibilityOverviewResponse,
   GeoVisibilityTimeseriesResponse,
@@ -1694,6 +1695,18 @@ export class NotraClient {
       params,
       ...options,
     });
+  }
+
+  async getGeoVisibilityDay(
+    projectId: string,
+    day: string,
+    params?: { from?: string; to?: string; limit?: number },
+  ): Promise<GeoVisibilityDayResponse> {
+    return this.request<GeoVisibilityDayResponse>(
+      "GET",
+      this.geoPath(projectId, `/visibility/days/${encodeURIComponent(day)}`),
+      { params },
+    );
   }
 
   async getGeoContentCitations(projectId: string, params?: GeoWindowParams): Promise<GeoContentCitationsResponse> {

@@ -855,7 +855,7 @@ test("AEO discovery, prompts and direct calls enforce the same read-only catalog
   assert.ok(tools.every((tool) => tool.annotations.readOnlyHint === true));
   const names = new Set(tools.map((t) => t.name));
   const { AEO_TOOLS } = await import("../build/constants/toolset.js");
-  assert.equal(names.size, 33);
+  assert.equal(names.size, 34);
   assert.deepEqual(names, new Set([...AEO_TOOLS, "whoami", "list_workspaces", "list_settings", "get_credits"]));
   const { prompts } = await rpc("prompts/list", {}, query);
   assert.deepEqual(

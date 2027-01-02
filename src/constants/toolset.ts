@@ -113,6 +113,7 @@ export const AEO_TOOLS: ReadonlySet<string> = new Set([
   "get_geo_whats_next_item",
   "get_geo_visibility_overview",
   "get_geo_visibility_timeseries",
+  "get_geo_visibility_day",
   "get_geo_changes",
   "get_geo_competitor_share",
   "get_geo_competitor_detail",
