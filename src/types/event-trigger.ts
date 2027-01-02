@@ -29,6 +29,7 @@ interface EventTriggerOutputConfig {
 }
 
 interface EventTrigger {
+  projectId: string | null;
   id: string;
   organizationId: string;
   name: string;
@@ -45,6 +46,7 @@ interface EventTrigger {
 
 /** Body for both create and update; the API replaces the whole trigger on PATCH. */
 export interface EventTriggerRequest {
+  projectId?: string | null;
   sourceType: EventTriggerSourceType;
   sourceConfig: EventTriggerSourceConfig;
   targets: EventTriggerTargets;

@@ -157,6 +157,7 @@ export type ApiOperationId =
   | "listAlertDestinations"
   | "listAlerts"
   | "listApiKeys"
+  | "listAutomationRuns"
   | "listAutopilotApprovals"
   | "listAutopilotFindings"
   | "listAutopilotRuns"
@@ -201,6 +202,7 @@ export type ApiOperationId =
   | "listGeoTrafficJourneys"
   | "listGeoTrafficPages"
   | "listGeoWhatsNext"
+  | "listGitHubRepositoryCatalog"
   | "listIntegrations"
   | "listInvitations"
   | "listMembers"
@@ -209,9 +211,11 @@ export type ApiOperationId =
   | "listPostCollections"
   | "listPostComments"
   | "listPosts"
+  | "listPostSchedules"
   | "listPostSummaries"
   | "listPostVersions"
   | "listProjects"
+  | "listRepositorySettings"
   | "listScheduleRuns"
   | "listSchedules"
   | "listSiteAuthors"
@@ -219,6 +223,7 @@ export type ApiOperationId =
   | "listSiteNewsletterEmails"
   | "listSites"
   | "listSkills"
+  | "listSocialAccounts"
   | "listWebhookDeliveries"
   | "listWebhookEndpoints"
   | "logOutreachPitch"
@@ -258,6 +263,7 @@ export type ApiOperationId =
   | "selectGeoBingWebmasterSite"
   | "selectGeoPromptTranslation"
   | "selectGeoSearchConsoleProperty"
+  | "selectGitHubRepositories"
   | "sendAgentSessionMessage"
   | "sendOutreachPitch"
   | "sendSiteNewsletterEmail"
@@ -300,6 +306,7 @@ export type ApiOperationId =
   | "updateOutreachPitchDetails"
   | "updatePost"
   | "updateProject"
+  | "updateRepositorySettings"
   | "updateSchedule"
   | "updateSiteAuthorPage"
   | "updateSiteBranding"
@@ -2203,8 +2210,8 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
           origin: { type: "string", enum: ["scan", "manual"] },
           readStatus: {
             type: "string",
-            enum: ["pending", "ok", "blocked", "failed"],
-            description: "Whether Notra could read the page.",
+            enum: ["pending", "ok", "blocked", "gone", "failed"],
+            description: "Whether Notra could read the page. gone: the page no longer exists.",
           },
           nextStep: {
             type: "object",
@@ -2217,18 +2224,19 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
                   "join_thread",
                   "counter_page",
                   "check_page",
+                  "replace_page",
                   "keep_current",
                   "wait_for_read",
                   "monitor",
                   "closed",
                 ],
                 description:
-                  "What to do. get_listed: the page lists products like yours, or competitors, and not you; pitch its editor. add_link: it names you without a link. join_thread: a community thread AI answers cite; reply. counter_page: a competitor's page AI answers keep citing; publish your own. check_page: Notra could not read the page; check it by hand. keep_current: your own page. wait_for_read: Notra reads it after the next scan. monitor: nothing to do now. closed: the ticket is closed.",
+                  "What to do. get_listed: the page lists products like yours, or competitors, and not you; pitch its editor. add_link: it names you without a link. join_thread: a community thread AI answers cite; reply. counter_page: a competitor's page AI answers keep citing; publish your own. check_page: Notra could not read the page; check it by hand. replace_page: the page no longer exists but AI answers still cite it; publish one that answers the same question. keep_current: your own page. wait_for_read: Notra reads it after the next scan. monitor: nothing to do now. closed: the ticket is closed.",
               },
               actionable: {
                 type: "boolean",
                 description:
-                  "Whether the step is work for someone: get_listed, add_link, join_thread, counter_page or check_page.",
+                  "Whether the step is work for someone: get_listed, add_link, join_thread, counter_page, check_page or replace_page.",
               },
               priority: {
                 type: "integer",
@@ -10986,8 +10994,8 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
           origin: { type: "string", enum: ["scan", "manual"] },
           readStatus: {
             type: "string",
-            enum: ["pending", "ok", "blocked", "failed"],
-            description: "Whether Notra could read the page.",
+            enum: ["pending", "ok", "blocked", "gone", "failed"],
+            description: "Whether Notra could read the page. gone: the page no longer exists.",
           },
           nextStep: {
             type: "object",
@@ -11000,18 +11008,19 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
                   "join_thread",
                   "counter_page",
                   "check_page",
+                  "replace_page",
                   "keep_current",
                   "wait_for_read",
                   "monitor",
                   "closed",
                 ],
                 description:
-                  "What to do. get_listed: the page lists products like yours, or competitors, and not you; pitch its editor. add_link: it names you without a link. join_thread: a community thread AI answers cite; reply. counter_page: a competitor's page AI answers keep citing; publish your own. check_page: Notra could not read the page; check it by hand. keep_current: your own page. wait_for_read: Notra reads it after the next scan. monitor: nothing to do now. closed: the ticket is closed.",
+                  "What to do. get_listed: the page lists products like yours, or competitors, and not you; pitch its editor. add_link: it names you without a link. join_thread: a community thread AI answers cite; reply. counter_page: a competitor's page AI answers keep citing; publish your own. check_page: Notra could not read the page; check it by hand. replace_page: the page no longer exists but AI answers still cite it; publish one that answers the same question. keep_current: your own page. wait_for_read: Notra reads it after the next scan. monitor: nothing to do now. closed: the ticket is closed.",
               },
               actionable: {
                 type: "boolean",
                 description:
-                  "Whether the step is work for someone: get_listed, add_link, join_thread, counter_page or check_page.",
+                  "Whether the step is work for someone: get_listed, add_link, join_thread, counter_page, check_page or replace_page.",
               },
               priority: {
                 type: "integer",
@@ -15197,7 +15206,7 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
               type: "string",
               enum: ["pending", "verifying", "active", "failed"],
               description:
-                "pending until the first check, verifying while checks have not passed yet, active once verified, failed when a domain that was active or failed fails a check. Domains that are not active are rechecked automatically.",
+                "pending until the first check, verifying while checks have not passed yet, active once verified, failed when a domain that was active or failed fails a check. Failed domains are rechecked hourly; domains that never verified are rechecked for 90 days after they were added, less often over time.",
             },
             isPrimary: { type: "boolean", description: "The domain is the Site's publicOrigin." },
             records: {
@@ -15222,7 +15231,7 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
             lastError: {
               type: ["string", "null"],
               description:
-                "What the latest check found missing, such as a DNS record, the ownership TXT record, the certificate or the proxy rewrites. Null after a passing check.",
+                "What the latest check found missing, such as a DNS record, the ownership TXT record, the certificate or the proxy rewrites. A proxied domain has one line per section path, connected ones included. Null after a passing check.",
             },
             verifiedAt: {
               type: ["string", "null"],
@@ -17484,6 +17493,98 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
       },
     },
     required: ["organization", "apiKeys"],
+  },
+  listAutomationRuns: {
+    type: "object",
+    properties: {
+      runs: {
+        type: "array",
+        items: {
+          type: "object",
+          properties: {
+            id: { type: "string", description: "The run's ID." },
+            status: {
+              type: "string",
+              enum: ["running", "success", "failed", "skipped"],
+              description:
+                "`running` until the run reports back. A run that never reports back is shown as `failed` after six hours.",
+            },
+            title: {
+              type: ["string", "null"],
+              description:
+                'Title of the post the run created, or a count such as "3 linkedin post drafts" when it created several. Null while running and for runs that created nothing.',
+            },
+            postId: {
+              type: ["string", "null"],
+              description:
+                "ID of the post the run created, or the first one when it created several. Null when it created none.",
+            },
+            errorMessage: { type: ["string", "null"], description: "Why a failed or skipped run produced no content." },
+            manual: { type: "boolean", description: "Started on demand rather than by the schedule." },
+            startedAt: { type: "string", description: "When the run started, as an ISO 8601 timestamp." },
+            finishedAt: {
+              type: ["string", "null"],
+              description: "When the run reported its result. Null while running.",
+            },
+            automationId: { type: "string" },
+            sourceType: { type: "string" },
+          },
+          required: [
+            "id",
+            "status",
+            "title",
+            "postId",
+            "errorMessage",
+            "manual",
+            "startedAt",
+            "finishedAt",
+            "automationId",
+            "sourceType",
+          ],
+        },
+      },
+      nextCursor: { type: ["string", "null"] },
+      organization: {
+        type: "object",
+        properties: {
+          id: {
+            type: "string",
+            description: "Workspace ID. Account API keys can send it, or the slug, as X-Notra-Organization-Id.",
+          },
+          slug: { type: "string", description: "URL-safe workspace handle, unique across Notra." },
+          name: { type: "string", description: "Workspace display name." },
+          logo: { type: ["string", "null"], description: "Workspace logo image URL. Null when none is set." },
+          category: {
+            type: ["string", "null"],
+            enum: [
+              "developer_tools",
+              "saas",
+              "ecommerce",
+              "accommodation",
+              "airline",
+              "travel",
+              "food_and_beverage",
+              "fintech",
+              "healthcare",
+              "education",
+              "real_estate",
+              "media",
+              "gaming",
+              "professional_services",
+              "nonprofit",
+              "agency",
+              "other",
+              null,
+            ],
+            description:
+              "Industry category of the workspace. Notra picks it from the workspace website and members can change it in settings. Null until one is set.",
+          },
+        },
+        required: ["id", "slug", "name", "logo", "category"],
+        description: "Workspace the request ran in.",
+      },
+    },
+    required: ["runs", "nextCursor", "organization"],
   },
   listAutopilotApprovals: {
     type: "object",
@@ -22612,8 +22713,8 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
             origin: { type: "string", enum: ["scan", "manual"] },
             readStatus: {
               type: "string",
-              enum: ["pending", "ok", "blocked", "failed"],
-              description: "Whether Notra could read the page.",
+              enum: ["pending", "ok", "blocked", "gone", "failed"],
+              description: "Whether Notra could read the page. gone: the page no longer exists.",
             },
             nextStep: {
               type: "object",
@@ -22626,18 +22727,19 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
                     "join_thread",
                     "counter_page",
                     "check_page",
+                    "replace_page",
                     "keep_current",
                     "wait_for_read",
                     "monitor",
                     "closed",
                   ],
                   description:
-                    "What to do. get_listed: the page lists products like yours, or competitors, and not you; pitch its editor. add_link: it names you without a link. join_thread: a community thread AI answers cite; reply. counter_page: a competitor's page AI answers keep citing; publish your own. check_page: Notra could not read the page; check it by hand. keep_current: your own page. wait_for_read: Notra reads it after the next scan. monitor: nothing to do now. closed: the ticket is closed.",
+                    "What to do. get_listed: the page lists products like yours, or competitors, and not you; pitch its editor. add_link: it names you without a link. join_thread: a community thread AI answers cite; reply. counter_page: a competitor's page AI answers keep citing; publish your own. check_page: Notra could not read the page; check it by hand. replace_page: the page no longer exists but AI answers still cite it; publish one that answers the same question. keep_current: your own page. wait_for_read: Notra reads it after the next scan. monitor: nothing to do now. closed: the ticket is closed.",
                 },
                 actionable: {
                   type: "boolean",
                   description:
-                    "Whether the step is work for someone: get_listed, add_link, join_thread, counter_page or check_page.",
+                    "Whether the step is work for someone: get_listed, add_link, join_thread, counter_page, check_page or replace_page.",
                 },
                 priority: {
                   type: "integer",
@@ -22882,8 +22984,8 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
             origin: { type: "string", enum: ["scan", "manual"] },
             readStatus: {
               type: "string",
-              enum: ["pending", "ok", "blocked", "failed"],
-              description: "Whether Notra could read the page.",
+              enum: ["pending", "ok", "blocked", "gone", "failed"],
+              description: "Whether Notra could read the page. gone: the page no longer exists.",
             },
             nextStep: {
               type: "object",
@@ -22896,18 +22998,19 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
                     "join_thread",
                     "counter_page",
                     "check_page",
+                    "replace_page",
                     "keep_current",
                     "wait_for_read",
                     "monitor",
                     "closed",
                   ],
                   description:
-                    "What to do. get_listed: the page lists products like yours, or competitors, and not you; pitch its editor. add_link: it names you without a link. join_thread: a community thread AI answers cite; reply. counter_page: a competitor's page AI answers keep citing; publish your own. check_page: Notra could not read the page; check it by hand. keep_current: your own page. wait_for_read: Notra reads it after the next scan. monitor: nothing to do now. closed: the ticket is closed.",
+                    "What to do. get_listed: the page lists products like yours, or competitors, and not you; pitch its editor. add_link: it names you without a link. join_thread: a community thread AI answers cite; reply. counter_page: a competitor's page AI answers keep citing; publish your own. check_page: Notra could not read the page; check it by hand. replace_page: the page no longer exists but AI answers still cite it; publish one that answers the same question. keep_current: your own page. wait_for_read: Notra reads it after the next scan. monitor: nothing to do now. closed: the ticket is closed.",
                 },
                 actionable: {
                   type: "boolean",
                   description:
-                    "Whether the step is work for someone: get_listed, add_link, join_thread, counter_page or check_page.",
+                    "Whether the step is work for someone: get_listed, add_link, join_thread, counter_page, check_page or replace_page.",
                 },
                 priority: {
                   type: "integer",
@@ -23166,9 +23269,9 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
             },
             fetchStatus: {
               type: "string",
-              enum: ["pending", "ok", "blocked", "failed"],
+              enum: ["pending", "ok", "blocked", "gone", "failed"],
               description:
-                "Whether Notra could read the page itself: pending, ok, blocked or failed. New sources start as pending.",
+                "Whether Notra could read the page itself: pending, ok, blocked, gone (the page no longer exists) or failed. New sources start as pending.",
             },
             lastFetchedAt: {
               type: ["string", "null"],
@@ -23960,6 +24063,66 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
     },
     required: ["items", "organization"],
   },
+  listGitHubRepositoryCatalog: {
+    type: "object",
+    properties: {
+      organization: {
+        type: "object",
+        properties: {
+          id: {
+            type: "string",
+            description: "Workspace ID. Account API keys can send it, or the slug, as X-Notra-Organization-Id.",
+          },
+          slug: { type: "string", description: "URL-safe workspace handle, unique across Notra." },
+          name: { type: "string", description: "Workspace display name." },
+          logo: { type: ["string", "null"], description: "Workspace logo image URL. Null when none is set." },
+          category: {
+            type: ["string", "null"],
+            enum: [
+              "developer_tools",
+              "saas",
+              "ecommerce",
+              "accommodation",
+              "airline",
+              "travel",
+              "food_and_beverage",
+              "fintech",
+              "healthcare",
+              "education",
+              "real_estate",
+              "media",
+              "gaming",
+              "professional_services",
+              "nonprofit",
+              "agency",
+              "other",
+              null,
+            ],
+            description:
+              "Industry category of the workspace. Notra picks it from the workspace website and members can change it in settings. Null until one is set.",
+          },
+        },
+        required: ["id", "slug", "name", "logo", "category"],
+        description: "Workspace the request ran in.",
+      },
+      incomplete: { type: "boolean", description: "At least one GitHub installation could not be read." },
+      repositories: {
+        type: "array",
+        items: {
+          type: "object",
+          properties: {
+            id: { type: "string", description: "GitHub repository ID, not an integration ID." },
+            fullName: { type: "string" },
+            private: { type: "boolean" },
+            defaultBranch: { type: "string" },
+            selected: { type: "boolean" },
+          },
+          required: ["id", "fullName", "private", "defaultBranch", "selected"],
+        },
+      },
+    },
+    required: ["organization", "incomplete", "repositories"],
+  },
   listIntegrations: {
     type: "object",
     properties: {
@@ -23998,8 +24161,26 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
       },
       slack: {
         type: "array",
-        items: {},
-        description: "Always empty. Slack is connected from the dashboard and is not exposed through the API.",
+        items: {
+          type: "object",
+          properties: { id: { type: "string" }, displayName: { type: "string" } },
+          required: ["id", "displayName"],
+        },
+        description: "Enabled Slack integrations.",
+      },
+      connections: {
+        type: "array",
+        items: {
+          type: "object",
+          properties: {
+            service: { type: "string", enum: ["github", "linear", "slack", "granola", "vercel", "mcp"] },
+            connected: { type: "boolean" },
+            url: { type: "string", format: "uri" },
+          },
+          required: ["service", "connected", "url"],
+        },
+        description:
+          "Give the URL to a person to authorize the service, then list again to check the saved connection. For GitHub, connected means the GitHub App is installed, independently of repository selection.",
       },
       linear: {
         type: "array",
@@ -24076,7 +24257,7 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
         description: "Workspace the request ran in.",
       },
     },
-    required: ["github", "slack", "linear", "organization"],
+    required: ["github", "slack", "connections", "linear", "organization"],
     description: "The organization's connected integrations.",
   },
   listInvitations: {
@@ -24871,6 +25052,175 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
     required: ["organization", "posts", "pagination"],
     description: "One page of posts and the pagination state.",
   },
+  listPostSchedules: {
+    type: "object",
+    properties: {
+      entries: {
+        type: "array",
+        items: {
+          type: "object",
+          properties: {
+            post: {
+              type: "object",
+              properties: {
+                id: { type: "string" },
+                title: { type: "string" },
+                contentType: { type: "string" },
+                status: { type: "string", enum: ["draft", "published"] },
+                publishedAt: { type: ["string", "null"], format: "date-time" },
+                updatedAt: { type: "string", format: "date-time" },
+              },
+              required: ["id", "title", "contentType", "status", "publishedAt", "updatedAt"],
+            },
+            schedule: {
+              type: "object",
+              properties: {
+                postId: { type: "string" },
+                scheduledAt: { type: "string", format: "date-time" },
+                timeZone: { type: "string" },
+                publications: {
+                  type: "array",
+                  items: {
+                    type: "object",
+                    properties: {
+                      id: { type: "string" },
+                      destination: { type: "string", enum: ["notra", "github", "social"] },
+                      config: {
+                        oneOf: [
+                          {
+                            type: "object",
+                            properties: {
+                              destination: {
+                                type: "string",
+                                enum: ["notra"],
+                                description:
+                                  "Marks the post as published in Notra. Next to a GitHub destination that happens once the pull request merged or the page is live on a Notra Site.",
+                              },
+                              siteId: { type: "string", description: "Managed Notra Site the post publishes to." },
+                            },
+                            required: ["destination"],
+                          },
+                          {
+                            type: "object",
+                            properties: {
+                              destination: {
+                                type: "string",
+                                enum: ["github"],
+                                description: "Opens, and optionally merges, a pull request.",
+                              },
+                              repositoryId: {
+                                type: "string",
+                                description: "GitHub integration ID the pull request goes to.",
+                              },
+                              merge: {
+                                type: "boolean",
+                                description:
+                                  "Whether the pull request is merged at the scheduled time. When false, it is only opened or updated, and the schedule waits for a person to merge it.",
+                              },
+                              guarded: {
+                                type: "boolean",
+                                description:
+                                  "The merge waits for green checks and a built Site preview, touches only the post's files and counts toward the daily auto-merge limit. If a check fails, the pull request stays open for a person.",
+                              },
+                              siteId: { type: "string", description: "Notra Site the pull request publishes to." },
+                            },
+                            required: ["destination", "repositoryId", "merge"],
+                          },
+                          {
+                            type: "object",
+                            properties: {
+                              destination: {
+                                type: "string",
+                                enum: ["social"],
+                                description: "Posts to a connected X or LinkedIn account.",
+                              },
+                              accountId: { type: "string", description: "Connected social account ID." },
+                            },
+                            required: ["destination", "accountId"],
+                          },
+                        ],
+                      },
+                      status: {
+                        type: "string",
+                        enum: ["scheduled", "publishing", "published", "failed", "canceled"],
+                        description:
+                          "scheduled → publishing → published or failed. Failed destinations are retried automatically for transient errors before they end up failed.",
+                      },
+                      scheduledAt: { type: "string", format: "date-time" },
+                      timeZone: { type: "string" },
+                      attempts: { type: "integer" },
+                      errorCode: { type: ["string", "null"] },
+                      lastError: { type: ["string", "null"] },
+                      resultUrl: {
+                        type: ["string", "null"],
+                        description: "Pull request or social post URL once published.",
+                      },
+                      publishedAt: { type: ["string", "null"], format: "date-time" },
+                    },
+                    required: [
+                      "id",
+                      "destination",
+                      "config",
+                      "status",
+                      "scheduledAt",
+                      "timeZone",
+                      "attempts",
+                      "errorCode",
+                      "lastError",
+                      "resultUrl",
+                      "publishedAt",
+                    ],
+                  },
+                },
+              },
+              required: ["postId", "scheduledAt", "timeZone", "publications"],
+            },
+          },
+          required: ["post", "schedule"],
+        },
+      },
+      organization: {
+        type: "object",
+        properties: {
+          id: {
+            type: "string",
+            description: "Workspace ID. Account API keys can send it, or the slug, as X-Notra-Organization-Id.",
+          },
+          slug: { type: "string", description: "URL-safe workspace handle, unique across Notra." },
+          name: { type: "string", description: "Workspace display name." },
+          logo: { type: ["string", "null"], description: "Workspace logo image URL. Null when none is set." },
+          category: {
+            type: ["string", "null"],
+            enum: [
+              "developer_tools",
+              "saas",
+              "ecommerce",
+              "accommodation",
+              "airline",
+              "travel",
+              "food_and_beverage",
+              "fintech",
+              "healthcare",
+              "education",
+              "real_estate",
+              "media",
+              "gaming",
+              "professional_services",
+              "nonprofit",
+              "agency",
+              "other",
+              null,
+            ],
+            description:
+              "Industry category of the workspace. Notra picks it from the workspace website and members can change it in settings. Null until one is set.",
+          },
+        },
+        required: ["id", "slug", "name", "logo", "category"],
+        description: "Workspace the request ran in.",
+      },
+    },
+    required: ["entries", "organization"],
+  },
   listPostSummaries: {
     type: "object",
     properties: {
@@ -25155,6 +25505,81 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
     },
     required: ["projects", "organization"],
     description: "The organization's GEO projects and the workspace they belong to.",
+  },
+  listRepositorySettings: {
+    type: "object",
+    properties: {
+      organization: {
+        type: "object",
+        properties: {
+          id: {
+            type: "string",
+            description: "Workspace ID. Account API keys can send it, or the slug, as X-Notra-Organization-Id.",
+          },
+          slug: { type: "string", description: "URL-safe workspace handle, unique across Notra." },
+          name: { type: "string", description: "Workspace display name." },
+          logo: { type: ["string", "null"], description: "Workspace logo image URL. Null when none is set." },
+          category: {
+            type: ["string", "null"],
+            enum: [
+              "developer_tools",
+              "saas",
+              "ecommerce",
+              "accommodation",
+              "airline",
+              "travel",
+              "food_and_beverage",
+              "fintech",
+              "healthcare",
+              "education",
+              "real_estate",
+              "media",
+              "gaming",
+              "professional_services",
+              "nonprofit",
+              "agency",
+              "other",
+              null,
+            ],
+            description:
+              "Industry category of the workspace. Notra picks it from the workspace website and members can change it in settings. Null until one is set.",
+          },
+        },
+        required: ["id", "slug", "name", "logo", "category"],
+        description: "Workspace the request ran in.",
+      },
+      repositories: {
+        type: "array",
+        items: {
+          type: "object",
+          properties: {
+            id: { type: "string", description: "Notra GitHub integration ID." },
+            owner: { type: "string" },
+            repo: { type: "string" },
+            enabled: { type: "boolean" },
+            defaultBranch: { type: ["string", "null"] },
+            outputs: {
+              type: "array",
+              items: {
+                type: "object",
+                properties: {
+                  outputType: { type: "string" },
+                  enabled: { type: "boolean" },
+                  reviewProcess: { type: "string", enum: ["pull_request", "direct"] },
+                  directory: { type: "string" },
+                  contentPath: { type: ["string", "null"] },
+                  imagePath: { type: ["string", "null"] },
+                  siteId: { type: ["string", "null"] },
+                },
+                required: ["outputType", "enabled", "reviewProcess"],
+              },
+            },
+          },
+          required: ["id", "owner", "repo", "enabled", "defaultBranch", "outputs"],
+        },
+      },
+    },
+    required: ["organization", "repositories"],
   },
   listScheduleRuns: {
     type: "object",
@@ -25946,6 +26371,64 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
     },
     required: ["skills"],
     description: "The organization's skills, including built-in ones.",
+  },
+  listSocialAccounts: {
+    type: "object",
+    properties: {
+      organization: {
+        type: "object",
+        properties: {
+          id: {
+            type: "string",
+            description: "Workspace ID. Account API keys can send it, or the slug, as X-Notra-Organization-Id.",
+          },
+          slug: { type: "string", description: "URL-safe workspace handle, unique across Notra." },
+          name: { type: "string", description: "Workspace display name." },
+          logo: { type: ["string", "null"], description: "Workspace logo image URL. Null when none is set." },
+          category: {
+            type: ["string", "null"],
+            enum: [
+              "developer_tools",
+              "saas",
+              "ecommerce",
+              "accommodation",
+              "airline",
+              "travel",
+              "food_and_beverage",
+              "fintech",
+              "healthcare",
+              "education",
+              "real_estate",
+              "media",
+              "gaming",
+              "professional_services",
+              "nonprofit",
+              "agency",
+              "other",
+              null,
+            ],
+            description:
+              "Industry category of the workspace. Notra picks it from the workspace website and members can change it in settings. Null until one is set.",
+          },
+        },
+        required: ["id", "slug", "name", "logo", "category"],
+        description: "Workspace the request ran in.",
+      },
+      accounts: {
+        type: "array",
+        items: {
+          type: "object",
+          properties: {
+            id: { type: "string", description: "Use as accountId for a social destination." },
+            provider: { type: "string", description: "twitter for X, or linkedin." },
+            displayName: { type: "string" },
+            username: { type: "string" },
+          },
+          required: ["id", "provider", "displayName", "username"],
+        },
+      },
+    },
+    required: ["organization", "accounts"],
   },
   listWebhookDeliveries: {
     type: "object",
@@ -29301,6 +29784,56 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
     },
     required: ["status", "organization"],
   },
+  selectGitHubRepositories: {
+    type: "object",
+    properties: {
+      organization: {
+        type: "object",
+        properties: {
+          id: {
+            type: "string",
+            description: "Workspace ID. Account API keys can send it, or the slug, as X-Notra-Organization-Id.",
+          },
+          slug: { type: "string", description: "URL-safe workspace handle, unique across Notra." },
+          name: { type: "string", description: "Workspace display name." },
+          logo: { type: ["string", "null"], description: "Workspace logo image URL. Null when none is set." },
+          category: {
+            type: ["string", "null"],
+            enum: [
+              "developer_tools",
+              "saas",
+              "ecommerce",
+              "accommodation",
+              "airline",
+              "travel",
+              "food_and_beverage",
+              "fintech",
+              "healthcare",
+              "education",
+              "real_estate",
+              "media",
+              "gaming",
+              "professional_services",
+              "nonprofit",
+              "agency",
+              "other",
+              null,
+            ],
+            description:
+              "Industry category of the workspace. Notra picks it from the workspace website and members can change it in settings. Null until one is set.",
+          },
+        },
+        required: ["id", "slug", "name", "logo", "category"],
+        description: "Workspace the request ran in.",
+      },
+      selectedRepositoryIds: {
+        type: "array",
+        items: { type: "string" },
+        description: "GitHub IDs selected by this request. Use the repository settings list for Notra integration IDs.",
+      },
+    },
+    required: ["organization", "selectedRepositoryIds"],
+  },
   sendAgentSessionMessage: {
     type: "object",
     description: "The agent service's response to the message, passed through unchanged.",
@@ -32404,8 +32937,8 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
           origin: { type: "string", enum: ["scan", "manual"] },
           readStatus: {
             type: "string",
-            enum: ["pending", "ok", "blocked", "failed"],
-            description: "Whether Notra could read the page.",
+            enum: ["pending", "ok", "blocked", "gone", "failed"],
+            description: "Whether Notra could read the page. gone: the page no longer exists.",
           },
           nextStep: {
             type: "object",
@@ -32418,18 +32951,19 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
                   "join_thread",
                   "counter_page",
                   "check_page",
+                  "replace_page",
                   "keep_current",
                   "wait_for_read",
                   "monitor",
                   "closed",
                 ],
                 description:
-                  "What to do. get_listed: the page lists products like yours, or competitors, and not you; pitch its editor. add_link: it names you without a link. join_thread: a community thread AI answers cite; reply. counter_page: a competitor's page AI answers keep citing; publish your own. check_page: Notra could not read the page; check it by hand. keep_current: your own page. wait_for_read: Notra reads it after the next scan. monitor: nothing to do now. closed: the ticket is closed.",
+                  "What to do. get_listed: the page lists products like yours, or competitors, and not you; pitch its editor. add_link: it names you without a link. join_thread: a community thread AI answers cite; reply. counter_page: a competitor's page AI answers keep citing; publish your own. check_page: Notra could not read the page; check it by hand. replace_page: the page no longer exists but AI answers still cite it; publish one that answers the same question. keep_current: your own page. wait_for_read: Notra reads it after the next scan. monitor: nothing to do now. closed: the ticket is closed.",
               },
               actionable: {
                 type: "boolean",
                 description:
-                  "Whether the step is work for someone: get_listed, add_link, join_thread, counter_page or check_page.",
+                  "Whether the step is work for someone: get_listed, add_link, join_thread, counter_page, check_page or replace_page.",
               },
               priority: {
                 type: "integer",
@@ -33304,6 +33838,78 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
     },
     required: ["project", "organization"],
     description: "The GEO project and the workspace it belongs to.",
+  },
+  updateRepositorySettings: {
+    type: "object",
+    properties: {
+      organization: {
+        type: "object",
+        properties: {
+          id: {
+            type: "string",
+            description: "Workspace ID. Account API keys can send it, or the slug, as X-Notra-Organization-Id.",
+          },
+          slug: { type: "string", description: "URL-safe workspace handle, unique across Notra." },
+          name: { type: "string", description: "Workspace display name." },
+          logo: { type: ["string", "null"], description: "Workspace logo image URL. Null when none is set." },
+          category: {
+            type: ["string", "null"],
+            enum: [
+              "developer_tools",
+              "saas",
+              "ecommerce",
+              "accommodation",
+              "airline",
+              "travel",
+              "food_and_beverage",
+              "fintech",
+              "healthcare",
+              "education",
+              "real_estate",
+              "media",
+              "gaming",
+              "professional_services",
+              "nonprofit",
+              "agency",
+              "other",
+              null,
+            ],
+            description:
+              "Industry category of the workspace. Notra picks it from the workspace website and members can change it in settings. Null until one is set.",
+          },
+        },
+        required: ["id", "slug", "name", "logo", "category"],
+        description: "Workspace the request ran in.",
+      },
+      repository: {
+        type: "object",
+        properties: {
+          id: { type: "string", description: "Notra GitHub integration ID." },
+          owner: { type: "string" },
+          repo: { type: "string" },
+          enabled: { type: "boolean" },
+          defaultBranch: { type: ["string", "null"] },
+          outputs: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: {
+                outputType: { type: "string" },
+                enabled: { type: "boolean" },
+                reviewProcess: { type: "string", enum: ["pull_request", "direct"] },
+                directory: { type: "string" },
+                contentPath: { type: ["string", "null"] },
+                imagePath: { type: ["string", "null"] },
+                siteId: { type: ["string", "null"] },
+              },
+              required: ["outputType", "enabled", "reviewProcess"],
+            },
+          },
+        },
+        required: ["id", "owner", "repo", "enabled", "defaultBranch", "outputs"],
+      },
+    },
+    required: ["organization", "repository"],
   },
   updateSchedule: {
     type: "object",

@@ -2,6 +2,7 @@ import type { ToolRegistry } from "../types/server.js";
 import type { NotraClient } from "../notra-client.js";
 import {
   cancelPostScheduleSchema,
+  listPostSchedulesSchema,
   postScheduleOutput,
   postScheduleParamsSchema,
   schedulePostSchema,
@@ -9,8 +10,28 @@ import {
 import { shareJsonSchema } from "../utils/json-schema-cache.js";
 import { handleError } from "../utils/mcp.js";
 import { apiOutputSchema } from "../utils/output-schema.js";
+import { pagedOutput } from "../schemas/pagination.js";
+import { pageList } from "../utils/pagination.js";
 
 export function registerPostScheduleTools(server: ToolRegistry, client: NotraClient) {
+  server.tool(
+    {
+      name: "list_post_schedules",
+      description:
+        "List posts scheduled in a date range, earliest first, with the result of each publishing destination. Filter by project or status. A failed destination matches even when others succeeded.",
+      annotations: {
+        title: "List Scheduled Posts",
+        readOnlyHint: true,
+        openWorldHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+      },
+      inputSchema: shareJsonSchema(listPostSchedulesSchema),
+      outputSchema: shareJsonSchema(pagedOutput("listPostSchedules")),
+    },
+    ({ limit, cursor, ...params }) =>
+      handleError(async () => pageList(await client.listPostSchedules(params), "entries", limit, cursor)),
+  );
   server.tool(
     {
       name: "get_post_schedule",

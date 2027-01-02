@@ -5,6 +5,7 @@ import {
   deleteScheduleSchema,
   runScheduleSchema,
   listScheduleRunsSchema,
+  listAutomationRunsSchema,
 } from "../schemas/schedule.js";
 import type { ToolRegistry } from "../types/server.js";
 import { shareJsonSchema } from "../utils/json-schema-cache.js";
@@ -16,6 +17,23 @@ import { pagedOutput } from "../schemas/pagination.js";
 import { pageTargets } from "../utils/pagination.js";
 
 export function registerScheduleTools(server: ToolRegistry, client: NotraClient) {
+  server.tool(
+    {
+      name: "list_automation_runs",
+      description:
+        "List runs across schedules, event triggers and alerts, newest first. Filter by status, project or automation. Pass nextCursor as cursor until null. Requires schedules.read, event-triggers.read and alerts.read.",
+      annotations: {
+        title: "List Automation Runs",
+        readOnlyHint: true,
+        openWorldHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+      },
+      inputSchema: shareJsonSchema(listAutomationRunsSchema),
+      outputSchema: shareJsonSchema(apiOutputSchema("listAutomationRuns")),
+    },
+    (params) => handleError(() => client.listAutomationRuns(params)),
+  );
   server.tool(
     {
       name: "list_schedules",
@@ -39,7 +57,7 @@ export function registerScheduleTools(server: ToolRegistry, client: NotraClient)
     {
       name: "create_schedule",
       description:
-        "Create a content generation schedule using a cron-style daily, weekly, or monthly trigger. It reads from GitHub repositories (targets.repositoryIds), Linear integrations (targets.linearIntegrationIds), or both; get IDs from list_integrations. Generation uses AI credits. When autoPublish is true, generated content is only marked as published in Notra. With outputConfig.site set, each generated blog post or changelog opens a pull request on that Site's repository, with or without autoPublish. An enabled schedule keeps running until it is paused with update_schedule or deleted.",
+        "Create a content generation schedule using a cron-style daily, weekly, monthly or custom interval trigger. It reads from GitHub repositories (targets.repositoryIds), Linear integrations (targets.linearIntegrationIds), or both; get IDs from list_integrations. Generation uses AI credits. When autoPublish is true, generated content is only marked as published in Notra. With outputConfig.site set, each generated blog post or changelog opens a pull request on that Site's repository, with or without autoPublish. An enabled schedule keeps running until it is paused with update_schedule or deleted.",
       annotations: {
         title: "Create Schedule",
         readOnlyHint: false,

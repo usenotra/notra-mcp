@@ -39,7 +39,7 @@ export function registerEventTriggerTools(server: ToolRegistry, client: NotraCli
     {
       name: "get_event_trigger",
       description:
-        "Get one event trigger by its ID with its full configuration. For update_event_trigger, use id as trigger_id and copy source_type, source_config, targets, output_type, output_config (including notify), enabled and auto_publish. Leave out read-only fields like name and timestamps.",
+        "Get one event trigger by its ID with its full configuration. For update_event_trigger, use id as trigger_id and copy project_id, source_type, source_config, targets, output_type, output_config (including notify), enabled and auto_publish. Leave out read-only fields like name and timestamps.",
       annotations: {
         title: "Get Event Trigger",
         readOnlyHint: true,

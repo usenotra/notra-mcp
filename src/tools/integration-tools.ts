@@ -1,11 +1,14 @@
 import {
   listIntegrationsSchema,
+  listRepositoriesSchema,
+  selectRepositoriesSchema,
+  updateRepositorySchema,
   createGithubIntegrationSchema,
   deleteIntegrationSchema,
   listGithubActivitySchema,
 } from "../schemas/integration.js";
 import type { ToolRegistry } from "../types/server.js";
-import { page } from "../utils/pagination.js";
+import { page, pageList } from "../utils/pagination.js";
 import { pagedOutput } from "../schemas/pagination.js";
 import { shareJsonSchema } from "../utils/json-schema-cache.js";
 
@@ -18,7 +21,7 @@ export function registerIntegrationTools(server: ToolRegistry, client: NotraClie
     {
       name: "list_integrations",
       description:
-        "List enabled GitHub and Linear integrations for your organization. The slack array is always empty; Slack connections are managed in the Notra dashboard and are not exposed by this API.",
+        "List enabled GitHub, Linear and Slack integrations. To connect GitHub, Linear, Slack, Granola, Vercel or an MCP server, give the user that service's URL from connections. A person signs in there. Call again to check connected. For GitHub this means the App is installed; use list_github_repository_catalog to choose repositories.",
       annotations: {
         title: "List Integrations",
         readOnlyHint: true,
@@ -30,6 +33,98 @@ export function registerIntegrationTools(server: ToolRegistry, client: NotraClie
       outputSchema: shareJsonSchema(apiOutputSchema("listIntegrations")),
     },
     () => handleError(() => client.listIntegrations()),
+  );
+
+  server.tool(
+    {
+      name: "list_social_accounts",
+      description:
+        "List connected X (twitter) and LinkedIn accounts. Use id as account_id for a matching social destination in schedule_post. Connecting accounts stays in the dashboard.",
+      annotations: {
+        title: "List Social Accounts",
+        readOnlyHint: true,
+        openWorldHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+      },
+      inputSchema: shareJsonSchema(listIntegrationsSchema),
+      outputSchema: shareJsonSchema(apiOutputSchema("listSocialAccounts")),
+    },
+    () => handleError(() => client.listSocialAccounts()),
+  );
+
+  server.tool(
+    {
+      name: "list_github_repository_catalog",
+      description:
+        "List GitHub repositories the signed-in owner or admin can select from connected GitHub App installations. Requires OAuth or an account key. If incomplete is true, check GitHub access. Use these GitHub IDs only for select_github_repositories.",
+      annotations: {
+        title: "List GitHub Repository Catalog",
+        readOnlyHint: true,
+        openWorldHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+      },
+      inputSchema: shareJsonSchema(listRepositoriesSchema),
+      outputSchema: shareJsonSchema(pagedOutput("listGitHubRepositoryCatalog")),
+    },
+    ({ limit, cursor }) =>
+      handleError(async () => pageList(await client.listGithubRepositoryCatalog(), "repositories", limit, cursor)),
+  );
+
+  server.tool(
+    {
+      name: "select_github_repositories",
+      description:
+        "Add repositories by GitHub ID from list_github_repository_catalog without deselecting others. Confirm the selection with the user. Requires an owner or admin using OAuth or an account key. Call list_repository_settings for Notra integration IDs.",
+      annotations: {
+        title: "Select GitHub Repositories",
+        readOnlyHint: false,
+        openWorldHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+      },
+      inputSchema: shareJsonSchema(selectRepositoriesSchema),
+      outputSchema: shareJsonSchema(apiOutputSchema("selectGitHubRepositories")),
+    },
+    (body) => handleError(() => client.selectGithubRepositories(body)),
+  );
+
+  server.tool(
+    {
+      name: "list_repository_settings",
+      description:
+        "List connected GitHub repositories, including paused ones, with their Notra integration IDs, branches, output types and publishing paths.",
+      annotations: {
+        title: "List Repository Settings",
+        readOnlyHint: true,
+        openWorldHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+      },
+      inputSchema: shareJsonSchema(listRepositoriesSchema),
+      outputSchema: shareJsonSchema(pagedOutput("listRepositorySettings")),
+    },
+    ({ limit, cursor }) =>
+      handleError(async () => pageList(await client.listRepositorySettings(), "repositories", limit, cursor)),
+  );
+
+  server.tool(
+    {
+      name: "update_repository_settings",
+      description:
+        "Change a repository's enabled state, branch or settings for one output type. Omitted fields stay unchanged. Confirm changes to future publishing destinations with the user. No branch is created and nothing is published. Requires an owner or admin using OAuth or an account key.",
+      annotations: {
+        title: "Update Repository Settings",
+        readOnlyHint: false,
+        openWorldHint: true,
+        destructiveHint: true,
+        idempotentHint: true,
+      },
+      inputSchema: shareJsonSchema(updateRepositorySchema),
+      outputSchema: shareJsonSchema(apiOutputSchema("updateRepositorySettings")),
+    },
+    ({ integrationId, ...body }) => handleError(() => client.updateRepositorySettings(integrationId, body)),
   );
 
   server.tool(

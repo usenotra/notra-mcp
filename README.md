@@ -252,7 +252,7 @@ Selecting `aeo` alone hides all write tools, including `submit_feedback`, and re
 
 For an audit, run the `geo-health-check` prompt or start with `get_geo_snapshot` and `list_geo_whats_next`. Pick a missed prompt with `list_geo_prompt_result_summaries`, then use its `checkId` with `get_geo_prompt_result_detail` to verify which sources won. Check existing briefs and posts before proposing a page. After publication, check `get_geo_content_citations` for citations and lift.
 
-`admin` is off unless named, for example `?toolsets=content,geo,admin` or `NOTRA_MCP_TOOLSETS=content,admin`. It holds Site author, design and deploy tools (`upsert_site_author`, `delete_site_author`, `import_site_authors`, `set_site_author_page`, `update_site_branding`, `upload_site_image`, `publish_site_design`, `deploy_site`, `redeploy_site_deployment`, `update_site_sections`), integration and webhook admin (`create_github_integration`, `delete_integration`, `delete_webhook_endpoint`, `retry_webhook_delivery`), event trigger and schedule writes (`create_event_trigger`, `update_event_trigger`, `delete_event_trigger`, `create_schedule`, `update_schedule`, `delete_schedule`, `run_schedule`), persona runs and sequence writes (`run_geo_persona`, `create_geo_sequence`, `update_geo_sequence`, `delete_geo_sequence`, `run_geo_sequence`), brand colors (`create_brand_color`, `update_brand_color`, `delete_brand_color`), `delete_project` and `delete_brand_identity`. Calling one without `admin` returns "not found" with a hint to enable it.
+`admin` is off unless named, for example `?toolsets=content,geo,admin` or `NOTRA_MCP_TOOLSETS=content,admin`. It holds Site author, design and deploy tools (`upsert_site_author`, `delete_site_author`, `import_site_authors`, `set_site_author_page`, `update_site_branding`, `upload_site_image`, `publish_site_design`, `deploy_site`, `redeploy_site_deployment`, `update_site_sections`), integration and webhook admin (`create_github_integration`, `select_github_repositories`, `update_repository_settings`, `delete_integration`, `delete_webhook_endpoint`, `retry_webhook_delivery`), event trigger and schedule writes (`create_event_trigger`, `update_event_trigger`, `delete_event_trigger`, `create_schedule`, `update_schedule`, `delete_schedule`, `run_schedule`), persona runs and sequence writes (`run_geo_persona`, `create_geo_sequence`, `update_geo_sequence`, `delete_geo_sequence`, `run_geo_sequence`), brand colors (`create_brand_color`, `update_brand_color`, `delete_brand_color`), `delete_project` and `delete_brand_identity`. Calling one without `admin` returns "not found" with a hint to enable it.
 
 The 128-tool budget in [VS Code's Local harness](https://code.visualstudio.com/docs/agents/run/tools) and [Azure OpenAI Chat Completions](https://learn.microsoft.com/en-us/azure/foundry/openai/quotas-limits) is shared with editor tools and other servers. VS Code can group tools on demand; some clients send every definition. `coding` and `core` each stay within 64 tools including shared tools. Combining sets can exceed the budget: both the default and `geo,autopilot` exceed 128. Use `tools/list` for the current catalog.
 
@@ -432,6 +432,7 @@ Use OAuth, an account API key with a selected workspace, or an organization API 
 | `generate_post`              | Queue async post generation from GitHub activity, one pull request, or your own brief              |
 | `get_post_generation_status` | Check the status of a post generation job                                                          |
 | `create_post_pull_request`   | Open a draft GitHub pull request for a saved blog post or changelog                                |
+| `list_post_schedules`        | List planned posts by time range, project or publishing status                                     |
 | `get_post_schedule`          | Get a post's publishing schedule and per-destination status                                        |
 | `schedule_post`              | Schedule an existing post for publishing in Notra and optionally GitHub, X, or LinkedIn            |
 | `cancel_post_schedule`       | Cancel pending publishing destinations; pass `withdraw` to also close the post's open pull request |
@@ -444,7 +445,7 @@ For a blog post about a topic, call `generate_post` with `content_type: "blog_po
 
 To turn a pull request into a post, call `generate_post` with `pull_request` (`owner`, `repo`, `number`) and optionally a `brief`, poll `get_post_generation_status` for the `postId`, then call `create_post_pull_request` to open a draft pull request with the post. It opens in the repository the post was generated from; when several repositories could take the post, pass `integration_id` from `list_integrations`. Calling it again updates that pull request. A `brief` also works on its own to say what a post from recent activity should cover.
 
-Post publishing schedules are separate from the content-generation schedules below. `schedule_post` requires an ISO 8601 `scheduled_at` timestamp, accepts an optional IANA `time_zone` (default `UTC`), and supports at most two external destinations. GitHub destinations use `repository_id` from `list_integrations` and an optional `merge` flag (default `false`). Pass `site_id` from `list_sites` when multiple Sites share the repository and the post has no previous Site. Social destinations use a connected X or LinkedIn `account_id`. Omitting destinations schedules publishing in Notra only.
+Post publishing schedules are separate from the content-generation schedules below. `schedule_post` requires an ISO 8601 `scheduled_at` timestamp, accepts an optional IANA `time_zone` (default `UTC`), and supports at most two external destinations. GitHub destinations use `repository_id` from `list_integrations` and an optional `merge` flag (default `false`). Pass `site_id` from `list_sites` when multiple Sites share the repository and the post has no previous Site. Social destinations use a connected X or LinkedIn `account_id` from `list_social_accounts`. Omit destinations to keep the previous schedule’s targets; pass an empty list for Notra only.
 
 ### Sites
 
@@ -503,23 +504,35 @@ To change a logo, enable `content,admin` and call `upload_site_image` with `site
 
 ### Integrations
 
-| Tool                        | Description                                                    |
-| --------------------------- | -------------------------------------------------------------- |
-| `list_integrations`         | List enabled GitHub and Linear integrations                    |
-| `create_github_integration` | Connect a public GitHub repository                             |
-| `list_github_activity`      | List merged PRs, commits or releases of a connected repository |
-| `delete_integration`        | Delete a GitHub or Linear integration                          |
+| Tool                             | Description                                                            |
+| -------------------------------- | ---------------------------------------------------------------------- |
+| `list_integrations`              | List enabled integrations and sign-in links for a person               |
+| `list_social_accounts`           | Find X and LinkedIn account IDs for `schedule_post`                    |
+| `list_github_repository_catalog` | List repositories available from GitHub App installations              |
+| `select_github_repositories`     | Add repositories without removing existing selections                  |
+| `list_repository_settings`       | Read branches, paths and enabled states, including paused repositories |
+| `update_repository_settings`     | Change a branch, pause a repository or configure an output             |
+| `create_github_integration`      | Connect a public GitHub repository                                     |
+| `list_github_activity`           | List merged PRs, commits or releases of a connected repository         |
+| `delete_integration`             | Delete a GitHub or Linear integration                                  |
+
+Use `list_integrations({})` to give a person their service's `connections` URL, then call again to check `connected`. For GitHub, an owner or admin using OAuth or an account key calls `list_github_repository_catalog({})` and `select_github_repositories({repository_ids:["12345"]})`. Only selection takes GitHub IDs. `list_repository_settings({})` returns Notra IDs for `update_repository_settings({integration_id:"repo",output:{output_type:"blog_post",directory:"posts"}})`. Both writes require the `admin` toolset.
+
+Use `list_social_accounts({})` for account IDs. `list_post_schedules({from:"2027-01-01T00:00:00Z",to:"2027-01-08T00:00:00Z",status:"failed"})` finds posts with a failed publishing destination. The end is exclusive.
 
 ### Schedules
 
-| Tool                 | Description                                   |
-| -------------------- | --------------------------------------------- |
-| `list_schedules`     | List scheduled content generation jobs        |
-| `create_schedule`    | Create a schedule from GitHub and/or Linear   |
-| `update_schedule`    | Change only the fields you pass on a schedule |
-| `delete_schedule`    | Delete a scheduled content generation job     |
-| `run_schedule`       | Run a schedule once now (uses AI credits)     |
-| `list_schedule_runs` | List a schedule's recent runs and their posts |
+| Tool                   | Description                                           |
+| ---------------------- | ----------------------------------------------------- |
+| `list_schedules`       | List scheduled content generation jobs                |
+| `create_schedule`      | Create a schedule from GitHub and/or Linear           |
+| `update_schedule`      | Change only the fields you pass on a schedule         |
+| `delete_schedule`      | Delete a scheduled content generation job             |
+| `run_schedule`         | Run a schedule once now (uses AI credits)             |
+| `list_schedule_runs`   | List a schedule's recent runs and their posts         |
+| `list_automation_runs` | Find runs across schedules, event triggers and alerts |
+
+`create_schedule({name:"Digest",project_id:"project",source_type:"cron",source_config:{cron:{frequency:"custom",interval_days:14,anchor_date:"2027-01-01",hour:9,minute:0}},targets:{repository_ids:["repo"]},output_type:"changelog",enabled:false,output_config:{instructions:"Focus on fixes",notify:{slack:true,email:false}}})` saves a paused schedule. `update_schedule({schedule_id:"schedule",output_config:{instructions:null}})` clears the brief and keeps notifications. `list_automation_runs({status:"failed"})` returns failures newest first.
 
 ### Event Triggers
 
@@ -531,7 +544,9 @@ To change a logo, enable `content,admin` and call `upload_site_image` with `site
 | `update_event_trigger` | Replace an event trigger's configuration                           |
 | `delete_event_trigger` | Delete an event trigger                                            |
 
-To update a trigger, read it first. Use its `id` as `trigger_id` and send back `source_type`, `source_config`, `targets`, `output_type`, `output_config`, `enabled` and `auto_publish`. Leave out `name`, `project_id`, `organization_id` and timestamps. The API replaces all output settings. Preserve `output_config.notify` (`slack`, `email`, optional `slack_full_text`) when changing other fields.
+To update a trigger, read it first. Use its `id` as `trigger_id` and send back `project_id`, `source_type`, `source_config`, `targets`, `output_type`, `output_config`, `enabled` and `auto_publish`. Leave out `name`, `organization_id` and timestamps. The API replaces all output settings. Preserve `output_config.notify` (`slack`, `email`, optional `slack_full_text`) when changing other fields.
+
+For example, with `body = {project_id:"project",source_type:"github_webhook",source_config:{event_types:["release"]},targets:{repository_ids:["repo"]},output_type:"image",enabled:false,auto_publish:false}`, call `create_event_trigger(body)` and then `update_event_trigger({...body,trigger_id:"trigger",project_id:null})` to clear its project.
 
 ### Workflow setup
 

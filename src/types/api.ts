@@ -365,7 +365,8 @@ interface LinearIntegration {
 
 export interface IntegrationsListResponse {
   github: GithubIntegration[];
-  slack: Array<Record<string, unknown>>;
+  slack: Array<{ id: string; displayName: string }>;
+  connections: Array<{ service: string; connected: boolean; url: string }>;
   linear: LinearIntegration[];
   organization: Organization;
 }
@@ -442,11 +443,14 @@ export interface IntegrationDeleteResponse {
   disabledEvents: DisabledAutomationRef[];
 }
 
-type ScheduleFrequency = "daily" | "weekly" | "monthly";
+type ScheduleFrequency = "daily" | "weekly" | "monthly" | "custom";
+type AutomationNotify = { slack: boolean; email: boolean; slackFullText?: boolean };
 type ScheduleSourceType = "cron";
 type PublishDestination = "webflow" | "framer" | "custom";
 
 interface ScheduleCronConfig {
+  intervalDays?: number;
+  anchorDate?: string;
   frequency: ScheduleFrequency;
   timezone?: string;
   hour: number;
@@ -456,6 +460,7 @@ interface ScheduleCronConfig {
 }
 
 interface Schedule {
+  projectId: string | null;
   id: string;
   organizationId: string;
   name: string;
@@ -469,6 +474,8 @@ interface Schedule {
   };
   outputType: GeneratableContentType;
   outputConfig: {
+    instructions?: string;
+    notify?: AutomationNotify;
     publishDestination?: PublishDestination;
     brandVoiceId?: string;
     site?: ScheduleSiteTarget;
@@ -503,6 +510,7 @@ export interface ScheduleSiteTarget {
 }
 
 export interface CreateScheduleRequest {
+  projectId?: string | null;
   name: string;
   sourceType: ScheduleSourceType;
   sourceConfig: {
@@ -514,6 +522,8 @@ export interface CreateScheduleRequest {
   };
   outputType: GeneratableContentType;
   outputConfig?: {
+    instructions?: string;
+    notify?: AutomationNotify;
     publishDestination?: PublishDestination;
     brandVoiceId?: string;
     site?: ScheduleSiteTarget;
@@ -525,6 +535,8 @@ export interface CreateScheduleRequest {
 
 /** PATCH body: only the fields that are sent change. */
 export interface UpdateScheduleRequest {
+  projectId?: string | null;
+  sourceType?: ScheduleSourceType;
   name?: string;
   sourceConfig?: {
     cron: ScheduleCronConfig;
@@ -535,6 +547,8 @@ export interface UpdateScheduleRequest {
   };
   outputType?: GeneratableContentType;
   outputConfig?: {
+    instructions?: string | null;
+    notify?: AutomationNotify | null;
     publishDestination?: PublishDestination | null;
     brandVoiceId?: string | null;
     site?: ScheduleSiteTarget | null;
@@ -567,6 +581,12 @@ interface ScheduleRun {
 export interface ScheduleRunListResponse {
   runs: ScheduleRun[];
   organization: Organization;
+}
+
+export interface AutomationRunListResponse {
+  organization: Organization;
+  runs: Array<ScheduleRun & { automationId: string; sourceType: string }>;
+  nextCursor: string | null;
 }
 
 export interface ListScheduleRunsParams {

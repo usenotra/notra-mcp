@@ -5,11 +5,13 @@ import {
   EVENT_TRIGGER_PUBLISH_DESTINATION_VALUES,
   EVENT_TRIGGER_SOURCE_TYPE_VALUES,
 } from "../constants/event-trigger.js";
+import { automationNotifySchema, automationProjectSchema } from "./automation.js";
 import { listPageInput } from "./pagination.js";
 
 const triggerIdSchema = z.string().min(1).describe("ID of the event trigger, from list_event_triggers");
 
 const eventTriggerBodyShape = {
+  projectId: automationProjectSchema,
   sourceType: z
     .enum(EVENT_TRIGGER_SOURCE_TYPE_VALUES)
     .describe(
@@ -47,15 +49,7 @@ const eventTriggerBodyShape = {
         .optional()
         .describe("Deprecated and ignored. To publish generated posts to a Notra Site, set outputConfig.site instead."),
       brandVoiceId: z.string().min(1).optional().describe("Brand identity ID from list_brand_identities"),
-      notify: z
-        .strictObject({
-          slack: z.boolean().describe("Post to the workspace's Slack notification channel after a successful run"),
-          email: z.boolean().describe("Email workspace owners after a successful run"),
-          slackFullText: z
-            .boolean()
-            .optional()
-            .describe("Include the generated text in Slack instead of only a link. Defaults to false."),
-        })
+      notify: automationNotifySchema
         .optional()
         .describe("Where to announce generated content. Send the current settings back on update to keep them."),
       site: z

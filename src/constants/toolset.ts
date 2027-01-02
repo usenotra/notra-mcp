@@ -83,6 +83,8 @@ export const ADMIN_TOOLS: ReadonlySet<string> = new Set([
   "redeploy_site_deployment",
   "update_site_sections",
   "create_github_integration",
+  "select_github_repositories",
+  "update_repository_settings",
   "delete_integration",
   "delete_webhook_endpoint",
   "retry_webhook_delivery",

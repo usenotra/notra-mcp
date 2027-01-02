@@ -4,6 +4,21 @@ import type { Organization } from "./api.js";
 
 export type SchedulePostRequest = z.infer<typeof schedulePostRequestSchema>;
 
+export interface PostScheduleListResponse {
+  organization: Organization;
+  entries: Array<{
+    post: {
+      id: string;
+      title: string;
+      contentType: string;
+      status: "draft" | "published";
+      publishedAt: string | null;
+      updatedAt: string;
+    };
+    schedule: NonNullable<PostScheduleResponse["schedule"]>;
+  }>;
+}
+
 interface ScheduledPublication {
   id: string;
   destination: "notra" | "github" | "social";

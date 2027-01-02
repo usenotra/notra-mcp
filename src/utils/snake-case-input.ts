@@ -189,17 +189,17 @@ function fieldHint(tool: string, issue: InputIssue, root: JsonNode): string {
     if (tool === "get_geo_changes" && keys.some((key) => ["from", "to", "days"].includes(key)))
       return "This compares the latest two scans. For a date range use get_geo_visibility_timeseries with from and to.";
     if (tool === "list_schedule_runs" && keys.includes("status"))
-      return "Use schedule_id and optional limit, then filter the returned runs by status.";
+      return "Use list_automation_runs with automation_id and status to filter runs.";
     if (["create_event_trigger", "update_event_trigger"].includes(tool) && keys.includes("notify"))
       return "Use output_config.notify with slack, email and optional slack_full_text.";
-    if (tool === "update_event_trigger" && keys.some((key) => ["id", "project_id", "name"].includes(key)))
-      return "Use trigger_id for id. Omit name, project_id, organization_id and timestamps; the project is preserved.";
+    if (tool === "update_event_trigger" && keys.some((key) => ["id", "name"].includes(key)))
+      return "Use trigger_id for id. Omit name, organization_id and timestamps; project_id is writable.";
   }
   if (
     ["create_schedule", "update_schedule"].includes(tool) &&
     keys.some((key) => ["project_id", "instructions", "notify"].includes(key))
   )
-    return "Set project, writing instructions and notifications in the dashboard; these are not schedule tool inputs.";
+    return "Use project_id at the top level, and output_config.instructions and output_config.notify for writing instructions and notifications.";
   if (tool === "schedule_post" && path[0] === "destinations")
     return "For destination github use repository_id, optional site_id and merge. For social use account_id.";
 

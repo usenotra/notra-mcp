@@ -1,12 +1,17 @@
 import * as z from "zod";
 import { GENERATABLE_CONTENT_TYPE_VALUES } from "../constants/post.js";
+import { automationNotifySchema, automationProjectSchema } from "./automation.js";
 import { listPageInput } from "./pagination.js";
 
 const scheduleCronConfigSchema = z
   .strictObject({
     frequency: z
-      .enum(["daily", "weekly", "monthly"])
-      .describe("How often the schedule runs: daily, weekly on dayOfWeek, or monthly on dayOfMonth"),
+      .enum(["daily", "weekly", "monthly", "custom"])
+      .describe(
+        "How often the schedule runs: daily, weekly on dayOfWeek, monthly on dayOfMonth, or custom every intervalDays",
+      ),
+    intervalDays: z.number().int().min(2).max(90).optional().describe("Days between runs. Required for custom."),
+    anchorDate: z.iso.date().optional().describe("Date the custom interval counts from (YYYY-MM-DD)."),
     timezone: z
       .string()
       .trim()
@@ -32,6 +37,9 @@ const scheduleCronConfigSchema = z
       .describe("Day of the month a monthly schedule runs. Required when frequency is monthly."),
   })
   .superRefine((cron, ctx) => {
+    if (cron.frequency === "custom" && cron.intervalDays === undefined) {
+      ctx.addIssue({ code: "custom", path: ["intervalDays"], message: "Custom schedules require intervalDays" });
+    }
     if (cron.frequency === "weekly" && cron.dayOfWeek === undefined) {
       ctx.addIssue({ code: "custom", path: ["dayOfWeek"], message: "Weekly schedules require dayOfWeek" });
     }
@@ -66,7 +74,10 @@ const lookbackWindowSchema = z
     "How far back each run looks for GitHub and Linear activity to write about. The last 7 days are used when it is not set.",
   );
 
+const instructionsSchema = z.string().trim().min(1).max(2000).describe("Writing instructions applied to every run.");
+
 export const schedulePayloadSchema = z.strictObject({
+  projectId: automationProjectSchema,
   name: z.string().min(1).max(120).describe("Label for the schedule shown in Notra"),
   sourceType: z
     .literal("cron")
@@ -88,6 +99,8 @@ export const schedulePayloadSchema = z.strictObject({
   outputType: outputTypeSchema,
   outputConfig: z
     .strictObject({
+      instructions: instructionsSchema.optional(),
+      notify: automationNotifySchema.optional(),
       publishDestination: publishDestinationSchema.optional(),
       brandVoiceId: z
         .string()
@@ -135,6 +148,8 @@ export const listSchedulesSchema = z.strictObject({
 
 export const updateScheduleSchema = z
   .strictObject({
+    projectId: automationProjectSchema,
+    sourceType: schedulePayloadSchema.shape.sourceType.optional(),
     scheduleId: z.string().min(1).describe("ID of the schedule to change, as returned by list_schedules"),
     name: z
       .string()
@@ -159,6 +174,8 @@ export const updateScheduleSchema = z
     outputType: outputTypeSchema.optional(),
     outputConfig: z
       .strictObject({
+        instructions: instructionsSchema.nullish(),
+        notify: automationNotifySchema.nullish(),
         publishDestination: publishDestinationSchema
           .nullable()
           .optional()
@@ -220,4 +237,12 @@ export const listScheduleRunsSchema = z.strictObject({
     .max(50)
     .optional()
     .describe("Number of the most recent runs to return. Defaults to 10."),
+});
+
+export const listAutomationRunsSchema = z.strictObject({
+  automationId: z.string().min(1).optional().describe("Only this schedule, event trigger or alert."),
+  projectId: z.string().min(1).optional().describe("Only this project and automations covering every project."),
+  status: z.enum(["running", "success", "failed", "skipped"]).optional(),
+  cursor: z.string().min(1).optional().describe("nextCursor from the previous page."),
+  limit: z.number().int().min(1).max(100).optional().describe("Page size. Defaults to 25."),
 });

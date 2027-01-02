@@ -26,6 +26,7 @@ import type {
   GeneratePostRequest,
   GeneratePostResponse,
   IntegrationsListResponse,
+  AutomationRunListResponse,
   IntegrationDeleteResponse,
   GithubActivityResponse,
   ListGithubActivityParams,
@@ -95,7 +96,24 @@ import type {
   SiteListResponse,
   UpsertSiteAuthorRequest,
 } from "./types/site.js";
-import type { CancelPostScheduleResponse, PostScheduleResponse, SchedulePostRequest } from "./types/post-schedule.js";
+import type {
+  CancelPostScheduleResponse,
+  PostScheduleResponse,
+  SchedulePostRequest,
+  PostScheduleListResponse,
+} from "./types/post-schedule.js";
+import type {
+  RepositoryCatalogResponse,
+  RepositoryListResponse,
+  RepositoryResponse,
+  SelectRepositoriesRequest,
+  SelectRepositoriesResponse,
+  SocialAccountListResponse,
+  UpdateRepositoryRequest,
+} from "./types/repository.js";
+import type { z } from "zod";
+import type { listPostSchedulesSchema } from "./schemas/post-schedule.js";
+import type { listAutomationRunsSchema } from "./schemas/schedule.js";
 import type {
   EventTriggerDeleteResponse,
   EventTriggerListResponse,
@@ -1075,6 +1093,42 @@ export class NotraClient {
 
   async listIntegrations(): Promise<IntegrationsListResponse> {
     return this.request<IntegrationsListResponse>("GET", "/v1/integrations");
+  }
+
+  async listSocialAccounts() {
+    return this.request<SocialAccountListResponse>("GET", "/v1/integrations/social-accounts");
+  }
+
+  async listGithubRepositoryCatalog() {
+    return this.request<RepositoryCatalogResponse>("GET", "/v1/integrations/github/catalog");
+  }
+
+  async selectGithubRepositories(body: SelectRepositoriesRequest) {
+    return this.request<SelectRepositoriesResponse, SelectRepositoriesRequest>(
+      "POST",
+      "/v1/integrations/github/selection",
+      { body },
+    );
+  }
+
+  async listRepositorySettings() {
+    return this.request<RepositoryListResponse>("GET", "/v1/integrations/github/repositories");
+  }
+
+  async updateRepositorySettings(integrationId: string, body: UpdateRepositoryRequest) {
+    return this.request<RepositoryResponse, UpdateRepositoryRequest>(
+      "PATCH",
+      `/v1/integrations/github/${encodeURIComponent(integrationId)}`,
+      { body },
+    );
+  }
+
+  async listPostSchedules(params: Omit<z.infer<typeof listPostSchedulesSchema>, "cursor" | "limit">) {
+    return this.request<PostScheduleListResponse>("GET", "/v1/post-schedules", { params });
+  }
+
+  async listAutomationRuns(params: z.infer<typeof listAutomationRunsSchema>) {
+    return this.request<AutomationRunListResponse>("GET", "/v1/schedules/runs", { params });
   }
 
   async createGithubIntegration(body: CreateGithubIntegrationRequest): Promise<CreateGithubIntegrationResponse> {
