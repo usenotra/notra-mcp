@@ -798,6 +798,8 @@ Page views and outbound link clicks from the notra.js script, plus history impor
 | `get_geo_web_analytics_breakdowns` | Pages, sources, countries, devices, languages, outbound links, vitals and errors, or sessions per `utm_dimension` |
 | `list_geo_analytics_imports`       | History imports and their progress                                                                                |
 
+`truncatedLists` names only lists that left out matching rows. The caps are 50 pages, 25 each for sources, outbound links, errors and UTM `rows`, and 8 each for countries, devices and languages. For example, `["pages", "countries"]` means both lists are incomplete. Use `get_geo_web_analytics` for totals. There's no next page: narrow the dates, `host` or exact `path` and check again. Narrowing may not recover every row.
+
 ### Search engines
 
 Use `list_geo_content_gaps` for search gaps from Google and Bing. `engine` identifies the source; older rows without it are Google. To send one page to Autopilot for a refresh, open the workspace's **Search Console** page in the dashboard and select the project. `run_autopilot` does not target an individual page.

@@ -13132,6 +13132,16 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
         description:
           "Latest completed history import. Days up to `until` come from it; native tracking starts the day after.",
       },
+      truncatedLists: {
+        type: "array",
+        items: {
+          type: "string",
+          enum: ["pages", "sources", "countries", "devices", "outboundLinks", "errors", "languages"],
+        },
+        minItems: 1,
+        description:
+          "Lists with more matching rows than shown. Omitted when no list was cut off. Narrow the dates, host or path to see more detail; there is no next page.",
+      },
       pages: {
         type: "array",
         items: {
@@ -13387,6 +13397,13 @@ export const API_RESPONSE_SCHEMAS: Record<ApiOperationId, z.core.JSONSchema.Base
   getGeoWebAnalyticsUtm: {
     type: "object",
     properties: {
+      truncatedLists: {
+        type: "array",
+        items: { type: "string", enum: ["rows"] },
+        minItems: 1,
+        description:
+          "Contains `rows` only when more than 25 UTM values matched. Narrow the dates, host or path to see more detail; there is no next page.",
+      },
       dimension: {
         type: "string",
         enum: ["source", "medium", "campaign", "term", "content"],

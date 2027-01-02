@@ -3,6 +3,7 @@ import { TOOL_RESULT_BYTES } from "../constants/results.js";
 
 function summary(name: string, data: object) {
   const counts = Object.entries(data).flatMap(([key, value]) => {
+    if (key === "truncatedLists" && Array.isArray(value)) return [`truncated: ${value.join(", ")}`];
     if (Array.isArray(value)) return [`${key}: ${value.length}`];
     if (typeof value === "boolean") return [`${key}: ${value}`];
     if (typeof value === "string" && (key === "status" || key === "unavailable")) return [`${key}: ${value}`];

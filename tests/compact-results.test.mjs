@@ -37,6 +37,52 @@ async function rpc(method, params, query = "", agent = "test") {
 
 const call = (name, args, ...options) => rpc("tools/call", { name, arguments: args }, ...options);
 
+test("website breakdowns name incomplete lists in structured, full and compact results", async (t) => {
+  const name = "get_geo_web_analytics_breakdowns";
+  const args = { project_id: "p" };
+  const breakdowns = {
+    organization,
+    configured: true,
+    pages: [],
+    sources: [],
+    countries: Array.from({ length: 8 }, (_, i) => ({ value: String(i), visitors: 1 })),
+    devices: [],
+    outcomes: [],
+    outboundLinks: [],
+    vitals: [],
+    errors: [],
+    languages: [],
+    truncatedLists: ["countries"],
+  };
+  const utm = {
+    organization,
+    dimension: "source",
+    rows: Array.from({ length: 25 }, (_, i) => ({ value: String(i), sessions: 1, visitors: 1, previousSessions: 0 })),
+    truncatedLists: ["rows"],
+  };
+  t.mock.method(globalThis, "fetch", async (url) =>
+    Response.json(new URL(url).pathname.endsWith("/utm") ? utm : breakdowns),
+  );
+  for (const operation of ["getGeoWebAnalyticsBreakdowns", "getGeoWebAnalyticsUtm"]) {
+    assert.equal(API_RESPONSE_SCHEMAS[operation].properties.truncatedLists.type, "array");
+  }
+  for (const [input, data] of [
+    [args, breakdowns],
+    [{ ...args, utm_dimension: "source" }, utm],
+  ]) {
+    const full = await call(name, input, "?text=full");
+    assert.deepEqual(full.structuredContent, data);
+    assert.deepEqual(JSON.parse(full.content[0].text), data);
+    const summary = await call(name, input, "?text=summary");
+    assert.deepEqual(summary.structuredContent, data);
+    assert.ok(summary.content[0].text.includes(`truncated: ${data.truncatedLists[0]}`));
+  }
+  delete breakdowns.truncatedLists;
+  const complete = await call(name, args, "?text=summary");
+  assert.deepEqual(complete.structuredContent, breakdowns);
+  assert.doesNotMatch(complete.content[0].text, /truncated/);
+});
+
 test("schedule_post forwards the selected GitHub site without changing merge behavior", async (t) => {
   const requests = [];
   t.mock.method(globalThis, "fetch", async (url, init) => {

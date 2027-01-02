@@ -47,12 +47,14 @@ export interface GeoWebAnalyticsUtmParams extends GeoTrafficFilterParams {
 }
 
 export interface GeoWebAnalyticsUtmResponse {
+  truncatedLists?: "rows"[];
   dimension: GeoWebUtmDimension;
   rows: Array<{ value: string; sessions: number; previousSessions: number | null; visitors: number }>;
   organization: Organization;
 }
 
 export interface GeoWebAnalyticsBreakdownsResponse {
+  truncatedLists?: Array<"pages" | "sources" | "countries" | "devices" | "outboundLinks" | "errors" | "languages">;
   configured: boolean;
   imported?: GeoImportCoverage | null;
   pages: Array<{
