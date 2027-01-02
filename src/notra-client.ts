@@ -115,6 +115,19 @@ import type { z } from "zod";
 import type { listPostSchedulesSchema } from "./schemas/post-schedule.js";
 import type { listAutomationRunsSchema } from "./schemas/schedule.js";
 import type {
+  AddDomainRequest,
+  DesignVersionsResponse,
+  HostedPostRequest,
+  HostedPostResponse,
+  MergePostRequest,
+  PostReviewResponse,
+  PostVersionResponse,
+  PostVersionsResponse,
+  PublishingDone,
+  RestoreVersionRequest,
+  RetryScheduleRequest,
+} from "./types/publishing.js";
+import type {
   EventTriggerDeleteResponse,
   EventTriggerListResponse,
   EventTriggerRequest,
@@ -338,6 +351,10 @@ function apiError(response: Response, message: string, body: unknown): NotraApiE
 
 function sitePath(siteId: string, suffix: string): string {
   return `/v1/sites/${encodeURIComponent(siteId)}${suffix}`;
+}
+
+function postPath(postId: string, suffix: string): string {
+  return `/v1/posts/${encodeURIComponent(postId)}${suffix}`;
 }
 
 export const NOTRA_API_BASE = (process.env.NOTRA_API_BASE ?? "https://api.usenotra.com").replace(/\/+$/, "");
@@ -1260,6 +1277,143 @@ export class NotraClient {
       "POST",
       `/v1/sites/${encodeURIComponent(siteId)}/publish`,
       { body, timeoutMs: 120_000 },
+    );
+  }
+
+  async publishHostedPost(siteId: string, postId: string, body: HostedPostRequest, idempotencyKey?: string) {
+    return this.request<HostedPostResponse, HostedPostRequest>(
+      "POST",
+      sitePath(siteId, `/hosted-posts/${encodeURIComponent(postId)}/publish`),
+      { body, idempotencyKey, timeoutMs: SITE_WRITE_TIMEOUT_MS },
+    );
+  }
+
+  async unpublishHostedPost(siteId: string, postId: string, body: HostedPostRequest, idempotencyKey?: string) {
+    return this.request<HostedPostResponse, HostedPostRequest>(
+      "POST",
+      sitePath(siteId, `/hosted-posts/${encodeURIComponent(postId)}/unpublish`),
+      { body, idempotencyKey, timeoutMs: SITE_WRITE_TIMEOUT_MS },
+    );
+  }
+
+  async addSiteDomain(siteId: string, body: AddDomainRequest, idempotencyKey?: string) {
+    return this.request<{ id: string; hostname: string }, AddDomainRequest>("POST", sitePath(siteId, "/domains"), {
+      body,
+      idempotencyKey,
+      timeoutMs: SITE_WRITE_TIMEOUT_MS,
+    });
+  }
+
+  async connectSiteDomain(siteId: string, domainId: string, idempotencyKey?: string) {
+    return this.request<{ status: "ready" | "unsupported" | "unavailable"; applyUrl?: string }, Record<string, never>>(
+      "POST",
+      sitePath(siteId, `/domains/${encodeURIComponent(domainId)}/connect`),
+      {
+        body: {},
+        idempotencyKey,
+        timeoutMs: SITE_WRITE_TIMEOUT_MS,
+      },
+    );
+  }
+
+  async recheckSiteDomain(siteId: string, domainId: string, idempotencyKey?: string) {
+    return this.request<{ status: string; rebuilding: boolean }, Record<string, never>>(
+      "POST",
+      sitePath(siteId, `/domains/${encodeURIComponent(domainId)}/recheck`),
+      {
+        body: {},
+        idempotencyKey,
+        timeoutMs: SITE_WRITE_TIMEOUT_MS,
+      },
+    );
+  }
+
+  async removeSiteDomain(siteId: string, domainId: string, idempotencyKey?: string) {
+    return this.request<PublishingDone>("DELETE", sitePath(siteId, `/domains/${encodeURIComponent(domainId)}`), {
+      idempotencyKey,
+      timeoutMs: SITE_WRITE_TIMEOUT_MS,
+    });
+  }
+
+  async rollbackSiteDeployment(siteId: string, deploymentId: string, idempotencyKey?: string) {
+    return this.request<PublishingDone, Record<string, never>>(
+      "POST",
+      sitePath(siteId, `/deployments/${encodeURIComponent(deploymentId)}/rollback`),
+      { body: {}, idempotencyKey, timeoutMs: SITE_WRITE_TIMEOUT_MS },
+    );
+  }
+
+  async promoteSiteDeployment(siteId: string, idempotencyKey?: string) {
+    return this.request<PublishingDone, Record<string, never>>("POST", sitePath(siteId, "/deployments/promote"), {
+      body: {},
+      idempotencyKey,
+      timeoutMs: SITE_WRITE_TIMEOUT_MS,
+    });
+  }
+
+  async listSiteDesignVersions(siteId: string) {
+    return this.request<DesignVersionsResponse>("GET", sitePath(siteId, "/design-versions"));
+  }
+
+  async restoreSiteDesignVersion(siteId: string, versionId: string, idempotencyKey?: string) {
+    return this.request<PublishingDone, Record<string, never>>(
+      "POST",
+      sitePath(siteId, `/design-versions/${encodeURIComponent(versionId)}/restore`),
+      { body: {}, idempotencyKey, timeoutMs: SITE_WRITE_TIMEOUT_MS },
+    );
+  }
+
+  async getPostPullRequest(postId: string) {
+    return this.request<PostReviewResponse>("GET", postPath(postId, "/pull-request"), {
+      timeoutMs: SITE_WRITE_TIMEOUT_MS,
+    });
+  }
+
+  async mergePostPullRequest(postId: string, body: MergePostRequest, idempotencyKey?: string) {
+    return this.request<{ outcome: "merged" | "refused" | "changed" | "waiting" }, MergePostRequest>(
+      "POST",
+      postPath(postId, "/pull-request/merge"),
+      {
+        body,
+        idempotencyKey,
+        timeoutMs: SITE_WRITE_TIMEOUT_MS,
+      },
+    );
+  }
+
+  async publishPostNow(postId: string, idempotencyKey?: string) {
+    return this.request<PostScheduleResponse, Record<string, never>>(
+      "POST",
+      postPath(postId, "/schedule/publish-now"),
+      {
+        body: {},
+        idempotencyKey,
+        timeoutMs: SITE_WRITE_TIMEOUT_MS,
+      },
+    );
+  }
+
+  async retryPostSchedule(scheduledPublicationId: string, body: RetryScheduleRequest, idempotencyKey?: string) {
+    return this.request<PostScheduleResponse, RetryScheduleRequest>(
+      "POST",
+      `/v1/post-schedules/${encodeURIComponent(scheduledPublicationId)}/retry`,
+      { body, idempotencyKey, timeoutMs: SITE_WRITE_TIMEOUT_MS },
+    );
+  }
+
+  async listPostVersions(postId: string, params?: { cursor?: number; limit?: number }) {
+    return this.request<PostVersionsResponse>("GET", postPath(postId, "/versions"), { params });
+  }
+
+  async getPostVersion(postId: string, versionId: string) {
+    return this.request<PostVersionResponse>("GET", postPath(postId, `/versions/${encodeURIComponent(versionId)}`));
+  }
+
+  async restorePostVersion(postId: string, versionId: string, body: RestoreVersionRequest, idempotencyKey?: string) {
+    return this.request<{ postId: string; revision: number }, RestoreVersionRequest>(
+      "POST",
+      postPath(postId, `/versions/${encodeURIComponent(versionId)}/restore`),
+      { body, idempotencyKey, timeoutMs: SITE_WRITE_TIMEOUT_MS },
     );
   }
 

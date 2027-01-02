@@ -28,7 +28,7 @@ import type { ToolRegistry } from "../types/server.js";
 import { shareJsonSchema } from "../utils/json-schema-cache.js";
 import { handleError } from "../utils/mcp.js";
 import { anyOfOutputSchema, apiOutputSchema } from "../utils/output-schema.js";
-import { readWorkflowDefinition } from "../utils/pagination.js";
+import { readJsonRecord } from "../utils/pagination.js";
 import { chartView } from "../utils/views.js";
 
 const READ = `Requires autopilot.read, through OAuth, an account API key with a selected workspace, or an organization API key; an organization key sees canManage false. ${AUTOPILOT_PROJECT}`;
@@ -302,7 +302,7 @@ export function registerAutopilotTools(server: ToolRegistry, client: NotraClient
     ({ workflowId, projectId, cursor }) =>
       handleError(async () => {
         const result = await client.getAutopilotWorkflow(workflowId, projectId);
-        return { ...result, definition: readWorkflowDefinition(result.definition, cursor) };
+        return { ...result, definition: readJsonRecord(result.definition, cursor, "Workflow") };
       }),
   );
 

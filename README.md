@@ -447,9 +447,37 @@ To turn a pull request into a post, call `generate_post` with `pull_request` (`o
 
 Post publishing schedules are separate from the content-generation schedules below. `schedule_post` requires an ISO 8601 `scheduled_at` timestamp, accepts an optional IANA `time_zone` (default `UTC`), and supports at most two external destinations. GitHub destinations use `repository_id` from `list_integrations` and an optional `merge` flag (default `false`). Pass `site_id` from `list_sites` when multiple Sites share the repository and the post has no previous Site. Social destinations use a connected X or LinkedIn `account_id` from `list_social_accounts`. Omit destinations to keep the previous schedule’s targets; pass an empty list for Notra only.
 
+### Publishing controls
+
+These tools are in `content`. They require a current workspace owner or admin with write access to posts or Sites, depending on the tool. OAuth and account keys use your role; organization keys use their creator's current role. No `admin` toolset switch is needed. For a lost response, retry the same write with the same `idempotency_key`, not a new key.
+
+| Job                             | Example                                                                                                                        | What changes                                                                                       |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------- |
+| Inspect history                 | `list_post_versions({post_id:"post"})`, `get_post_version({post_id:"post",version_id:id})`                                     | Read revision numbers and saved Markdown.                                                          |
+| Restore a post                  | `restore_post_version({post_id:"post",version_id:id,expected_revision:4})`                                                     | Saves a new revision and keeps visibility. It does not publish a build.                            |
+| Publish or update a hosted post | `publish_hosted_post({site_id:"site_blog",post_id:"post",revision:4,hidden:false})`                                            | Publishes the reviewed post when the deployment goes live. Hidden posts are still public by URL.   |
+| Take a hosted post down         | `unpublish_hosted_post({site_id:"site_blog",post_id:"post",revision:4,hidden:false})`                                          | Removes the public page on deployment and keeps the draft.                                         |
+| Add a domain                    | `add_site_domain({site_id:"site_blog",kind:"subdomain",value:"blog.example.com"})`                                             | Registers the public hostname. Check `get_site` for DNS records.                                   |
+| Connect DNS                     | `connect_site_domain({site_id:"site_blog",domain_id:"dom_blog"})`                                                              | Give the person the provider's `applyUrl` to approve DNS changes. Use manual DNS when unsupported. |
+| Recheck DNS                     | `recheck_site_domain({site_id:"site_blog",domain_id:"dom_blog"})`                                                              | Verification can make the Site public at this address.                                             |
+| Disconnect a domain             | `remove_site_domain({site_id:"site_blog",domain_id:"dom_blog"})`                                                               | Stops serving that hostname. Provider DNS records are unchanged.                                   |
+| Review a GitHub post            | `get_post_pull_request({post_id:"post"})`                                                                                      | Read changes, comments and merge eligibility. Review truncated patches or hidden files on GitHub.  |
+| Merge                           | `merge_post_pull_request({post_id:"post",pull_request_number:7,head_sha:sha,comments_key:key})`                                | Can publish all reviewed changes. Only `merged` means success.                                     |
+| Publish ahead of schedule       | `publish_post_now({post_id:"post"})`                                                                                           | Sends all pending destinations now, with the saved merge and social settings.                      |
+| Retry a failed destination      | `retry_post_schedule({scheduled_publication_id:"delivery"})`                                                                   | Can publish immediately. Use the ID from `get_post_schedule`, not the post ID.                     |
+| Roll back a GitHub Site         | `rollback_site_deployment({site_id:"site_blog",deployment_id:"dep_previous"})`                                                 | Serves an earlier production build, hiding newer changes and pausing automatic releases.           |
+| End a rollback                  | `promote_site_deployment({site_id:"site_blog"})`                                                                               | Serves the latest successful build and resumes automatic releases.                                 |
+| Restore a hosted design         | `list_site_design_versions({site_id:"site_blog"})`, `restore_site_design_version({site_id:"site_blog",version_id:"dsgn_old"})` | Publish the selected design with the current posts.                                                |
+
+For a hosted blog without GitHub, use `update_post` without `status` to edit the draft. Read `currentRevision` from `list_post_versions` and `metadata.hidden` from `get_post` before publishing or taking it down. Follow `deploymentId` with `get_site_deployment`.
+
+For GitHub, copy the reviewed `pullRequestNumber`, `headSha` and `commentsKey` into the merge call. `start_checks:true` only makes a draft ready. `accept_no_checks:true` accepts that no checks ran, never red checks. Read the review again after `changed`, `refused` or `waiting`.
+
+For an uncertain social send, check the account and ask the person before passing the earlier send ID as `repeat_of`. A repeat can post twice.
+
 ### Sites
 
-Notra Sites are hosted blogs and changelogs, with or without GitHub. Domains, preview passwords, content keys, rollbacks and deletion stay in the dashboard. These tools need the `sites.read` and `sites.write` scopes; `update_site_settings` also needs a workspace owner or admin through OAuth or an account key.
+Notra Sites are hosted blogs and changelogs, with or without GitHub. See [Publishing controls](#publishing-controls) for hosted posts, domains and rollbacks. Preview passwords, content keys and Site deletion stay in the dashboard. These tools need the `sites.read` and `sites.write` scopes; `update_site_settings` also needs a workspace owner or admin through OAuth or an account key.
 
 | Tool                       | Description                                                                                                   |
 | -------------------------- | ------------------------------------------------------------------------------------------------------------- |

@@ -268,7 +268,7 @@ export function registerSiteTools(server: ToolRegistry, client: NotraClient) {
     {
       name: "deploy_site",
       description:
-        "Build the newest commit on a Site's production branch. It goes live unless production is pinned to an older build (rollbackActive in get_site), which someone has to promote in the dashboard. Poll get_site_deployment until its status is final.",
+        "Build the newest commit on a Site's production branch. It goes live unless production is pinned to an older build (rollbackActive in get_site); promote_site_deployment ends the rollback. Poll get_site_deployment until its status is final.",
       annotations: {
         title: "Deploy Site",
         readOnlyHint: false,
@@ -286,7 +286,7 @@ export function registerSiteTools(server: ToolRegistry, client: NotraClient) {
     {
       name: "redeploy_site_deployment",
       description:
-        "Build the same commit as an existing deployment again, for example to retry a failed build. A production deployment older than the live one cannot be rebuilt this way; that is a rollback, done in the dashboard. Poll get_site_deployment until its status is final.",
+        "Build the same commit as an existing deployment again, for example to retry a failed build. A production deployment older than the live one cannot be rebuilt this way; use rollback_site_deployment for that. Poll get_site_deployment until its status is final.",
       annotations: {
         title: "Rebuild Deployment",
         readOnlyHint: false,
@@ -339,7 +339,7 @@ export function registerSiteTools(server: ToolRegistry, client: NotraClient) {
   server.tool(
     {
       name: "publish_post_to_site",
-      description: `Open a pull request that adds a saved blog post or changelog, with its images and frontmatter, to a Site's GitHub repository, or update the post's open pull request. The post goes live once someone merges the pull request, or with autoMerge once Notra's guarded auto-merge does; it is never committed straight to the production branch. Publishing runs as a background job: this call waits up to waitSeconds for it and returns the job. While status is still queued or running, call get_site_publication instead of publishing again; calling this again while the job runs returns the same job and never opens a second pull request. When it failed, tell the user error; the empty branch it created was deleted, so it is safe to publish again once the cause is fixed. If it failed because the Site already has a file at the post's path that Notra didn't publish, ask the user before publishing again with updateExisting. When another request is publishing or updating the same post, the call retries once if that request should finish within waitSeconds; otherwise it fails with HTTP 409 and "Retry after Ns", so call it again after that delay. ${PUBLICATION_FIELDS}`,
+      description: `Open a pull request that adds a saved blog post or changelog, with its images and frontmatter, to a Site's GitHub repository, or update the post's open pull request. The post goes live once the pull request is merged (on GitHub, or with merge_post_pull_request after review), or with autoMerge once Notra's guarded auto-merge does; it is never committed straight to the production branch. Publishing runs as a background job: this call waits up to waitSeconds for it and returns the job. While status is still queued or running, call get_site_publication instead of publishing again; calling this again while the job runs returns the same job and never opens a second pull request. When it failed, tell the user error; the empty branch it created was deleted, so it is safe to publish again once the cause is fixed. If it failed because the Site already has a file at the post's path that Notra didn't publish, ask the user before publishing again with updateExisting. When another request is publishing or updating the same post, the call retries once if that request should finish within waitSeconds; otherwise it fails with HTTP 409 and "Retry after Ns", so call it again after that delay. ${PUBLICATION_FIELDS}`,
       annotations: {
         title: "Publish Post to Site",
         readOnlyHint: false,

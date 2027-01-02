@@ -107,12 +107,12 @@ function readChunk(value: string, cursor: string | undefined, length: number) {
   return { chunk: slice(characters).join(""), nextCursor: metadata.nextCursor };
 }
 
-export function readWorkflowDefinition(definition: unknown, cursor: string | undefined) {
-  const json = JSON.stringify(definition);
-  if (!cursor && Buffer.byteLength(json) < INLINE_RECORD_BYTES) return definition;
+export function readJsonRecord<T>(record: T, cursor: string | undefined, label: string) {
+  const json = JSON.stringify(record);
+  if (!cursor && Buffer.byteLength(json) < INLINE_RECORD_BYTES) return record;
   const version = createHash("sha256").update(json).digest("hex");
   const [expected, offset] = cursor?.split(":") ?? [];
-  if (cursor && expected !== version) throw new Error("Workflow changed. Restart without a cursor.");
+  if (cursor && expected !== version) throw new Error(`${label} changed. Restart without a cursor.`);
   const { chunk, nextCursor } = readChunk(json, offset, RECORD_CHUNK_LENGTH);
   return { chunk, nextCursor: nextCursor && `${version}:${nextCursor}` };
 }

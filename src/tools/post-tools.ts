@@ -241,7 +241,7 @@ export function registerPostTools(server: ToolRegistry, client: NotraClient) {
     {
       name: "create_post_pull_request",
       description:
-        "Open a draft GitHub pull request for a saved blog post or changelog, using the repository's configured content path, site metadata and images. It is always a draft and never merged. Calling it again for the same post and repository updates its open pull request instead of opening another. Without integrationId or github, it uses the repository of the post's open or earlier pull request, else the one connected repository the post was generated from, else the only connected repository that publishes this content type; when that is still ambiguous it fails with 400; pass integrationId from the github array of list_integrations (the error lists them when the key can read integrations).",
+        "Open a draft GitHub pull request for a saved blog post or changelog, using the repository's configured content path, site metadata and images. It is always a draft and this call never merges it; review it with get_post_pull_request and merge with merge_post_pull_request. Calling it again for the same post and repository updates its open pull request instead of opening another. Without integrationId or github, it uses the repository of the post's open or earlier pull request, else the one connected repository the post was generated from, else the only connected repository that publishes this content type; when that is still ambiguous it fails with 400; pass integrationId from the github array of list_integrations (the error lists them when the key can read integrations).",
       annotations: {
         title: "Create Post Pull Request",
         readOnlyHint: false,
